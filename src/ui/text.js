@@ -1,0 +1,40 @@
+import { CONFIG } from '../config.js';
+
+const KEY_NAMES = {
+  Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
+  ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+};
+
+export const keyLabel = (code) => KEY_NAMES[code] ?? code.replace(/^(Key|Digit)/, '');
+
+/** "Q" or "C / X" for an action name from CONFIG.controls.keys. */
+export const keysFor = (action) => [...new Set((CONFIG.controls.keys[action] ?? []).map(keyLabel))].join(' / ');
+
+/** Replaces {name} placeholders. */
+export const fmt = (template, vars = {}) => template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+
+export function clock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const teamName = (id) => CONFIG.teams[id]?.name ?? id;
+
+/** Values available to every hint template. */
+export const hintKeys = () => ({
+  action: `LMB / ${keysFor('action')}`,
+  typePass: `RMB / ${keysFor('typePass')}`,
+});
+
+/** Small DOM helper: el('div', { class: 'x' }, 'text', child). */
+export function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'style') Object.assign(node.style, v);
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) node.append(c);
+  return node;
+}

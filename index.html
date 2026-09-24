@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skyhoop</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
+<!-- build:css --><link rel="stylesheet" href="./styles/game.css"><!-- /build:css -->
+</head>
+<body>
+<div id="app" class="app">
+  <div id="stage" class="stage"></div>
+
+  <!-- In-flight HUD -->
+  <div id="hud" class="hud" hidden>
+    <div class="scoreboard px-panel">
+      <div class="scoreboard__team" data-team-slot="0"><span class="swatch"></span><span class="scoreboard__name"></span><strong class="scoreboard__pts">0</strong></div>
+      <div class="scoreboard__clock" data-clock>0:00</div>
+      <div class="scoreboard__team scoreboard__team--right" data-team-slot="1"><strong class="scoreboard__pts">0</strong><span class="scoreboard__name"></span><span class="swatch"></span></div>
+    </div>
+
+    <div class="hud__left">
+      <div class="rolecard px-panel" data-rolecard></div>
+      <div class="hints px-panel" data-hints></div>
+    </div>
+    <ul class="feed" data-feed></ul>
+
+    <div class="indicators" data-indicators></div>
+    <div class="reticle" data-reticle><i></i><i></i><i></i><i></i></div>
+    <div class="banner" data-banner></div>
+    <div class="popups" data-popups></div>
+    <div class="grade" data-grade></div>
+    <div class="outside" data-outside hidden>Out of bounds · turn back</div>
+    <div class="vignette" data-vignette></div>
+
+    <div class="typing px-panel" data-typing hidden>
+      <div class="typing__label" data-typing-label></div>
+      <div class="typing__word" data-typing-word></div>
+      <div class="typing__timer"><div class="typing__fill" data-typing-timer></div></div>
+    </div>
+
+    <div class="meters">
+      <div class="meter meter--charge" data-charge hidden><span class="meter__label">Power</span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+      <div class="meter meter--boost" data-boost><span class="meter__label">Boost</span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+    </div>
+    <canvas class="minimap px-panel" data-minimap width="120" height="66"></canvas>
+    <div class="lockhint" data-lockhint hidden></div>
+  </div>
+
+  <!-- Main menu (an AI match plays behind it) -->
+  <section id="menu" class="screen screen--menu" hidden>
+    <div class="menu px-panel">
+      <h1 class="logo" data-title></h1>
+      <p class="tagline" data-tagline></p>
+      <fieldset class="group">
+        <legend>Your team</legend>
+        <div class="choices choices--team" data-team-choices></div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Your role</legend>
+        <div class="choices choices--role" data-role-choices></div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Rivals</legend>
+        <div class="choices choices--level" data-level-choices></div>
+      </fieldset>
+      <button type="button" class="btn btn--primary" data-play>Play match</button>
+      <details class="howto">
+        <summary>How to play</summary>
+        <p>Score by throwing the red <b>Comet</b> through a rival hoop (10). Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b> for 150 and the end of the match.</p>
+        <p>Passing: hold the left mouse button and release to throw where you aim, or press <b>T</b> and type the word. Faster and cleaner typing makes a sharper pass.</p>
+        <table class="keys" data-help></table>
+      </details>
+      <p class="touch-note">Skyhoop is made for keyboard and mouse.</p>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen screen--center" hidden>
+    <div class="menu menu--narrow px-panel">
+      <h2 class="screen__title">Paused</h2>
+      <div class="settings">
+        <label class="setting" for="set-sens"><span>Mouse sensitivity</span><input type="range" id="set-sens" min="0.03" max="0.35" step="0.01"></label>
+        <label class="setting setting--check" for="set-invert"><input type="checkbox" id="set-invert"><span>Invert mouse Y</span></label>
+        <label class="setting" for="set-pixel"><span>Pixel size</span><input type="range" id="set-pixel" min="1" max="5" step="1"></label>
+        <label class="setting" for="set-volume"><span>Volume</span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" data-resume data-autofocus>Resume</button>
+        <button type="button" class="btn" data-quit>Quit to menu</button>
+      </div>
+      <details class="howto">
+        <summary>Controls</summary>
+        <table class="keys" data-help></table>
+      </details>
+    </div>
+  </section>
+
+  <!-- End of match -->
+  <section id="end" class="screen screen--center" hidden>
+    <div class="menu menu--narrow px-panel">
+      <h2 class="screen__title end-title" data-end-title></h2>
+      <p class="end-reason" data-end-reason></p>
+      <p class="final" data-end-score></p>
+      <table class="stats" data-end-stats></table>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" data-again data-autofocus>Play again</button>
+        <button type="button" class="btn" data-menu>Change team or role</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="error" class="screen screen--center" hidden>
+    <div class="menu menu--narrow px-panel">
+      <h2 class="screen__title">WebGL is not available</h2>
+      <p>Skyhoop needs WebGL. Open it in a recent Chrome, Edge, Firefox or Safari with hardware acceleration turned on.</p>
+    </div>
+  </section>
+</div>
+<!-- build:js -->
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }</script>
+<script type="module" src="./src/main.js"></script>
+<!-- /build:js -->
+</body>
+</html>
