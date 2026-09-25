@@ -63,36 +63,45 @@
     <div class="menu px-panel">
       <h1 class="logo" data-title></h1>
       <p class="tagline" data-tagline></p>
-      <fieldset class="group">
-        <legend>Your team</legend>
+      <div class="modes" data-show="home">
+        <button type="button" class="mode" data-mode="solo" data-autofocus><strong>Solo</strong><small>You and bots</small></button>
+        <button type="button" class="mode" data-mode="lan"><strong>LAN</strong><small data-lan-sub>Friends on your network</small></button>
+        <button type="button" class="mode" disabled><strong>Online</strong><small>Coming soon</small></button>
+      </div>
+      <div class="pagehead" data-show="solo lan">
+        <button type="button" class="btn btn--back" data-back aria-label="Back">&larr;</button>
+        <h2 class="pagehead__title" data-page-title></h2>
+      </div>
+      <label class="lan__name" data-show="lan"><span>Your name</span><input type="text" maxlength="16" autocomplete="off" spellcheck="false" data-lan-name></label>
+      <p class="lan__status" data-show="lan-guest" data-lan-status></p>
+      <fieldset class="group" data-show="solo lan-host">
+        <legend data-legend-solo="Your team" data-legend-lan="Home team"></legend>
         <div class="choices choices--team" data-team-choices></div>
       </fieldset>
-      <fieldset class="group">
-        <legend>Rival team</legend>
+      <fieldset class="group" data-show="solo lan-host">
+        <legend data-legend-solo="Rival team" data-legend-lan="Away team"></legend>
         <div class="choices choices--team" data-rival-choices></div>
       </fieldset>
-      <fieldset class="group">
+      <fieldset class="group" data-show="solo">
         <legend>Your role</legend>
         <div class="choices choices--role" data-role-choices></div>
       </fieldset>
-      <fieldset class="group">
+      <fieldset class="group" data-show="solo lan-host">
         <legend>Bots</legend>
         <div class="choices choices--level" data-level-choices></div>
       </fieldset>
-      <fieldset class="group">
+      <fieldset class="group" data-show="solo lan-host">
         <legend>Pitch</legend>
         <div class="choices choices--size" data-size-choices></div>
       </fieldset>
-      <button type="button" class="btn btn--primary" data-play>Play match</button>
-      <section class="lan" data-lan hidden>
-        <h2 class="lan__title">LAN match</h2>
-        <label class="lan__name"><span>Your name</span><input type="text" maxlength="16" autocomplete="off" spellcheck="false" data-lan-name></label>
-        <p class="lan__status" data-lan-status></p>
+      <button type="button" class="btn btn--primary" data-show="solo" data-play>Play match</button>
+      <fieldset class="group" data-show="lan">
+        <legend>Places</legend>
         <div class="lan__teams" data-lan-teams></div>
-        <button type="button" class="btn btn--primary" data-lan-start hidden>Start LAN match</button>
-        <p class="lan__note" data-lan-note></p>
-      </section>
-      <details class="howto">
+      </fieldset>
+      <button type="button" class="btn btn--primary" data-show="lan-host" data-lan-start>Start LAN match</button>
+      <p class="lan__note" data-show="lan" data-lan-note></p>
+      <details class="howto" data-show="home">
         <summary>How to play</summary>
         <p>Throw the red <b>Comet</b> through a rival hoop from outside the sandy crease in front of it (from the sand it bounces off): side hoops 10, the bigger middle hoop 7. Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b>, then type the line of code for 150 and the end of the match.</p>
         <p>Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, swing, or ram a rival to knock the Comet loose (never a Warden in his crease, that is a foul). A Warden who catches it gets a few quiet seconds to throw it out.</p>

@@ -412,9 +412,23 @@ body {
 .choice__text strong { font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: uppercase; }
 .choice__text small { font-size: 12px; line-height: 1.3; color: var(--ink-soft); }
 
+/* Main menu: game modes, then the page of the picked mode */
+.modes { display: flex; flex-direction: column; gap: 10px; }
+.mode {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px;
+  border: 0; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 0 0 3px var(--paper-shade);
+}
+.mode strong { font-family: var(--font-display); font-size: 20px; font-weight: 400; text-transform: uppercase; }
+.mode small { font-size: 13px; color: var(--ink-soft); }
+.mode:hover { box-shadow: inset 0 0 0 3px var(--ink); background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
+.mode:disabled { opacity: 0.45; cursor: default; background: var(--paper); box-shadow: inset 0 0 0 3px var(--paper-shade); }
+.mode:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
+.pagehead { display: flex; align-items: center; gap: 14px; }
+.pagehead__title { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; }
+.btn--back { min-height: 36px; padding: 4px 12px; font-size: 18px; }
+
 /* LAN lobby */
-.lan { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 3px dotted var(--paper-shade); }
-.lan__title { margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; }
 .lan__name { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .lan__name input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: 0; background: var(--paper); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 3px var(--paper-shade); }
 .lan__name input:focus-visible { outline: 3px dashed var(--ink); outline-offset: 2px; }

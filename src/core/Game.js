@@ -75,7 +75,6 @@ export class Game {
     this.bindPlayerEvents();
     this.bindFeedback();
     this.bindInput();
-    if (lanAvailable()) this.connectLan();
     this.startDemo();
     this.menus.show('menu');
     this.last = performance.now();
@@ -118,6 +117,18 @@ export class Game {
 
   get inLan() {
     return this.sim === this.mirror;
+  }
+
+  /** The menu's LAN page opened: join the lobby (only when the page came from the LAN server). */
+  joinLobby() {
+    if (!lanAvailable()) return;
+    if (this.net) this.net.connect();
+    else this.connectLan();
+  }
+
+  /** The menu's LAN page closed: leave the lobby and any place in it. */
+  leaveLobby() {
+    this.net?.disconnect();
   }
 
   connectLan() {

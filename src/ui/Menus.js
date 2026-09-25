@@ -4,10 +4,13 @@ import { TEAM_IDS } from '../world/Pitch.js';
 import { pixelIcon } from './icons.js';
 import { el, fmt, keysFor, teamName } from './text.js';
 import { slotName, teamSlots } from '../net/protocol.js';
+import { lanAvailable } from '../net/NetClient.js';
 
 const TX = CONFIG.ui.texts;
 
-/** Main menu, pause screen with settings, and the end-of-match screen. */
+const PAGE_TITLES = { solo: 'Solo', lan: 'LAN match' };
+
+/** Main menu (mode picker, then the Solo or LAN page), pause screen with settings, and the end-of-match screen. */
 export class Menus {
   constructor(root, game) {
     this.game = game;
@@ -16,6 +19,7 @@ export class Menus {
     this.$ = $;
     this.screens = { menu: $('#menu'), pause: $('#pause'), end: $('#end') };
     this.refreshers = [];
+    this.mode = 'home';
     this.buildMenu();
     this.buildPause();
     this.buildHelp();
@@ -119,16 +123,62 @@ export class Menus {
     );
 
     $('[data-play]').addEventListener('click', () => this.game.startMatch());
+
+    for (const b of this.screens.menu.querySelectorAll('[data-mode]')) {
+      b.addEventListener('click', () => {
+        this.game.sfx.play('click');
+        this.setMode(b.dataset.mode);
+      });
+    }
+    if (!lanAvailable()) {
+      $('[data-mode="lan"]').disabled = true;
+      $('[data-lan-sub]').textContent = TX.lanOff;
+    }
+    $('[data-back]').addEventListener('click', () => {
+      this.game.sfx.play('click');
+      this.setMode('home');
+    });
+    this.screens.menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.mode !== 'home' && e.target.tagName !== 'INPUT') this.setMode('home');
+    });
+    this.updatePage();
+  }
+
+  /** Switches the main menu between the mode picker ('home') and the 'solo' or 'lan' page. */
+  setMode(mode) {
+    if (mode === this.mode) return;
+    const $ = this.$;
+    if (this.mode === 'lan') this.game.leaveLobby();
+    this.mode = mode;
+    if (mode === 'lan') this.game.joinLobby();
+    $('[data-page-title]').textContent = PAGE_TITLES[mode] ?? '';
+    for (const legend of this.screens.menu.querySelectorAll('[data-legend-solo]')) {
+      legend.textContent = mode === 'lan' ? legend.dataset.legendLan : legend.dataset.legendSolo;
+    }
+    this.updatePage();
+    const first = mode === 'home' ? $('[data-mode]') : $('[data-back]');
+    first.focus({ preventScroll: true });
+    this.screens.menu.querySelector('.menu').scrollTop = 0;
+  }
+
+  /** Shows what belongs to the current page: `data-show` lists home, solo, lan, lan-host or lan-guest. */
+  updatePage() {
+    const lan = this.mode === 'lan';
+    const host = lan && !!this.net?.isHost;
+    const on = new Set([this.mode]);
+    if (lan) on.add(host ? 'lan-host' : 'lan-guest');
+    for (const node of this.screens.menu.querySelectorAll('[data-show]')) {
+      node.hidden = !node.dataset.show.split(' ').some((t) => on.has(t));
+    }
+    if (this.net?.lobby?.running) this.$('[data-lan-start]').hidden = true;
   }
 
   // ── LAN lobby ────────────────────────────────────────────────────────────
 
-  /** Shows the LAN panel (only when the page came from the LAN server). */
+  /** Wires the LAN page to the lobby connection (only when the page came from the LAN server). */
   buildLan(net) {
     const $ = this.$;
     this.net = net;
-    $('[data-lan]').hidden = false;
-    $('[data-play]').textContent = TX.playSolo;
     const name = $('[data-lan-name]');
     name.value = this.settings.name;
     name.addEventListener('change', () => {
@@ -154,10 +204,10 @@ export class Menus {
     const teamsBox = $('[data-lan-teams]');
     const start = $('[data-lan-start]');
     const note = $('[data-lan-note]');
+    this.updatePage();
     if (!lobby) {
       status.textContent = TX.lanConnecting;
       teamsBox.replaceChildren();
-      start.hidden = true;
       note.textContent = '';
       return;
     }
@@ -185,9 +235,7 @@ export class Menus {
       return column;
     }));
     const isHost = lobby.hostId === lobby.you;
-    const anyone = lobby.players.some((p) => p.slot);
-    start.hidden = !isHost || lobby.running;
-    start.disabled = !anyone;
+    start.disabled = !lobby.players.some((p) => p.slot);
     note.textContent = lobby.running ? TX.lanRunning : isHost ? TX.lanHost : fmt(TX.lanWait, { host: host?.name ?? '' });
   }
 

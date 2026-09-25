@@ -5,7 +5,7 @@ export const lanAvailable = () => typeof document !== 'undefined' && !!document.
 
 /**
  * The page's connection to the LAN server: lobby updates in, own rider state and ball commands out.
- * Reconnects by itself if the server restarts. `onLobby`, `onStart`, `onSnapshot`, `onEnd` are set by the page.
+ * Reconnects by itself if the server restarts, until `disconnect()`. `onLobby`, `onStart`, `onSnapshot`, `onEnd` are set by the page.
  */
 export class NetClient {
   constructor({ name }) {
@@ -21,6 +21,7 @@ export class NetClient {
   }
 
   connect() {
+    this.closed = false;
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${scheme}://${location.host}${NET.path}`);
     this.ws = ws;
@@ -29,6 +30,7 @@ export class NetClient {
       this.send({ t: 'hello', name: this.name });
     });
     ws.addEventListener('message', (e) => {
+      if (this.ws !== ws) return;
       let msg;
       try {
         msg = JSON.parse(e.data);
@@ -38,11 +40,22 @@ export class NetClient {
       this.handle(msg);
     });
     ws.addEventListener('close', () => {
+      if (this.ws !== ws) return;
       this.status = 'offline';
       this.lobby = null;
       this.onLobby?.(null);
-      setTimeout(() => this.connect(), 2000);
+      if (!this.closed) setTimeout(() => !this.closed && this.ws === ws && this.connect(), 2000);
     });
+  }
+
+  /** Leaves the lobby (and any place in it) and stops reconnecting until `connect()`. */
+  disconnect() {
+    this.closed = true;
+    this.ws?.close();
+    this.ws = null;
+    this.status = 'offline';
+    this.lobby = null;
+    this.onLobby?.(null);
   }
 
   handle(msg) {
