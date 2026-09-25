@@ -65,7 +65,8 @@ function striker(ctx, r, memory, level) {
   const { comet, pitch } = ctx;
   if (r.hasComet) {
     const goal = pitch.attackedGoal(r.team);
-    if (pitch.inShootingZone(r.pos, r.team) && facing(r, goal) > 0.35) {
+    const range = pitch.frontDistance(r.pos, pitch.otherTeam(r.team));
+    if (pitch.canScoreFrom(r.pos, r.team) && range < RULES.creaseDepth + AI.shotRange && facing(r, goal) > 0.35) {
       return {
         point: goal.clone(), speed: 'max', arrive: 0,
         action: { type: 'throw', pos: bestShotHoop(ctx, r.team).pos, vel: ZERO, quality: randIn(level.shotQuality) },
@@ -80,16 +81,16 @@ function striker(ctx, r, memory, level) {
         };
       }
     }
-    // Carry it to just inside the shooting line.
+    // Carry it to a shooting spot just outside the crease.
     const attack = pitch.attackSign(r.team);
-    const point = new THREE.Vector3(goal.x - attack * RULES.shootingLine * 0.55, goal.y + 1, clamp(lane(ctx, r) * 0.6, -10, 10));
+    const point = new THREE.Vector3(goal.x - attack * (RULES.creaseDepth + AI.shotSpot), goal.y + 1, clamp(lane(ctx, r) * 0.6, -10, 10));
     return { point, speed: nearestEnemyDistance(ctx, r) > 12 ? 'boost' : 'max', arrive: 0 };
   }
 
   const carrier = comet.holder;
   const isStriker = (x) => x.role === 'striker';
   if (carrier && carrier.team === r.team) return support(ctx, r, carrier);
-  const protectedWarden = carrier?.role === 'warden' && pitch.frontDistance(carrier.pos, carrier.team) < RULES.foul.zoneDepth + 6;
+  const protectedWarden = carrier && (carrier.untouchable || (carrier.role === 'warden' && pitch.frontDistance(carrier.pos, carrier.team) < RULES.creaseDepth + 6));
   if (carrier && !protectedWarden) {
     if (rank(ctx, r, isStriker, (x) => x.pos.distanceTo(carrier.pos)) < 2) {
       return { point: predict(carrier, 0.4), speed: 'boost', arrive: 0, action: shoveAction(ctx, r, carrier, level) };

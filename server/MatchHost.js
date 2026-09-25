@@ -1,0 +1,173 @@
+import { CONFIG } from '../src/config.js';
+import { Simulation } from '../src/core/Simulation.js';
+import { runCommand } from '../src/control/commands.js';
+import { FORWARDED_EVENTS, packBalls, packEvent, packRider, unpackRider } from '../src/net/protocol.js';
+
+const STEP = 1 / 60;
+const TRICKS = CONFIG.tricks.list;
+
+/**
+ * One LAN match on the server. The Simulation is the referee: bots, balls, collisions, rules and the
+ * score all live here. Every human rider is 'remote': its browser flies it and sends its state,
+ * this copies that state in, simulates everything around it and sends back what happened to it
+ * (knocks, stuns, the bench) as effects.
+ */
+export class MatchHost {
+  constructor({ teams, pitchSize, difficulty, humans }) {
+    this.options = { teams, pitchSize, difficulty };
+    this.ctx = { settings: { difficulty } };
+    this.sim = new Simulation(this.ctx);
+    this.sim.setup({ teams, pitchSize, humans: humans.map((h) => ({ ...h, controller: 'remote' })) });
+    for (const r of this.ctx.riders) if (r.controller === 'remote') r.outbox = [];
+    this.pending = [];                      // events waiting for the next snapshot: { ev, skip }
+    for (const type of FORWARDED_EVENTS) {
+      this.ctx.events.on(type, (e) => {
+        // A player's own fall already happened in their browser; everyone else hears about it.
+        const skip = type === 'rider:fell' ? e.rider?.owner ?? null : null;
+        this.pending.push({ ev: packEvent(type, e), skip });
+      });
+    }
+    this.acc = 0;
+    this.steps = 0;
+    this.overFor = 0;
+  }
+
+  get phase() {
+    return this.sim.phase;
+  }
+
+  riderOf(owner) {
+    return this.ctx.riders.find((r) => r.owner === owner && r.controller === 'remote') ?? null;
+  }
+
+  /** What a joining page needs to build the same line-up (ids and order match the server). */
+  setupMessage() {
+    return {
+      ...this.options,
+      riders: this.ctx.riders.map((r) => ({ id: r.id, team: r.team, role: r.role, index: r.index, number: r.number, name: r.name, owner: r.owner })),
+    };
+  }
+
+  /** A player takes over a bot mid-match (or joins with the match). */
+  join(owner, name, team, role, index) {
+    if (this.riderOf(owner)) return this.riderOf(owner);
+    const r = this.ctx.riders.find((x) => x.team === team && x.role === role && x.index === index && x.controller === 'ai');
+    if (!r) return null;
+    r.controller = 'remote';
+    r.owner = owner;
+    r.name = name;
+    r.outbox = [];
+    r.shield = false;
+    return r;
+  }
+
+  /** The player left: a bot flies on from where they were. */
+  leave(owner) {
+    const r = this.riderOf(owner);
+    if (!r) return;
+    if (this.ctx.glint.heldBy === r) runCommand(this.ctx, r, 'code', { success: false });
+    r.outbox = null;
+    this.sim.releaseRider(r);
+  }
+
+  /** A player's own rider, as flown in their browser. The server keeps what it owns (stun, bench, the Comet). */
+  applyState(owner, packed) {
+    const r = this.riderOf(owner);
+    if (!r || !Array.isArray(packed)) return;
+    const o = unpackRider(packed);
+    const wasFlying = r.mode === 'fly';
+    const benched = r.mode === 'bench' && r.modeTime > 0;
+    r.pos.set(...o.pos);
+    r.vel.set(...o.vel);
+    r.yaw = o.yaw;
+    r.pitch = o.pitch;
+    r.speed = o.speed;
+    if (!benched) {
+      r.mode = o.mode;
+      r.modeTime = o.modeTime;
+    }
+    if (wasFlying && r.mode === 'down') this.ctx.events.emit('rider:fell', { rider: r });
+    r.boosting = o.boosting;
+    r.shield = o.shield;
+    r.outside = o.outside;
+    r.atHalfLine = o.atHalfLine;
+    if (o.trick && TRICKS[o.trick]) {
+      if (r.trick?.key !== o.trick) r.trick = { key: o.trick, def: TRICKS[o.trick], t: o.trickT, caught: false };
+      else r.trick.t = o.trickT;
+    } else {
+      r.trick = null;
+    }
+    Object.assign(r.drift, o.drift);
+    r.broomPos.set(...o.broomPos);
+    r.broomYaw = o.broomYaw;
+    r.footFloor = o.footFloor;
+    r.charge01 = o.charge01;
+    r.anim.throw = Math.max(r.anim.throw, o.anim.throw);
+    r.swingTime = Math.max(r.swingTime, o.swingTime);
+    r.shoveTime = o.shoveTime;
+    r.reachTime = o.reachTime;
+    r.turnRate = o.turnRate;
+    r.invuln = Math.max(r.invuln, o.invuln);
+    r.boost = o.boost;
+    r.turbo.time = o.turbo;
+    r.stun = Math.max(r.stun, o.stun);
+    r.recover = Math.max(r.recover, o.recover);
+    r.remoteAge = 0;
+  }
+
+  command(owner, name, payload) {
+    const r = this.riderOf(owner);
+    if (r) runCommand(this.ctx, r, name, payload ?? {});
+  }
+
+  /** Advances the match on the wall clock. Returns true when snapshots are due. */
+  tick(elapsed) {
+    this.acc = Math.min(this.acc + elapsed, 0.25);
+    let due = false;
+    while (this.acc >= STEP) {
+      this.acc -= STEP;
+      this.sim.step(STEP);
+      this.steps++;
+      if (this.steps % 2 === 0) due = true;
+    }
+    if (this.sim.phase === 'over') this.overFor += elapsed;
+    return due;
+  }
+
+  /** Riders and balls go to everyone; effects and events are per page. */
+  snapshotBase() {
+    const { ctx, sim } = this;
+    const m = ctx.match;
+    return {
+      time: ctx.time,
+      ph: sim.phase,
+      pt: sim.phaseTime,
+      cl: m.clock,
+      ot: m.overtime ? 1 : 0,
+      sc: ctx.pitch.teams.map((t) => m.score[t]),
+      ov: m.over ? { winner: m.winner, catcher: m.catcher?.id ?? null } : null,
+      r: ctx.riders.map(packRider),
+      ...packBalls(ctx),
+    };
+  }
+
+  snapshotFor(base, owner) {
+    const r = this.riderOf(owner);
+    const fx = r?.outbox?.length ? r.outbox.splice(0) : undefined;
+    const ev = this.pending.filter((p) => p.skip !== owner).map((p) => p.ev);
+    const extra = { ev };
+    if (fx) extra.fx = fx;
+    if (r) extra.you = { id: r.id, protectedTime: r.protectedTime };
+    if (r && (this.sim.phase === 'ending' || this.sim.phase === 'over')) extra.stats = r.stats; // for the end screen
+    return { ...base, ...extra };
+  }
+
+  clearPending() {
+    this.pending.length = 0;
+  }
+
+  /** Final numbers for the end screen. */
+  stats() {
+    return this.ctx.riders.map((r) => ({ id: r.id, ...r.stats }));
+  }
+}

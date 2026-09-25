@@ -42,17 +42,18 @@ export class AimWindow {
     if (!this.active) return;
     this.ctx.aimRay(dir);
     const free = { pos: this.ctx.camera.position.clone().addScaledVector(dir, T.freeAimDistance), vel: ZERO };
-    this.resolve(this.highlight ?? free, false);
+    this.resolve(this.highlight ?? free, false, !!this.highlight);
   }
 
-  resolve(target, timedOut) {
+  /** `clicked`: the player picked this target themselves (a typed swat then locks on harder). */
+  resolve(target, timedOut, clicked = false) {
     const timing = timedOut ? T.timeoutPenalty : 1 - T.timingPenalty * clamp(this.t / T.aimWindow, 0, 1);
     const callback = this.onResolve;
     this.active = false;
     this.onResolve = null;
     this.highlight = null;
     this.ctx.events.emit('aim:close', { timedOut });
-    callback?.(target, timing);
+    callback?.(target, timing, { clicked });
   }
 
   cancel() {

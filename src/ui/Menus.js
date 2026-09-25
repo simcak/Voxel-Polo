@@ -3,6 +3,7 @@ import { saveSettings } from '../core/settings.js';
 import { TEAM_IDS } from '../world/Pitch.js';
 import { pixelIcon } from './icons.js';
 import { el, fmt, keysFor, teamName } from './text.js';
+import { slotName, teamSlots } from '../net/protocol.js';
 
 const TX = CONFIG.ui.texts;
 
@@ -14,10 +15,11 @@ export class Menus {
     const $ = (s) => root.querySelector(s);
     this.$ = $;
     this.screens = { menu: $('#menu'), pause: $('#pause'), end: $('#end') };
+    this.refreshers = [];
     this.buildMenu();
     this.buildPause();
     this.buildHelp();
-    $('[data-again]').addEventListener('click', () => game.startMatch());
+    $('[data-again]').addEventListener('click', () => game.playAgain());
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
   }
 
@@ -30,7 +32,7 @@ export class Menus {
     for (const node of Object.values(this.screens)) node.hidden = true;
   }
 
-  choiceGroup(container, items, isActive, onPick) {
+  choiceGroup(container, items, isActive, onPick, isDisabled = () => false) {
     const buttons = items.map((item) => {
       const b = el('button', { type: 'button', class: `choice ${item.cls ?? ''}` });
       b.innerHTML = item.html;
@@ -42,8 +44,17 @@ export class Menus {
       container.append(b);
       return [item.id, b];
     });
-    const refresh = () => buttons.forEach(([id, b]) => b.setAttribute('aria-pressed', String(isActive(id))));
+    const refresh = () => buttons.forEach(([id, b]) => {
+      b.setAttribute('aria-pressed', String(isActive(id)));
+      b.disabled = isDisabled(id);
+    });
     refresh();
+    this.refreshers.push(refresh);
+    return refresh;
+  }
+
+  refreshChoices() {
+    this.refreshers.forEach((fn) => fn());
   }
 
   buildMenu() {
@@ -52,16 +63,26 @@ export class Menus {
     $('[data-title]').textContent = CONFIG.meta.title;
     $('[data-tagline]').textContent = CONFIG.meta.tagline;
 
-    this.choiceGroup(
-      $('[data-team-choices]'),
-      TEAM_IDS.map((id) => ({
-        id,
-        cls: 'choice--team',
-        html: `<span class="swatch" style="--team:${CONFIG.teams[id].color}"></span><span>${teamName(id)}</span>`,
-      })),
-      (id) => s.team === id,
-      (id) => (s.team = id),
-    );
+    const teamItems = TEAM_IDS.map((id) => ({
+      id,
+      cls: 'choice--team',
+      html: `<span class="crest" style="--team:${CONFIG.teams[id].color}">${pixelIcon(CONFIG.teams[id].crest, 20)}</span><span>${teamName(id)}</span>`,
+    }));
+    const pickTeams = () => {
+      saveSettings(s);
+      this.refreshChoices();
+      this.game.menuOptionsChanged();
+      if (this.game.ui === 'menu') this.game.startDemo(); // show the new colours behind the menu
+    };
+    this.choiceGroup($('[data-team-choices]'), teamItems, (id) => s.team === id, (id) => {
+      if (s.rival === id) s.rival = s.team; // swap
+      s.team = id;
+      pickTeams();
+    });
+    this.choiceGroup($('[data-rival-choices]'), teamItems, (id) => s.rival === id, (id) => {
+      s.rival = id;
+      pickTeams();
+    }, (id) => id === s.team);
 
     this.choiceGroup(
       $('[data-role-choices]'),
@@ -78,7 +99,11 @@ export class Menus {
       $('[data-level-choices]'),
       Object.keys(CONFIG.ai.levels).map((id) => ({ id, cls: 'choice--level', html: `<span>${CONFIG.ai.levels[id].name ?? id}</span>` })),
       (id) => s.difficulty === id,
-      (id) => (s.difficulty = id),
+      (id) => {
+        s.difficulty = id;
+        saveSettings(s);
+        this.game.menuOptionsChanged();
+      },
     );
 
     this.choiceGroup(
@@ -88,11 +113,82 @@ export class Menus {
       (id) => {
         s.pitchSize = id;
         saveSettings(s);
-        if (this.game.phase === 'menu') this.game.setupMatch(null); // show the new size behind the menu
+        this.game.menuOptionsChanged();
+        if (this.game.ui === 'menu') this.game.startDemo(); // show the new size behind the menu
       },
     );
 
     $('[data-play]').addEventListener('click', () => this.game.startMatch());
+  }
+
+  // ── LAN lobby ────────────────────────────────────────────────────────────
+
+  /** Shows the LAN panel (only when the page came from the LAN server). */
+  buildLan(net) {
+    const $ = this.$;
+    this.net = net;
+    $('[data-lan]').hidden = false;
+    $('[data-play]').textContent = TX.playSolo;
+    const name = $('[data-lan-name]');
+    name.value = this.settings.name;
+    name.addEventListener('change', () => {
+      this.settings.name = name.value.trim().slice(0, 16) || 'Player';
+      name.value = this.settings.name;
+      saveSettings(this.settings);
+      net.setName(this.settings.name);
+    });
+    name.addEventListener('keydown', (e) => e.stopPropagation()); // typing a name is not flying
+    $('[data-lan-start]').addEventListener('click', () => {
+      this.game.sfx.unlock();
+      net.start();
+    });
+    this.renderLan(null);
+  }
+
+  /** Lobby: who plays where. Click a free place (a bot) to take it, click yours to give it up. */
+  renderLan(lobby) {
+    const $ = this.$;
+    const net = this.net;
+    if (!net) return;
+    const status = $('[data-lan-status]');
+    const teamsBox = $('[data-lan-teams]');
+    const start = $('[data-lan-start]');
+    const note = $('[data-lan-note]');
+    if (!lobby) {
+      status.textContent = TX.lanConnecting;
+      teamsBox.replaceChildren();
+      start.hidden = true;
+      note.textContent = '';
+      return;
+    }
+    const host = lobby.players.find((p) => p.id === lobby.hostId);
+    const o = lobby.options;
+    const level = CONFIG.ai.levels[o.difficulty]?.name ?? o.difficulty;
+    const size = CONFIG.pitch.sizes.find((z) => z.id === o.pitchSize)?.name ?? o.pitchSize;
+    status.textContent = fmt(TX.lanStatus, {
+      teams: `${teamName(o.teams[0])} vs ${teamName(o.teams[1])}`, level, size, host: host?.name ?? '–', players: lobby.players.length,
+    });
+    const owner = (team, role, index) => lobby.players.find((p) => p.slot && p.slot.team === team && p.slot.role === role && p.slot.index === index);
+    teamsBox.replaceChildren(...o.teams.map((team) => {
+      const T = CONFIG.teams[team];
+      const column = el('div', { class: 'lan__team', style: { '--team': T.color } });
+      column.append(el('div', { class: 'lan__team-name' }, teamName(team)));
+      for (const { role, index } of teamSlots()) {
+        const who = owner(team, role, index);
+        const mine = who?.id === lobby.you;
+        const b = el('button', { type: 'button', class: 'lan__slot', 'aria-pressed': String(mine) });
+        b.append(el('span', {}, slotName(role, index)), el('strong', {}, who ? (mine ? `${who.name} (${TX.playerName})` : who.name) : TX.bot));
+        b.disabled = !!who && !mine;
+        b.addEventListener('click', () => net.claim(mine ? null : { team, role, index }));
+        column.append(b);
+      }
+      return column;
+    }));
+    const isHost = lobby.hostId === lobby.you;
+    const anyone = lobby.players.some((p) => p.slot);
+    start.hidden = !isHost || lobby.running;
+    start.disabled = !anyone;
+    note.textContent = lobby.running ? TX.lanRunning : isHost ? TX.lanHost : fmt(TX.lanWait, { host: host?.name ?? '' });
   }
 
   buildPause() {
@@ -110,10 +206,6 @@ export class Menus {
     this.syncers = [
       bind('#set-sens', () => s.mouseSensitivity, (v) => (s.mouseSensitivity = v)),
       bind('#set-invert', () => s.invertY, (v) => (s.invertY = v)),
-      bind('#set-pixel', () => s.pixelSize, (v) => {
-        s.pixelSize = v;
-        this.game.renderer.setPixelSize(v);
-      }),
       bind('#set-volume', () => s.volume, (v) => {
         s.volume = v;
         this.game.sfx.setVolume(v);
@@ -137,7 +229,7 @@ export class Menus {
 
   showEnd(match, player) {
     const $ = this.$;
-    const [a, b] = TEAM_IDS;
+    const [a, b] = match.teams;
     const title = match.winner ? fmt(TX.win, { team: teamName(match.winner).toUpperCase() }) : TX.draw;
     const titleEl = $('[data-end-title]');
     titleEl.textContent = title;
@@ -166,6 +258,7 @@ export class Menus {
         ]
       : [];
     $('[data-end-stats]').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, String(v)))));
+    $('[data-again]').textContent = this.game.inLan ? TX.backToLobby : TX.playAgain;
     this.show('end');
   }
 }

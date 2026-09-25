@@ -4,7 +4,6 @@ import { dropComet } from '../control/actions.js';
 
 const S = CONFIG.balls.stinger;
 const RE = CONFIG.reach;
-const A = CONFIG.animation;
 const push = new THREE.Vector3();
 
 /** Ball contacts: catching the Comet, Stinger hits and trackers reaching the Glint. */
@@ -37,9 +36,7 @@ function catchComet(ctx) {
   if (kind === 'intercept' && best.role === 'warden') best.stats.saves++;
   comet.attach(best);
   comet.lastThrower = null;
-  if (best.reaching) best.reachSucceeded();
-  if (best.trick) best.trick.caught = true;
-  best.anim.catch = A.catch;
+  best.caught();
   events.emit('catch', { rider: best, from: thrower, kind });
 }
 
@@ -50,10 +47,10 @@ function stingerHits(ctx) {
       if (!r.ready || r.invuln > 0) continue;
       const rivalBat = s.launched && s.launchTeam !== r.team;
       if (s.launched ? !rivalBat : r === s.ignored && s.ignoreTimer > 0) continue;
-      if (s.pos.distanceTo(r.pos) > S.hitRadius + (r.shield ? 0.8 : 0)) continue;
+      if (s.pos.distanceTo(r.pos) > S.hitRadius + (r.untouchable ? 0.8 : 0)) continue;
 
-      if (r.shield && !rivalBat) {
-        // The bubble shrugs off a hunting Stinger; only a rival swatter's shot pops it.
+      if (r.protectedTime > 0 || (r.shield && !rivalBat)) {
+        // The bubble (or a warden's throw-out) shrugs off a Stinger; only a rival swatter's shot pops a bubble.
         s.bounceOff(r);
         ctx.events.emit('shield:block', { rider: r });
         break;

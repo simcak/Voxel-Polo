@@ -7,10 +7,11 @@ const STORAGE_KEY = 'skyhoop.settings.v1';
 const defaults = () => ({
   mouseSensitivity: CONFIG.controls.mouseSensitivity,
   invertY: CONFIG.controls.invertY,
-  pixelSize: CONFIG.graphics.pixelSize,
   volume: CONFIG.audio.volume,
   difficulty: CONFIG.ai.difficulty,
   team: Object.keys(CONFIG.teams)[0],
+  rival: Object.keys(CONFIG.teams)[1],
+  name: 'Player',
   role: Object.keys(CONFIG.roles)[0],
   pitchSize: CONFIG.pitch.defaultSize,
 });
@@ -26,6 +27,8 @@ export function loadSettings() {
   const s = { ...base, ...stored };
   // Guard against values that no longer exist in CONFIG.
   if (!CONFIG.teams[s.team]) s.team = base.team;
+  if (!CONFIG.teams[s.rival] || s.rival === s.team) s.rival = Object.keys(CONFIG.teams).find((t) => t !== s.team);
+  delete s.pixelSize; // pixel size is a config value only (graphics.pixelSize)
   if (!CONFIG.roles[s.role]) s.role = base.role;
   if (!CONFIG.ai.levels[s.difficulty]) s.difficulty = base.difficulty;
   if (!CONFIG.pitch.sizes.some((p) => p.id === s.pitchSize)) s.pitchSize = base.pitchSize;

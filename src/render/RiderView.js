@@ -111,13 +111,13 @@ export class RiderView {
     this.groundBroom.visible = broomDown;
     this.broomRing.visible = broomDown && rider.mode !== 'mount';
     if (broomDown) {
-      this.groundBroom.position.set(rider.broomPos.x, 0.2, rider.broomPos.z);
+      this.groundBroom.position.set(rider.broomPos.x, rider.broomPos.y + 0.2, rider.broomPos.z);
       this.groundBroom.rotation.set(0, rider.broomYaw ?? 0, 0);
-      this.broomRing.position.set(rider.broomPos.x, 0.08, rider.broomPos.z);
+      this.broomRing.position.set(rider.broomPos.x, rider.broomPos.y + 0.08, rider.broomPos.z);
       this.broomRing.scale.setScalar(1 + Math.sin(time * 5) * 0.12);
     }
-    this.bubble.visible = rider.shield;
-    if (rider.shield) {
+    this.bubble.visible = rider.untouchable; // typing, or a warden's protected throw-out
+    if (rider.untouchable) {
       this.bubble.position.copy(rider.pos);
       this.bubble.scale.setScalar(1 + Math.sin(time * 5) * 0.04);
       this.bubble.rotation.y = time * 0.4;
@@ -127,7 +127,7 @@ export class RiderView {
       this.marker.position.set(rider.pos.x, rider.pos.y + 2.7, rider.pos.z);
       this.marker.visible = ctx.camera.position.distanceTo(rider.pos) > 12;
     }
-    placeShadow(this.shadow, rider.pos);
+    placeShadow(this.shadow, rider.pos, ctx.pitch);
   }
 
   /** Picks the target joint angles: a base pose for the rider's state plus blended actions. */

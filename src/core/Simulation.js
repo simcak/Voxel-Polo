@@ -1,0 +1,328 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { createEvents } from './events.js';
+import { Pitch, matchTeams, pitchScale } from '../world/Pitch.js';
+import { Rider } from '../entities/Rider.js';
+import { Comet } from '../entities/Comet.js';
+import { Stinger } from '../entities/Stinger.js';
+import { Glint } from '../entities/Glint.js';
+import { Tricks } from '../control/Tricks.js';
+import { AIController } from '../control/AIController.js';
+import { bestPassTarget, dropComet, sealGlint, throwAt, throwComet } from '../control/actions.js';
+import { resolveContacts } from '../rules/Contacts.js';
+import { resolveCollisions } from '../rules/Collisions.js';
+import { Match } from '../rules/Match.js';
+
+const M = CONFIG.match;
+const STEP = 1 / 60;                          // max physics sub-step
+const kickoffSpot = new THREE.Vector3();
+const toward = new THREE.Vector3();
+
+/**
+ * The game itself: riders, balls, AI, rules and the match flow. No rendering, no DOM,
+ * so the very same code runs the single-player match in the browser and the LAN server.
+ *
+ * Riders are driven by a controller: 'ai' (bots, run here), 'local' (the player in this browser;
+ * the page fills its intent before every step) or 'remote' (a LAN player; the server copies the
+ * state that player's browser sends and only simulates everything around them).
+ *
+ * Phases: countdown → play ⇄ goal → ending → over.
+ */
+export class Simulation {
+  /** `ctx` is the shared state object; the page adds its own fields (camera, input …) to the same object. */
+  constructor(ctx = {}) {
+    this.ctx = ctx;
+    ctx.events ??= createEvents();
+    ctx.settings ??= {};
+    ctx.comet ??= new Comet();
+    ctx.stingers ??= Array.from({ length: CONFIG.balls.stinger.count }, (_, i) => new Stinger(i));
+    ctx.glint ??= new Glint();
+    ctx.riders ??= [];
+    ctx.time ??= 0;
+    this.tricks = new Tricks(ctx.events);
+    this.match = new Match(ctx);
+    this.ai = new AIController(ctx);
+    this.phase = 'idle';
+    this.phaseTime = 0;
+    this.timers = [];
+    this.demo = false;
+    this.active = false;
+    this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
+    this.bindRules();
+  }
+
+  /** Makes this simulation the one that owns `ctx` (the page switches between local and LAN play). */
+  activate() {
+    const { ctx } = this;
+    this.active = true;
+    ctx.sim = this;
+    ctx.match = this.match;
+    ctx.tricks = this.tricks;
+  }
+
+  // ── Setup ────────────────────────────────────────────────────────────────
+
+  /**
+   * Builds both teams and resets the balls.
+   * `teams`: [attacks +X, attacks -X]. `humans`: [{ team, role, index, controller, name, owner }]
+   * claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind the menu.
+   */
+  setup({ teams, pitchSize, humans = [], demo = false }) {
+    this.activate();
+    const { ctx } = this;
+    const pair = matchTeams(teams?.[0], teams?.[1]);
+    const scale = pitchScale(pitchSize);
+    if (!ctx.pitch || ctx.pitch.scale !== scale || ctx.pitch.teams.join() !== pair.join()) ctx.pitch = new Pitch(scale, pair);
+    const { pitch } = ctx;
+    this.demo = demo;
+    this.timers = [];
+    this.hold = { rider: null, time: 0 };
+    ctx.riders = [];
+    ctx.player = null;
+    ctx.time = 0;
+
+    for (const team of pitch.teams) {
+      let number = 1;
+      const lineup = { ...CONFIG.lineup };
+      for (const h of humans) if (h.team === team && !lineup[h.role]) lineup[h.role] = 1;
+      for (const [role, count] of Object.entries(lineup)) {
+        if (!CONFIG.roles[role]) continue;
+        for (let index = 0; index < count; index++) {
+          const human = humans.find((h) => h.team === team && h.role === role && (h.index ?? 0) === index);
+          const roleName = CONFIG.roles[role].name;
+          const name = human?.name ?? (count > 1 ? `${roleName} ${index + 1}` : roleName);
+          const rider = new Rider({
+            id: ctx.riders.length, team, role, index, number: number++, name,
+            isPlayer: human?.controller === 'local', controller: human?.controller ?? 'ai', owner: human?.owner ?? null,
+            homeSide: pitch.defendSide(team), events: ctx.events,
+          });
+          rider.placeAt(pitch.formation(team, role, index, count), pitch.attackSign(team) > 0 ? Math.PI / 2 : -Math.PI / 2);
+          if (rider.isPlayer) ctx.player = rider;
+          ctx.riders.push(rider);
+        }
+      }
+    }
+
+    ctx.comet.reset(kickoffSpot.set(0, M.kickoffHeight * pitch.heightScale, 0));
+    ctx.stingers.forEach((s, i) => s.reset(new THREE.Vector3(0, 8 + i * 4, i % 2 ? 24 : -24)));
+    ctx.glint.reset();
+    this.match.reset();
+    this.ai.reset();
+    ctx.events.emit('sim:setup', { riders: ctx.riders });
+    this.setPhase(demo ? 'play' : 'countdown');
+    return ctx.riders;
+  }
+
+  setPhase(phase) {
+    if (phase === 'play' && this.phase === 'countdown') this.kickoff();
+    this.phase = phase;
+    this.phaseTime = 0;
+    this.ctx.events.emit('phase', { phase });
+  }
+
+  /** Seconds until the whistle while counting down. */
+  get countdownLeft() {
+    return this.phase === 'countdown' ? Math.max(0, M.countdown - this.phaseTime) : 0;
+  }
+
+  /** Shared slow motion after a goal and at the end (the same for every player). */
+  timeScale() {
+    if (this.phase === 'goal') return M.goalSlowMo;
+    if (this.phase === 'ending') return M.endSlowMo;
+    return 1;
+  }
+
+  after(seconds, fn) {
+    this.timers.push({ t: seconds, fn });
+  }
+
+  runTimers(dt) {
+    if (!this.timers.length) return;
+    const due = [];
+    this.timers = this.timers.filter((timer) => {
+      timer.t -= dt;
+      if (timer.t > 0) return true;
+      due.push(timer.fn);
+      return false;
+    });
+    due.forEach((fn) => fn());
+  }
+
+  // ── Rules ────────────────────────────────────────────────────────────────
+
+  bindRules() {
+    const { ctx } = this;
+    const on = (type, fn) => ctx.events.on(type, (e) => this.active && fn(e));
+    const loseGlint = (rider) => ctx.glint.heldBy === rider && sealGlint(ctx, rider, false);
+
+    on('goal', ({ team }) => {
+      for (const r of ctx.riders) if (r.team === team) r.anim.cheer = CONFIG.animation.cheer;
+      if (this.phase === 'play') this.setPhase('goal');
+      this.after(M.goalCelebration, () => this.restartAfterGoal(ctx.pitch.otherTeam(team)));
+    });
+    on('match:over', ({ catcher, winner }) => {
+      for (const r of ctx.riders) if (r.team === (catcher?.team ?? winner)) r.anim.cheer = M.endCelebration;
+      if (this.demo) {
+        this.after(4, () => ctx.events.emit('demo:restart', {}));
+        return;
+      }
+      this.setPhase('ending');
+      this.after(M.endCelebration, () => this.setPhase('over'));
+    });
+    for (const type of ['stung', 'knockdown']) on(type, ({ rider }) => loseGlint(rider));
+    on('rider:fell', ({ rider }) => {
+      loseGlint(rider);
+      dropComet(ctx, rider);
+    });
+    on('foul', ({ fouler, victim }) => {
+      loseGlint(fouler);
+      dropComet(ctx, fouler);
+      fouler.sendToBench(ctx.pitch.benchSpot(fouler.team), CONFIG.rules.foul.benchTime);
+      if (!ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
+    });
+  }
+
+  restartAfterGoal(team) {
+    const { ctx } = this;
+    const catchers = ctx.riders.filter((r) => r.team === team && r.canCatch && r.mode === 'fly');
+    const receiver = catchers.find((r) => r.role === 'warden') ?? catchers[0];
+    if (receiver) this.giveComet(receiver);
+    else ctx.comet.reset(kickoffSpot.set(0, M.kickoffHeight * ctx.pitch.heightScale, 0));
+    if (this.phase === 'goal') this.setPhase('play');
+  }
+
+  /** Puts the Comet straight into a rider's hands (restart after a goal or a foul). */
+  giveComet(rider) {
+    const { ctx } = this;
+    rider.clearStun();
+    ctx.comet.reset(rider.handPosition(new THREE.Vector3()));
+    ctx.comet.attach(rider);
+    ctx.events.emit('catch', { rider, from: null, kind: 'given' });
+  }
+
+  /** At the whistle: rocket starts (the page decides them for its own player, bots roll the dice). */
+  kickoff() {
+    const { ctx } = this;
+    const odds = this.ai.level().rocketStart ?? [0, 0, 0];
+    for (const r of ctx.riders) {
+      if (r.controller === 'remote') continue;
+      if (r.controller === 'ai') {
+        const roll = Math.random();
+        r.launchKickoff(roll < odds[0] ? 'perfect' : roll < odds[0] + odds[1] ? 'good' : roll < odds[0] + odds[1] + odds[2] ? 'stall' : 'none');
+      } else {
+        r.launchKickoff();
+      }
+    }
+    ctx.comet.vel.set(0, 7, 0); // throw-up at the centre
+  }
+
+  /**
+   * A warden who gets the Comet has a protected throw-out: nobody can ram, sting or tackle him,
+   * but after `roles.warden.holdTime` seconds the Comet goes to the most open teammate by itself.
+   */
+  updateWardenHold(dt) {
+    const { ctx } = this;
+    const h = ctx.comet.holder;
+    const hold = this.hold;
+    if (!h || h.role !== 'warden' || !h.ready) {
+      if (hold.rider) hold.rider.protectedTime = 0;
+      hold.rider = null;
+      return;
+    }
+    if (hold.rider !== h) {
+      hold.rider = h;
+      hold.time = CONFIG.roles.warden.holdTime;
+      ctx.events.emit('warden:hold', { rider: h });
+    }
+    hold.time -= dt;
+    h.protectedTime = Math.max(0, hold.time);
+    if (hold.time > 0) return;
+    h.protectedTime = 0;
+    hold.rider = null;
+    const mate = bestPassTarget(ctx, h);
+    if (mate) {
+      throwAt(ctx, h, mate.pos, mate.vel, 0.95, 0.9, mate);
+    } else {
+      const goal = ctx.pitch.attackedGoal(h.team);
+      throwComet(ctx, h, toward.subVectors(goal, h.pos).setY(0).normalize().setY(0.25).normalize(), 30);
+    }
+    ctx.events.emit('warden:autopass', { rider: h });
+  }
+
+  /** The Comet and the Glint never leave the pitch: carrying them out of it drops them. */
+  keepBallsOnPitch() {
+    const { ctx } = this;
+    const { comet, glint, pitch } = ctx;
+    const holder = comet.holder;
+    if (holder && !pitch.inArena(holder.pos)) {
+      dropComet(ctx, holder);
+      pitch.clampInside(comet.pos, 0.97);
+      comet.pos.y = Math.max(comet.pos.y, 2);
+      comet.vel.set(0, 2, 0);
+      ctx.events.emit('comet:blocked', { rider: holder });
+    }
+    if (glint.heldBy && !pitch.inArena(glint.heldBy.pos)) sealGlint(ctx, glint.heldBy, false);
+  }
+
+  // ── Loop ─────────────────────────────────────────────────────────────────
+
+  /**
+   * One frame. `realDt` runs timers (celebrations last the same real time for everyone);
+   * physics runs on realDt × timeScale() × `extraScale` (single-player typing slow motion).
+   */
+  step(realDt, extraScale = 1) {
+    const { ctx } = this;
+    if (this.phase === 'idle' || this.phase === 'over') {
+      if (this.phase === 'over') this.physics(realDt * this.timeScale(), false);
+      return;
+    }
+    this.phaseTime += realDt;
+    this.runTimers(realDt);
+    if (this.phase === 'countdown') {
+      ctx.time += realDt;
+      const left = this.countdownLeft;
+      for (const r of ctx.riders) if (r.controller === 'local') r.trackKickoff(r.intent.throttle > 0, left);
+      if (left <= 0) this.setPhase('play');
+      return;
+    }
+    this.physics(realDt * this.timeScale() * extraScale, this.phase !== 'ending');
+  }
+
+  physics(dt, contacts) {
+    const { ctx } = this;
+    this.ai.update(dt);
+    for (const r of ctx.riders) if (r.controller !== 'remote') r.steer(dt);
+    const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      ctx.time += h;
+      for (const r of ctx.riders) {
+        if (r.controller === 'remote') {
+          r.remoteTick(h, ctx.pitch);
+          continue;
+        }
+        this.tricks.update(r, h);
+        r.update(h, ctx.pitch);
+      }
+      if (contacts) resolveCollisions(ctx);
+      ctx.comet.update(h, ctx.pitch);
+      for (const st of ctx.stingers) st.update(h, ctx);
+      ctx.glint.update(h, ctx, ctx.time);
+      if (contacts) {
+        resolveContacts(ctx);
+        this.keepBallsOnPitch();
+        this.updateWardenHold(h);
+      }
+      this.match.update(h);
+    }
+  }
+
+  /** A human rider (LAN) left: a bot takes over from where they are. */
+  releaseRider(rider) {
+    rider.controller = 'ai';
+    rider.owner = null;
+    rider.isPlayer = false;
+    rider.shield = false;
+    rider.name = CONFIG.roles[rider.role].name + ((CONFIG.lineup[rider.role] ?? 1) > 1 ? ` ${rider.index + 1}` : '');
+  }
+}

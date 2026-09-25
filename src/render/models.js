@@ -111,8 +111,10 @@ export function createShadow(size) {
   return m;
 }
 
-export function placeShadow(shadow, pos) {
-  const s = shadow.userData.size * Math.max(0.35, 1 - pos.y / 70);
-  shadow.position.set(pos.x, 0.06, pos.z);
+/** Puts a blob shadow on the floor under `pos` (grass, a pit or tunnel floor, a hill in the ring). */
+export function placeShadow(shadow, pos, pitch = null) {
+  const ground = pitch ? pitch.groundAt(pos) : 0;
+  const s = shadow.userData.size * Math.max(0.35, 1 - (pos.y - ground) / 70);
+  shadow.position.set(pos.x, ground + 0.06, pos.z);
   shadow.scale.set(s, 1, s);
 }

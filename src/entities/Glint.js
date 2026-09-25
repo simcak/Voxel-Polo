@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { UP, rand, randIn } from '../core/math.js';
-import { createGlint } from '../render/models.js';
 import { Ball } from './Ball.js';
 
 const G = CONFIG.balls.glint;
@@ -18,10 +17,7 @@ const steer = new THREE.Vector3();
  */
 export class Glint extends Ball {
   constructor() {
-    const model = createGlint();
-    super(model.group, G.radius, 0.3);
-    this.wings = model.wings;
-    this.sparkle = model.sparkle;
+    super(G.radius);
     this.wanderTarget = new THREE.Vector3();
     this.reset();
   }
@@ -55,7 +51,6 @@ export class Glint extends Ball {
     if (this.heldBy) {
       this.heldBy.handPosition(this.pos);
       this.vel.copy(this.heldBy.vel);
-      this.flap(time);
       return;
     }
 
@@ -128,16 +123,6 @@ export class Glint extends Ball {
     this.vel.add(steer);
     this.pos.addScaledVector(this.vel, dt);
     this.bounce(pitch, 0.6);
-
-    this.mesh.lookAt(desired.copy(this.pos).add(this.vel));
-    this.flap(time);
-  }
-
-  flap(time) {
-    const flap = Math.sin(time * 42) * 0.9;
-    this.wings[0].rotation.z = -flap;
-    this.wings[1].rotation.z = flap;
-    this.sparkle.scale.setScalar(0.04 + Math.abs(Math.sin(time * 6)) * 0.025);
   }
 
   /** A tracker within `radius` gets hold of it (the catch still has to be sealed). */

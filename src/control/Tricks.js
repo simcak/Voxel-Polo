@@ -9,6 +9,17 @@ export function trickFor(rider, key) {
   return rider.roleCfg.tricks?.[key] ?? key;
 }
 
+/** The body rotation of a trick at progress p (0..1). Also used to show other LAN players' tricks. */
+export function trickRotation(out, def, p) {
+  const angle = def.shape === 'lean' ? Math.sin(Math.PI * p) * (def.angle ?? 60) * DEG * def.dir : easeInOut(p) * TAU * def.dir;
+  out.set(0, 0, 0);
+  if (def.axis === 'roll') out.z = angle;
+  else if (def.axis === 'pitch') out.x = -angle;
+  else if (def.axis === 'yaw') out.y = angle;
+  else if (def.axis === 'corkscrew') out.set(0, angle, angle);
+  return out;
+}
+
 /** Quick out, soft landing: how much of a trick's shift/rise is done at progress p. */
 const travel = (p) => 1 - (1 - p) ** 3;
 
@@ -23,11 +34,12 @@ export class Tricks {
   }
 
   start(rider, key) {
-    const def = T.list[trickFor(rider, key)];
+    const name = trickFor(rider, key);
+    const def = T.list[name];
     if (!def || rider.trick || !rider.controllable || rider.cooldowns.trick > 0) return false;
     // The sideways direction is fixed when the trick starts, so turning mid-roll does not bend it.
     const side = new THREE.Vector3().copy(rider.right).multiplyScalar(def.dir ?? 1);
-    rider.trick = { def, t: 0, done: 0, side };
+    rider.trick = { key: name, def, t: 0, done: 0, side };
     if (def.dodge) rider.invuln = Math.max(rider.invuln, def.duration);
     rider.endDrift(false);
     this.events.emit('trick:start', { rider, def });
@@ -56,17 +68,11 @@ export class Tricks {
     if (def.shift) rider.pos.addScaledVector(trick.side, def.shift * step);
     if (def.rise) rider.pos.y += def.rise * step;
 
-    const angle = def.shape === 'lean' ? Math.sin(Math.PI * p) * (def.angle ?? 60) * DEG * def.dir : easeInOut(p) * TAU * def.dir;
-    const rot = rider.trickRotation;
-    rot.set(0, 0, 0);
-    if (def.axis === 'roll') rot.z = angle;
-    else if (def.axis === 'pitch') rot.x = -angle;
-    else if (def.axis === 'yaw') rot.y = angle;
-    else if (def.axis === 'corkscrew') rot.set(0, angle, angle);
+    trickRotation(rider.trickRotation, def, p);
 
     if (p >= 1) {
       rider.trick = null;
-      rot.set(0, 0, 0);
+      rider.trickRotation.set(0, 0, 0);
       rider.cooldowns.trick = def.cooldown;
       if (def.recover && !trick.caught) rider.recover = Math.max(rider.recover, def.recover); // only a missed save costs control
       if (!def.boost) return; // saves are not tricks: no combo, no boost

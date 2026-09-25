@@ -1,23 +1,24 @@
 import * as THREE from 'three';
-import { createShadow, placeShadow } from '../render/models.js';
 
 const inward = new THREE.Vector3();
 
-/** Shared base for the Comet, Stingers and the Glint: position, velocity, bouncing, mesh sync. */
+/**
+ * Shared base for the Comet, Stingers and the Glint: position, velocity and bouncing.
+ * Pure game logic (no meshes), so the same code runs in the browser and on the LAN server.
+ */
 export class Ball {
-  constructor(mesh, radius, shadowSize) {
-    this.mesh = mesh;
+  constructor(radius) {
     this.radius = radius;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
-    this.shadow = createShadow(shadowSize);
     this.visible = true;
   }
 
-  /** Bounces off the ground, the ceiling and the flight boundary. */
+  /** Bounces off the ground, the ceiling and the edge of the pitch (balls never leave the pitch). */
   bounce(pitch, restitution) {
-    if (this.pos.y < this.radius) {
-      this.pos.y = this.radius;
+    const floor = this.radius;
+    if (this.pos.y < floor) {
+      this.pos.y = floor;
       if (this.vel.y < 0) {
         this.vel.y = -this.vel.y * restitution;
         this.vel.x *= 0.85;
@@ -34,12 +35,5 @@ export class Ball {
       if (vn < 0) this.vel.addScaledVector(inward, -vn * (1 + restitution));
       pitch.clampInside(this.pos, 1);
     }
-  }
-
-  sync() {
-    this.mesh.visible = this.visible;
-    this.shadow.visible = this.visible;
-    this.mesh.position.copy(this.pos);
-    placeShadow(this.shadow, this.pos);
   }
 }

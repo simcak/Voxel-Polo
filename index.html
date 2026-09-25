@@ -68,11 +68,15 @@
         <div class="choices choices--team" data-team-choices></div>
       </fieldset>
       <fieldset class="group">
+        <legend>Rival team</legend>
+        <div class="choices choices--team" data-rival-choices></div>
+      </fieldset>
+      <fieldset class="group">
         <legend>Your role</legend>
         <div class="choices choices--role" data-role-choices></div>
       </fieldset>
       <fieldset class="group">
-        <legend>Rivals</legend>
+        <legend>Bots</legend>
         <div class="choices choices--level" data-level-choices></div>
       </fieldset>
       <fieldset class="group">
@@ -80,11 +84,19 @@
         <div class="choices choices--size" data-size-choices></div>
       </fieldset>
       <button type="button" class="btn btn--primary" data-play>Play match</button>
+      <section class="lan" data-lan hidden>
+        <h2 class="lan__title">LAN match</h2>
+        <label class="lan__name"><span>Your name</span><input type="text" maxlength="16" autocomplete="off" spellcheck="false" data-lan-name></label>
+        <p class="lan__status" data-lan-status></p>
+        <div class="lan__teams" data-lan-teams></div>
+        <button type="button" class="btn btn--primary" data-lan-start hidden>Start LAN match</button>
+        <p class="lan__note" data-lan-note></p>
+      </section>
       <details class="howto">
         <summary>How to play</summary>
-        <p>Throw the red <b>Comet</b> through a rival hoop from inside the shooting line: side hoops 10, the bigger middle hoop 7. Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b>, then type the line of code for 150 and the end of the match.</p>
-        <p>Passing: hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, swing, or ram a rival to knock the Comet loose (never a Warden near his hoops, that is a foul).</p>
-        <p>Hold the right mouse button (or <b>V</b>) to look around without changing course. Turning fast? Hold <b>A</b> or <b>D</b> into the turn to drift and let go for a mini-turbo.</p>
+        <p>Throw the red <b>Comet</b> through a rival hoop from outside the sandy crease in front of it (from the sand it bounces off): side hoops 10, the bigger middle hoop 7. Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b>, then type the line of code for 150 and the end of the match.</p>
+        <p>Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, swing, or ram a rival to knock the Comet loose (never a Warden in his crease, that is a foul). A Warden who catches it gets a few quiet seconds to throw it out.</p>
+        <p>Hold <b>V</b> to look around without changing course. At the whistle, hold <b>W</b> just as the 1 appears for a rocket start. Turning fast? Hold <b>A</b> or <b>D</b> into the turn to drift and let go for a mini-turbo.</p>
         <table class="keys" data-help></table>
       </details>
       <p class="touch-note">Skyhoop is made for keyboard and mouse.</p>
@@ -98,7 +110,6 @@
       <div class="settings">
         <label class="setting" for="set-sens"><span>Mouse sensitivity</span><input type="range" id="set-sens" min="0.03" max="0.35" step="0.01"></label>
         <label class="setting setting--check" for="set-invert"><input type="checkbox" id="set-invert"><span>Invert mouse Y</span></label>
-        <label class="setting" for="set-pixel"><span>Pixel size</span><input type="range" id="set-pixel" min="1" max="5" step="1"></label>
         <label class="setting" for="set-volume"><span>Volume</span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
       </div>
       <div class="actions">

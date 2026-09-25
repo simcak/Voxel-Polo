@@ -22,30 +22,49 @@ export const CONFIG = {
     endCelebration: 3,          // seconds of slow motion after the Glint is caught
     endSlowMo: 0.35,
     kickoffHeight: 16,
+    // Rocket start, like in Mario Kart: hold W (throttle) just as the "1" appears and keep holding.
+    // Times are seconds before GO when the throttle went down.
+    rocketStart: {
+      perfect: [1.05, 0.55],    // pressed in this window: the big turbo
+      good: [1.3, 0.2],         // a bit early or late: a small turbo
+      stallBefore: 1.3,         // held down earlier than this: the broom splutters
+      turboSpeed: [40, 32],     // perfect, good
+      turboTime: [1.4, 0.8],
+      stallTime: 1.2,
+    },
   },
 
   // ── Rules ──────────────────────────────────────────────────────────────────
   rules: {
-    shootingLine: 42,           // goals only count when thrown from at most this far in front of the hoops
-    deniedBounce: 0.5,          // share of speed a too-far shot keeps when it bounces off a hoop
+    // The crease: sand in front of (and behind) each goal. Goals only count when thrown from outside it,
+    // carrying the Comet through a hoop never counts, and the Warden inside his crease is protected.
+    creaseDepth: 16,            // metres from the hoops out into the pitch
+    deniedBounce: 0.5,          // share of speed a shot from inside the crease keeps when it bounces off a hoop
     foul: {
-      zoneDepth: 20,            // a Warden this close to his hoops is protected…
-      minImpact: 7,             // …from rams (left button) that change his speed by this much (m/s)…
+      minImpact: 7,             // a protected Warden is fouled by rams (left button) that change his speed this much (m/s)…
       bumpImpact: 13,           // …and from plain collisions this hard (flying into him)
       benchTime: 5,             // seconds the fouler sits out at the side of the pitch
     },
   },
 
-  // Exactly two teams. `attacksPositiveX` decides which hoops a team shoots at.
-  // wardenKit: goalkeepers wear their own colours, like in football.
+  // The league: a match picks two teams (in the menu: your team and the rival team).
+  // crest: pixel badge from src/ui/icons.js. wardenKit: wardens wear their own colours, like goalies in football.
   teams: {
+    supernova: {
+      name: 'Supernova', crest: 'supernova', color: '#d22f2f', shade: '#9e1c21', light: '#ffd0c4',
+      wardenKit: { color: '#5d2d8c', shade: '#421e66', light: '#dccaf1' },
+    },
     eclipse: {
-      name: 'Eclipse', color: '#f08a38', shade: '#c4652a', light: '#ffd9b0', attacksPositiveX: true,
-      wardenKit: { color: '#8a63d2', shade: '#6444a8', light: '#dcccf6' },
+      name: 'Eclipse', crest: 'eclipse', color: '#f5b12a', shade: '#c2841b', light: '#fff0c4',
+      wardenKit: { color: '#1f3f99', shade: '#152c6d', light: '#c9d6ff' },
     },
     aurora: {
-      name: 'Aurora', color: '#3a84c9', shade: '#2a619a', light: '#bfe0f7', attacksPositiveX: false,
-      wardenKit: { color: '#43ad6c', shade: '#2f834f', light: '#c9efd6' },
+      name: 'Aurora', crest: 'aurora', color: '#2f8f78', shade: '#1f6655', light: '#c4efe2',
+      wardenKit: { color: '#e070a8', shade: '#b24c83', light: '#ffd6ea' },
+    },
+    bocal: {
+      name: 'Bocal', crest: 'bocal', color: '#3aa7e0', shade: '#2477ab', light: '#cdefff',
+      wardenKit: { color: '#ff8a1e', shade: '#cc6614', light: '#ffe0c2' },
     },
   },
 
@@ -61,7 +80,7 @@ export const CONFIG = {
   roles: {
     striker: {
       name: 'Striker', icon: 'comet',
-      blurb: 'Carry the Comet, pass and score from inside the shooting line.',
+      blurb: 'Carry the Comet, pass and score from outside the sandy crease.',
       speed: 1.0, turn: 1.0, catchRadius: 2.8, mass: 1.0,
     },
     warden: {
@@ -69,6 +88,7 @@ export const CONFIG = {
       blurb: 'Hover in front of your hoops, dive to save. Boost refills over time.',
       speed: 0.95, turn: 1.1, catchRadius: 3.4, mass: 1.35,
       idleSpeed: 0, strafe: 1.4, boostRegen: 0.2, reverseSpeed: 11, ownHalfOnly: true,
+      holdTime: 7,              // seconds of protected throw-out after catching the Comet, then it is passed for him
       tricks: { rollLeft: 'diveLeft', rollRight: 'diveRight', backflip: 'diveUp', corkscrew: 'diveDown' },
     },
     swatter: {
@@ -166,6 +186,7 @@ export const CONFIG = {
     cushion: 30,                // …with this much upward acceleration (m/s²) right above the grass
     dazeTime: 1.4,
     walkSpeed: 5.5,
+    sandWalk: 0.55,             // walking speed multiplier on the sand of the crease
     standHeight: 1.05,
     broomSlide: [3, 9],         // how far the broom lands from you (m)
     pickupRadius: 1.5,
@@ -184,10 +205,11 @@ export const CONFIG = {
     joystickDeadzone: 0.06,
     keyTurnRate: 110,           // deg/s for the arrow keys
     aimAssist: 7,               // degrees: aimed throws snap to a target this close to the crosshair
-    // Look around without changing course: hold one of these mouse buttons (0 left, 1 middle, 2 right)
-    // or the freeLook key. ctrlClickLook: Ctrl/⌘ + left click also counts (Mac trackpads).
-    freeLookButtons: [2, 1],
-    ctrlClickLook: true,
+    // Look around without changing course: hold the freeLook key (V). Mouse buttons can be added here
+    // (0 left, 1 middle, 2 right); ctrlClickLook makes Ctrl/⌘ + left click count as the first of them.
+    freeLookButtons: [],
+    ctrlClickLook: false,
+    passAssist: 14,             // degrees: a teammate this close to the crosshair gets an assisted pass
     joystickLook: { yaw: 160, pitch: 65 }, // degrees of look per full cursor sweep when the mouse is not locked
     keys: {
       forward: ['KeyW'],
@@ -203,7 +225,7 @@ export const CONFIG = {
       pitchDown: ['ArrowDown'],
       action: ['KeyJ'],         // keyboard alternative to the left mouse button
       typePass: ['KeyT'],       // typed pass, shot or swat
-      freeLook: ['KeyV'],       // keyboard alternative to the free-look mouse button
+      freeLook: ['KeyV'],       // hold to look around (see freeLookButtons)
       rollLeft: ['KeyQ'],
       rollRight: ['KeyE'],
       backflip: ['KeyR'],
@@ -267,8 +289,8 @@ export const CONFIG = {
 
   // After catching the Glint the tracker must type one line of code. Any typo: it escapes.
   glintFinale: {
-    baseTime: 3,                // seconds, plus perChar for every character
-    perChar: 0.2,
+    baseTime: 3.5,              // seconds, plus perChar for every character
+    perChar: 0.28,
     escapeSpeed: 30,
     hideAfterEscape: 3,         // seconds it stays invisible after escaping
     lines: [
@@ -302,10 +324,19 @@ export const CONFIG = {
     reach: 4.8,
     cooldown: 0.7,
     swingTime: 0.25,
-    assist: 9,                  // degrees of aim assist towards rivals
-    powerMin: 30,               // launch speed of a typed swat typed slowly…
+    powerMin: 30,               // launch speed (chase speed) of a typed swat typed slowly…
     powerMax: 54,               // …and typed fast
     cameraFollow: 1.4,          // seconds the camera follows a Stinger you batted
+    // A batted Stinger chases the rival you aimed at for a while. It turns at most this many degrees
+    // per second, so a sharp turn can shake it off; a barrel roll breaks the lock for good.
+    homing: {
+      time: 2.4,                // seconds it hunts before it becomes a normal Stinger again
+      cone: 16,                 // degrees around your aim in which a rival becomes the target
+      lead: 0.3,                // seconds it aims ahead of the target
+      swingTurn: 45,            // plain swing (left button, and every bot swing)
+      typedTurn: 80,            // typed swat, target picked for you
+      clickedTurn: 150,         // typed swat, you clicked the rival: a guided missile
+    },
   },
 
   // ── Typed actions (pass, shot, swat) ───────────────────────────────────────
@@ -317,7 +348,7 @@ export const CONFIG = {
     idealCharsPerSecond: 5,
     slowMo: 1,                  // 1 = time runs on (multiplayer-ready); e.g. 0.3 for single-player slow motion
     bubble: true,               // typing riders are shielded; only a rival swatter's Stinger pops the bubble
-    maxAimError: 16,            // degrees of error at quality 0
+    maxAimError: 3,             // degrees of error of a typed pass or shot at quality 0 (typing is precise)
     minPower: 0.6,              // throw power at the slowest typing
     swatLockRadius: 7,          // a Stinger this close can be locked for a typed swat
     aimWindow: 2,               // seconds to click a target after typing
@@ -371,24 +402,25 @@ export const CONFIG = {
   // ── AI ─────────────────────────────────────────────────────────────────────
   ai: {
     difficulty: 'normal',
+    // rocketStart: chances of a perfect start, a good start and a stall at the whistle.
     levels: {
       easy: {
         name: 'Relaxed',
         reaction: 0.45, speed: 0.88, passQuality: [0.45, 0.8], shotQuality: [0.3, 0.7],
         dodgeChance: 0.15, glintNotice: [10, 20], glintGrabChance: 0.1, batAccuracy: 0.4, wardenReach: 0.8,
-        shoveChance: 0.25, codeSuccess: 0.7, codeTime: [3, 6],
+        shoveChance: 0.25, codeSuccess: 0.7, codeTime: [3, 6], rocketStart: [0.1, 0.35, 0.15],
       },
       normal: {
         name: 'Pro',
         reaction: 0.28, speed: 0.95, passQuality: [0.6, 0.92], shotQuality: [0.45, 0.85],
         dodgeChance: 0.35, glintNotice: [6, 14], glintGrabChance: 0.12, batAccuracy: 0.5, wardenReach: 1,
-        shoveChance: 0.45, codeSuccess: 0.78, codeTime: [2.5, 5],
+        shoveChance: 0.45, codeSuccess: 0.78, codeTime: [2.5, 5], rocketStart: [0.25, 0.4, 0.08],
       },
       hard: {
         name: 'Legend',
         reaction: 0.16, speed: 1.02, passQuality: [0.75, 1], shotQuality: [0.6, 0.95],
         dodgeChance: 0.6, glintNotice: [7, 14], glintGrabChance: 0.12, batAccuracy: 0.65, wardenReach: 1.15,
-        shoveChance: 0.65, codeSuccess: 0.88, codeTime: [2, 4],
+        shoveChance: 0.65, codeSuccess: 0.88, codeTime: [2, 4], rocketStart: [0.45, 0.35, 0.05],
       },
     },
     passRange: 55,
@@ -403,13 +435,16 @@ export const CONFIG = {
     swerveLead: 0.12,           // …plus this many metres per m/s they close in (fewer head-on crashes)
     flairChance: 0.003,         // chance per decision to show off a trick when idle
     trackerSpeedCap: 0.97,      // AI trackers never get more than this speed factor, so matches last
+    maxAimError: 16,            // degrees of error of a bot's throw or swing at quality 0
+    shotSpot: 10,               // bots carry the Comet to this many metres outside the crease…
+    shotRange: 34,              // …and shoot from anywhere between the crease and this far beyond it
   },
 
   // ── Pitch ──────────────────────────────────────────────────────────────────
   pitch: {
     surface: { a: 112, b: 54 },          // grass ellipse half-axes (x, z) at scale 1
     bounds: { a: 126, b: 64, top: 166 }, // flight area at scale 1
-    hoopX: 92,                           // distance of the hoops from the centre line at scale 1
+    hoopX: 92,                          // distance of the hoops from the centre line at scale 1
     hoopTube: 0.28,
     // radius = inner radius that counts as a goal; the middle hoop is bigger and worth less.
     hoops: [
@@ -429,6 +464,19 @@ export const CONFIG = {
     hoopHeightFollow: 1,        // heights and the ceiling
     hoopDistanceFollow: 0.7,    // distance from the centre line: goals end up relatively closer
     hoopSpacingFollow: 0.5,     // gap between the three hoops of one goal
+    // Holes to fly through: gates between the stands and pits in the grass with tunnels under the stands.
+    // Both lead to a ring of open sky around the stadium. Angles: degrees around the stadium, 0 = behind the
+    // hoops of the first team, 90 = the side with the penalty boxes. Balls never leave the pitch.
+    holes: {
+      gates: [40, 140, 220, 320],
+      gateHalfWidth: 7.5,       // degrees: the opening between two stands
+      gateTop: 20,              // metres: the banner over a gate
+      ring: { inner: 1.08, outer: 1.5, top: 70 }, // the outer ring, in multiples of the stands ellipse
+      pits: [70, 110, 250, 290],
+      pitAt: 0.92,              // where the pits sit, as a share of the flight boundary
+      pitRadius: 6,
+      tunnel: { floor: -10, ceiling: -2, halfWidth: 4, exitAt: 1.16, exitRadius: 6 },
+    },
   },
 
   // ── Scenery (sizes at pitch scale 1; they grow with the pitch) ─────────────
@@ -484,6 +532,9 @@ export const CONFIG = {
     freeLookReturn: 5,          // how fast the view swings back after free look
     freeLookMaxPitch: 70,
     trackSharpness: 7,          // how fast the view turns towards a batted Stinger
+    // A warden in front of his hoops sees more: the camera pulls back and the view widens,
+    // blending back to normal between `near` and `far` metres out from his hoops.
+    warden: { distance: 12, height: 4.6, fov: 14, near: 24, far: 55, blend: 2.5 },
     walkDistance: 6,            // camera distance while on foot
     walkHeight: 2.6,
     orbitRadius: 165,           // menu fly-around (scaled with the pitch)
@@ -506,6 +557,10 @@ export const CONFIG = {
     pitchStripe: '#86c563',
     pitchLine: '#fff8e6',
     sand: '#f2dfae',
+    sandDark: '#e2c88f',
+    rock: '#9a95ad',
+    rockDark: '#6f6a86',
+    lantern: '#ffd27a',
     water: '#8fd4ea',
     waterLight: '#c6ecf7',
     wood: '#b98a5a',
@@ -569,7 +624,7 @@ export const CONFIG = {
       fell: 'Fell off the broom · {name}',
       foul: 'FOUL!',
       foulFeed: 'Foul by {name} · {team} get the Comet',
-      denied: 'TOO FAR!',
+      denied: 'TOO CLOSE!',
       turbo: 'MINI-TURBO',
       glintSpawn: 'THE GLINT IS LOOSE!',
       glintCaught: '{name} caught the Glint!',
@@ -585,7 +640,8 @@ export const CONFIG = {
       lockPrompt: 'Click the game to steer with the mouse',
       joystickNote: 'Mouse lock is not available here · the cursor steers like a joystick',
       pullUp: 'PULL UP!',
-      outside: 'Out of bounds · turn back',
+      outside: 'No way out here · fly through a gate or down a pit',
+      ringEdge: 'Turn back to the stadium',
       halfLine: 'Wardens stay in their own half',
       look: 'LOOK',
       playerName: 'You',
@@ -595,6 +651,21 @@ export const CONFIG = {
       win: '{team} WIN',
       draw: 'DRAW',
       needComet: 'You need the Comet to pass or shoot',
+      playSolo: 'Play solo',
+      playAgain: 'Play again',
+      backToLobby: 'Back to the lobby',
+      bot: 'Bot',
+      lanConnecting: 'Connecting to the LAN server…',
+      lanStatus: '{teams} · {level} bots · {size} pitch · host: {host} · {players} connected',
+      lanHost: 'You are the host: pick the teams, bots and pitch above, then start. Empty places are bots.',
+      lanWait: 'Pick your place. {host} starts the match.',
+      lanRunning: 'A match is on: click a place to take over from a bot and join in.',
+      cometBlocked: 'The Comet cannot leave the pitch',
+      rocket: 'ROCKET START!',
+      goodStart: 'GOOD START',
+      stall: 'STALLED!',
+      holdOut: 'Throw-out · {seconds} s',
+      autoPass: 'AUTO PASS',
       needStinger: 'No Stinger close enough · get within {meters} m',
       benched: 'Back in the game!',
     },
@@ -607,6 +678,7 @@ export const CONFIG = {
       swing: 'SWING',
       ram: 'RAM {name}',
       pick: 'CLICK TARGET',
+      pass: 'PASS {name}',
     },
     // Context hints under the role card. {action}, {typePass}, {look} and {dives} become the bound keys.
     hints: {
@@ -617,7 +689,7 @@ export const CONFIG = {
       throw: 'Hold {action}, release · aimed throw',
       typeShot: '{typePass} · type a SHOT',
       typePass: '{typePass} · type a PASS',
-      tooFar: 'Too far to score · get inside the line or pass',
+      tooClose: 'Too close to score · back out of the sand or pass',
       shove: '{action} · ram {name}',
       protectedWarden: 'Their Warden is near his hoops · ramming him is a foul',
       reach: '{action} · reach for the Comet',
@@ -628,18 +700,20 @@ export const CONFIG = {
       findStinger: 'Meet a Stinger and bat it at a rival',
       glintWait: 'The Glint is not out yet · watch the sky',
       glintHidden: 'The Glint vanished · it will reappear soon',
-      glintChase: 'Chase the Glint · {distance} m',
+      glintChase: 'The Glint is out · find it',
       grab: '{action} · REACH FOR IT!',
       dives: '{dives} · dive to save',
       warden: 'You hover · W forward · S back · A D sidestep',
       drift: 'Turning? Hold A or D into the turn to drift',
       look: 'Hold {look} to look around',
+      rocket: 'Hold W as the 1 appears · rocket start',
+      holdOut: 'Protected throw-out · {seconds} s, then it passes itself',
     },
     // Rows of the controls table: [action from controls.keys or 'mouse:left' / 'mouse:right' / 'mouse:move', description].
     controlHelp: [
       ['mouse:move', 'Steer (click the game to lock the mouse)'],
-      ['mouse:left', 'Throw (hold, release) · catch · swing · ram · click a target'],
-      ['mouse:right', 'Hold to look around without changing course (Ctrl + click works too)'],
+      ['mouse:left', 'Pass to the teammate under the crosshair · throw (hold, release) · catch · swing · ram · click a target'],
+      ['mouse:right', 'Hold to look around without changing course'],
       ['forward', 'Speed up'],
       ['back', 'Brake and hover (Warden: fly backwards)'],
       ['left', 'Sidestep left · hold it in a left turn to drift'],
@@ -649,7 +723,7 @@ export const CONFIG = {
       ['boost', 'Boost (uses the meter)'],
       ['action', 'Same as the left mouse button'],
       ['typePass', 'Typed pass, shot or swat, then click a target'],
-      ['freeLook', 'Look around (same as the right mouse button)'],
+      ['freeLook', 'Hold to look around without changing course'],
       ['rollLeft', 'Barrel roll left · dodges Stingers and rams (Warden: dive)'],
       ['rollRight', 'Barrel roll right · dodges Stingers and rams (Warden: dive)'],
       ['backflip', 'Backflip (Warden: leap up)'],

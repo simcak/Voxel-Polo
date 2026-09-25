@@ -19,8 +19,9 @@ export class Minimap {
     const { a, b } = ctx.pitch.bounds;
     const p = ctx.player;
     const flip = p && ctx.pitch.attackSign(p.team) < 0 ? -1 : 1;
-    const sx = (x) => Math.round(W / 2 + (flip * x * (W / 2 - 3)) / a);
-    const sy = (z) => Math.round(H / 2 + (flip * z * (H / 2 - 3)) / b);
+    // Riders out in the ring or a tunnel stick to the rim of the map.
+    const sx = (x) => Math.round(Math.max(1, Math.min(W - 2, W / 2 + (flip * x * (W / 2 - 3)) / a)));
+    const sy = (z) => Math.round(Math.max(1, Math.min(H - 2, H / 2 + (flip * z * (H / 2 - 3)) / b)));
     const dot = (pos, color, size = 2) => {
       g.fillStyle = color;
       g.fillRect(sx(pos.x) - Math.floor(size / 2), sy(pos.z) - Math.floor(size / 2), size, size);
@@ -32,12 +33,19 @@ export class Minimap {
     g.beginPath();
     g.ellipse(W / 2, H / 2, W / 2 - 3, H / 2 - 3, 0, 0, Math.PI * 2);
     g.fill();
+    // Sand of the two creases (no goals from there)
+    g.fillStyle = P.sand;
+    for (const side of [-1, 1]) {
+      const x1 = sx(side * ctx.pitch.creaseX);
+      const x2 = sx(side * ctx.pitch.surface.a);
+      g.fillRect(Math.min(x1, x2), Math.round(H * 0.3), Math.abs(x2 - x1), Math.round(H * 0.4));
+    }
     g.fillStyle = P.pitchLine;
     g.fillRect(Math.round(W / 2), 4, 1, H - 8);
-    const lineX = Math.max(4, ctx.pitch.hoopX - CONFIG.rules.shootingLine);
-    for (const side of [-1, 1]) g.fillRect(sx(side * lineX), Math.round(H * 0.2), 1, Math.round(H * 0.6)); // shooting lines
+    g.fillStyle = P.ink;
+    for (const t of ctx.pitch.tunnels) g.fillRect(sx(t.pit.x) - 1, sy(t.pit.z) - 1, 3, 3); // pits
 
-    for (const team of Object.keys(CONFIG.teams)) {
+    for (const team of ctx.pitch.teams) {
       for (const h of ctx.pitch.defendedHoops(team)) dot(h.pos, P.hoop, 2);
     }
     for (const r of ctx.riders) {
@@ -47,7 +55,6 @@ export class Minimap {
     }
     for (const s of ctx.stingers) dot(s.pos, P.ink, 2);
     if (!ctx.comet.holder) dot(ctx.comet.pos, P.comet, 3);
-    if (ctx.glint.visible && p?.role === 'tracker' && Math.sin(this.time * 10) > -0.3) dot(ctx.glint.pos, P.glint, 3);
 
     if (p && p.mode !== 'fly') dot(p.broomPos, P.wood, 3);
     if (p) {

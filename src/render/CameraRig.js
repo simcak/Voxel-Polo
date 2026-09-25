@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, damp, dampFactor, dirFromYawPitch, pitchOf, rand, wrapAngle, yawOf } from '../core/math.js';
+import { DEG, clamp, damp, dampFactor, dirFromYawPitch, lerp, pitchOf, rand, wrapAngle, yawOf } from '../core/math.js';
 
 const C = CONFIG.camera;
 const G = CONFIG.graphics;
@@ -24,6 +24,7 @@ export class CameraRig {
     this.freeLooking = false;
     this.trackTarget = null;
     this.trackTime = 0;
+    this.wide = 0;            // 0..1 blend towards the wide warden view
   }
 
   addShake(amount) {
@@ -60,8 +61,15 @@ export class CameraRig {
     this.look.copy(rider.pos).addScaledVector(tmpDir, C.lookAhead).y += C.lookHeight;
   }
 
-  follow(rider, dt, speed01) {
+  /**
+   * `wide` (0..1) pulls the camera back and widens the view (a warden in front of his hoops).
+   * `pitch` keeps the camera out of the stands and inside a tunnel you fly through.
+   */
+  follow(rider, dt, speed01, wide = 0, pitch = null) {
     const onFoot = rider.mode !== 'fly' && rider.mode !== 'bench';
+    this.wide = damp(this.wide, wide, C.warden.blend, dt);
+    const distance = onFoot ? C.walkDistance : lerp(C.distance, C.warden.distance, this.wide);
+    const height = onFoot ? C.walkHeight : lerp(C.height, C.warden.height, this.wide);
     if (this.trackTime > 0 && this.trackTarget && !this.freeLooking) {
       this.trackTime -= dt;
       tmpDir.subVectors(this.trackTarget.pos, rider.pos);
@@ -75,16 +83,36 @@ export class CameraRig {
     const yaw = rider.yaw + this.lookYaw;
     const basePitch = onFoot ? rider.pitch * 0.6 : rider.pitch;
     dirFromYawPitch(yaw, basePitch * C.pitchFollow + this.lookPitch, tmpDir);
-    tmpGoal.copy(rider.pos).addScaledVector(tmpDir, -(onFoot ? C.walkDistance : C.distance));
-    tmpGoal.y = Math.max(tmpGoal.y + (onFoot ? C.walkHeight : C.height), 0.8);
+    tmpGoal.copy(rider.pos).addScaledVector(tmpDir, -distance);
+    tmpGoal.y += height;
+    if (pitch) this.keepClear(pitch, rider, tmpGoal);
     this.position.lerp(tmpGoal, dampFactor(C.followSharpness, dt));
+    if (pitch && rider.pos.y < -0.5) this.keepClear(pitch, rider, this.position); // no lag through tunnel walls
 
     dirFromYawPitch(yaw, basePitch + this.lookPitch, tmpDir);
     tmpGoal.copy(rider.pos).addScaledVector(tmpDir, C.lookAhead);
     tmpGoal.y += onFoot ? 0.6 : C.lookHeight;
     this.look.lerp(tmpGoal, dampFactor(C.lookSharpness, dt));
 
-    this.apply(dt, G.fov + G.fovBoost * speed01);
+    this.apply(dt, G.fov + G.fovBoost * speed01 + C.warden.fov * this.wide);
+  }
+
+  /**
+   * Keeps the camera out of the stands, in front of the hoops (a warden's pulled-back view must not
+   * look through his own hoop) and, when the rider is underground, inside the tunnel.
+   */
+  keepClear(pitch, rider, goal) {
+    if (rider.pos.y < -0.5) {
+      goal.y = Math.min(goal.y, rider.pos.y + 1.4);
+      pitch.confineUnderground(goal, null, 0.5);
+    } else {
+      pitch.pushOutOfTowers(goal, null, 0.6);
+      for (const team of pitch.teams) {
+        const side = pitch.defendSide(team);
+        if (pitch.frontDistance(rider.pos, team) > 2 && pitch.frontDistance(goal, team) < 1.5) goal.x = side * (pitch.hoopX - 1.5);
+      }
+    }
+    goal.y = Math.max(goal.y, pitch.groundAt(goal) + 0.8);
   }
 
   orbit(dt) {

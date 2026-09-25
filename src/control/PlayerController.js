@@ -1,12 +1,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, lerp, pick, rand, scatterDirection } from '../core/math.js';
+import { DEG, clamp, lerp, pick, scatterDirection } from '../core/math.js';
 import { fmt } from '../ui/text.js';
 import { AimWindow } from './AimWindow.js';
-import {
-  assistTarget, bestPassTarget, bestShotHoop, dropComet, isProtectedWarden, leadDirection, pickBatTarget,
-  sealGlint, shoveTarget, swingBat, throwAt, throwComet,
-} from './actions.js';
+import { assistTarget, bestPassTarget, bestShotHoop, isProtectedWarden, leadDirection, pickBatTarget, shoveTarget } from './actions.js';
 
 const K = CONFIG.controls;
 const C = CONFIG.balls.comet;
@@ -21,14 +18,16 @@ const hand = new THREE.Vector3();
 const aimDir = new THREE.Vector3();
 const aimPoint = new THREE.Vector3();
 const tmp = new THREE.Vector3();
+const arr = (v) => [v.x, v.y, v.z];
 
 const angleFactor = (a, b) => lerp(T.angleMin, 1, (a.dot(b) + 1) / 2);
 
 /**
- * Turns keyboard + mouse into the player's rider intent and role actions.
+ * Turns keyboard + mouse into the player's rider intent and ball commands.
  *
- * Mouse: move = steer · hold a look button = look around without changing course ·
- * left button = the one action that fits the moment (see planPrimary), shown under the crosshair.
+ * Mouse: move = steer · left button = the one action that fits the moment (see planPrimary),
+ * shown under the crosshair · hold V = look around without changing course.
+ * Ball actions go out as commands (ctx.command): the local Simulation or the LAN server runs them.
  */
 export class PlayerController {
   constructor(ctx, cameraRig) {
@@ -44,6 +43,20 @@ export class PlayerController {
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
     ctx.events.on('glint:grab', ({ rider }) => rider === ctx.player && this.startCode());
+    ctx.events.on('bat', ({ rider, stinger }) => rider === ctx.player && this.cam.track(stinger, B.cameraFollow));
+  }
+
+  /** Runs a ball command for the player's rider (locally, or on the LAN server while we animate it here). */
+  command(name, payload) {
+    const r = this.ctx.player;
+    if (this.ctx.remote && r) {
+      if (name === 'throw' || name === 'throwAt') {
+        r.anim.throw = CONFIG.animation.throw;
+        r.charge01 = 0;
+      }
+      if (name === 'swing' || name === 'swatLaunch') r.swing();
+    }
+    return this.ctx.command?.(name, payload);
   }
 
   reset() {
@@ -61,7 +74,7 @@ export class PlayerController {
     const r = ctx.player;
     ctx.typing.cancel();
     this.aim.cancel();
-    if (this.lockedStinger?.lockedBy === r) this.lockedStinger.lockedBy = null;
+    if (this.lockedStinger && r) this.command('swatRelease', { stinger: this.lockedStinger.index });
     this.lockedStinger = null;
     this.charging = false;
     this.charge = 0;
@@ -81,6 +94,27 @@ export class PlayerController {
     return camera.getWorldDirection(out);
   }
 
+  clearIntent() {
+    const i = this.ctx.player.intent;
+    i.yaw = i.pitch = i.throttle = i.strafe = i.lift = 0;
+    i.boost = i.reverse = false;
+  }
+
+  /** No control this frame (menu, end screen, paused LAN match). */
+  idle() {
+    this.ctx.input.takeMouseDelta();
+    this.clearIntent();
+    this.cam.freeLooking = false;
+    this.primary = null;
+  }
+
+  /** Countdown: only the throttle counts (a well-timed W gives a rocket start). */
+  updateCountdown() {
+    const { input } = this.ctx;
+    this.idle();
+    this.ctx.player.intent.throttle = input.isDown('forward') ? 1 : 0;
+  }
+
   update(realDt) {
     const { input, player: r, typing, settings } = this.ctx;
     const mouse = input.takeMouseDelta();
@@ -89,7 +123,7 @@ export class PlayerController {
     this.power.time = Math.max(0, this.power.time - realDt);
     this.primary = null;
 
-    // Mouse: steer, or look around while a look button is held.
+    // Mouse: steer, or look around while the look key is held.
     const invert = settings.invertY ? -1 : 1;
     const sens = settings.mouseSensitivity * DEG;
     let yaw = -mouse.dx * sens;
@@ -97,7 +131,7 @@ export class PlayerController {
     const joystick = input.joystickActive;
     if (joystick) {
       const dz = K.joystickDeadzone;
-      const axis = (v) => (Math.sign(v) * Math.max(0, Math.abs(v) - dz)) / (1 - dz);
+      const axis = (a) => (Math.sign(a) * Math.max(0, Math.abs(a) - dz)) / (1 - dz);
       yaw -= axis(input.mouse.x) * K.joystickRate * DEG * realDt;
       pitch -= axis(input.mouse.y) * K.joystickRate * DEG * realDt * invert;
     }
@@ -107,10 +141,10 @@ export class PlayerController {
     this.cam.freeLooking = looking;
     if (looking) {
       if (joystick) {
-        // No mouse lock: the cursor's travel since the button went down turns the view.
+        // No mouse lock: the cursor's travel since the look started turns the view.
         if (!this.lookAnchor || input.lookPressed) {
           const byButton = K.freeLookButtons.some((b) => input.mousePressed(b));
-          const from = byButton ? input.lookFrom : input.mouse; // where the button went down, not where the frame ends
+          const from = byButton ? input.lookFrom : input.mouse;
           this.lookAnchor = { x: from.x, y: from.y, yaw: this.cam.lookYaw, pitch: this.cam.lookPitch };
         }
         const a = this.lookAnchor;
@@ -126,8 +160,7 @@ export class PlayerController {
     yaw += input.axis('turnRight', 'turnLeft') * K.keyTurnRate * DEG * realDt;
     pitch += input.axis('pitchDown', 'pitchUp') * K.keyTurnRate * DEG * realDt;
 
-    i.yaw = i.pitch = i.throttle = i.strafe = i.lift = 0;
-    i.boost = i.reverse = false;
+    this.clearIntent();
     if (r.mode === 'walk') {
       i.yaw = yaw;
       i.pitch = pitch;
@@ -217,8 +250,7 @@ export class PlayerController {
     const r = ctx.player;
     if (!plan) return;
     if (plan.kind === 'swing') {
-      const hit = swingBat(ctx, r, this.aimRay(aimDir), 1);
-      if (hit) this.cam.track(hit, B.cameraFollow);
+      if (r.cooldowns.swing <= 0) this.command('swing', { aim: arr(this.aimRay(aimDir)) });
     } else if (plan.kind === 'ram') {
       r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, 0.15).sub(r.pos));
     } else if (plan.kind === 'grab') {
@@ -229,14 +261,30 @@ export class PlayerController {
   }
 
   // ── Comet handling (striker, warden) ─────────────────────────────────────
-  /** Aimed throw: press, hold to wind up, release. A button already held when the Comet arrives does nothing. */
+  /** A teammate close to the crosshair: the left button passes to them (assisted and accurate). */
+  passTarget() {
+    const { ctx } = this;
+    const r = ctx.player;
+    const mates = ctx.riders.filter((m) => m !== r && m.team === r.team && m.canCatch && m.ready && ctx.pitch.inArena(m.pos));
+    return assistTarget(ctx.camera.position, this.aimRay(aimDir), mates, K.passAssist);
+  }
+
+  /**
+   * Teammate under the crosshair: a click passes to them. Otherwise an aimed throw:
+   * press, hold to wind up, release. A button already held when the Comet arrives does nothing.
+   */
   handleComet(realDt, down, pressed) {
     const r = this.ctx.player;
+    const mate = this.charging ? null : this.passTarget();
+    if (pressed && mate) {
+      this.command('throwAt', { receiver: mate.id, quality: 0.97, power: 1 });
+      return;
+    }
     if (pressed) {
       this.charging = true;
       this.charge = 0;
     }
-    this.primary = { kind: this.charging ? 'charge' : 'throw' };
+    this.primary = mate ? { kind: 'pass', target: mate } : { kind: this.charging ? 'charge' : 'throw' };
     if (!this.charging) return;
     if (down) {
       this.charge = Math.min(1, this.charge + realDt / C.chargeTime);
@@ -262,21 +310,22 @@ export class PlayerController {
     const cam = ctx.camera;
     this.aimRay(aimDir);
     const speed = lerp(C.throwMin, C.throwMax, this.charge);
-    const target = assistTarget(cam.position, aimDir, this.throwTargets(), K.aimAssist);
+    const hoops = ctx.pitch.attackedHoops(r.team).map((h) => ({ pos: h.pos, vel: ZERO }));
+    const target = assistTarget(cam.position, aimDir, hoops, K.aimAssist);
     r.handPosition(hand);
     let dir;
     if (target) {
-      dir = leadDirection(hand, target.pos, target.vel, speed, target.team === r.team ? C.passDrag : C.drag);
+      dir = leadDirection(hand, target.pos, target.vel, speed, C.drag);
     } else {
       // Free aim: a point 35 m down the crosshair, lifted to cancel the Comet's drop.
       const t = 35 / speed;
       aimPoint.copy(cam.position).addScaledVector(aimDir, 35).y += 0.5 * C.gravity * t * t;
       dir = aimPoint.sub(hand).normalize();
     }
-    throwComet(ctx, r, dir, speed, target?.team === r.team ? target : null);
+    this.command('throw', { dir: arr(dir), speed });
   }
 
-  /** What T suggests right now: a shot from inside the line, otherwise a pass. */
+  /** What T suggests right now: a shot from outside the crease, otherwise a pass. */
   typedThrowPlan() {
     const { ctx } = this;
     const r = ctx.player;
@@ -284,7 +333,8 @@ export class PlayerController {
       const hoop = bestShotHoop(ctx, r.team);
       return { pos: hoop.pos, vel: ZERO, name: `${hoop.points}-pt hoop`, hoop };
     };
-    if (ctx.pitch.inShootingZone(r.pos, r.team)) return { kind: 'shot', target: hoopTarget() };
+    const range = ctx.pitch.frontDistance(r.pos, ctx.pitch.otherTeam(r.team));
+    if (ctx.pitch.canScoreFrom(r.pos, r.team) && range < CONFIG.rules.creaseDepth + CONFIG.ai.shotRange) return { kind: 'shot', target: hoopTarget() };
     const mate = bestPassTarget(ctx, r);
     return mate ? { kind: 'pass', target: mate } : { kind: 'shot', target: hoopTarget() };
   }
@@ -302,7 +352,7 @@ export class PlayerController {
         if (!r.hasComet || !r.ready) return this.interrupt();
         if (reason !== 'done') {
           r.shield = false;
-          dropComet(ctx, r);
+          this.command('drop');
           return;
         }
         this.showPower(speed01);
@@ -318,7 +368,8 @@ export class PlayerController {
             const q = clamp(quality * timing * angleFactor(r.forward, tmp.subVectors(target.pos, hand).normalize()), 0, 1);
             r.stats.typed++;
             r.stats.typedQuality += q;
-            throwAt(ctx, r, target.pos, target.vel ?? ZERO, q, speed01, target.team === r.team ? target : null);
+            const mate = target.team === r.team ? target : null;
+            this.command('throwAt', { point: arr(target.pos), vel: arr(target.vel ?? ZERO), quality: q, power: speed01, receiver: mate?.id ?? null });
             ctx.events.emit('typed:resolve', { rider: r, quality: q });
           },
         });
@@ -342,6 +393,10 @@ export class PlayerController {
     return best;
   }
 
+  /**
+   * Typed swat: lock a Stinger, type, then click a rival. Typing speed = how fast it chases,
+   * clicking a rival = a guided missile that locks on hard (a barrel roll still shakes it off).
+   */
   startTypedSwat() {
     const { ctx } = this;
     const r = ctx.player;
@@ -352,7 +407,7 @@ export class PlayerController {
     }
     const fallback = pickBatTarget(ctx, r, Infinity);
     if (!fallback) return;
-    stinger.lockTo(r);
+    if (this.command('swatLock', { stinger: stinger.index }) === false) return;
     this.lockedStinger = stinger;
     r.shield = T.bubble;
     ctx.typing.start({
@@ -360,10 +415,8 @@ export class PlayerController {
       kind: 'swat',
       label: fallback.name,
       onDone: (quality, { reason, speed01 }) => {
-        if (stinger.lockedBy !== r) return this.interrupt();
-        if (reason !== 'done') {
+        if (reason !== 'done' || !r.ready) {
           this.interrupt();
-          stinger.vel.set(rand(-8, 8), rand(-2, 6), rand(-8, 8)); // fumbled: it wriggles free right next to you
           return;
         }
         this.showPower(speed01);
@@ -372,17 +425,16 @@ export class PlayerController {
           candidates: ctx.riders.filter((e) => e.team !== r.team && e.ready),
           fallback,
           power: speed01,
-          onResolve: (target, timing) => {
+          onResolve: (target, timing, { clicked }) => {
             r.shield = false;
             this.lockedStinger = null;
-            if (stinger.lockedBy !== r) return;
+            const rival = target.team && target.team !== r.team ? target : null;
             const speed = lerp(B.powerMin, B.powerMax, speed01);
             const dir = leadDirection(stinger.pos, target.pos, target.vel ?? ZERO, speed, false);
             const q = clamp(quality * timing * angleFactor(tmp.subVectors(stinger.pos, r.pos).normalize(), dir), 0, 1);
-            r.swing();
-            stinger.launch(scatterDirection(dir, (1 - q) * T.maxAimError * DEG), r, speed);
-            this.cam.track(stinger, B.cameraFollow);
-            ctx.events.emit('bat', { rider: r, stinger });
+            scatterDirection(dir, (1 - q) * T.maxAimError * DEG);
+            const turn = rival ? (clicked ? B.homing.clickedTurn : B.homing.typedTurn) : 0;
+            this.command('swatLaunch', { stinger: stinger.index, dir: arr(dir), speed, target: rival?.id ?? null, turn });
             ctx.events.emit('typed:resolve', { rider: r, quality: q });
             r.stats.typed++;
             r.stats.typedQuality += q;
@@ -401,7 +453,7 @@ export class PlayerController {
   startCode() {
     const { ctx } = this;
     const r = ctx.player;
-    if (ctx.glint.heldBy !== r) return;
+    if (!r || ctx.glint.heldBy !== r) return;
     const line = pick(GF.lines);
     r.shield = T.bubble;
     ctx.typing.start({
@@ -409,14 +461,18 @@ export class PlayerController {
       strict: true,
       limit: GF.baseTime + GF.perChar * line.length,
       kind: 'code',
-      onDone: (quality, { reason }) => sealGlint(ctx, r, reason === 'done'),
+      onDone: (quality, { reason }) => {
+        r.shield = false;
+        this.command('code', { success: reason === 'done' });
+      },
     });
   }
 
   // ── Context hints for the HUD: keys into CONFIG.ui.hints plus template values ──
-  hints() {
+  hints(phase) {
     const { ctx } = this;
     const r = ctx.player;
+    if (phase === 'countdown') return [{ key: 'rocket' }];
     if (r.mode === 'down' || r.mode === 'walk') return [{ key: 'fallen' }];
     if (r.mode === 'mount') return [{ key: 'mount' }];
     if (r.mode === 'bench') return [{ key: 'bench', vars: { seconds: Math.ceil(r.modeTime) } }];
@@ -424,11 +480,12 @@ export class PlayerController {
     const plan = this.primary;
     const ram = plan?.kind === 'ram' ? { key: 'shove', vars: { name: plan.target.name } } : null;
     const lines = [];
+    if (r.protectedTime > 0) lines.push({ key: 'holdOut', vars: { seconds: Math.ceil(r.protectedTime) } });
     if (r.canCatch) {
       if (r.hasComet) {
         lines.push({ key: 'throw' });
-        if (ctx.pitch.inShootingZone(r.pos, r.team)) lines.push({ key: 'typeShot' });
-        else lines.push({ key: 'tooFar' }, { key: 'typePass' });
+        if (ctx.pitch.canScoreFrom(r.pos, r.team)) lines.push({ key: 'typeShot' });
+        else lines.push({ key: 'tooClose' }, { key: 'typePass' });
       } else if (plan?.kind === 'reach') {
         lines.push({ key: 'reach' });
       } else if (ram) {
@@ -446,7 +503,7 @@ export class PlayerController {
       if (!g.active) lines.push({ key: 'glintWait' });
       else if (!g.visible) lines.push({ key: 'glintHidden' });
       else if (plan?.kind === 'grab') lines.push({ key: 'grab' });
-      else lines.push({ key: 'glintChase', vars: { distance: Math.round(g.pos.distanceTo(r.pos)) } });
+      else lines.push({ key: 'glintChase' });
       if (ram) lines.push(ram);
     }
     const rivalWarden = ctx.riders.find((x) => x.team !== r.team && x.role === 'warden' && x.ready);

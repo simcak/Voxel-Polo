@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { TEAM_IDS, otherTeam } from '../world/Pitch.js';
 import { Minimap } from './Minimap.js';
 import { pixelIcon } from './icons.js';
 import { clock, el, fmt, hintKeys, teamName } from './text.js';
@@ -80,11 +79,12 @@ export class Hud {
   /** Called when a match is built: team names, colours and the player's role card. */
   setup() {
     const p = this.ctx.player;
-    TEAM_IDS.forEach((id, i) => {
+    this.ctx.pitch.teams.forEach((id, i) => {
       const slot = this.el.slots[i];
       if (!slot) return;
       slot.style.setProperty('--team', CONFIG.teams[id].color);
       slot.querySelector('.scoreboard__name').textContent = teamName(id);
+      slot.querySelector('.swatch').innerHTML = pixelIcon(CONFIG.teams[id].crest, 14);
       slot.classList.toggle('is-mine', p?.team === id);
     });
     this.el.feed.replaceChildren();
@@ -147,6 +147,8 @@ export class Hud {
     });
     events.on('rider:unbenched', ({ rider }) => mine(rider) && this.popup(TX.benched));
     events.on('drift:turbo', ({ rider }) => mine(rider) && this.popup(TX.turbo));
+    events.on('kickoff', ({ rider, kind }) => mine(rider) && this.popup({ perfect: TX.rocket, good: TX.goodStart, stall: TX.stall }[kind] ?? ''));
+    events.on('warden:autopass', ({ rider }) => mine(rider) && this.popup(TX.autoPass));
     events.on('goal', ({ team, scorer, points }) => {
       this.banner(TX.goal, team);
       this.feed(fmt(TX.goalFeed, { points, name: scorer ? scorer.name : teamName(team), team: teamName(team) }), team);
@@ -215,10 +217,11 @@ export class Hud {
 
   kickoff() {
     const p = this.ctx.player;
-    if (p) this.feed(fmt(TX.kickoffAttack, { other: teamName(otherTeam(p.team)) }), otherTeam(p.team));
+    const other = p && this.ctx.pitch.otherTeam(p.team);
+    if (p) this.feed(fmt(TX.kickoffAttack, { other: teamName(other) }), other);
   }
 
-  update(dt, { locked, playing, power }) {
+  update(dt, { locked, playing, power, phase }) {
     if (!this.visible) return;
     const { ctx } = this;
     const p = ctx.player;
@@ -226,9 +229,10 @@ export class Hud {
     this.frame++;
 
     const m = ctx.match;
-    TEAM_IDS.forEach((id, i) => {
+    ctx.pitch.teams.forEach((id, i) => {
       const pts = E.slots[i]?.querySelector('.scoreboard__pts');
-      if (pts && pts.textContent !== String(m.score[id])) pts.textContent = m.score[id];
+      const score = String(m.score[id] ?? 0);
+      if (pts && pts.textContent !== score) pts.textContent = score;
     });
     const time = m.overtime ? `+${clock(m.clock - CONFIG.match.minutes * 60)}` : clock(m.timeLeft);
     if (E.clock.textContent !== time) E.clock.textContent = time;
@@ -257,7 +261,7 @@ export class Hud {
     if (this.hintTimer <= 0) {
       this.hintTimer = 0.15;
       const keys = hintKeys();
-      const lines = this.pc.hints().map((h) => fmt(UI.hints[h.key] ?? '', { ...keys, ...h.vars }));
+      const lines = this.pc.hints(phase).map((h) => fmt(UI.hints[h.key] ?? '', { ...keys, ...h.vars }));
       const joined = lines.join('|');
       if (joined !== this.lastHints) {
         this.lastHints = joined;
@@ -274,11 +278,12 @@ export class Hud {
       const note = ctx.input.lockFailed ? TX.joystickNote : TX.lockPrompt;
       if (E.lockHint.textContent !== note) E.lockHint.textContent = note;
     }
-    const edge = p.mode === 'fly' && (p.outside ? TX.outside : p.atHalfLine ? TX.halfLine : '');
+    const edge = p.mode === 'fly' && (p.edge === 'wall' ? TX.outside : p.edge === 'edge' ? TX.ringEdge : p.atHalfLine ? TX.halfLine : '');
     E.outside.hidden = !edge;
     if (edge && E.outside.textContent !== edge) E.outside.textContent = edge;
-    const secondsToGround = p.vel.y < 0 ? (p.pos.y - CONFIG.flight.minAltitude) / -p.vel.y : Infinity;
-    E.pullUp.hidden = !(p.mode === 'fly' && p.pos.y < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
+    const height = p.pos.y - ctx.pitch.groundAt(p.pos) - CONFIG.flight.minAltitude;
+    const secondsToGround = p.vel.y < 0 ? height / -p.vel.y : Infinity;
+    E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
     this.updateReticle(charge);
     this.updateIndicators();
     if (this.frame % 2 === 0) this.minimap.draw(dt * 2);
@@ -318,9 +323,8 @@ export class Hud {
     else {
       if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
       if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
-      if (ctx.glint.visible && (p.role === 'tracker' || ctx.glint.pos.distanceTo(p.pos) < 25)) items.push({ id: 'glint', pos: ctx.glint.pos });
       for (const s of ctx.stingers) {
-        const hunting = s.target === p || (s.launched && s.launchTeam !== p.team);
+        const hunting = s.target === p || s.homingTarget === p || (s.launched && s.launchTeam !== p.team);
         if (hunting && s.pos.distanceTo(p.pos) < 40) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: true });
       }
       if (ctx.aim.active) {

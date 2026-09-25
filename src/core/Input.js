@@ -3,6 +3,18 @@ import { CONFIG } from '../config.js';
 const K = CONFIG.controls;
 
 /**
+ * A printable character for the typing mini game. Symbols like & * [ ] { } \ # on Czech, German or
+ * French keyboards need AltGr (reported as Ctrl + Alt) or Option on a Mac, so those count too;
+ * only real shortcuts (Ctrl or ⌘ alone) are left to the browser.
+ */
+function isTypedCharacter(e) {
+  if (e.key.length !== 1 || e.isComposing) return false;
+  const altGr = e.getModifierState?.('AltGraph') || (e.ctrlKey && e.altKey);
+  if (e.metaKey) return false;
+  return !e.ctrlKey || altGr;
+}
+
+/**
  * Keyboard + mouse state, read by controllers once per frame.
  * Actions are looked up by name in CONFIG.controls.keys, so rebinding is a config change.
  *
@@ -39,7 +51,7 @@ export class Input {
 
   bindListeners() {
     window.addEventListener('keydown', (e) => {
-      if (this.textHandler && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (this.textHandler && isTypedCharacter(e)) {
         e.preventDefault();
         if (!e.repeat) this.textHandler(e.key);
         return;

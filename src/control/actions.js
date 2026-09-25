@@ -10,7 +10,6 @@ const B = CONFIG.bat;
 const T = CONFIG.typing;
 const AI = CONFIG.ai;
 const SH = CONFIG.shove;
-const FOUL = CONFIG.rules.foul;
 const hand = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const tmp = new THREE.Vector3();
@@ -44,7 +43,7 @@ export function throwComet(ctx, rider, dir, speed, receiver = null) {
   comet.throwTime = ctx.time;
   comet.blockedRider = rider;
   comet.blockTimer = C.noCatchAfterThrow;
-  comet.shotValid = ctx.pitch.inShootingZone(rider.pos, rider.team);
+  comet.shotValid = ctx.pitch.canScoreFrom(rider.pos, rider.team); // from the crease a shot never counts
   rider.anim.throw = CONFIG.animation.throw;
   rider.charge01 = 0;
   ctx.events.emit('throw', { rider, speed });
@@ -52,10 +51,10 @@ export function throwComet(ctx, rider, dir, speed, receiver = null) {
 }
 
 /**
- * Quality-driven throw (typed pass, AI pass or shot): lead, arc, then scatter by (1 - quality).
- * power01 (typing speed) scales how hard it is thrown.
+ * Quality-driven throw (typed pass, AI pass or shot): lead, arc, then scatter by (1 - quality) × maxError degrees.
+ * power01 (typing speed) scales how hard it is thrown. Typed throws use the small `typing.maxAimError`.
  */
-export function throwAt(ctx, rider, targetPos, targetVel, quality, power01 = quality, receiver = null) {
+export function throwAt(ctx, rider, targetPos, targetVel, quality, power01 = quality, receiver = null, maxError = AI.maxAimError) {
   rider.handPosition(hand);
   const dist = hand.distanceTo(targetPos);
   let speed = clamp(lerp(C.throwMin, C.throwMax, dist / 55), C.throwMin, C.throwMax) * lerp(T.minPower, 1, power01);
@@ -63,7 +62,7 @@ export function throwAt(ctx, rider, targetPos, targetVel, quality, power01 = qua
   const away = targetVel ? Math.max(0, targetVel.dot(tmp.subVectors(targetPos, hand).normalize())) : 0;
   speed = Math.min(C.throwMax, Math.max(speed, away + C.chaseMargin));
   const dir = leadDirection(hand, targetPos, targetVel ?? ZERO, speed, receiver ? C.passDrag : C.drag);
-  scatterDirection(dir, (1 - quality) * T.maxAimError * DEG);
+  scatterDirection(dir, (1 - quality) * maxError * DEG);
   return throwComet(ctx, rider, dir, speed, receiver);
 }
 
@@ -102,13 +101,14 @@ export function bestPassTarget(ctx, rider) {
   let best = null;
   let bestScore = -Infinity;
   for (const mate of ctx.riders) {
-    if (mate === rider || mate.team !== rider.team || !mate.canCatch || !mate.ready) continue;
+    if (mate === rider || mate.team !== rider.team || !mate.canCatch || !mate.ready || !ctx.pitch.inArena(mate.pos)) continue;
     const d = mate.pos.distanceTo(rider.pos);
     if (d < 5 || d > AI.passRange) continue;
     const progress = (mate.pos.x - rider.pos.x) * attack;
     const openness = Math.min(15, nearestEnemyDistance(ctx, mate));
     const blocked = laneBlocked(ctx, rider.team, rider.pos, mate.pos) ? 25 : 0;
-    const scoring = ctx.pitch.inShootingZone(mate.pos, mate.team) ? 12 : 0;
+    const range = ctx.pitch.frontDistance(mate.pos, ctx.pitch.otherTeam(mate.team));
+    const scoring = ctx.pitch.canScoreFrom(mate.pos, mate.team) && range < CONFIG.rules.creaseDepth + AI.shotRange ? 12 : 0;
     const score = progress * 0.6 + openness * 1.5 + scoring - blocked - d * 0.15 - (mate.role === 'warden' ? 15 : 0);
     if (score > bestScore) {
       bestScore = score;
@@ -150,22 +150,22 @@ export function assistTarget(origin, dir, candidates, maxDeg) {
   return best;
 }
 
-/** A warden close to his own hoops: ramming him is a foul. */
+/** A warden in his own crease: ramming him is a foul. */
 export function isProtectedWarden(ctx, rider) {
-  return rider.role === 'warden' && ctx.pitch.frontDistance(rider.pos, rider.team) <= FOUL.zoneDepth;
+  return rider.role === 'warden' && ctx.pitch.inCrease(rider.pos, rider.team);
 }
 
 /** A rival close in front of `origin` along `dir`, the target of a ram (never a protected warden). */
 export function shoveTarget(ctx, rider, origin, dir) {
   const rivals = ctx.riders.filter(
-    (r) => r.team !== rider.team && r.ready && r.pos.distanceTo(rider.pos) < SH.range && !isProtectedWarden(ctx, r),
+    (r) => r.team !== rider.team && r.ready && !r.untouchable && r.pos.distanceTo(rider.pos) < SH.range && !isProtectedWarden(ctx, r),
   );
   return assistTarget(origin, dir, rivals, SH.cone);
 }
 
 /** Who a swatter should aim a Stinger at: the ball carrier, then a hunting tracker, then anyone within `range`. */
 export function pickBatTarget(ctx, rider, range = 70) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.shield);
+  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.untouchable && ctx.pitch.inArena(r.pos));
   const carrier = enemies.find((r) => r.hasComet);
   if (carrier) return carrier;
   if (ctx.glint.active) {
@@ -184,15 +184,22 @@ export function pickBatTarget(ctx, rider, range = 70) {
   return best;
 }
 
-/** Launch direction for a batted Stinger, with aim assist towards rivals near `aimDir`. */
-export function batDirection(ctx, rider, from, aimDir, accuracy) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready);
-  const target = assistTarget(from, aimDir, enemies, B.assist);
-  const dir = target ? leadDirection(from, target.pos, target.vel, S.launchSpeed, false) : aimDir.clone();
-  return scatterDirection(dir, (1 - accuracy) * T.maxAimError * DEG);
+/** The rival a batted Stinger will chase: the one closest to where the swatter aims. */
+export function batTarget(ctx, rider, from, aimDir) {
+  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && ctx.pitch.inArena(r.pos));
+  return assistTarget(from, aimDir, enemies, B.homing.cone);
 }
 
-/** Swatter swing: hits the nearest Stinger in reach (in front or beside the rider). */
+/** Launch direction for a batted Stinger: towards the target (or down the aim), scattered by (1 - accuracy). */
+export function batDirection(from, target, aimDir, accuracy, speed = S.launchSpeed) {
+  const dir = target ? leadDirection(from, target.pos, target.vel, speed, false) : aimDir.clone().normalize();
+  return scatterDirection(dir, (1 - accuracy) * AI.maxAimError * DEG);
+}
+
+/**
+ * Swatter swing: hits the nearest Stinger in reach (in front or beside the rider). A hit Stinger
+ * chases the rival closest to the aim for a while (a barrel roll or a sharp turn shakes it off).
+ */
 export function swingBat(ctx, rider, aimDir, accuracy = 1) {
   if (rider.cooldowns.swing > 0 || !rider.controllable) return null;
   rider.swing();
@@ -208,7 +215,8 @@ export function swingBat(ctx, rider, aimDir, accuracy = 1) {
   }
   ctx.events.emit('swing', { rider, hit: !!hit });
   if (!hit) return null;
-  hit.launch(batDirection(ctx, rider, hit.pos, aimDir, accuracy), rider);
+  const target = batTarget(ctx, rider, hit.pos, aimDir);
+  hit.launch(batDirection(hit.pos, target, aimDir, accuracy), rider, S.launchSpeed, target, B.homing.swingTurn);
   ctx.events.emit('bat', { rider, stinger: hit });
   return hit;
 }

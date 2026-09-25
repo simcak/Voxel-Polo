@@ -13,6 +13,7 @@ const FLAIR = KEYS.filter((k) => CONFIG.tricks.list[k]?.boost && !CONFIG.tricks.
 const to = new THREE.Vector3();
 const away = new THREE.Vector3();
 const push = new THREE.Vector3();
+const detour = new THREE.Vector3();
 
 /**
  * Runs every bot: a role brain decides (at human-like reaction intervals),
@@ -41,7 +42,7 @@ export class AIController {
     const { ctx } = this;
     const level = this.level();
     for (const r of ctx.riders) {
-      if (r === ctx.player) continue;
+      if (r.controller !== 'ai') continue;
       r.speedFactor = r.role === 'tracker' ? Math.min(level.speed, AI.trackerSpeedCap) : level.speed;
       r.catchBonus = r.role === 'warden' ? level.wardenReach : 1;
       const m = this.mem(r);
@@ -140,6 +141,9 @@ export class AIController {
 
   steer(r, goal, dt) {
     const i = r.intent;
+    // Knocked out through a gate or down a pit: find the way back onto the pitch first.
+    const back = this.ctx.pitch.routeInside(r.pos, detour);
+    if (back) goal = { point: back, speed: 'max', arrive: 0 };
     if (!goal) {
       i.yaw = i.pitch = i.throttle = 0;
       return;
@@ -159,7 +163,7 @@ export class AIController {
       const room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? 3 : 0);
       if (d < room) to.addScaledVector(away, (room - d) * 3);
     }
-    if (r.pos.y < 5 && to.y < 0) to.y *= 0.3; // never dive into the ground
+    if (r.pos.y < 5 && to.y < 0 && !back) to.y *= this.ctx.pitch.holeAt(r.pos) ? 0 : 0.3; // never dive into the ground or a pit
     if (goal.face && dist < AI.hoverRange) {
       this.hover(r, goal.face, dt);
       return;
@@ -189,7 +193,7 @@ export class AIController {
   }
 
   /**
-   * Goalkeeper movement: keep facing `face` and slide towards the goal point (already in `to`)
+   * Warden movement: keep facing `face` and slide towards the goal point (already in `to`)
    * with forward/back, sidestep and climb, like a player hovering with W A S D.
    */
   hover(r, face, dt) {

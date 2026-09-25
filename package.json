@@ -1,14 +1,16 @@
 {
   "name": "skyhoop",
   "version": "1.0.0",
-  "description": "SKYHOOP - a pixel-art 3D broom sport for the browser",
+  "description": "SKYHOOP - a 3D broom sport for the browser, solo against bots or together on a local network",
   "scripts": {
     "dev": "node dev.mjs",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "lan": "node build.mjs && node server/lan.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "three": "^0.186.0"
+    "three": "^0.186.0",
+    "ws": "^8.21.3"
   },
   "private": true,
   "type": "module"

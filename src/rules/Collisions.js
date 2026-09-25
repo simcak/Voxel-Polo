@@ -4,16 +4,17 @@ import { dropComet, isProtectedWarden } from '../control/actions.js';
 
 const PH = CONFIG.physics;
 const FOUL = CONFIG.rules.foul;
-/** Barrel rolls soften bumps and rams: a well-timed roll keeps the Comet in your hands. */
-const felt = (rider, dv) => (rider.trick?.def.dodge ? dv * PH.dodgeFactor : dv);
 const n = new THREE.Vector3();
 const push = new THREE.Vector3();
 const mid = new THREE.Vector3();
+/** Barrel rolls soften bumps and rams: a well-timed roll keeps the Comet in your hands. */
+const felt = (rider, dv) => (rider.trick?.def.dodge ? dv * PH.dodgeFactor : dv);
 
 /**
  * Rider-to-rider collisions as mass-weighted impulses. How hard each rider is hit
  * (their change of speed) decides the result: a wobble, the Comet knocked loose, or a stun.
- * Shielded (typing) riders are immovable and unaffected.
+ * Untouchable riders (typing bubble, a warden's throw-out) are immovable and unaffected.
+ * Every change goes through rider methods, so the LAN server can forward it to a remote player.
  */
 export function resolveCollisions(ctx) {
   const riders = ctx.riders;
@@ -28,29 +29,29 @@ export function resolveCollisions(ctx) {
       const dist = n.length();
       if (dist >= minDist || dist < 1e-4) continue;
       n.divideScalar(dist);
-      const invA = a.shield ? 0 : 1 / a.mass;
-      const invB = b.shield ? 0 : 1 / b.mass;
+      const invA = a.untouchable ? 0 : 1 / a.mass;
+      const invB = b.untouchable ? 0 : 1 / b.mass;
       const invSum = invA + invB || 1;
 
       const overlap = minDist - dist;
-      a.pos.addScaledVector(n, -overlap * (invA / invSum || 0.5));
-      b.pos.addScaledVector(n, overlap * (invB / invSum || 0.5));
+      if (invA) a.nudge(n, -overlap * (invA / invSum));
+      if (invB) b.nudge(n, overlap * (invB / invSum));
+      if (!invA && !invB) continue;
 
       const closing = push.subVectors(a.vel, b.vel).dot(n);
-      if (closing <= 0 || invA + invB === 0) continue;
+      if (closing <= 0) continue;
       const ramA = a.shoveTime > 0;
       const ramB = b.shoveTime > 0;
       const aggressorIsA = a.vel.dot(n) >= -b.vel.dot(n); // who was moving harder into the other
       const j = ((1 + PH.restitution) * closing) / (invA + invB);
-      a.vel.addScaledVector(n, -j * invA);
-      b.vel.addScaledVector(n, j * invB);
+      if (invA) a.push(n, -j * invA);
+      if (invB) b.push(n, j * invB);
       const dvA = felt(a, j * invA);
       const dvB = felt(b, j * invB);
-      a.speed *= Math.max(0.2, 1 - dvA / 25);
-      b.speed *= Math.max(0.2, 1 - dvB / 25);
-      if (a.shoveTime > 0) a.shoveHit = true;
-      if (b.shoveTime > 0) b.shoveHit = true;
-      a.shoveTime = b.shoveTime = 0;
+      if (invA) a.scaleSpeed(Math.max(0.2, 1 - dvA / 25));
+      if (invB) b.scaleSpeed(Math.max(0.2, 1 - dvB / 25));
+      if (ramA) a.endShove();
+      if (ramB) b.endShove();
 
       const fouler = aggressorIsA ? a : b;
       if (checkFoul(ctx, fouler, aggressorIsA ? b : a, aggressorIsA ? dvB : dvA, aggressorIsA ? ramA : ramB)) continue;
@@ -63,7 +64,7 @@ export function resolveCollisions(ctx) {
 }
 
 function impact(ctx, victim, other, dv, sign) {
-  if (victim.shield || victim.mode !== 'fly') return;
+  if (victim.untouchable || victim.mode !== 'fly') return;
   push.copy(n).multiplyScalar(sign);
   if (dv >= PH.stunDv) {
     knockComet(ctx, victim, other, push);
@@ -71,9 +72,9 @@ function impact(ctx, victim, other, dv, sign) {
     ctx.events.emit('knockdown', { rider: victim, by: other });
   } else if (dv >= PH.knockDv) {
     knockComet(ctx, victim, other, push);
-    victim.recover = Math.max(victim.recover, PH.knockRecover);
+    victim.addRecover(PH.knockRecover);
   } else if (dv >= PH.bumpDv) {
-    victim.recover = Math.max(victim.recover, 0.12);
+    victim.addRecover(0.12);
   }
 }
 
@@ -85,9 +86,9 @@ function knockComet(ctx, victim, by, dir) {
   ctx.events.emit('knock', { rider: by, victim });
 }
 
-/** Ramming (or crashing hard into) a rival warden near his hoops is a foul: the rules take over, no impact. */
+/** Ramming (or crashing hard into) a rival warden in his crease is a foul: the rules take over, no impact. */
 function checkFoul(ctx, attacker, victim, dv, ram) {
-  if (attacker.team === victim.team || victim.shield || !isProtectedWarden(ctx, victim)) return false;
+  if (attacker.team === victim.team || victim.untouchable || !isProtectedWarden(ctx, victim)) return false;
   if (dv < (ram ? FOUL.minImpact : FOUL.bumpImpact)) return false;
   ctx.events.emit('foul', { fouler: attacker, victim });
   return true;
