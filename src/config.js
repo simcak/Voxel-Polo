@@ -26,7 +26,7 @@ export const CONFIG = {
 
   // ── Rules ──────────────────────────────────────────────────────────────────
   rules: {
-    shootingLine: 32,           // goals only count when thrown from at most this far in front of the hoops
+    shootingLine: 42,           // goals only count when thrown from at most this far in front of the hoops
     deniedBounce: 0.5,          // share of speed a too-far shot keeps when it bounces off a hoop
     foul: {
       zoneDepth: 20,            // a Warden this close to his hoops is protected…
@@ -39,12 +39,12 @@ export const CONFIG = {
   // Exactly two teams. `attacksPositiveX` decides which hoops a team shoots at.
   // wardenKit: goalkeepers wear their own colours, like in football.
   teams: {
-    sunfinch: {
-      name: 'Sunfinch', color: '#f08a38', shade: '#c4652a', light: '#ffd9b0', attacksPositiveX: true,
+    eclipse: {
+      name: 'Eclipse', color: '#f08a38', shade: '#c4652a', light: '#ffd9b0', attacksPositiveX: true,
       wardenKit: { color: '#8a63d2', shade: '#6444a8', light: '#dcccf6' },
     },
-    tidewing: {
-      name: 'Tidewing', color: '#3a84c9', shade: '#2a619a', light: '#bfe0f7', attacksPositiveX: false,
+    aurora: {
+      name: 'Aurora', color: '#3a84c9', shade: '#2a619a', light: '#bfe0f7', attacksPositiveX: false,
       wardenKit: { color: '#43ad6c', shade: '#2f834f', light: '#c9efd6' },
     },
   },
@@ -356,10 +356,10 @@ export const CONFIG = {
     comboWindow: 1.6,
     maxCombo: 5,
     list: {
-      rollLeft: { label: 'BARREL ROLL', axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.2, boost: 0.08, dodge: true, shift: 4.5 },
-      rollRight: { label: 'BARREL ROLL', axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.2, boost: 0.08, dodge: true, shift: 4.5 },
+      rollLeft: { label: 'BARREL ROLL', axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
+      rollRight: { label: 'BARREL ROLL', axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
       backflip: { label: 'BACKFLIP', axis: 'pitch', dir: 1, duration: 0.9, cooldown: 0.4, boost: 0.16, rise: 3 },
-      corkscrew: { label: 'CORKSCREW', axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.3, boost: 0.13 },
+      corkscrew: { label: 'CORKSCREW', axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.5, boost: 0.2 },
       // Warden saves: a quick dive that stretches the catch radius, then a short recovery.
       diveLeft: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.3 },
       diveRight: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.3 },
@@ -407,9 +407,9 @@ export const CONFIG = {
 
   // ── Pitch ──────────────────────────────────────────────────────────────────
   pitch: {
-    surface: { a: 112, b: 54 },         // grass ellipse half-axes (x, z) at scale 1
-    bounds: { a: 126, b: 64, top: 66 }, // flight area at scale 1
-    hoopX: 92,                          // distance of the hoops from the centre line at scale 1
+    surface: { a: 112, b: 54 },          // grass ellipse half-axes (x, z) at scale 1
+    bounds: { a: 126, b: 64, top: 166 }, // flight area at scale 1
+    hoopX: 92,                           // distance of the hoops from the centre line at scale 1
     hoopTube: 0.28,
     // radius = inner radius that counts as a goal; the middle hoop is bigger and worth less.
     hoops: [
@@ -447,7 +447,7 @@ export const CONFIG = {
 
   // ── Graphics ───────────────────────────────────────────────────────────────
   graphics: {
-    pixelSize: 3,               // 1 = full resolution, higher = chunkier pixels
+    pixelSize: 1,               // 1 = full resolution, higher = chunkier pixels
     fov: 68,
     fovBoost: 16,               // extra FOV at full boost speed
     near: 0.3,
