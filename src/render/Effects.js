@@ -5,31 +5,24 @@ import { rand } from '../core/math.js';
 const G = CONFIG.graphics;
 const color = new THREE.Color();
 
-/**
- * Square "pixel" particles (bursts, trails, confetti) and camera speed lines.
- * One pooled Points object keeps it to a single draw call.
- */
-export class Effects {
-  constructor(scene, camera) {
-    const n = G.maxParticles;
-    this.count = n;
+/** One pooled Points object: a ring buffer of square particles sharing one size (one draw call). */
+class ParticlePool {
+  constructor(scene, count, size) {
+    this.count = count;
     this.next = 0;
-    this.pos = new Float32Array(n * 3).fill(-1000);
-    this.vel = new Float32Array(n * 3);
-    this.life = new Float32Array(n);
-    this.gravity = new Float32Array(n);
-    this.drag = new Float32Array(n);
-
+    this.pos = new Float32Array(count * 3).fill(-1000);
+    this.vel = new Float32Array(count * 3);
+    this.life = new Float32Array(count);
+    this.gravity = new Float32Array(count);
+    this.drag = new Float32Array(count);
     const geometry = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
-    this.colAttr = new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
+    this.colAttr = new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', this.posAttr);
     geometry.setAttribute('color', this.colAttr);
-    this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 0.32, vertexColors: true }));
+    this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ size, vertexColors: true }));
     this.points.frustumCulled = false;
     scene.add(this.points);
-
-    this.createSpeedLines(camera);
   }
 
   spawn(p, v, hex, life, gravity = 0, drag = 1) {
@@ -44,17 +37,62 @@ export class Effects {
     this.drag[i] = drag;
   }
 
+  update(dt) {
+    for (let i = 0; i < this.count; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt;
+      const k = i * 3;
+      if (this.life[i] <= 0) {
+        this.pos[k + 1] = -1000;
+        continue;
+      }
+      const d = Math.max(0, 1 - this.drag[i] * dt);
+      this.vel[k] *= d;
+      this.vel[k + 1] = this.vel[k + 1] * d + this.gravity[i] * dt;
+      this.vel[k + 2] *= d;
+      this.pos[k] += this.vel[k] * dt;
+      this.pos[k + 1] += this.vel[k + 1] * dt;
+      this.pos[k + 2] += this.vel[k + 2] * dt;
+    }
+    this.posAttr.needsUpdate = true;
+    this.colAttr.needsUpdate = true;
+  }
+}
+
+/**
+ * Square "pixel" particles and camera speed lines. Big squares for bursts and confetti,
+ * small ones for sparks, trails and dust (they often fly close to the camera).
+ */
+export class Effects {
+  constructor(scene, camera) {
+    const n = G.maxParticles;
+    this.coarse = new ParticlePool(scene, Math.ceil(n * 0.6), 0.32);
+    this.fine = new ParticlePool(scene, Math.ceil(n * 0.4), 0.14);
+    this.createSpeedLines(camera);
+  }
+
   burst(p, colors, { count = 16, speed = 6, life = 0.8, gravity = -4, drag = 1.5 } = {}) {
     const list = Array.isArray(colors) ? colors : [colors];
     const v = new THREE.Vector3();
     for (let k = 0; k < count; k++) {
       v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.4, 1));
-      this.spawn(p, v, list[k % list.length], life * rand(0.6, 1.2), gravity, drag);
+      this.coarse.spawn(p, v, list[k % list.length], life * rand(0.6, 1.2), gravity, drag);
     }
   }
 
-  trail(p, hex, life = 0.5) {
-    this.spawn(p, { x: rand(-0.4, 0.4), y: rand(-0.4, 0.4), z: rand(-0.4, 0.4) }, hex, life, 0, 2);
+  /** A spark that keeps pace with a moving rider (so it never streaks past the camera). */
+  spark(p, vel, hex, life = 0.25) {
+    this.fine.spawn(p, { x: vel.x * 0.85 + rand(-2, 2), y: vel.y * 0.85 + rand(-1, 1.5), z: vel.z * 0.85 + rand(-2, 2) }, hex, life, -14, 0);
+  }
+
+  /** Little stars rising over a dazed rider's head. */
+  daze(p, hex) {
+    this.fine.spawn({ x: p.x + rand(-0.5, 0.5), y: p.y + 1, z: p.z + rand(-0.5, 0.5) }, { x: rand(-0.8, 0.8), y: rand(0.6, 1.2), z: rand(-0.8, 0.8) }, hex, 0.7, 0, 0.5);
+  }
+
+  /** A lingering puff behind a ball or rider. `big` uses the coarse squares (easier to see from afar). */
+  trail(p, hex, life = 0.5, big = false) {
+    (big ? this.coarse : this.fine).spawn(p, { x: rand(-0.4, 0.4), y: rand(-0.4, 0.4), z: rand(-0.4, 0.4) }, hex, life, 0, 2);
   }
 
   createSpeedLines(camera) {
@@ -79,25 +117,8 @@ export class Effects {
   }
 
   update(dt, speed, speed01) {
-    const n = this.count;
-    for (let i = 0; i < n; i++) {
-      if (this.life[i] <= 0) continue;
-      this.life[i] -= dt;
-      const k = i * 3;
-      if (this.life[i] <= 0) {
-        this.pos[k + 1] = -1000;
-        continue;
-      }
-      const d = Math.max(0, 1 - this.drag[i] * dt);
-      this.vel[k] *= d;
-      this.vel[k + 1] = this.vel[k + 1] * d + this.gravity[i] * dt;
-      this.vel[k + 2] *= d;
-      this.pos[k] += this.vel[k] * dt;
-      this.pos[k + 1] += this.vel[k + 1] * dt;
-      this.pos[k + 2] += this.vel[k + 2] * dt;
-    }
-    this.posAttr.needsUpdate = true;
-    this.colAttr.needsUpdate = true;
+    this.coarse.update(dt);
+    this.fine.update(dt);
 
     // Speed lines fade in above cruising speed.
     const intensity = Math.max(0, (speed01 - 0.25) / 0.75);

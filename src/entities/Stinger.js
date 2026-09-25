@@ -44,9 +44,10 @@ export class Stinger extends Ball {
   }
 
   /** Batted by `rider`: flies straight and only hurts the other team for a moment. */
-  launch(dir, rider) {
+  launch(dir, rider, speed = S.launchSpeed) {
     this.lockedBy = null;
-    this.vel.copy(dir).multiplyScalar(S.launchSpeed);
+    this.restTimer = 0;
+    this.vel.copy(dir).multiplyScalar(speed);
     this.launchTimer = S.launchTime;
     this.launchTeam = rider.team;
     this.launchedBy = rider;
@@ -116,7 +117,7 @@ export class Stinger extends Ball {
     const weights = [];
     for (const r of ctx.riders) {
       const d = r.pos.distanceTo(this.pos);
-      if (!r.ready || d > S.maxTargetRange || (r === this.ignored && this.ignoreTimer > 0)) continue;
+      if (!r.ready || r.shield || d > S.maxTargetRange || (r === this.ignored && this.ignoreTimer > 0)) continue;
       let w = 1 / (1 + d / 30);
       if (r.isPlayer) w *= b.player;
       if (r.hasComet) w *= b.holder;

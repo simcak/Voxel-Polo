@@ -1,23 +1,29 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, randIn } from '../core/math.js';
-import { bestPassTarget, bestShotHoop, nearestEnemyDistance } from './actions.js';
+import { bestPassTarget, bestShotHoop, isProtectedWarden, nearestEnemyDistance } from './actions.js';
 
 // One decision function per role. Each returns a goal for the steering layer:
-// { point, speed: 'hover' | 'cruise' | 'max' | 'boost', arrive?, action? }
-// Actions: { type: 'throw', pos, vel, quality } | { type: 'grab', chance }
+// { point, speed: 'hover' | 'cruise' | 'max' | 'boost', arrive?, face?, action? }
+// face: a point to keep looking at while sliding into position (wardens hovering in front of their hoops).
+// Actions: { type: 'throw', pos, vel, quality } | { type: 'shove', target } | { type: 'reach', target }
+//          | { type: 'trick', key }
 
 const AI = CONFIG.ai;
+const SH = CONFIG.shove;
+const RE = CONFIG.reach;
+const RULES = CONFIG.rules;
 const ZERO = new THREE.Vector3();
 const tmp = new THREE.Vector3();
 
 const predict = (body, seconds) => body.pos.clone().addScaledVector(body.vel, seconds);
+const facing = (r, point) => r.forward.dot(tmp.subVectors(point, r.pos).normalize());
 
 /** Position of `rider` in a ranking of teammates matching `filter`, sorted by `metric` (0 = best). */
 function rank(ctx, rider, filter, metric) {
   const mine = metric(rider);
   let better = 0;
-  for (const r of ctx.riders) if (r !== rider && r.team === rider.team && filter(r) && metric(r) < mine) better++;
+  for (const r of ctx.riders) if (r !== rider && r.team === rider.team && r.ready && filter(r) && metric(r) < mine) better++;
   return better;
 }
 
@@ -25,12 +31,12 @@ function rank(ctx, rider, filter, metric) {
 function lane(ctx, rider) {
   const same = ctx.riders.filter((r) => r.team === rider.team && r.role === rider.role);
   const i = same.indexOf(rider);
-  return (i - (same.length - 1) / 2) * AI.supportSpread;
+  return (i - (same.length - 1) / 2) * AI.supportSpread * ctx.pitch.scale;
 }
 
 function keepInside(ctx, point) {
   ctx.pitch.clampInside(point, 0.88);
-  point.y = clamp(point.y, 5, 34);
+  point.y = clamp(point.y, 5, 34 * ctx.pitch.heightScale);
   return point;
 }
 
@@ -47,16 +53,22 @@ function mark(ctx, rider, carrier) {
   return { point: keepInside(ctx, point), speed: 'max', arrive: 3 };
 }
 
+/** A ram at `target`, unless it would be a foul on a protected warden. */
+function shoveAction(ctx, r, target, level) {
+  const d = target.pos.distanceTo(r.pos);
+  if (d > SH.range * 0.8 || facing(r, target.pos) < 0.8 || Math.random() > level.shoveChance) return null;
+  if (isProtectedWarden(ctx, target)) return null;
+  return { type: 'shove', target };
+}
+
 function striker(ctx, r, memory, level) {
   const { comet, pitch } = ctx;
   if (r.hasComet) {
     const goal = pitch.attackedGoal(r.team);
-    const toGoal = tmp.subVectors(goal, r.pos);
-    const dist = toGoal.length();
-    if (dist < AI.shootRange && r.forward.dot(toGoal.normalize()) > 0.45) {
+    if (pitch.inShootingZone(r.pos, r.team) && facing(r, goal) > 0.35) {
       return {
         point: goal.clone(), speed: 'max', arrive: 0,
-        action: { type: 'throw', pos: bestShotHoop(ctx, r.team), vel: ZERO, quality: randIn(level.shotQuality) },
+        action: { type: 'throw', pos: bestShotHoop(ctx, r.team).pos, vel: ZERO, quality: randIn(level.shotQuality) },
       };
     }
     if (nearestEnemyDistance(ctx, r) < AI.pressureRadius || memory.holdTime > AI.maxHoldTime) {
@@ -64,29 +76,33 @@ function striker(ctx, r, memory, level) {
       if (mate) {
         return {
           point: goal.clone(), speed: 'max', arrive: 0,
-          action: { type: 'throw', pos: mate.pos, vel: mate.vel, quality: randIn(level.passQuality) },
+          action: { type: 'throw', pos: mate.pos, vel: mate.vel, quality: randIn(level.passQuality), receiver: mate },
         };
       }
     }
+    // Carry it to just inside the shooting line.
     const attack = pitch.attackSign(r.team);
-    const point = new THREE.Vector3(goal.x - attack * 16, goal.y + 1, clamp(lane(ctx, r) * 0.6, -10, 10));
+    const point = new THREE.Vector3(goal.x - attack * RULES.shootingLine * 0.55, goal.y + 1, clamp(lane(ctx, r) * 0.6, -10, 10));
     return { point, speed: nearestEnemyDistance(ctx, r) > 12 ? 'boost' : 'max', arrive: 0 };
   }
 
   const carrier = comet.holder;
   const isStriker = (x) => x.role === 'striker';
   if (carrier && carrier.team === r.team) return support(ctx, r, carrier);
-  if (carrier) {
+  const protectedWarden = carrier?.role === 'warden' && pitch.frontDistance(carrier.pos, carrier.team) < RULES.foul.zoneDepth + 6;
+  if (carrier && !protectedWarden) {
     if (rank(ctx, r, isStriker, (x) => x.pos.distanceTo(carrier.pos)) < 2) {
-      return { point: predict(carrier, 0.4), speed: 'boost', arrive: 0 };
+      return { point: predict(carrier, 0.4), speed: 'boost', arrive: 0, action: shoveAction(ctx, r, carrier, level) };
     }
     return mark(ctx, r, carrier);
   }
+  if (carrier) return mark(ctx, r, carrier); // never ram a warden in his own zone
   // Loose Comet: the closest striker chases it, the second one too if it is near.
   const d = comet.pos.distanceTo(r.pos);
   const place = rank(ctx, r, isStriker, (x) => x.pos.distanceTo(comet.pos));
   if (!comet.dead && (place === 0 || (place === 1 && d < 25))) {
-    return { point: predict(comet, clamp(d / 30, 0, 0.8)), speed: 'boost', arrive: 0 };
+    const reach = d < r.roleCfg.catchRadius * RE.cometMultiplier && d > r.roleCfg.catchRadius;
+    return { point: predict(comet, clamp(d / 30, 0, 0.8)), speed: 'boost', arrive: 0, action: reach ? { type: 'reach', target: comet.pos } : null };
   }
   return support(ctx, r, comet);
 }
@@ -103,23 +119,34 @@ function warden(ctx, r, memory, level) {
       if (mate) {
         return {
           point: guardSpot, speed: 'cruise', arrive: 3,
-          action: { type: 'throw', pos: mate.pos, vel: mate.vel, quality: randIn(level.passQuality) },
+          action: { type: 'throw', pos: mate.pos, vel: mate.vel, quality: randIn(level.passQuality), receiver: mate },
         };
       }
       return { point: new THREE.Vector3(home.x + inward * 35, 16, 0), speed: 'max', arrive: 0 };
     }
-    return { point: guardSpot, speed: 'cruise', arrive: 3 };
+    return { point: guardSpot, speed: 'cruise', arrive: 3, face: new THREE.Vector3(0, home.y, 0) };
   }
 
   if (!comet.holder && !comet.dead) {
-    // Shot on the way: meet it where it crosses the hoop line.
+    const d = comet.pos.distanceTo(r.pos);
+    if (d < r.roleCfg.catchRadius * RE.cometMultiplier && d > r.roleCfg.catchRadius) {
+      return { point: comet.pos.clone(), speed: 'max', arrive: 0, action: { type: 'reach', target: comet.pos } };
+    }
+    // Shot on the way: meet it where it crosses the hoop line, diving if it is wide.
     const vx = comet.vel.x;
     if (vx * inward < -4) {
       const t = (home.x + inward * 1.5 - comet.pos.x) / vx;
       if (t > 0 && t < 2.5) {
         const cross = predict(comet, t);
         cross.y -= 0.5 * CONFIG.balls.comet.gravity * t * t;
-        if (Math.abs(cross.z) < 20 && cross.y < 30) return { point: cross, speed: 'boost', arrive: 0 };
+        if (Math.abs(cross.z) < 22 && cross.y < 32 * pitch.heightScale) {
+          const off = tmp.subVectors(cross, r.pos);
+          const lateral = off.dot(r.right);
+          let action = null;
+          if (t < 0.8 && Math.abs(lateral) > 2.5 && Math.abs(lateral) < 9) action = { type: 'trick', key: lateral > 0 ? 'rollRight' : 'rollLeft' };
+          else if (t < 0.8 && Math.abs(off.y) > 3 && Math.abs(off.y) < 9) action = { type: 'trick', key: off.y > 0 ? 'backflip' : 'corkscrew' };
+          return { point: cross, speed: 'boost', arrive: 0, action };
+        }
       }
     }
     if (comet.pos.distanceTo(home) < 32) return { point: predict(comet, 0.3), speed: 'max', arrive: 0 };
@@ -127,9 +154,9 @@ function warden(ctx, r, memory, level) {
 
   // Stay between the Comet and the hoops.
   const ball = comet.pos;
-  guardSpot.y = clamp(ball.y, 11, 20);
+  guardSpot.y = clamp(ball.y, 11 * pitch.heightScale, 20 * pitch.heightScale);
   guardSpot.z = clamp(ball.z * 0.3, -11, 11);
-  return { point: guardSpot, speed: 'max', arrive: 2.5 };
+  return { point: guardSpot, speed: 'max', arrive: 2.5, face: ball.clone() };
 }
 
 function swatter(ctx, r, memory, level) {
@@ -176,18 +203,20 @@ function swatter(ctx, r, memory, level) {
 
 function tracker(ctx, r, memory, level) {
   const g = ctx.glint;
-  if (!g.visible) memory.noticeAt = undefined;
+  if (!g.visible || g.heldBy) memory.noticeAt = undefined;
   else if (memory.noticeAt === undefined) memory.noticeAt = g.age + randIn(level.glintNotice) * (memory.seenGlint ? 0.5 : 1);
-  if (!g.visible || g.age < memory.noticeAt) {
+  if (!g.visible || g.heldBy || g.age < memory.noticeAt) {
     // Circle high above the pitch, scanning for the Glint.
     const side = ctx.pitch.attackSign(r.team) > 0 ? 0 : Math.PI;
     const a = ctx.time * 0.22 + side;
-    return { point: new THREE.Vector3(Math.cos(a) * 40, 36 + Math.sin(ctx.time * 0.5) * 4, Math.sin(a) * 22), speed: 'cruise', arrive: 0 };
+    const s = ctx.pitch.scale;
+    const y = (36 + Math.sin(ctx.time * 0.5) * 4) * ctx.pitch.heightScale;
+    return { point: new THREE.Vector3(Math.cos(a) * 40 * s, y, Math.sin(a) * 22 * s), speed: 'cruise', arrive: 0 };
   }
   memory.seenGlint = true;
   const d = g.pos.distanceTo(r.pos);
-  const action = d < CONFIG.balls.glint.grabRadius ? { type: 'grab', chance: level.glintGrabChance } : null;
-  return { point: predict(g, clamp(d / 30, 0.1, 0.6)), speed: d > 10 ? 'boost' : 'max', arrive: 0, action };
+  const reach = d < RE.glintRadius * 0.8 && Math.random() < level.glintGrabChance * (g.tired ? 1.6 : 1);
+  return { point: predict(g, clamp(d / 30, 0.1, 0.6)), speed: d > 10 ? 'boost' : 'max', arrive: 0, action: reach ? { type: 'reach', target: g.pos } : null };
 }
 
 export const BRAINS = { striker, warden, swatter, tracker };

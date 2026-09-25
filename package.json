@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "SKYHOOP - a pixel-art 3D broom sport for the browser",
   "scripts": {
-    "dev": "npx serve . -l 5173",
+    "dev": "node dev.mjs",
     "build": "node build.mjs"
   },
   "dependencies": {

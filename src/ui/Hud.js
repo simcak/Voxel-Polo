@@ -7,11 +7,13 @@ import { clock, el, fmt, hintKeys, teamName } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
+const ACT = UI.actions;
+const G = CONFIG.ground;
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const camDir = new THREE.Vector3();
 
-/** In-flight overlay: score, meters, hints, typing panel, indicators, feed and banners. */
+/** In-flight overlay: score, meters, hints, typing and aiming panels, indicators, feed and banners. */
 export class Hud {
   constructor(root, ctx, playerController) {
     this.ctx = ctx;
@@ -31,20 +33,31 @@ export class Hud {
       chargeFill: $('[data-charge] .meter__fill'),
       boost: $('[data-boost]'),
       boostFill: $('[data-boost] .meter__fill'),
+      power: $('[data-power]'),
+      powerFill: $('[data-power] .gauge__fill'),
+      powerValue: $('[data-power-value]'),
       vignette: $('[data-vignette]'),
       indicators: $('[data-indicators]'),
       typing: $('[data-typing]'),
       typingLabel: $('[data-typing-label]'),
       typingWord: $('[data-typing-word]'),
       typingTimer: $('[data-typing-timer]'),
+      aim: $('[data-aim]'),
+      aimTimer: $('[data-aim-timer]'),
+      aimTarget: $('[data-aim-target]'),
       lockHint: $('[data-lockhint]'),
       outside: $('[data-outside]'),
+      pullUp: $('[data-pullup]'),
       reticle: $('[data-reticle]'),
+      reticleLabel: $('[data-reticle-label]'),
+      look: $('[data-look]'),
     };
+    this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.markers = new Map();
     this.hintTimer = 0;
     this.lastHints = '';
+    this.joystickNoteLeft = 8;
     this.frame = 0;
     this.bindEvents();
   }
@@ -59,7 +72,9 @@ export class Hud {
 
   hide() {
     this.el.hud.hidden = true;
+    this.ctx.input.surface.classList.remove('is-joystick');
     this.el.typing.hidden = true;
+    this.el.aim.hidden = true;
   }
 
   /** Called when a match is built: team names, colours and the player's role card. */
@@ -77,68 +92,89 @@ export class Hud {
     this.el.banner.className = 'banner';
     this.el.grade.className = 'grade';
     this.el.typing.hidden = true;
+    this.el.aim.hidden = true;
+    this.joystickNoteLeft = 8;
     this.markers.forEach((m) => m.remove());
     this.markers.clear();
     if (!p) return;
     const role = CONFIG.roles[p.role];
-    this.el.role.style.setProperty('--team', CONFIG.teams[p.team].color);
+    const kit = p.role === 'warden' ? CONFIG.teams[p.team].wardenKit : CONFIG.teams[p.team];
+    this.el.role.style.setProperty('--team', kit.color);
     this.el.role.innerHTML = `${pixelIcon(role.icon, 28)}<div><div class="rolecard__name"></div><div class="rolecard__team"></div></div>`;
-    this.el.role.querySelector('.rolecard__name').textContent = role.name;
+    this.el.role.querySelector('.rolecard__name').textContent = `${role.name} · #${p.number}`;
     this.el.role.querySelector('.rolecard__team').textContent = teamName(p.team);
   }
 
   bindEvents() {
     const { events } = this.ctx;
-    const player = () => this.ctx.player;
-    const mine = (r) => r && r === player();
+    const mine = (r) => r && r === this.ctx.player;
+    const E = this.el;
 
     events.on('typing:start', ({ word, kind, label }) => {
-      const E = this.el;
       E.typing.hidden = false;
       E.typing.dataset.kind = kind;
-      const template = { shot: TX.typeShot, swat: TX.typeSwat }[kind] ?? TX.typePass;
+      E.typingWord.classList.remove('is-error');
+      const template = { shot: TX.typeShot, swat: TX.typeSwat, code: TX.codeTitle }[kind] ?? TX.typePass;
       E.typingLabel.textContent = fmt(template, { name: label });
       E.typingWord.replaceChildren(...[...word].map((ch, i) => el('span', { class: i === 0 ? 'is-next' : '' }, ch)));
     });
     events.on('typing:key', ({ index, correct }) => {
-      const letters = this.el.typingWord.children;
+      const letters = E.typingWord.children;
       if (correct) {
         letters[index - 1]?.classList.replace('is-next', 'is-done');
         letters[index]?.classList.add('is-next');
       } else {
-        this.restartAnimation(this.el.typingWord, 'is-error');
+        this.restartAnimation(E.typingWord, 'is-error');
       }
     });
-    events.on('typing:end', ({ grade, quality, timedOut }) => {
-      this.el.typing.hidden = true;
-      this.el.grade.textContent = grade;
-      this.el.grade.dataset.quality = timedOut ? 'bad' : quality >= 0.7 ? 'good' : quality >= 0.45 ? 'ok' : 'bad';
-      this.restartAnimation(this.el.grade, 'is-shown');
+    events.on('typing:end', ({ grade, quality, reason, kind }) => {
+      E.typing.hidden = true;
+      if (kind === 'code') return; // the Glint banner tells the story
+      this.grade(grade, reason !== 'done' ? 'bad' : quality >= 0.7 ? 'good' : quality >= 0.45 ? 'ok' : 'bad');
     });
-    events.on('typing:cancel', () => (this.el.typing.hidden = true));
-
-    events.on('trick', ({ rider, label, combo }) => {
+    events.on('typing:cancel', () => (E.typing.hidden = true));
+    events.on('aim:open', () => (E.aim.hidden = false));
+    events.on('aim:close', () => (E.aim.hidden = true));
+    events.on('typed:resolve', ({ rider, quality }) => {
       if (!mine(rider)) return;
-      this.popup(combo > 1 ? `${label} ×${combo}` : label);
+      const label = CONFIG.typing.grades.find((g) => quality >= g.min)?.label ?? '';
+      this.grade(label, quality >= 0.7 ? 'good' : quality >= 0.45 ? 'ok' : 'bad');
     });
-    events.on('goal', ({ team, scorer }) => {
+
+    events.on('trick', ({ rider, label, combo }) => mine(rider) && this.popup(combo > 1 ? `${label} ×${combo}` : label));
+    events.on('notice', ({ text }) => {
+      if (![...E.popups.children].some((n) => n.textContent === text)) this.popup(text, 'notice');
+    });
+    events.on('rider:unbenched', ({ rider }) => mine(rider) && this.popup(TX.benched));
+    events.on('drift:turbo', ({ rider }) => mine(rider) && this.popup(TX.turbo));
+    events.on('goal', ({ team, scorer, points }) => {
       this.banner(TX.goal, team);
-      this.feed(fmt(TX.goalFeed, { name: scorer ? scorer.name : teamName(team), team: teamName(team) }), team);
+      this.feed(fmt(TX.goalFeed, { points, name: scorer ? scorer.name : teamName(team), team: teamName(team) }), team);
     });
+    events.on('goal:denied', () => this.banner(TX.denied, 'danger'));
     events.on('catch', ({ rider, from, kind }) => {
       if (kind === 'pass' && (mine(rider) || mine(from))) this.feed(fmt(TX.pass, { name: from.name }), rider.team);
       if (kind === 'intercept') this.feed(fmt(TX.intercept, { name: rider.name }), rider.team);
     });
-    events.on('steal', ({ rider }) => this.feed(fmt(TX.steal, { name: rider.name }), rider.team));
+    events.on('knock', ({ rider }) => this.feed(fmt(TX.knock, { name: rider.name }), rider.team));
     events.on('stung', ({ rider, by }) => {
       if (mine(rider) || mine(by)) this.feed(fmt(TX.stingerHit, { name: rider.name }), by?.team ?? null);
+    });
+    events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
+    events.on('foul', ({ fouler, victim }) => {
+      this.banner(TX.foul, 'danger');
+      this.feed(fmt(TX.foulFeed, { name: fouler.name, team: teamName(victim.team) }), victim.team);
     });
     events.on('glint:spawn', () => {
       this.banner(TX.glintSpawn, 'glint');
       this.feed(TX.glintSpawn, null);
     });
+    events.on('glint:escaped', ({ rider }) => {
+      if (mine(rider)) this.banner(TX.glintEscaped, 'danger');
+      this.feed(TX.glintEscaped, null);
+    });
     events.on('overtime', () => this.feed(TX.overtime, null));
-    events.on('match:over', ({ catcher }) => this.banner(fmt(TX.glintCaught, { name: catcher.name }), 'glint'));
+    events.on('match:over', ({ catcher }) => this.banner(catcher ? fmt(TX.glintCaught, { name: catcher.name }) : TX.timeUp, 'glint'));
   }
 
   restartAnimation(node, cls) {
@@ -147,19 +183,25 @@ export class Hud {
     node.classList.add(cls);
   }
 
-  /** Big centre text. `tone` is a team id or 'glint' to tint it. */
+  /** Big centre text. `tone` is a team id, 'glint' or 'danger'. */
   banner(text, tone = '') {
-    const color = CONFIG.teams[tone]?.color ?? (tone === 'glint' ? CONFIG.palette.glint : null);
+    const color = CONFIG.teams[tone]?.color ?? { glint: CONFIG.palette.glint, danger: CONFIG.palette.danger }[tone] ?? null;
     if (color) this.el.banner.style.setProperty('--tone', color);
     else this.el.banner.style.removeProperty('--tone');
     this.el.banner.textContent = text;
     this.restartAnimation(this.el.banner, 'is-shown');
   }
 
-  popup(text) {
-    const node = el('div', { class: 'popup' }, text);
+  grade(text, quality) {
+    this.el.grade.textContent = text;
+    this.el.grade.dataset.quality = quality;
+    this.restartAnimation(this.el.grade, 'is-shown');
+  }
+
+  popup(text, kind = '') {
+    const node = el('div', { class: kind ? `popup popup--${kind}` : 'popup' }, text);
     this.el.popups.append(node);
-    setTimeout(() => node.remove(), 1200);
+    setTimeout(() => node.remove(), kind ? 1800 : 1200);
   }
 
   feed(text, teamId) {
@@ -176,7 +218,7 @@ export class Hud {
     if (p) this.feed(fmt(TX.kickoffAttack, { other: teamName(otherTeam(p.team)) }), otherTeam(p.team));
   }
 
-  update(dt, { locked, playing }) {
+  update(dt, { locked, playing, power }) {
     if (!this.visible) return;
     const { ctx } = this;
     const p = ctx.player;
@@ -193,11 +235,23 @@ export class Hud {
     if (!p) return;
 
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
-    E.boost.classList.toggle('is-active', p.boosting);
+    E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;
     E.chargeFill.style.width = `${Math.round(charge * 100)}%`;
     if (ctx.typing.active) E.typingTimer.style.width = `${Math.round(ctx.typing.timeLeft01 * 100)}%`;
+
+    // Typed power: a gauge shown while aiming and a moment after.
+    E.power.hidden = power.time <= 0;
+    if (power.time > 0) {
+      E.powerFill.style.height = `${Math.round(power.value * 100)}%`;
+      E.powerValue.textContent = `${Math.round(power.value * 100)}`;
+    }
+    if (ctx.aim.active) {
+      E.aimTimer.style.width = `${Math.round(ctx.aim.timeLeft01 * 100)}%`;
+      const name = ctx.aim.highlight?.name ?? '';
+      if (E.aimTarget.textContent !== name) E.aimTarget.textContent = name;
+    }
 
     this.hintTimer -= dt;
     if (this.hintTimer <= 0) {
@@ -212,15 +266,46 @@ export class Hud {
     }
 
     E.vignette.style.opacity = (ctx.danger ?? 0).toFixed(2);
-    E.lockHint.hidden = locked || !playing;
+    // "Click to lock" stays until you do; the joystick note only explains itself for a few seconds.
+    const joystick = ctx.input.lockFailed;
+    if (joystick && playing) this.joystickNoteLeft -= dt;
+    E.lockHint.hidden = locked || !playing || (joystick && this.joystickNoteLeft <= 0);
     if (!E.lockHint.hidden) {
       const note = ctx.input.lockFailed ? TX.joystickNote : TX.lockPrompt;
       if (E.lockHint.textContent !== note) E.lockHint.textContent = note;
     }
-    E.outside.hidden = !p.outside;
-    E.reticle.classList.toggle('is-charging', charge > 0);
+    const edge = p.mode === 'fly' && (p.outside ? TX.outside : p.atHalfLine ? TX.halfLine : '');
+    E.outside.hidden = !edge;
+    if (edge && E.outside.textContent !== edge) E.outside.textContent = edge;
+    const secondsToGround = p.vel.y < 0 ? (p.pos.y - CONFIG.flight.minAltitude) / -p.vel.y : Infinity;
+    E.pullUp.hidden = !(p.mode === 'fly' && p.pos.y < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
+    this.updateReticle(charge);
     this.updateIndicators();
     if (this.frame % 2 === 0) this.minimap.draw(dt * 2);
+  }
+
+  /** Crosshair: follows the cursor when it steers like a joystick, says what the left button does. */
+  updateReticle(charge) {
+    const { ctx } = this;
+    const E = this.el;
+    const input = ctx.input;
+    const free = input.joystickActive && input.mouse.inside;
+    E.reticle.classList.toggle('is-free', free);
+    E.reticle.style.left = free ? `${input.mouse.px}px` : '';
+    E.reticle.style.top = free ? `${input.mouse.py}px` : '';
+    input.surface.classList.toggle('is-joystick', free);
+    E.reticle.classList.toggle('is-charging', charge > 0);
+    E.reticle.classList.toggle('is-aiming', ctx.aim.active);
+    const looking = this.pc.cam.freeLooking && ctx.player.mode === 'fly';
+    E.reticle.classList.toggle('is-looking', looking);
+    E.look.hidden = !looking;
+
+    const plan = ctx.player.mode === 'fly' ? this.pc.primary : null;
+    const text = plan ? fmt(ACT[plan.kind] ?? '', { name: plan.target?.name ?? '' }) : '';
+    E.reticleLabel.hidden = !text;
+    if (text && E.reticleLabel.textContent !== text) E.reticleLabel.textContent = text;
+    const kind = plan?.idle ? 'idle' : plan?.kind ?? '';
+    if (E.reticleLabel.dataset.kind !== kind) E.reticleLabel.dataset.kind = kind;
   }
 
   /** Markers over important objects on screen, arrows at the edge for those off screen. */
@@ -229,12 +314,20 @@ export class Hud {
     const p = ctx.player;
     const cam = ctx.camera;
     const items = [];
-    if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
-    if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
-    if (ctx.glint.visible && (p.role === 'tracker' || ctx.glint.pos.distanceTo(p.pos) < 25)) items.push({ id: 'glint', pos: ctx.glint.pos });
-    for (const s of ctx.stingers) {
-      const hunting = s.target === p || (s.launched && s.launchTeam !== p.team);
-      if (hunting && s.pos.distanceTo(p.pos) < 40) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: true });
+    if (p.mode === 'walk' || p.mode === 'down') items.push({ id: 'broom', pos: v.copy(p.broomPos).setY(0.6).clone() });
+    else {
+      if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
+      if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
+      if (ctx.glint.visible && (p.role === 'tracker' || ctx.glint.pos.distanceTo(p.pos) < 25)) items.push({ id: 'glint', pos: ctx.glint.pos });
+      for (const s of ctx.stingers) {
+        const hunting = s.target === p || (s.launched && s.launchTeam !== p.team);
+        if (hunting && s.pos.distanceTo(p.pos) < 40) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: true });
+      }
+      if (ctx.aim.active) {
+        ctx.aim.candidates.forEach((c, i) => items.push({ id: `aim${i}`, pos: c.pos, onlyOnScreen: true, cls: c === ctx.aim.highlight ? 'is-picked' : '' }));
+      }
+      const plan = this.pc.primary;
+      if (plan?.kind === 'ram') items.push({ id: 'ram', pos: plan.target.pos, onlyOnScreen: true });
     }
 
     const w = this.el.hud.clientWidth;
@@ -249,6 +342,7 @@ export class Hud {
         this.el.indicators.append(node);
         this.markers.set(item.id, node);
       }
+      node.classList.toggle('is-picked', item.cls === 'is-picked');
       const behind = toItem.subVectors(item.pos, cam.position).dot(camDir) < 0;
       v.copy(item.pos).project(cam);
       let x = behind ? -v.x : v.x;
@@ -260,14 +354,17 @@ export class Hud {
         node.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px)`;
         continue;
       }
+      if (item.onlyOnScreen) {
+        node.hidden = true;
+        continue;
+      }
       if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01) y = -1;
       const k = 1 / Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.8);
       x *= k;
       y *= k;
-      const angle = Math.atan2(-y, x);
       node.hidden = false;
       node.classList.add('is-edge');
-      node.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) rotate(${angle}rad)`;
+      node.style.transform = `translate(${((x + 1) / 2) * w}px, ${((1 - y) / 2) * h}px) rotate(${Math.atan2(-y, x)}rad)`;
     }
     for (const [id, node] of this.markers) if (!seen.has(id)) node.hidden = true;
   }

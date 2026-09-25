@@ -1,32 +1,17 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { TAU, lerp, smoothstep, seededRandom } from '../core/math.js';
-import { toon, flat, unlit, pixelTexture, speckle } from '../render/materials.js';
+import { toon, toonFresh, flat, unlit, pixelTexture, speckle } from '../render/materials.js';
 import { createHoop } from '../render/models.js';
 import { SUN_DIRECTION } from '../render/Renderer.js';
 import { TEAM_IDS } from './Pitch.js';
 
 const W = CONFIG.world;
 const P = CONFIG.palette;
-const PC = CONFIG.pitch;
 const dummy = new THREE.Object3D();
 const color = new THREE.Color();
-
-/** Terrain height: flat inside the stadium, rolling hills outside, a lake to the south. */
-export function heightAt(x, z) {
-  const S = W.stands;
-  const e = Math.sqrt((x / S.a) ** 2 + (z / S.b) ** 2);
-  const s = W.hills.scale;
-  const n =
-    Math.sin(x * s) * Math.cos(z * s * 1.3) +
-    0.6 * Math.sin(x * s * 2.3 + 1.7) * Math.sin(z * s * 1.9 + 0.4) +
-    0.3 * Math.sin((x + z) * s * 4.1);
-  let h = ((n / 1.9) * 0.5 + 0.5) * W.hills.amplitude * smoothstep(1.15, 1.9, e);
-  const L = W.lake;
-  const d = ((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2;
-  if (d < 1.6) h = lerp(-4, h, smoothstep(0.55, 1.6, d));
-  return h;
-}
+const hoopColor = new THREE.Color(P.hoop);
+const blockedColor = new THREE.Color(P.hoopBlocked);
 
 /** Builds one InstancedMesh from a list of { p, yaw, s, c } transforms. */
 function instanced(geometry, material, items) {
@@ -75,13 +60,17 @@ export class World {
   constructor(scene, pitch) {
     this.scene = scene;
     this.pitch = pitch;
+    this.root = new THREE.Group();   // everything built here, so a new pitch size can replace it
+    scene.add(this.root);
     this.rnd = seededRandom(W.seed);
     this.time = 0;
     this.cheer = { team: null, time: 0 };
+    this.hoopViews = {};
 
     this.buildSky();
     this.buildGround();
     this.buildPitch();
+    this.buildBenches();
     this.buildStands();
     this.buildTrees();
     this.buildMountains();
@@ -91,6 +80,39 @@ export class World {
 
   r(a = 0, b = 1) {
     return a + this.rnd() * (b - a);
+  }
+
+  add(...objects) {
+    this.root.add(...objects);
+  }
+
+  /** Terrain height: flat inside the stadium, rolling hills outside, a lake to the south. */
+  heightAt(x, z) {
+    const S = this.pitch.stands;
+    const e = Math.sqrt((x / S.a) ** 2 + (z / S.b) ** 2);
+    const s = W.hills.scale;
+    const n =
+      Math.sin(x * s) * Math.cos(z * s * 1.3) +
+      0.6 * Math.sin(x * s * 2.3 + 1.7) * Math.sin(z * s * 1.9 + 0.4) +
+      0.3 * Math.sin((x + z) * s * 4.1);
+    let h = ((n / 1.9) * 0.5 + 0.5) * W.hills.amplitude * smoothstep(1.15, 1.9, e);
+    const L = this.pitch.lake;
+    const d = ((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2;
+    if (d < 1.6) h = lerp(-4, h, smoothstep(0.55, 1.6, d));
+    return h;
+  }
+
+  /** Frees GPU memory before the world is rebuilt for another pitch size. */
+  dispose() {
+    this.scene.remove(this.root);
+    this.root.traverse((o) => {
+      o.geometry?.dispose();
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of mats) if (!m.userData.shared) {
+        m.map?.dispose();
+        m.dispose();
+      }
+    });
   }
 
   buildSky() {
@@ -117,13 +139,13 @@ export class World {
     disc.position.z = 1;
     this.sun.add(disc);
     this.sun.renderOrder = -1;
-    this.scene.add(this.sky, this.sun);
+    this.add(this.sky, this.sun);
   }
 
   buildGround() {
     const geo = new THREE.PlaneGeometry(W.groundSize, W.groundSize, W.groundSegments, W.groundSegments).rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+    for (let i = 0; i < pos.count; i++) pos.setY(i, this.heightAt(pos.getX(i), pos.getZ(i)));
     const ground = geo.toNonIndexed();
     const gp = ground.attributes.position;
     const low = new THREE.Color(P.grass);
@@ -138,9 +160,9 @@ export class World {
     }
     ground.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     ground.computeVertexNormals();
-    this.scene.add(new THREE.Mesh(ground, flat('#ffffff', { vertexColors: true })));
+    this.add(new THREE.Mesh(ground, flat('#ffffff', { vertexColors: true })));
 
-    const L = W.lake;
+    const L = this.pitch.lake;
     const waterTex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
       ctx.fillStyle = P.water;
       ctx.fillRect(0, 0, w, h);
@@ -152,11 +174,11 @@ export class World {
       flat('#ffffff', { map: waterTex }),
     );
     this.water.position.set(L.x, -1.1, L.z);
-    this.scene.add(this.water);
+    this.add(this.water);
   }
 
   buildPitch() {
-    const { a, b } = PC.surface;
+    const { a, b } = this.pitch.surface;
     const tex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
       ctx.fillStyle = P.pitch;
       ctx.fillRect(0, 0, w, h);
@@ -177,22 +199,77 @@ export class World {
     lines.add(new THREE.Mesh(ellipseRing(a - 1.5, b - 1.5, 0.9), lineMat));
     lines.add(new THREE.Mesh(ellipseRing(9, 9, 0.7, 40), lineMat));
     lines.add(new THREE.Mesh(new THREE.PlaneGeometry(0.7, (b - 1.5) * 2).rotateX(-Math.PI / 2), lineMat));
-    const zoneX = PC.hoopX - 20;
-    const zoneHalf = (b - 1.5) * Math.sqrt(1 - (zoneX / (a - 1.5)) ** 2);
+    // Shooting lines: goals only count from between the line and the hoops.
+    const zoneX = Math.max(4, this.pitch.hoopX - CONFIG.rules.shootingLine);
+    const zoneHalf = (b - 1.5) * Math.sqrt(Math.max(0, 1 - (zoneX / (a - 1.5)) ** 2));
     for (const side of [-1, 1]) {
-      const zone = new THREE.Mesh(new THREE.PlaneGeometry(0.7, zoneHalf * 2).rotateX(-Math.PI / 2), lineMat);
+      const zone = new THREE.Mesh(new THREE.PlaneGeometry(1.1, zoneHalf * 2).rotateX(-Math.PI / 2), lineMat);
       zone.position.x = side * zoneX;
       lines.add(zone);
     }
-    this.scene.add(surface, lines);
+    this.add(surface, lines);
 
     for (const team of TEAM_IDS) {
-      for (const center of this.pitch.defendedHoops(team)) this.scene.add(createHoop(center, team));
+      this.hoopViews[team] = this.pitch.defendedHoops(team).map((hoop) => {
+        const view = createHoop(hoop, toonFresh(P.hoop));
+        this.add(view.group);
+        return { ...view, tint: 0, flash: 0 };
+      });
+    }
+  }
+
+  /** Blocked hoops glow red (0..1); `flash` adds a short pulse, e.g. when a shot bounces off. */
+  setHoopTint(team, amount) {
+    for (const v of this.hoopViews[team]) v.tint = amount;
+  }
+
+  flashHoop(team, index) {
+    const v = this.hoopViews[team][index];
+    if (v) v.flash = 1;
+  }
+
+  updateHoops(dt) {
+    for (const views of Object.values(this.hoopViews)) {
+      for (const v of views) {
+        v.flash = Math.max(0, v.flash - dt * 1.5);
+        const k = Math.max(v.tint, v.flash);
+        v.ring.material.color.copy(hoopColor).lerp(blockedColor, k);
+      }
+    }
+  }
+
+  /** Penalty boxes: a floating wooden deck per team where a fouler sits out his time. */
+  buildBenches() {
+    const wood = toon(P.wood);
+    const dark = toon(P.woodDark);
+    for (const team of TEAM_IDS) {
+      const T = CONFIG.teams[team];
+      const spot = this.pitch.benchSpot(team);
+      const box = new THREE.Group();
+      box.position.set(spot.x, spot.y - 1.45, spot.z);
+      box.rotation.y = Math.atan2(-spot.x, -spot.z); // open side faces the pitch
+      const part = (mat, sx, sy, sz, x, y, z) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+        m.position.set(x, y, z);
+        box.add(m);
+      };
+      // Open at the top, so the camera behind a benched rider still sees the match.
+      part(wood, 5, 0.35, 3.4, 0, 0, 0);                       // deck
+      part(dark, 5.2, 0.15, 0.2, 0, 0.45, 1.6);                // front rail
+      for (const x of [-2.4, 2.4]) {
+        part(dark, 0.2, 0.6, 0.2, x, 0.3, 1.6);                // rail posts
+        part(dark, 0.22, 2.6, 0.22, x, 1.3, -1.6);             // corner posts…
+        part(toon(T.light), 0.1, 0.6, 0.9, x, 2.3, -1.1);      // …with little team flags
+      }
+      part(toon(T.color), 5, 0.7, 0.14, 0, 0.55, -1.62);       // low back board in team colours
+      part(toon(T.light), 5, 0.14, 0.16, 0, 0.95, -1.62);
+      part(dark, 0.3, spot.y - 1.6, 0.3, 0, -(spot.y - 1.6) / 2 - 0.15, 0); // pole down to the grass
+      this.add(box);
     }
   }
 
   buildStands() {
-    const S = W.stands;
+    const S = this.pitch.stands;
     const H = S.height;
     const teamAtSide = (side) => TEAM_IDS.find((t) => this.pitch.defendSide(t) === side);
     const boxes = [];
@@ -248,21 +325,21 @@ export class World {
       for (let x = 0; x < w; x += 2) ctx.fillRect(x, h - 2 + (x % 4 ? 1 : 0), 2, 2);
     });
     const base = toon('#ffffff');
-    this.scene.add(
+    this.add(
       instanced(new THREE.BoxGeometry(1, 1, 1), base, boxes),
       instanced(new THREE.ConeGeometry(1, 1, 4), base, roofs),
-      instanced(new THREE.PlaneGeometry(1, 1), toon('#ffffff', { map: drapeTex }), drapes),
+      instanced(new THREE.PlaneGeometry(1, 1), toonFresh('#ffffff', { map: drapeTex }), drapes),
     );
     this.flagMesh = instanced(new THREE.PlaneGeometry(1.8, 1).translate(0.9, 0.5, 0), toon('#ffffff', { side: THREE.DoubleSide }), this.flags);
     this.crowd = crowd;
     this.crowdMesh = instanced(new THREE.BoxGeometry(1, 1, 1), base, crowd);
-    this.scene.add(this.flagMesh, this.crowdMesh);
+    this.add(this.flagMesh, this.crowdMesh);
   }
 
   buildTrees() {
-    const T = W.trees;
-    const L = W.lake;
-    const S = W.stands;
+    const T = { ...W.trees, minRadius: W.trees.minRadius * this.pitch.scale, maxRadius: W.trees.maxRadius * this.pitch.scale };
+    const L = this.pitch.lake;
+    const S = this.pitch.stands;
     const pines = [];
     const rounds = [];
     const trunks = [];
@@ -273,7 +350,7 @@ export class World {
       const z = Math.sin(angle) * radius;
       if (((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2 < 1.9) continue;
       if ((x / S.a) ** 2 + (z / S.b) ** 2 < 1.7) continue;
-      const y = heightAt(x, z);
+      const y = this.heightAt(x, z);
       const s = this.r(0.8, 1.6);
       trunks.push({ p: new THREE.Vector3(x, y + s, z), s: [s, s, s], c: P.trunk });
       if (this.rnd() < 0.55) {
@@ -283,7 +360,7 @@ export class World {
       }
     }
     const base = toon('#ffffff');
-    this.scene.add(
+    this.add(
       instanced(new THREE.CylinderGeometry(0.4, 0.55, 2, 5), base, trunks),
       instanced(new THREE.ConeGeometry(2.6, 7.5, 6), base, pines),
       instanced(new THREE.IcosahedronGeometry(3.3, 0), base, rounds),
@@ -299,7 +376,7 @@ export class World {
     const matrix = new THREE.Matrix4();
     for (let i = 0; i < M.count; i++) {
       const angle = (i / M.count) * TAU + this.r(-0.1, 0.1);
-      const radius = this.r(M.minRadius, M.maxRadius);
+      const radius = this.r(M.minRadius, M.maxRadius) * (1 + (this.pitch.scale - 1) * 0.4);
       const h = this.r(M.minHeight, M.maxHeight);
       const cone = new THREE.ConeGeometry(h * this.r(0.8, 1.1), h, Math.floor(this.r(5, 8)), 3).toNonIndexed();
       matrix.compose(
@@ -323,7 +400,7 @@ export class World {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    this.scene.add(new THREE.Mesh(geo, flat('#ffffff', { vertexColors: true })));
+    this.add(new THREE.Mesh(geo, flat('#ffffff', { vertexColors: true })));
   }
 
   buildClouds() {
@@ -359,20 +436,20 @@ export class World {
     cloudGeo.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
     this.cloudMesh = instanced(cloudGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), parts);
     this.cloudMesh.frustumCulled = false;
-    this.scene.add(this.cloudMesh);
+    this.add(this.cloudMesh);
     this.updateClouds(0);
   }
 
   buildPollen() {
     const n = W.pollen;
-    const { a, b, top } = PC.bounds;
+    const { a, b, top } = this.pitch.bounds;
     this.pollen = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) this.pollen.set([this.r(-a, a), this.r(1, top * 0.7), this.r(-b, b)], i * 3);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pollen, 3).setUsage(THREE.DynamicDrawUsage));
     this.pollenPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: P.pollen, size: 0.22 }));
     this.pollenPoints.frustumCulled = false;
-    this.scene.add(this.pollenPoints);
+    this.add(this.pollenPoints);
   }
 
   /** Makes a team's fans jump for a few seconds. */
@@ -421,6 +498,7 @@ export class World {
 
     this.updateClouds(dt);
     this.updateCrowd(dt);
+    this.updateHoops(dt);
 
     this.flags.forEach((f, i) => {
       dummy.position.copy(f.p);
@@ -433,7 +511,7 @@ export class World {
 
     this.water.material.map.offset.x = (this.time * 0.02) % 1;
 
-    const { a, b, top } = PC.bounds;
+    const { a, b, top } = this.pitch.bounds;
     const p = this.pollen;
     for (let i = 0; i < p.length; i += 3) {
       p[i] += (0.6 + Math.sin(this.time * 0.5 + i) * 0.4) * dt;

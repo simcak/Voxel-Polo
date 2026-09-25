@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
 import { createShadow, placeShadow } from '../render/models.js';
 
-const TOP = CONFIG.pitch.bounds.top;
 const inward = new THREE.Vector3();
 
 /** Shared base for the Comet, Stingers and the Glint: position, velocity, bouncing, mesh sync. */
@@ -26,8 +24,8 @@ export class Ball {
         this.vel.z *= 0.85;
       }
     }
-    if (this.pos.y > TOP) {
-      this.pos.y = TOP;
+    if (this.pos.y > pitch.bounds.top) {
+      this.pos.y = pitch.bounds.top;
       this.vel.y = -Math.abs(this.vel.y) * restitution;
     }
     if (pitch.boundsRatio(this.pos) > 1) {

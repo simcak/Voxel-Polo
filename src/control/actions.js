@@ -9,48 +9,65 @@ const S = CONFIG.balls.stinger;
 const B = CONFIG.bat;
 const T = CONFIG.typing;
 const AI = CONFIG.ai;
+const SH = CONFIG.shove;
+const FOUL = CONFIG.rules.foul;
 const hand = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const tmp = new THREE.Vector3();
 const ZERO = new THREE.Vector3();
 
-/** Direction that meets a moving target, optionally compensating for Comet gravity and drag. */
-export function leadDirection(from, targetPos, targetVel, speed, ballistic, out = new THREE.Vector3()) {
+/**
+ * Direction that meets a moving target. `drag`: false for a straight shot (a batted Stinger),
+ * or the Comet's air drag to also compensate for its drop and slowing down.
+ */
+export function leadDirection(from, targetPos, targetVel, speed, drag, out = new THREE.Vector3()) {
+  const ballistic = drag !== false;
   let t = from.distanceTo(targetPos) / speed;
   for (let i = 0; i < 3; i++) {
     aim.copy(targetPos).addScaledVector(targetVel, t);
-    const effective = ballistic ? speed * Math.max(0.5, 1 - (C.drag * t) / 2) : speed;
+    const effective = ballistic ? speed * Math.max(0.5, 1 - (drag * t) / 2) : speed;
     t = from.distanceTo(aim) / effective;
   }
   if (ballistic) aim.y += 0.5 * C.gravity * t * t;
   return out.subVectors(aim, from).normalize();
 }
 
-export function throwComet(ctx, rider, dir, speed) {
+/** Releases the Comet from `rider`'s hand. `receiver`: the teammate a pass is meant for (it bends towards them). */
+export function throwComet(ctx, rider, dir, speed, receiver = null) {
   const { comet } = ctx;
   if (comet.holder !== rider) return false;
   comet.release();
+  comet.aimAt(receiver);
   rider.handPosition(comet.pos).addScaledVector(dir, 0.6);
   comet.vel.copy(dir).multiplyScalar(speed).addScaledVector(rider.vel, 0.3);
   comet.lastThrower = rider;
   comet.throwTime = ctx.time;
   comet.blockedRider = rider;
   comet.blockTimer = C.noCatchAfterThrow;
+  comet.shotValid = ctx.pitch.inShootingZone(rider.pos, rider.team);
+  rider.anim.throw = CONFIG.animation.throw;
+  rider.charge01 = 0;
   ctx.events.emit('throw', { rider, speed });
   return true;
 }
 
-/** Quality-driven throw (typed pass, AI pass or shot): lead, arc, then scatter by (1 - quality). */
-export function throwAt(ctx, rider, targetPos, targetVel, quality) {
+/**
+ * Quality-driven throw (typed pass, AI pass or shot): lead, arc, then scatter by (1 - quality).
+ * power01 (typing speed) scales how hard it is thrown.
+ */
+export function throwAt(ctx, rider, targetPos, targetVel, quality, power01 = quality, receiver = null) {
   rider.handPosition(hand);
   const dist = hand.distanceTo(targetPos);
-  const speed = clamp(lerp(C.throwMin, C.throwMax, dist / 55), C.throwMin, C.throwMax) * lerp(T.minPower, 1, quality);
-  const dir = leadDirection(hand, targetPos, targetVel ?? ZERO, speed, true);
+  let speed = clamp(lerp(C.throwMin, C.throwMax, dist / 55), C.throwMin, C.throwMax) * lerp(T.minPower, 1, power01);
+  // A receiver flying away needs a harder ball, or it never catches up.
+  const away = targetVel ? Math.max(0, targetVel.dot(tmp.subVectors(targetPos, hand).normalize())) : 0;
+  speed = Math.min(C.throwMax, Math.max(speed, away + C.chaseMargin));
+  const dir = leadDirection(hand, targetPos, targetVel ?? ZERO, speed, receiver ? C.passDrag : C.drag);
   scatterDirection(dir, (1 - quality) * T.maxAimError * DEG);
-  return throwComet(ctx, rider, dir, speed);
+  return throwComet(ctx, rider, dir, speed, receiver);
 }
 
-/** Loose ball after a stun, tackle or failed typing. */
+/** Loose ball after a hit, a knock, a fall or a failed typing. */
 export function dropComet(ctx, rider) {
   const { comet } = ctx;
   if (comet.holder !== rider) return;
@@ -58,12 +75,13 @@ export function dropComet(ctx, rider) {
   comet.vel.copy(rider.vel).multiplyScalar(0.5).add(tmp.set(rand(-3, 3), 3, rand(-3, 3)));
   comet.blockedRider = rider;
   comet.blockTimer = 0.8;
+  comet.lastThrower = null;
   ctx.events.emit('fumble', { rider });
 }
 
 export function nearestEnemyDistance(ctx, rider) {
   let best = Infinity;
-  for (const r of ctx.riders) if (r.team !== rider.team) best = Math.min(best, r.pos.distanceTo(rider.pos));
+  for (const r of ctx.riders) if (r.team !== rider.team && r.ready) best = Math.min(best, r.pos.distanceTo(rider.pos));
   return best;
 }
 
@@ -90,7 +108,8 @@ export function bestPassTarget(ctx, rider) {
     const progress = (mate.pos.x - rider.pos.x) * attack;
     const openness = Math.min(15, nearestEnemyDistance(ctx, mate));
     const blocked = laneBlocked(ctx, rider.team, rider.pos, mate.pos) ? 25 : 0;
-    const score = progress * 0.6 + openness * 1.5 - blocked - d * 0.15 - (mate.role === 'warden' ? 15 : 0);
+    const scoring = ctx.pitch.inShootingZone(mate.pos, mate.team) ? 12 : 0;
+    const score = progress * 0.6 + openness * 1.5 + scoring - blocked - d * 0.15 - (mate.role === 'warden' ? 15 : 0);
     if (score > bestScore) {
       bestScore = score;
       best = mate;
@@ -99,24 +118,20 @@ export function bestPassTarget(ctx, rider) {
   return best;
 }
 
-/** The rival hoop least covered by their warden. */
+/** The rival hoop worth most per chance: least covered by their warden, bonus for points. */
 export function bestShotHoop(ctx, team) {
-  const wardens = ctx.riders.filter((r) => r.team !== team && r.role === 'warden');
+  const wardens = ctx.riders.filter((r) => r.team !== team && r.role === 'warden' && r.ready);
   let best = null;
   let bestScore = -Infinity;
   for (const hoop of ctx.pitch.attackedHoops(team)) {
-    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(hoop)), 40);
-    const score = cover + rand(0, 4);
+    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(hoop.pos)), 40);
+    const score = cover + hoop.points * 0.4 + rand(0, 4);
     if (score > bestScore) {
       bestScore = score;
       best = hoop;
     }
   }
   return best;
-}
-
-export function distanceToAttackedGoal(ctx, rider) {
-  return rider.pos.distanceTo(ctx.pitch.attackedGoal(rider.team));
 }
 
 /** Picks the candidate closest to a ray, if it lies within `maxDeg` of it. */
@@ -135,9 +150,22 @@ export function assistTarget(origin, dir, candidates, maxDeg) {
   return best;
 }
 
-/** Who a swatter should aim a Stinger at: the ball carrier, then a hunting tracker, then anyone close. */
-export function pickBatTarget(ctx, rider) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready);
+/** A warden close to his own hoops: ramming him is a foul. */
+export function isProtectedWarden(ctx, rider) {
+  return rider.role === 'warden' && ctx.pitch.frontDistance(rider.pos, rider.team) <= FOUL.zoneDepth;
+}
+
+/** A rival close in front of `origin` along `dir`, the target of a ram (never a protected warden). */
+export function shoveTarget(ctx, rider, origin, dir) {
+  const rivals = ctx.riders.filter(
+    (r) => r.team !== rider.team && r.ready && r.pos.distanceTo(rider.pos) < SH.range && !isProtectedWarden(ctx, r),
+  );
+  return assistTarget(origin, dir, rivals, SH.cone);
+}
+
+/** Who a swatter should aim a Stinger at: the ball carrier, then a hunting tracker, then anyone within `range`. */
+export function pickBatTarget(ctx, rider, range = 70) {
+  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.shield);
   const carrier = enemies.find((r) => r.hasComet);
   if (carrier) return carrier;
   if (ctx.glint.active) {
@@ -145,7 +173,7 @@ export function pickBatTarget(ctx, rider) {
     if (tracker) return tracker;
   }
   let best = null;
-  let bestD = 70;
+  let bestD = range;
   for (const r of enemies) {
     const d = r.pos.distanceTo(rider.pos);
     if (d < bestD) {
@@ -166,12 +194,12 @@ export function batDirection(ctx, rider, from, aimDir, accuracy) {
 
 /** Swatter swing: hits the nearest Stinger in reach (in front or beside the rider). */
 export function swingBat(ctx, rider, aimDir, accuracy = 1) {
-  if (rider.cooldowns.swing > 0 || !rider.ready) return null;
+  if (rider.cooldowns.swing > 0 || !rider.controllable) return null;
   rider.swing();
   let hit = null;
   let best = B.reach;
   for (const s of ctx.stingers) {
-    if (s.launched && s.launchTeam === rider.team) continue;
+    if (s.lockedBy || (s.launched && s.launchTeam === rider.team)) continue;
     const d = s.pos.distanceTo(rider.pos);
     if (d > best) continue;
     if (tmp.subVectors(s.pos, rider.pos).normalize().dot(rider.forward) < -0.3) continue;
@@ -185,11 +213,16 @@ export function swingBat(ctx, rider, aimDir, accuracy = 1) {
   return hit;
 }
 
-export function tryGrabGlint(ctx, rider) {
-  if (rider.role !== 'tracker' || rider.cooldowns.grab > 0 || !rider.ready) return false;
-  rider.cooldowns.grab = 0.45;
-  const caught = ctx.glint.tryGrab(rider);
-  ctx.events.emit('grab', { rider, caught });
-  if (caught) ctx.events.emit('glint:caught', { rider });
-  return caught;
+/** The tracker holding the Glint typed the code (or failed): end the match or let it escape. */
+export function sealGlint(ctx, rider, success) {
+  const g = ctx.glint;
+  if (g.heldBy !== rider) return;
+  rider.shield = false;
+  if (success) {
+    g.seal();
+    ctx.events.emit('glint:caught', { rider });
+  } else {
+    g.escape();
+    ctx.events.emit('glint:escaped', { rider });
+  }
 }

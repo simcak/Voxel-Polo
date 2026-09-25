@@ -1,28 +1,40 @@
 import { CONFIG } from '../config.js';
 
+const K = CONFIG.controls;
+
 /**
  * Keyboard + mouse state, read by controllers once per frame.
  * Actions are looked up by name in CONFIG.controls.keys, so rebinding is a config change.
+ *
+ * Mouse buttons are "logical": Ctrl/⌘ + left click counts as the right button (Mac trackpads),
+ * and while a match runs, clicks anywhere on the page count (the HUD never swallows them).
  */
 export class Input {
   constructor(surface) {
     this.surface = surface;           // element that receives pointer lock
-    this.bindings = CONFIG.controls.keys;
+    this.bindings = K.keys;
     this.down = new Set();
     this.pressed = new Set();
     this.buttons = new Set();
     this.buttonsPressed = new Set();
     this.buttonsReleased = new Set();
-    this.mouse = { dx: 0, dy: 0, x: 0, y: 0 };
+    this.rawToLogical = new Map();    // physical button → logical button, fixed at press time
+    this.mouse = { dx: 0, dy: 0, x: 0, y: 0, px: 0, py: 0, inside: false };
+    this.lookFrom = { x: 0, y: 0 };   // cursor position when a look button went down (joystick look)
     this.locked = false;
     this.lockErrors = 0;              // two refusals in a row → fall back to joystick steering
     this.lockPending = false;
     this.lockedAt = 0;
-    this.captureKeys = false;         // true while flying: stops the page from scrolling
+    this.captureKeys = false;         // true while a match runs: keys and clicks belong to the game
     this.textHandler = null;          // set while a typing challenge runs
     this.onLockChange = null;
     this.onKey = null;                // raw key hook (pause etc.)
     this.bindListeners();
+  }
+
+  /** Clicks count when they hit the game surface, or anywhere while a match runs. */
+  ownsEvent(e) {
+    return this.captureKeys || e.target === this.surface;
   }
 
   bindListeners() {
@@ -40,12 +52,27 @@ export class Input {
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.releaseAll());
 
-    this.surface.addEventListener('mousedown', (e) => {
-      this.buttons.add(e.button);
-      this.buttonsPressed.add(e.button);
+    window.addEventListener('mousedown', (e) => {
+      if (!this.ownsEvent(e)) return;
+      if (e.button === 1) e.preventDefault(); // no autoscroll on the middle button
+      const ctrlClick = K.ctrlClickLook && e.button === 0 && (e.ctrlKey || e.metaKey);
+      const button = ctrlClick ? K.freeLookButtons[0] ?? 2 : e.button;
+      this.rawToLogical.set(e.button, button);
+      this.buttons.add(button);
+      this.buttonsPressed.add(button);
+      if (K.freeLookButtons.includes(button)) {
+        this.setCursor(e.clientX, e.clientY);
+        this.lookFrom.x = this.mouse.x;
+        this.lookFrom.y = this.mouse.y;
+      }
     });
     window.addEventListener('mouseup', (e) => {
-      if (this.buttons.delete(e.button)) this.buttonsReleased.add(e.button);
+      const button = this.rawToLogical.get(e.button) ?? e.button;
+      this.rawToLogical.delete(e.button);
+      if (this.buttons.delete(button)) this.buttonsReleased.add(button);
+    });
+    window.addEventListener('contextmenu', (e) => {
+      if (this.ownsEvent(e)) e.preventDefault();
     });
     window.addEventListener('mousemove', (e) => {
       // Some browsers report a large jump right after locking: skip it and clamp outliers.
@@ -53,10 +80,12 @@ export class Input {
         this.mouse.dx += Math.max(-250, Math.min(250, e.movementX || 0));
         this.mouse.dy += Math.max(-250, Math.min(250, e.movementY || 0));
       }
-      this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+      this.setCursor(e.clientX, e.clientY);
     });
-    this.surface.addEventListener('contextmenu', (e) => e.preventDefault());
+    // The cursor left the page: centre the joystick so the broom does not keep turning.
+    document.addEventListener('mouseout', (e) => {
+      if (!e.relatedTarget) this.centreCursor();
+    });
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.surface;
@@ -69,6 +98,25 @@ export class Input {
       this.onLockChange?.(this.locked);
     });
     document.addEventListener('pointerlockerror', () => this.lockRefused());
+  }
+
+  setCursor(clientX, clientY) {
+    const rect = this.surface.getBoundingClientRect();
+    const w = rect.width || window.innerWidth;
+    const h = rect.height || window.innerHeight;
+    this.mouse.px = clientX - rect.left;
+    this.mouse.py = clientY - rect.top;
+    this.mouse.x = Math.max(-1, Math.min(1, (this.mouse.px / w) * 2 - 1));
+    this.mouse.y = Math.max(-1, Math.min(1, (this.mouse.py / h) * 2 - 1));
+    this.mouse.inside = true;
+  }
+
+  centreCursor() {
+    const rect = this.surface.getBoundingClientRect();
+    this.mouse.x = this.mouse.y = 0;
+    this.mouse.px = rect.width / 2;
+    this.mouse.py = rect.height / 2;
+    this.mouse.inside = false;
   }
 
   lockRefused() {
@@ -107,6 +155,15 @@ export class Input {
     return !this.locked && this.lockFailed;
   }
 
+  /** Any of the look buttons or the look key is held. */
+  get lookHeld() {
+    return K.freeLookButtons.some((b) => this.buttons.has(b)) || this.isDown('freeLook');
+  }
+
+  get lookPressed() {
+    return K.freeLookButtons.some((b) => this.buttonsPressed.has(b)) || this.wasPressed('freeLook');
+  }
+
   isDown(action) {
     return this.bindings[action]?.some((c) => this.down.has(c)) ?? false;
   }
@@ -139,13 +196,19 @@ export class Input {
 
   setTextHandler(fn) {
     this.textHandler = fn;
-    if (fn) this.releaseAll();
+    if (fn) this.releaseKeys();
+  }
+
+  /** Keys only: a typing challenge must not stop a held look button. */
+  releaseKeys() {
+    this.down.clear();
   }
 
   releaseAll() {
     this.down.clear();
     for (const b of this.buttons) this.buttonsReleased.add(b);
     this.buttons.clear();
+    this.rawToLogical.clear();
   }
 
   endFrame() {

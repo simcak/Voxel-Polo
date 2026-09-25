@@ -31,6 +31,18 @@ const RECIPES = {
   grabMiss: (s) => s.tone(240, 0.08, 'square', 0.1, 0, 160),
   victory: (s) => [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => s.tone(f, 0.18, 'square', 0.18, i * 0.12)),
   click: (s) => s.tone(900, 0.03, 'square', 0.08),
+  bump: (s) => { s.tone(160, 0.1, 'triangle', 0.3, 0, 90); s.noise(0.08, 500, 300, 0.2); },
+  crash: (s) => { s.tone(90, 0.35, 'triangle', 0.5, 0, 35); s.noise(0.3, 700, 150, 0.35); },
+  reach: (s) => s.noise(0.12, 1200, 2600, 0.12),
+  spark: (s) => s.tone(1400, 0.05, 'square', 0.08, 0, 2100),
+  turbo: (s) => { s.noise(0.35, 500, 3000, 0.25); s.tone(300, 0.3, 'sawtooth', 0.1, 0, 900); },
+  bubble: (s) => s.tone(600, 0.12, 'sine', 0.2, 0, 1200),
+  pop: (s) => { s.tone(900, 0.08, 'square', 0.2, 0, 200); s.noise(0.1, 2500, 800, 0.25); },
+  denied: (s) => { s.tone(220, 0.12, 'square', 0.22); s.tone(165, 0.2, 'square', 0.22, 0.1); },
+  codeFail: (s) => [523, 392, 262].forEach((f, i) => s.tone(f, 0.12, 'square', 0.18, i * 0.1)),
+  aim: (s) => s.tone(1046, 0.06, 'triangle', 0.12),
+  skid: (s) => s.noise(0.22, 1100, 500, 0.14),
+  notice: (s) => s.tone(520, 0.07, 'triangle', 0.12),
 };
 
 export class Sfx {

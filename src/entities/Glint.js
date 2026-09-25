@@ -13,7 +13,8 @@ const steer = new THREE.Vector3();
 
 /**
  * Tiny golden ball that wanders, darts away from trackers and ends the match when caught.
- * `active` = in play; `visible` = can be seen and caught right now (it vanishes from time to time).
+ * `active` = in play; `visible` = can be seen and caught right now (it vanishes from time to time);
+ * `heldBy` = a tracker has it in hand but still has to type the code to seal the catch.
  */
 export class Glint extends Ball {
   constructor() {
@@ -36,6 +37,7 @@ export class Glint extends Ball {
     this.dodgeSign = 1;
     this.showTimer = 0;
     this.jukeTimer = 0;
+    this.heldBy = null;
   }
 
   spawn(pitch) {
@@ -50,6 +52,12 @@ export class Glint extends Ball {
     if (!this.active) return;
     this.age += dt;
     const { pitch } = ctx;
+    if (this.heldBy) {
+      this.heldBy.handPosition(this.pos);
+      this.vel.copy(this.heldBy.vel);
+      this.flap(time);
+      return;
+    }
 
     this.showTimer -= dt;
     if (this.showTimer <= 0) {
@@ -108,8 +116,8 @@ export class Glint extends Ball {
 
     const edge = pitch.boundsRatio(this.pos);
     if (edge > 0.8) desired.addScaledVector(pitch.inwardNormal(this.pos, inward), (edge - 0.8) * 6);
-    if (this.pos.y < G.minAltitude) desired.y += 0.8;
-    if (this.pos.y > G.maxAltitude) desired.y -= 0.8;
+    if (this.pos.y < G.minAltitude * pitch.heightScale) desired.y += 0.8;
+    if (this.pos.y > G.maxAltitude * pitch.heightScale) desired.y -= 0.8;
     const j = G.jitter / 10;
     desired.x += Math.sin(time * 7.3) * j;
     desired.y += Math.sin(time * 5.1 + 1) * j * 0.6;
@@ -121,20 +129,40 @@ export class Glint extends Ball {
     this.pos.addScaledVector(this.vel, dt);
     this.bounce(pitch, 0.6);
 
-    // Visuals
     this.mesh.lookAt(desired.copy(this.pos).add(this.vel));
+    this.flap(time);
+  }
+
+  flap(time) {
     const flap = Math.sin(time * 42) * 0.9;
     this.wings[0].rotation.z = -flap;
     this.wings[1].rotation.z = flap;
     this.sparkle.scale.setScalar(0.04 + Math.abs(Math.sin(time * 6)) * 0.025);
   }
 
-  tryGrab(rider) {
-    if (!this.active || !this.visible || this.caught) return false;
-    if (rider.pos.distanceTo(this.pos) > G.grabRadius) return false;
+  /** A tracker within `radius` gets hold of it (the catch still has to be sealed). */
+  tryGrab(rider, radius = G.grabRadius) {
+    if (!this.active || !this.visible || this.heldBy) return false;
+    if (rider.pos.distanceTo(this.pos) > radius) return false;
+    this.heldBy = rider;
+    return true;
+  }
+
+  /** The code was typed correctly: the match is over. */
+  seal() {
+    this.heldBy = null;
     this.caught = true;
     this.active = false;
     this.visible = false;
-    return true;
+  }
+
+  /** A typo, a timeout or a hit: it wriggles free, vanishes and reappears elsewhere. */
+  escape() {
+    this.heldBy = null;
+    this.vel.set(rand(-1, 1), rand(0.3, 1), rand(-1, 1)).normalize().multiplyScalar(CONFIG.glintFinale.escapeSpeed);
+    this.pos.addScaledVector(this.vel, 0.05);
+    this.visible = false;
+    this.showTimer = CONFIG.glintFinale.hideAfterEscape;
+    this.jukeTimer = 0;
   }
 }

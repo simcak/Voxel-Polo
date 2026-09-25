@@ -1,7 +1,6 @@
 import { CONFIG } from '../config.js';
 
 const P = CONFIG.palette;
-const PC = CONFIG.pitch;
 
 /** Top-down pixel radar. Rotated so the player always attacks to the right. */
 export class Minimap {
@@ -17,7 +16,7 @@ export class Minimap {
     const { g, canvas, ctx } = this;
     const W = canvas.width;
     const H = canvas.height;
-    const { a, b } = PC.bounds;
+    const { a, b } = ctx.pitch.bounds;
     const p = ctx.player;
     const flip = p && ctx.pitch.attackSign(p.team) < 0 ? -1 : 1;
     const sx = (x) => Math.round(W / 2 + (flip * x * (W / 2 - 3)) / a);
@@ -35,18 +34,22 @@ export class Minimap {
     g.fill();
     g.fillStyle = P.pitchLine;
     g.fillRect(Math.round(W / 2), 4, 1, H - 8);
+    const lineX = Math.max(4, ctx.pitch.hoopX - CONFIG.rules.shootingLine);
+    for (const side of [-1, 1]) g.fillRect(sx(side * lineX), Math.round(H * 0.2), 1, Math.round(H * 0.6)); // shooting lines
 
     for (const team of Object.keys(CONFIG.teams)) {
-      for (const h of ctx.pitch.defendedHoops(team)) dot(h, P.hoop, 2);
+      for (const h of ctx.pitch.defendedHoops(team)) dot(h.pos, P.hoop, 2);
     }
     for (const r of ctx.riders) {
       if (r === p) continue;
-      dot(r.pos, r.ready ? CONFIG.teams[r.team].color : P.inkSoft, 2);
+      const kit = r.role === 'warden' ? CONFIG.teams[r.team].wardenKit : CONFIG.teams[r.team];
+      dot(r.pos, r.ready ? kit.color : P.inkSoft, 2);
     }
     for (const s of ctx.stingers) dot(s.pos, P.ink, 2);
     if (!ctx.comet.holder) dot(ctx.comet.pos, P.comet, 3);
     if (ctx.glint.visible && p?.role === 'tracker' && Math.sin(this.time * 10) > -0.3) dot(ctx.glint.pos, P.glint, 3);
 
+    if (p && p.mode !== 'fly') dot(p.broomPos, P.wood, 3);
     if (p) {
       dot(p.pos, P.ink, 4);
       dot(p.pos, p.hasComet ? P.comet : CONFIG.teams[p.team].color, 2);

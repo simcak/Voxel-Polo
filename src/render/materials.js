@@ -19,9 +19,16 @@ function gradientMap() {
 export function toon(color, options = {}) {
   const key = [color, ...Object.entries(options).map(([k, v]) => `${k}:${v?.uuid ?? v}`)].join('|');
   if (!toonCache.has(key)) {
-    toonCache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...options }));
+    const material = new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...options });
+    material.userData.shared = true; // cached: never disposed with a world rebuild
+    toonCache.set(key, material);
   }
   return toonCache.get(key);
+}
+
+/** An uncached toon material, for surfaces that change colour at runtime (hoop tint, kits). */
+export function toonFresh(color, options = {}) {
+  return new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...options });
 }
 
 export function flat(color, options = {}) {

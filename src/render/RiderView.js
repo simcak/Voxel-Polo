@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { DEG, clamp, damp, dampFactor, pitchOf, wrapAngle, yawOf } from '../core/math.js';
+import { createBroom, createRiderModel } from './riderModel.js';
+import { ACTION_POSES, BASE_POSES, JOINTS, blendPose, copyPose } from './riderPoses.js';
+import { createShadow, placeShadow } from './models.js';
+import { pixelTexture, unlit } from './materials.js';
+
+const F = CONFIG.flight;
+const A = CONFIG.animation;
+const G = CONFIG.graphics;
+const P = CONFIG.palette;
+const bubbleGeometry = new THREE.IcosahedronGeometry(2.1, 1);
+const bubbleMaterial = new THREE.MeshLambertMaterial({
+  color: P.bubble, transparent: true, opacity: G.bubbleOpacity, flatShading: true, depthWrite: false,
+});
+const ringGeometry = new THREE.RingGeometry(1.05, 1.45, 20).rotateX(-Math.PI / 2);
+const beamGeometry = new THREE.CylinderGeometry(0.12, 0.12, 7, 6, 1, true).translate(0, 3.5, 0);
+const look = new THREE.Vector3();
+const glowMaterials = new Map(); // one per colour and opacity, shared by every rider
+const glow = (color, opacity) => {
+  const key = `${color}|${opacity}`;
+  if (!glowMaterials.has(key)) glowMaterials.set(key, unlit(color, { transparent: true, opacity, depthWrite: false }));
+  return glowMaterials.get(key);
+};
+let markerMaterial = null;
+
+function playerMarker() {
+  const markerTexture = markerMaterial?.map ?? pixelTexture(7, 6, (ctx) => {
+    ctx.fillStyle = P.ink;
+    ctx.fillRect(0, 0, 7, 2);
+    ctx.fillRect(1, 2, 5, 2);
+    ctx.fillRect(2, 4, 3, 1);
+    ctx.fillRect(3, 5, 1, 1);
+    ctx.fillStyle = P.marker;
+    ctx.fillRect(1, 0, 5, 1);
+    ctx.fillRect(2, 1, 3, 2);
+    ctx.fillRect(3, 3, 1, 1);
+  });
+  markerMaterial ??= new THREE.SpriteMaterial({ map: markerTexture, sizeAttenuation: false, depthTest: false, transparent: true });
+  const sprite = new THREE.Sprite(markerMaterial);
+  sprite.scale.set(G.playerMarker, G.playerMarker * 0.86, 1);
+  sprite.renderOrder = 5;
+  return sprite;
+}
+
+/**
+ * Everything you see of a rider: the articulated model, its poses and one-shot actions,
+ * the broom lying on the ground after a fall, the typing bubble and the marker above the player.
+ */
+export class RiderView {
+  constructor(rider) {
+    this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id });
+    this.shadow = createShadow(1.2);
+    this.groundBroom = createBroom();
+    this.groundBroom.scale.setScalar(G.riderScale);
+    this.groundBroom.visible = false;
+    this.bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
+    this.bubble.visible = false;
+    this.marker = rider.isPlayer && G.playerMarker > 0 ? playerMarker() : null;
+    // A glowing ring (and for the player a light beam) marks a broom lying on the grass.
+    const light = CONFIG.teams[rider.team].light;
+    this.broomRing = new THREE.Mesh(ringGeometry, glow(light, 0.8));
+    if (rider.isPlayer) this.broomRing.add(new THREE.Mesh(beamGeometry, glow(light, 0.35)));
+    this.broomRing.visible = false;
+    this.objects = [this.model.root, this.shadow, this.groundBroom, this.broomRing, this.bubble, ...(this.marker ? [this.marker] : [])];
+    this.joints = copyPose({}, BASE_POSES.ride);
+    this.target = {};
+    this.roll = 0;
+    this.driftYaw = 0;
+    this.bobPhase = Math.random() * Math.PI * 2;
+  }
+
+  update(rider, ctx, time, dt) {
+    const m = this.model;
+    const onBroom = rider.mode === 'fly' || rider.mode === 'bench';
+    const speed01 = clamp(Math.abs(rider.speed) / F.maxSpeed, 0, 1.5);
+
+    // Root transform
+    if (onBroom) {
+      const bob = Math.sin(time * 2.2 + this.bobPhase) * F.bob * Math.max(0, 1 - speed01);
+      m.root.position.set(rider.pos.x, rider.pos.y + bob, rider.pos.z);
+      // Bank into turns and slides; in a drift A/D is the drift key, so it adds no extra lean.
+      const strafeBank = rider.drift.active ? 0 : rider.intent.strafe * F.strafeBank * DEG;
+      const bank = clamp(-rider.turnRate * F.bankPerTurn + strafeBank, -F.maxBank * DEG, F.maxBank * DEG);
+      this.roll = damp(this.roll, bank, 6, dt);
+      m.root.rotation.set(-rider.pitch, rider.yaw, this.roll, 'YXZ');
+    } else {
+      m.root.position.copy(rider.pos);
+      m.root.rotation.set(0, rider.yaw, 0, 'YXZ');
+      this.roll = 0;
+    }
+
+    // Body: tumble, tricks, drift swing, lying down
+    this.driftYaw = damp(this.driftYaw, rider.drift.active ? -rider.drift.dir * CONFIG.drift.sideYaw * DEG : 0, 8, dt);
+    if (rider.stun > 0) {
+      const s = Math.min(1, rider.stun / 0.5); // wobbles hard, then settles
+      m.body.rotation.set(Math.sin(time * 11) * 0.55 * s, Math.sin(time * 7) * 0.35 * s, Math.sin(time * 9) * 0.85 * s);
+    } else if (rider.mode === 'down') m.body.rotation.set(-Math.PI / 2, 0, 0);
+    else m.body.rotation.set(rider.trickRotation.x, rider.trickRotation.y + this.driftYaw, rider.trickRotation.z);
+    m.broom.visible = onBroom;
+    m.cape.rotation.x = onBroom ? 0.2 + Math.min(speed01, 1.2) * 1.05 + Math.sin(time * 14 + this.bobPhase) * 0.12 * (0.3 + speed01) : 0.15;
+
+    this.pose(rider, ctx, time, speed01);
+    const k = dampFactor(A.blend, dt);
+    for (const j of JOINTS) this.joints[j] += (this.target[j] - this.joints[j]) * k;
+    this.applyJoints();
+
+    // Broom on the ground, bubble, marker, shadow
+    const broomDown = rider.mode === 'down' || rider.mode === 'walk' || rider.mode === 'mount';
+    this.groundBroom.visible = broomDown;
+    this.broomRing.visible = broomDown && rider.mode !== 'mount';
+    if (broomDown) {
+      this.groundBroom.position.set(rider.broomPos.x, 0.2, rider.broomPos.z);
+      this.groundBroom.rotation.set(0, rider.broomYaw ?? 0, 0);
+      this.broomRing.position.set(rider.broomPos.x, 0.08, rider.broomPos.z);
+      this.broomRing.scale.setScalar(1 + Math.sin(time * 5) * 0.12);
+    }
+    this.bubble.visible = rider.shield;
+    if (rider.shield) {
+      this.bubble.position.copy(rider.pos);
+      this.bubble.scale.setScalar(1 + Math.sin(time * 5) * 0.04);
+      this.bubble.rotation.y = time * 0.4;
+    }
+    if (this.marker) {
+      // Only needed when the camera is not right behind you (bench, free look from afar, crowds).
+      this.marker.position.set(rider.pos.x, rider.pos.y + 2.7, rider.pos.z);
+      this.marker.visible = ctx.camera.position.distanceTo(rider.pos) > 12;
+    }
+    placeShadow(this.shadow, rider.pos);
+  }
+
+  /** Picks the target joint angles: a base pose for the rider's state plus blended actions. */
+  pose(rider, ctx, time, speed01) {
+    const t = this.target;
+    if (rider.mode === 'down') return copyPose(t, BASE_POSES.lying);
+    if (rider.mode === 'mount') return blendPose(copyPose(t, BASE_POSES.crouch), ACTION_POSES.pickup, 1);
+    if (rider.mode === 'walk') {
+      copyPose(t, BASE_POSES.stand);
+      const phase = (time / A.walkCycle) * Math.PI * 2;
+      const moving = clamp(Math.hypot(rider.vel.x, rider.vel.z) / CONFIG.ground.walkSpeed, 0, 1);
+      const swing = Math.sin(phase) * 0.6 * moving;
+      t['legL.fwd'] = swing;
+      t['legR.fwd'] = -swing;
+      t['legL.knee'] = Math.max(0, -Math.sin(phase)) * 0.7 * moving;
+      t['legR.knee'] = Math.max(0, Math.sin(phase)) * 0.7 * moving;
+      t['armL.fwd'] = -swing * 0.8;
+      t['armR.fwd'] = swing * 0.8;
+      return t;
+    }
+
+    copyPose(t, BASE_POSES.ride);
+    blendPose(t, BASE_POSES.hover, 1 - clamp(speed01, 0, 1));
+    const a = rider.anim;
+    if (rider.stun > 0) return blendPose(t, ACTION_POSES.flail, 1);
+    if (rider.mode === 'bench') return blendPose(t, ACTION_POSES.bench, 1);
+    if (rider.boosting || rider.turbo.time > 0) blendPose(t, ACTION_POSES.tuck, 0.8);
+    if (rider.speed < -0.5) blendPose(t, ACTION_POSES.backpedal, 1);
+    else if (rider.role === 'warden' && speed01 < 0.4) blendPose(t, ACTION_POSES.guard, 1 - speed01 / 0.4);
+    if (rider.drift.active) {
+      t['spine.side'] += rider.drift.dir * 0.15; // lean into the slide, outer knee out
+      t[rider.drift.dir > 0 ? 'legL.out' : 'legR.out'] += 0.5;
+    }
+    this.lookAtInterest(rider, ctx, t);
+    if (rider.hasComet) blendPose(t, ACTION_POSES.hold, 1);
+    if (rider.charge01 > 0) blendPose(t, ACTION_POSES.windup, rider.charge01);
+    if (a.throw > 0) blendPose(t, ACTION_POSES.throw, a.throw / A.throw);
+    if (a.catch > 0) blendPose(t, ACTION_POSES.catch, a.catch / A.catch);
+    if (rider.role === 'warden' && !rider.hasComet) {
+      const c = ctx.comet;
+      const near = !c.holder && c.pos.distanceTo(rider.pos) < 16;
+      if (near || rider.trick?.def.reach) blendPose(t, ACTION_POSES.block, 1);
+    }
+    if (rider.role === 'swatter') {
+      if (rider.swingTime > 0) blendPose(t, ACTION_POSES.batFollow, 1);
+      else if (ctx.stingers.some((s) => s.pos.distanceTo(rider.pos) < 9)) blendPose(t, ACTION_POSES.batReady, 1);
+    }
+    if (rider.reaching) blendPose(t, ACTION_POSES.reach, 1);
+    if (rider.shoveTime > 0) blendPose(t, ACTION_POSES.shove, 1);
+    if (rider.shield) blendPose(t, ACTION_POSES.type, 1);
+    if (a.cheer > 0) {
+      blendPose(t, ACTION_POSES.cheer, Math.min(1, a.cheer * 2));
+      t['armL.out'] += Math.sin(time * 12) * 0.3;
+      t['armR.out'] += Math.sin(time * 12 + 1) * 0.3;
+    }
+    return t;
+  }
+
+  /** Turns head (and a little of the chest) towards what this rider cares about. */
+  lookAtInterest(rider, ctx, t) {
+    let target = null;
+    if (rider.role === 'tracker' && ctx.glint.visible) target = ctx.glint.pos;
+    else if (rider.role === 'swatter') {
+      let best = 30;
+      for (const s of ctx.stingers) {
+        const d = s.pos.distanceTo(rider.pos);
+        if (d < best) {
+          best = d;
+          target = s.pos;
+        }
+      }
+    }
+    if (!target && ctx.comet.holder !== rider && !ctx.comet.dead) target = ctx.comet.pos;
+    if (!target) return;
+    look.subVectors(target, rider.pos);
+    const dist = look.length();
+    if (dist < 0.5 || dist > 70) return;
+    const yaw = wrapAngle(yawOf(look) - rider.yaw);
+    if (Math.abs(yaw) > 2.2) return; // behind: keep looking ahead
+    const pitch = pitchOf(look) - rider.pitch;
+    t['head.yaw'] += clamp(yaw, -1.1, 1.1) * 0.75;
+    t['spine.twist'] += clamp(yaw, -1.1, 1.1) * 0.25;
+    t['head.pitch'] -= clamp(pitch, -0.6, 0.6) * 0.8;
+  }
+
+  applyJoints() {
+    const j = this.joints;
+    const m = this.model;
+    m.spine.rotation.set(j['spine.lean'], j['spine.twist'], j['spine.side']);
+    m.head.rotation.set(j['head.pitch'], j['head.yaw'], 0);
+    for (const [side, s] of [['L', 1], ['R', -1]]) {
+      const arm = m.arms[side];
+      arm.shoulder.rotation.set(-j[`arm${side}.fwd`], 0, j[`arm${side}.out`] * s);
+      arm.elbow.rotation.x = -j[`arm${side}.elbow`];
+      const leg = m.legs[side];
+      leg.hip.rotation.set(-j[`leg${side}.fwd`], 0, j[`leg${side}.out`] * s);
+      leg.knee.rotation.x = j[`leg${side}.knee`];
+    }
+  }
+}

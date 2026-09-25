@@ -81,6 +81,17 @@ export class Menus {
       (id) => (s.difficulty = id),
     );
 
+    this.choiceGroup(
+      $('[data-size-choices]'),
+      CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: `<span>${size.name}</span>` })),
+      (id) => s.pitchSize === id,
+      (id) => {
+        s.pitchSize = id;
+        saveSettings(s);
+        if (this.game.phase === 'menu') this.game.setupMatch(null); // show the new size behind the menu
+      },
+    );
+
     $('[data-play]').addEventListener('click', () => this.game.startMatch());
   }
 
@@ -113,8 +124,9 @@ export class Menus {
   }
 
   buildHelp() {
-    const rows = CONFIG.ui.controlHelp.map(([action, text]) => el('tr', {}, el('th', {}, keysFor(action)), el('td', {}, text)));
-    rows.unshift(el('tr', {}, el('th', {}, 'Mouse'), el('td', {}, CONFIG.ui.mouseHelp)));
+    const rows = CONFIG.ui.controlHelp
+      .filter(([action]) => keysFor(action))
+      .map(([action, text]) => el('tr', {}, el('th', {}, keysFor(action)), el('td', {}, text)));
     for (const table of document.querySelectorAll('[data-help]')) table.replaceChildren(...rows.map((r) => r.cloneNode(true)));
   }
 
@@ -132,7 +144,7 @@ export class Menus {
     titleEl.style.setProperty('--team', match.winner ? CONFIG.teams[match.winner].color : CONFIG.palette.ink);
     $('[data-end-reason]').textContent = match.catcher
       ? fmt(TX.glintCaught, { name: match.catcher.isPlayer ? match.catcher.name : `${match.catcher.name} (${teamName(match.catcher.team)})` })
-      : '';
+      : TX.timeUp;
     $('[data-end-score]').replaceChildren(
       el('span', { style: { color: CONFIG.teams[a].shade } }, `${teamName(a)} ${match.score[a]}`),
       el('span', { class: 'final__dash' }, '–'),
@@ -142,13 +154,14 @@ export class Menus {
     const st = player?.stats;
     const rows = st
       ? [
-          ['Goals', st.goals],
+          ['Goals', st.goals ? `${st.goals} (${st.points} pts)` : 0],
           ['Completed passes', st.passes],
-          ['Steals', st.steals],
+          ['Comets knocked loose', st.steals],
           ['Saves', st.saves],
           ['Stinger hits dealt', st.hits],
           ['Times stung', st.stung],
           ['Tricks', st.tricks],
+          ['Falls off the broom', st.falls],
           ['Typing quality', st.typed ? `${Math.round((st.typedQuality / st.typed) * 100)}% avg · ${st.typed} typed` : '–'],
         ]
       : [];

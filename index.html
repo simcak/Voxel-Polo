@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Skyhoop</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
 <!-- build:css --><link rel="stylesheet" href="./styles/game.css"><!-- /build:css -->
 </head>
 <body>
@@ -26,17 +26,28 @@
     <ul class="feed" data-feed></ul>
 
     <div class="indicators" data-indicators></div>
-    <div class="reticle" data-reticle><i></i><i></i><i></i><i></i></div>
+    <div class="reticle" data-reticle><i></i><i></i><i></i><i></i><span class="reticle__badge" data-look hidden></span><span class="reticle__label" data-reticle-label hidden></span></div>
     <div class="banner" data-banner></div>
     <div class="popups" data-popups></div>
     <div class="grade" data-grade></div>
-    <div class="outside" data-outside hidden>Out of bounds · turn back</div>
+    <div class="outside" data-outside hidden></div>
+    <div class="pullup" data-pullup hidden>PULL UP!</div>
     <div class="vignette" data-vignette></div>
 
     <div class="typing px-panel" data-typing hidden>
       <div class="typing__label" data-typing-label></div>
       <div class="typing__word" data-typing-word></div>
       <div class="typing__timer"><div class="typing__fill" data-typing-timer></div></div>
+    </div>
+
+    <div class="aim px-panel" data-aim hidden>
+      <div class="aim__label">Click your target <strong data-aim-target></strong></div>
+      <div class="typing__timer"><div class="typing__fill" data-aim-timer></div></div>
+    </div>
+    <div class="gauge px-panel" data-power hidden>
+      <span class="gauge__label">Power</span>
+      <div class="gauge__bar"><div class="gauge__fill"></div></div>
+      <strong class="gauge__value" data-power-value>0</strong>
     </div>
 
     <div class="meters">
@@ -64,11 +75,16 @@
         <legend>Rivals</legend>
         <div class="choices choices--level" data-level-choices></div>
       </fieldset>
+      <fieldset class="group">
+        <legend>Pitch</legend>
+        <div class="choices choices--size" data-size-choices></div>
+      </fieldset>
       <button type="button" class="btn btn--primary" data-play>Play match</button>
       <details class="howto">
         <summary>How to play</summary>
-        <p>Score by throwing the red <b>Comet</b> through a rival hoop (10). Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b> for 150 and the end of the match.</p>
-        <p>Passing: hold the left mouse button and release to throw where you aim, or press <b>T</b> and type the word. Faster and cleaner typing makes a sharper pass.</p>
+        <p>Throw the red <b>Comet</b> through a rival hoop from inside the shooting line: side hoops 10, the bigger middle hoop 7. Dodge the two <b>Stingers</b>. Catch the golden <b>Glint</b>, then type the line of code for 150 and the end of the match.</p>
+        <p>Passing: hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, swing, or ram a rival to knock the Comet loose (never a Warden near his hoops, that is a foul).</p>
+        <p>Hold the right mouse button (or <b>V</b>) to look around without changing course. Turning fast? Hold <b>A</b> or <b>D</b> into the turn to drift and let go for a mini-turbo.</p>
         <table class="keys" data-help></table>
       </details>
       <p class="touch-note">Skyhoop is made for keyboard and mouse.</p>
@@ -117,9 +133,6 @@
     </div>
   </section>
 </div>
-<!-- build:js -->
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js" } }</script>
-<script type="module" src="./src/main.js"></script>
-<!-- /build:js -->
+<!-- build:js --><script type="module" src="./dev/main.js"></script><!-- /build:js -->
 </body>
 </html>

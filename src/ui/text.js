@@ -7,8 +7,16 @@ const KEY_NAMES = {
 
 export const keyLabel = (code) => KEY_NAMES[code] ?? code.replace(/^(Key|Digit)/, '');
 
-/** "Q" or "C / X" for an action name from CONFIG.controls.keys. */
-export const keysFor = (action) => [...new Set((CONFIG.controls.keys[action] ?? []).map(keyLabel))].join(' / ');
+const MOUSE_BUTTONS = ['LMB', 'MMB', 'RMB'];
+const MOUSE_ROWS = {
+  'mouse:move': () => 'Mouse',
+  'mouse:left': () => 'LMB',
+  'mouse:right': () => CONFIG.controls.freeLookButtons.map((b) => MOUSE_BUTTONS[b]).filter(Boolean).join(' / '),
+};
+
+/** "Q" or "C / X" for an action name from CONFIG.controls.keys (or a 'mouse:*' row). */
+export const keysFor = (action) =>
+  MOUSE_ROWS[action]?.() ?? [...new Set((CONFIG.controls.keys[action] ?? []).map(keyLabel))].join(' / ');
 
 /** Replaces {name} placeholders. */
 export const fmt = (template, vars = {}) => template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
@@ -23,7 +31,9 @@ export const teamName = (id) => CONFIG.teams[id]?.name ?? id;
 /** Values available to every hint template. */
 export const hintKeys = () => ({
   action: `LMB / ${keysFor('action')}`,
-  typePass: `RMB / ${keysFor('typePass')}`,
+  typePass: keysFor('typePass'),
+  look: [MOUSE_BUTTONS[CONFIG.controls.freeLookButtons[0]], keysFor('freeLook')].filter(Boolean).join(' / '),
+  dives: ['rollLeft', 'rollRight', 'backflip', 'corkscrew'].map(keysFor).join(' '),
 });
 
 /** Small DOM helper: el('div', { class: 'x' }, 'text', child). */

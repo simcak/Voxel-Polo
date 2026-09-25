@@ -17,6 +17,8 @@ export function applyTheme(root = document.documentElement) {
     '--sky-horizon': P.skyHorizon,
     '--font-display': CONFIG.ui.fontDisplay,
     '--font-body': CONFIG.ui.fontBody,
+    '--font-code': CONFIG.ui.fontCode,
+    '--wood': P.wood,
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
 }

@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { dropComet } from '../control/actions.js';
 
-const C = CONFIG.balls.comet;
 const S = CONFIG.balls.stinger;
+const RE = CONFIG.reach;
+const A = CONFIG.animation;
 const push = new THREE.Vector3();
 
-/** Everything that happens when bodies touch: catches, Stinger hits and tackles. */
+/** Ball contacts: catching the Comet, Stinger hits and trackers reaching the Glint. */
 export function resolveContacts(ctx) {
   catchComet(ctx);
   stingerHits(ctx);
-  tackles(ctx);
+  reachGlint(ctx);
 }
 
 function catchComet(ctx) {
@@ -21,7 +22,7 @@ function catchComet(ctx) {
   for (const r of ctx.riders) {
     if (!comet.canBeCaughtBy(r)) continue;
     const d = r.pos.distanceTo(comet.pos);
-    if (d < r.roleCfg.catchRadius * r.catchBonus + comet.radius && d < bestD) {
+    if (d < r.roleCfg.catchRadius * r.catchBonus * r.catchMultiplier + comet.radius && d < bestD) {
       best = r;
       bestD = d;
     }
@@ -36,6 +37,9 @@ function catchComet(ctx) {
   if (kind === 'intercept' && best.role === 'warden') best.stats.saves++;
   comet.attach(best);
   comet.lastThrower = null;
+  if (best.reaching) best.reachSucceeded();
+  if (best.trick) best.trick.caught = true;
+  best.anim.catch = A.catch;
   events.emit('catch', { rider: best, from: thrower, kind });
 }
 
@@ -44,9 +48,17 @@ function stingerHits(ctx) {
     if (s.lockedBy) continue;
     for (const r of ctx.riders) {
       if (!r.ready || r.invuln > 0) continue;
-      if (s.launched ? s.launchTeam === r.team : r === s.ignored && s.ignoreTimer > 0) continue;
-      if (s.pos.distanceTo(r.pos) > S.hitRadius) continue;
+      const rivalBat = s.launched && s.launchTeam !== r.team;
+      if (s.launched ? !rivalBat : r === s.ignored && s.ignoreTimer > 0) continue;
+      if (s.pos.distanceTo(r.pos) > S.hitRadius + (r.shield ? 0.8 : 0)) continue;
 
+      if (r.shield && !rivalBat) {
+        // The bubble shrugs off a hunting Stinger; only a rival swatter's shot pops it.
+        s.bounceOff(r);
+        ctx.events.emit('shield:block', { rider: r });
+        break;
+      }
+      if (r.shield) ctx.events.emit('shield:pop', { rider: r });
       push.subVectors(r.pos, s.pos).normalize();
       push.y = Math.max(push.y, 0.25);
       const by = s.launched ? s.launchedBy : null;
@@ -61,23 +73,16 @@ function stingerHits(ctx) {
   }
 }
 
-/** Ramming the Comet carrier fast enough knocks the ball loose into the tackler's hands. */
-function tackles(ctx) {
-  const { comet, events } = ctx;
-  const carrier = comet.holder;
-  if (!carrier) return;
+/** A reaching tracker grabs the Glint as soon as it is inside the stretched radius. */
+function reachGlint(ctx) {
+  const g = ctx.glint;
+  if (!g.active || !g.visible || g.heldBy) return;
   for (const r of ctx.riders) {
-    if (r.team === carrier.team || !r.ready || !r.canCatch || r.cooldowns.tackle > 0) continue;
-    if (r.pos.distanceTo(carrier.pos) > 2) continue;
-    r.cooldowns.tackle = 1.2;
-    if (push.subVectors(r.vel, carrier.vel).length() < C.stealSpeed) {
-      events.emit('bump', { rider: r, carrier });
-      continue;
+    if (r.role !== 'tracker' || !r.ready || !r.reaching) continue;
+    if (g.tryGrab(r, RE.glintRadius)) {
+      r.reachSucceeded();
+      ctx.events.emit('glint:grab', { rider: r });
+      return;
     }
-    comet.attach(r);
-    carrier.stunBy(push.subVectors(carrier.pos, r.pos).normalize().multiplyScalar(0.5), C.tackleStun);
-    r.stats.steals++;
-    events.emit('steal', { rider: r, victim: carrier });
-    return;
   }
 }
