@@ -36,7 +36,7 @@ export class Tricks {
   start(rider, key) {
     const name = trickFor(rider, key);
     const def = T.list[name];
-    if (!def || rider.trick || !rider.controllable || rider.cooldowns.trick > 0) return false;
+    if (!def || rider.trick || !rider.controllable || rider.pinned || rider.cooldowns.trick > 0) return false;
     // The sideways direction is fixed when the trick starts, so turning mid-roll does not bend it.
     const side = new THREE.Vector3().copy(rider.right).multiplyScalar(def.dir ?? 1);
     rider.trick = { key: name, def, t: 0, done: 0, side };

@@ -2,21 +2,13 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toon, unlit, pixelTexture } from './materials.js';
 
-// Mesh factories for balls, hoops and shadows (riders live in riderModel.js).
+// Mesh factories for balls and shadows (riders live in riderModel.js, targets in world/Hoops.js).
 // Every model faces +Z; one unit is one metre.
 
 const P = CONFIG.palette;
 const geo = {
-  box: new THREE.BoxGeometry(1, 1, 1),
   shadow: new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
 };
-
-function box(material, sx, sy, sz, x, y, z) {
-  const m = new THREE.Mesh(geo.box, material);
-  m.scale.set(sx, sy, sz);
-  m.position.set(x, y, z);
-  return m;
-}
 
 export function createComet() {
   const r = CONFIG.balls.comet.radius;
@@ -77,22 +69,6 @@ export function createGlint() {
   return { group, wings, sparkle };
 }
 
-/** One goal hoop from pitch data; the ring material is passed in so it can be tinted. */
-export function createHoop(hoop, ringMaterial) {
-  const { hoopTube } = CONFIG.pitch;
-  const { pos, radius, team } = hoop;
-  const group = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius + hoopTube, hoopTube, 5, 22), ringMaterial);
-  ring.rotation.y = Math.PI / 2;
-  ring.position.copy(pos);
-  const postHeight = pos.y - radius - hoopTube;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, postHeight, 6), toon(CONFIG.teams[team].color));
-  post.position.set(pos.x, postHeight / 2, pos.z);
-  const base = box(toon(P.stand), 1.3, 0.5, 1.3, pos.x, 0.25, pos.z);
-  group.add(ring, post, base);
-  return { group, ring };
-}
-
 const shadowMaterial = new THREE.MeshBasicMaterial({
   color: P.shadow,
   transparent: true,
@@ -111,9 +87,9 @@ export function createShadow(size) {
   return m;
 }
 
-/** Puts a blob shadow on the floor under `pos` (grass, a pit or tunnel floor, a hill in the ring). */
+/** Puts a blob shadow on the grass (or the water) under `pos`. */
 export function placeShadow(shadow, pos, pitch = null) {
-  const ground = pitch ? pitch.groundAt(pos) : 0;
+  const ground = pitch ? pitch.surfaceAt(pos) : 0;
   const s = shadow.userData.size * Math.max(0.35, 1 - (pos.y - ground) / 70);
   shadow.position.set(pos.x, ground + 0.06, pos.z);
   shadow.scale.set(s, 1, s);

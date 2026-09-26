@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { CONFIG } from '../src/config.js';
-import { matchTeams, TEAM_IDS } from '../src/world/Pitch.js';
+import { arenaId, matchTeams, TEAM_IDS } from '../src/world/Pitch.js';
 import { NET, teamSlots } from '../src/net/protocol.js';
 import { MatchHost } from './MatchHost.js';
 
@@ -37,7 +37,12 @@ const http = createServer((req, res) => {
 // ── Lobby ──────────────────────────────────────────────────────────────────
 const lobby = {
   hostId: null,
-  options: { teams: matchTeams(TEAM_IDS[0], TEAM_IDS[1]), pitchSize: CONFIG.pitch.defaultSize, difficulty: CONFIG.ai.difficulty },
+  options: {
+    teams: matchTeams(TEAM_IDS[0], TEAM_IDS[1]),
+    pitchSize: CONFIG.pitch.defaultSize,
+    arena: CONFIG.world.defaultArena,
+    difficulty: CONFIG.ai.difficulty,
+  },
   players: new Map(),   // id → { id, name, ws, slot: { team, role, index } | null }
   match: null,
   nextId: 1,
@@ -116,6 +121,7 @@ function onMessage(player, msg) {
         }
       }
       if (CONFIG.pitch.sizes.some((s) => s.id === msg.options?.pitchSize)) lobby.options.pitchSize = msg.options.pitchSize;
+      if (CONFIG.arenas[msg.options?.arena]) lobby.options.arena = arenaId(msg.options.arena);
       if (CONFIG.ai.levels[msg.options?.difficulty]) lobby.options.difficulty = msg.options.difficulty;
       broadcastLobby();
       break;
@@ -184,7 +190,7 @@ http.listen(PORT, '0.0.0.0', () => {
   console.log('SKYHOOP LAN server is running. Open one of these in a browser on each computer:');
   console.log(`  http://localhost:${PORT}   (this computer)`);
   for (const a of addresses) console.log(`  http://${a.address}:${PORT}`);
-  console.log('The first player to connect is the host: they pick the teams, bots and pitch and start the match.');
+  console.log('The first player to connect is the host: they pick the teams, bots, arena and pitch and start the match.');
 });
 
 // For tests and tinkering from a Node REPL: the lobby (and its running match).

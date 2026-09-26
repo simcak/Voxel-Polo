@@ -27,7 +27,9 @@ const G = CONFIG.graphics;
 const P = CONFIG.palette;
 const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
-const ACTIVE = ['countdown', 'play', 'goal', 'ending'];   // sim phases while a match is on
+const ACTIVE = ['countdown', 'play', 'goal', 'penalty', 'ending']; // sim phases while a match is on
+const STEERING = ['play', 'goal', 'penalty'];               // …and while the player steers
+const BLOCKED_TINT = 0.85;                                  // how red the rival targets get when you cannot score
 const trailPos = new THREE.Vector3();
 
 /**
@@ -91,7 +93,7 @@ export class Game {
   /** Bots only, behind the menu. */
   startDemo() {
     this.useSim(this.localSim);
-    this.localSim.setup({ teams: this.teams, pitchSize: this.settings.pitchSize, demo: true });
+    this.localSim.setup({ teams: this.teams, pitchSize: this.settings.pitchSize, arena: this.settings.arena, demo: true });
   }
 
   startMatch() {
@@ -102,6 +104,7 @@ export class Game {
     this.localSim.setup({
       teams: this.teams,
       pitchSize: this.settings.pitchSize,
+      arena: this.settings.arena,
       humans: [{ team, role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }],
     });
     this.enterPlay();
@@ -154,12 +157,12 @@ export class Game {
     };
   }
 
-  /** The host's team, bot and pitch choices are the LAN lobby's options. */
+  /** The host's team, bot, arena and pitch choices are the LAN lobby's options. */
   menuOptionsChanged() {
     const net = this.net;
     if (!net?.isHost || net.lobby?.running) return;
     const s = this.settings;
-    net.setOptions({ teams: this.teams, pitchSize: s.pitchSize, difficulty: s.difficulty });
+    net.setOptions({ teams: this.teams, pitchSize: s.pitchSize, arena: s.arena, difficulty: s.difficulty });
   }
 
   /** The server started a match (or let this player join one): fly our rider, mirror the rest. */
@@ -202,7 +205,7 @@ export class Game {
     if (this.ctx.player) this.cameraRig.snapTo(this.ctx.player);
   }
 
-  /** A new line-up was built: rebuild scenery for a new pitch and the rider views. */
+  /** A new line-up was built: rebuild the scenery for a new pitch or arena, and the rider views. */
   onSetup() {
     const { ctx } = this;
     const scene = this.renderer.scene;
@@ -210,8 +213,7 @@ export class Game {
     if (!this.world || this.world.pitch !== ctx.pitch) {
       this.world?.dispose();
       this.world = new World(scene, ctx.pitch);
-      this.cameraRig.orbitScale = ctx.pitch.scale;
-      scene.fog.far = G.fogFar * (1 + (ctx.pitch.scale - 1) * 0.5);
+      this.cameraRig.setOrbit(this.world.arena.orbit, ctx.pitch.scale);
     }
     for (const view of this.views.values()) scene.remove(...view.objects);
     this.views.clear();
@@ -232,6 +234,10 @@ export class Game {
       this.hud.banner(TX.go, 'go');
       this.sfx.play('whistle');
     }
+    // Everyone was just moved for a penalty shot (or back into play after one): the camera jumps along.
+    const p = this.ctx.player;
+    if (p && (phase === 'penalty' || (phase === 'play' && this.wasPenalty))) this.cameraRig.snapTo(p);
+    this.wasPenalty = phase === 'penalty';
     if (phase === 'over') this.finish();
   }
 
@@ -294,8 +300,9 @@ export class Game {
       interrupt(fouler);
       if (fouler === ctx.player) this.cameraRig.snapTo(fouler);
     });
-    events.on('comet:blocked', ({ rider }) => rider === ctx.player && events.emit('notice', { text: TX.cometBlocked }));
-    events.on('goal:denied', ({ team, hoop }) => this.world?.flashHoop(team, hoop.index));
+    events.on('goal:denied', ({ team, hoop }) => this.world?.hoops.flash(team, hoop.index));
+    // A penalty shot stops whatever you were typing (unless you are sealing the Glint).
+    events.on('penalty:start', () => ctx.glint.heldBy !== ctx.player && this.playerControl.interrupt());
   }
 
   /** Sound, particles and camera shake. Purely cosmetic reactions to game events. */
@@ -311,10 +318,16 @@ export class Game {
       if (near(rider.pos, rider)) sfx.play(kind === 'pass' ? 'pass' : 'catch');
     });
     events.on('throw', ({ rider }) => near(rider.pos, rider) && sfx.play('throw'));
-    events.on('swing', ({ rider, hit }) => mine(rider) && !hit && sfx.play('swing'));
-    events.on('bat', ({ rider, stinger }) => {
-      effects.burst(stinger.pos, [P.paper, P.stingerGlow, P.accent], { count: 14, speed: 9, life: 0.5, gravity: 0 });
-      if (near(stinger.pos, rider)) sfx.play('bat');
+    events.on('catch:start', ({ rider }) => mine(rider) && sfx.play('swing'));
+    events.on('catch:miss', ({ rider }) => mine(rider) && sfx.play('grabMiss'));
+    events.on('stinger:catch', ({ rider, stinger }) => {
+      effects.burst(stinger.pos, [P.paper, P.stingerGlow, P.accent], { count: 16, speed: 8, life: 0.5, gravity: 0 });
+      if (near(stinger.pos, rider)) sfx.play('catch');
+      shake(rider, 0.4);
+    });
+    events.on('stinger:throw', ({ rider, stinger }) => {
+      effects.burst(stinger.pos, [P.paper, P.stingerGlow], { count: 12, speed: 7, life: 0.4, gravity: 0 });
+      if (near(stinger.pos, rider)) sfx.play('hurl');
       shake(rider, 0.3);
     });
     events.on('stung', ({ rider }) => {
@@ -333,9 +346,15 @@ export class Game {
     events.on('reach', ({ rider }) => mine(rider) && sfx.play('reach'));
     events.on('reach:miss', ({ rider }) => mine(rider) && sfx.play('grabMiss'));
     events.on('rider:fell', ({ rider }) => {
-      effects.burst(rider.pos, [P.grassDark, P.sand, P.paper], { count: 26, speed: 6, life: 0.7, gravity: -8 });
-      if (near(rider.pos, rider)) sfx.play('crash');
+      const wet = ctx.pitch.inWater(rider.pos);
+      effects.burst(rider.pos, wet ? [P.shallows, P.shallowsLight, P.paper] : [P.grassDark, P.pitch, P.paper], { count: 26, speed: 6, life: 0.7, gravity: -8 });
+      if (near(rider.pos, rider)) sfx.play(wet ? 'splash' : 'crash');
       shake(rider, 1.2);
+    });
+    events.on('rim:bump', ({ rider, strength, pos }) => {
+      effects.burst(pos, [P.hoop, P.paper], { count: Math.min(24, 4 + strength), speed: 3 + strength * 0.3, life: 0.4, gravity: 0 });
+      if (near(pos, rider)) sfx.play(strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
+      shake(rider, strength / 12);
     });
     events.on('rider:mounted', ({ rider }) => mine(rider) && sfx.play('go'));
     events.on('foul', ({ fouler, victim }) => {
@@ -358,6 +377,11 @@ export class Game {
       if (kind === 'stall') effects.burst(rider.pos, [P.inkSoft, P.paperShade], { count: 18, speed: 3, life: 0.8, gravity: 1 });
     });
     events.on('warden:autopass', ({ rider }) => mine(rider) && sfx.play('pass'));
+    events.on('penalty:start', ({ team }) => {
+      if (live()) sfx.play('whistle');
+      this.world?.penalty(team);
+    });
+    events.on('penalty:end', ({ result }) => live() && result === 'saved' && sfx.play('denied'));
     events.on('drift:start', ({ rider }) => mine(rider) && sfx.play('skid'));
     events.on('drift:stage', ({ rider }) => mine(rider) && sfx.play('spark'));
     events.on('drift:turbo', ({ rider }) => mine(rider) && sfx.play('turbo'));
@@ -439,7 +463,7 @@ export class Game {
     if (running) {
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
-      else if (steering && (sim.phase === 'play' || sim.phase === 'goal')) this.playerControl.update(realDt);
+      else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
@@ -449,8 +473,10 @@ export class Game {
     const speed = p ? p.vel.length() : 0;
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
+      const pen = sim.penalty;
       if ((this.ui === 'playing' || this.ui === 'paused') && p && ACTIVE.includes(sim.phase)) {
-        this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
+        if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
+        else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {
         this.cameraRig.orbit(realDt);
       }
@@ -462,7 +488,7 @@ export class Game {
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
       this.updateHoopTints();
-      this.world.update(realDt, ctx.camera);
+      this.world.update(realDt, ctx.camera, p?.hasComet && this.ui === 'playing' ? p.team : null);
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
@@ -478,7 +504,7 @@ export class Game {
     }
   }
 
-  /** 0..1: how much of the wide view a warden gets (full in front of his hoops). */
+  /** 0..1: how much of the wide view a warden gets (full in front of his targets). */
   wardenView(p) {
     if (p.role !== 'warden' || p.mode !== 'fly') return 0;
     const d = this.ctx.pitch.frontDistance(p.pos, p.team);
@@ -500,6 +526,9 @@ export class Game {
         effects.trail(tail(), P.inkSoft, 0.5); // spluttering broom
       }
       if (r.mode === 'down' && Math.random() < dt * 10) effects.daze(r.pos, P.glint); // dizzy stars over a fallen rider
+      if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
+        effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], { count: 5, speed: 2.5, life: 0.4, gravity: -9 });
+      }
     }
     const { comet, glint, stingers, pitch } = ctx;
     const V = this.ballViews;
@@ -513,13 +542,13 @@ export class Game {
     if (glint.visible && Math.random() < 0.5) effects.trail(glint.pos, P.glint, 0.6);
   }
 
-  /** Rival hoops glow red while you carry the Comet inside their crease: no goal from there. */
+  /** Rival targets glow red while you carry the Comet inside their crease: no goal from there. */
   updateHoopTints() {
     const { ctx } = this;
     const p = ctx.player;
     for (const team of ctx.pitch.teams) {
       const blocked = !!p && p.hasComet && p.team !== team && ctx.pitch.inCrease(p.pos, team);
-      this.world.setHoopTint(team, blocked ? 0.85 : 0);
+      this.world.hoops.setTint(team, blocked ? BLOCKED_TINT : 0);
     }
   }
 

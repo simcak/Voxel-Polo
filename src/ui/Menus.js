@@ -111,6 +111,18 @@ export class Menus {
     );
 
     this.choiceGroup(
+      $('[data-arena-choices]'),
+      Object.entries(CONFIG.arenas).map(([id, arena]) => ({ id, cls: 'choice--level', html: `<span>${arena.name}</span>` })),
+      (id) => s.arena === id,
+      (id) => {
+        s.arena = id;
+        saveSettings(s);
+        this.game.menuOptionsChanged();
+        if (this.game.ui === 'menu') this.game.startDemo(); // fly around the new arena behind the menu
+      },
+    );
+
+    this.choiceGroup(
       $('[data-size-choices]'),
       CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: `<span>${size.name}</span>` })),
       (id) => s.pitchSize === id,
@@ -215,8 +227,9 @@ export class Menus {
     const o = lobby.options;
     const level = CONFIG.ai.levels[o.difficulty]?.name ?? o.difficulty;
     const size = CONFIG.pitch.sizes.find((z) => z.id === o.pitchSize)?.name ?? o.pitchSize;
+    const arena = CONFIG.arenas[o.arena]?.name ?? o.arena;
     status.textContent = fmt(TX.lanStatus, {
-      teams: `${teamName(o.teams[0])} vs ${teamName(o.teams[1])}`, level, size, host: host?.name ?? '–', players: lobby.players.length,
+      teams: `${teamName(o.teams[0])} vs ${teamName(o.teams[1])}`, arena, level, size, host: host?.name ?? '–', players: lobby.players.length,
     });
     const owner = (team, role, index) => lobby.players.find((p) => p.slot && p.slot.team === team && p.slot.role === role && p.slot.index === index);
     teamsBox.replaceChildren(...o.teams.map((team) => {
@@ -298,6 +311,7 @@ export class Menus {
           ['Completed passes', st.passes],
           ['Comets knocked loose', st.steals],
           ['Saves', st.saves],
+          ['Stingers caught', st.caught],
           ['Stinger hits dealt', st.hits],
           ['Times stung', st.stung],
           ['Tricks', st.tricks],

@@ -15,6 +15,7 @@ const bubbleMaterial = new THREE.MeshLambertMaterial({
   color: P.bubble, transparent: true, opacity: G.bubbleOpacity, flatShading: true, depthWrite: false,
 });
 const ringGeometry = new THREE.RingGeometry(1.05, 1.45, 20).rotateX(-Math.PI / 2);
+const CATCH_READY = 9;           // metres: a swatter gets ready when a Stinger comes this close
 const beamGeometry = new THREE.CylinderGeometry(0.12, 0.12, 7, 6, 1, true).translate(0, 3.5, 0);
 const look = new THREE.Vector3();
 const glowMaterials = new Map(); // one per colour and opacity, shared by every rider
@@ -172,8 +173,9 @@ export class RiderView {
       if (near || rider.trick?.def.reach) blendPose(t, ACTION_POSES.block, 1);
     }
     if (rider.role === 'swatter') {
-      if (rider.swingTime > 0) blendPose(t, ACTION_POSES.batFollow, 1);
-      else if (ctx.stingers.some((s) => s.pos.distanceTo(rider.pos) < 9)) blendPose(t, ACTION_POSES.batReady, 1);
+      if (ctx.stingers.some((s) => s.heldBy === rider)) blendPose(t, ACTION_POSES.holdStinger, 1);
+      else if (rider.catchTime > 0) blendPose(t, ACTION_POSES.catchUp, 1);
+      else if (ctx.stingers.some((s) => !s.heldBy && s.pos.distanceTo(rider.pos) < CATCH_READY)) blendPose(t, ACTION_POSES.catchReady, 1);
     }
     if (rider.reaching) blendPose(t, ACTION_POSES.reach, 1);
     if (rider.shoveTime > 0) blendPose(t, ACTION_POSES.shove, 1);

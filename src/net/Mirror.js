@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, dirFromYawPitch, lerp, rightFromYaw, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
-import { Pitch, pitchScale } from '../world/Pitch.js';
+import { holdPoint } from '../entities/Stinger.js';
+import { Pitch, arenaId, pitchScale } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
 import { NET, packRider, unpackEvent, unpackRider } from './protocol.js';
 
@@ -54,6 +55,7 @@ export class Mirror {
     this.clock = 0;           // local seconds since the match was joined
     this.sendTimer = 0;
     this.send = null;         // (packedRider) → sends the own rider to the server
+    this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time }
   }
 
   activate() {
@@ -70,7 +72,9 @@ export class Mirror {
     const { ctx } = this;
     this.send = send;
     const scale = pitchScale(setup.pitchSize);
-    if (!ctx.pitch || ctx.pitch.scale !== scale || ctx.pitch.teams.join() !== setup.teams.join()) ctx.pitch = new Pitch(scale, setup.teams);
+    const arena = arenaId(setup.arena);
+    const p = ctx.pitch;
+    if (!p || p.scale !== scale || p.teams.join() !== setup.teams.join() || p.arena !== arena) ctx.pitch = new Pitch({ scale, teams: setup.teams, arena });
     const { pitch } = ctx;
     ctx.riders = setup.riders.map((d) => {
       const mine = d.owner === you;
@@ -91,6 +95,7 @@ export class Mirror {
     this.snaps = [];
     this.latest = null;
     this.clock = 0;
+    this.penalty = null;
     this.phase = 'countdown';
     this.phaseTime = 0;
     ctx.events.emit('sim:setup', { riders: ctx.riders });
@@ -141,6 +146,7 @@ export class Mirror {
     if (p && s.you) p.protectedTime = s.you.protectedTime;
     if (p && s.stats) for (const [k, v] of Object.entries(s.stats)) if (!LOCAL_STATS.includes(k)) p.stats[k] = v;
     this.applyBalls(s);
+    this.applyPenalty(s.pen);
 
     // What happened to my rider on the server (knocks, stuns, the bench), then the events.
     if (p && s.fx) for (const fx of s.fx) p.applyEffect(fx);
@@ -165,7 +171,7 @@ export class Mirror {
       if (!st) return;
       st.launchTimer = a[6] >= 0 ? 1 : 0;
       st.launchTeam = a[6] >= 0 ? ctx.pitch.teams[a[6]] : null;
-      st.lockedBy = this.byId(a[7]);
+      st.heldBy = this.byId(a[7]);
       st.homingTarget = this.byId(a[8]);
       st.target = this.byId(a[9]);
     });
@@ -173,6 +179,19 @@ export class Mirror {
     glint.visible = !!s.g[7];
     glint.heldBy = this.byId(s.g[8]);
     glint.tired = !!s.g[9];
+  }
+
+  /** A penalty shot: my rider stands still, or takes the shot pinned to the spot, or keeps goal. */
+  applyPenalty(pen) {
+    const { ctx } = this;
+    const shooter = pen ? this.byId(pen[0]) : null;
+    this.penalty = shooter ? { team: shooter.team, shooter, keeper: this.byId(pen[1]), setup: pen[2], time: pen[3] } : null;
+    const p = ctx.player;
+    if (!p) return;
+    const P = this.penalty;
+    const standing = !!P && p !== P.keeper && p.mode !== 'bench' && ctx.glint.heldBy !== p;
+    p.pinned = !!P && p === P.shooter;
+    p.frozen = standing && !(p.pinned && P.setup <= 0);
   }
 
   // ── Frame ────────────────────────────────────────────────────────────────
@@ -187,7 +206,7 @@ export class Mirror {
 
     if (p && this.phase === 'countdown') {
       p.trackKickoff(p.intent.throttle > 0, this.countdownLeft);
-    } else if (p && this.phase !== 'idle' && this.phase !== 'over') {
+    } else if (p && !p.frozen && this.phase !== 'idle' && this.phase !== 'over') {
       // My own rider: the same physics as in single-player, right here.
       p.steer(dt);
       const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
@@ -234,15 +253,14 @@ export class Mirror {
       r.turnRate = ob.turnRate;
       r.mode = ob.mode;
       r.modeTime = ob.modeTime;
-      Object.assign(r, { boosting: ob.boosting, shield: ob.shield, outside: ob.outside, atHalfLine: ob.atHalfLine });
+      Object.assign(r, { boosting: ob.boosting, shield: ob.shield, atHalfLine: ob.atHalfLine });
       Object.assign(r, { stun: ob.stun, recover: ob.recover, protectedTime: ob.protectedTime, charge01: ob.charge01 });
-      Object.assign(r, { swingTime: ob.swingTime, shoveTime: ob.shoveTime, reachTime: ob.reachTime, invuln: ob.invuln, boost: ob.boost });
+      Object.assign(r, { catchTime: ob.catchTime, shoveTime: ob.shoveTime, reachTime: ob.reachTime, invuln: ob.invuln, boost: ob.boost });
       Object.assign(r.anim, ob.anim);
       Object.assign(r.drift, ob.drift);
       r.turbo.time = ob.turbo;
       r.broomPos.set(...ob.broomPos);
       r.broomYaw = ob.broomYaw;
-      r.footFloor = ob.footFloor;
       const def = ob.trick && TRICKS[ob.trick];
       if (def) trickRotation(r.trickRotation, def, clamp(ob.trickT / def.duration, 0, 1));
       else r.trickRotation.set(0, 0, 0);
@@ -269,9 +287,9 @@ export class Mirror {
     s.s.forEach((a, i) => {
       const st = stingers[i];
       if (!st) return;
-      const holder = st.lockedBy;
+      const holder = st.heldBy;
       if (holder && holder === ctx.player) {
-        st.pos.copy(holder.pos).addScaledVector(holder.forward, 2.2).addScaledVector(holder.right, 1.3).y += 0.6;
+        holdPoint(holder, st.pos);
         st.vel.copy(holder.vel);
         return;
       }

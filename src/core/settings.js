@@ -14,6 +14,7 @@ const defaults = () => ({
   name: 'Player',
   role: Object.keys(CONFIG.roles)[0],
   pitchSize: CONFIG.pitch.defaultSize,
+  arena: CONFIG.world.defaultArena,
 });
 
 export function loadSettings() {
@@ -32,6 +33,7 @@ export function loadSettings() {
   if (!CONFIG.roles[s.role]) s.role = base.role;
   if (!CONFIG.ai.levels[s.difficulty]) s.difficulty = base.difficulty;
   if (!CONFIG.pitch.sizes.some((p) => p.id === s.pitchSize)) s.pitchSize = base.pitchSize;
+  if (!CONFIG.arenas[s.arena]) s.arena = base.arena;
   return s;
 }
 

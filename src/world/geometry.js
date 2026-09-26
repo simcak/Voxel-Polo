@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import { TAU } from '../core/math.js';
+
+// Small geometry helpers shared by the scenery of every arena.
+
+const dummy = new THREE.Object3D();
+const color = new THREE.Color();
+
+/**
+ * Builds one InstancedMesh from a list of transforms { p, yaw?, rx?, rz?, s, c }:
+ * position, rotation (yaw, then tilt rx and roll rz), scale (number or [x, y, z]) and colour.
+ */
+export function instanced(geometry, material, items) {
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length));
+  mesh.count = items.length;
+  items.forEach((it, i) => {
+    dummy.position.copy(it.p);
+    dummy.rotation.set(it.rx ?? 0, it.yaw ?? 0, it.rz ?? 0, 'YXZ');
+    if (typeof it.s === 'number') dummy.scale.setScalar(it.s);
+    else dummy.scale.set(...(it.s ?? [1, 1, 1]));
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    mesh.setColorAt(i, color.set(it.c ?? '#ffffff'));
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return mesh;
+}
+
+/** Flat ring of constant width that follows an ellipse (pitch markings). */
+export function ellipseRing(a, b, width, segments = 96) {
+  const pts = [];
+  const at = (t, off) => {
+    const c = Math.cos(t);
+    const s = Math.sin(t);
+    const nl = Math.hypot(c / a, s / b);
+    return [a * c + (c / a / nl) * off, b * s + (s / b / nl) * off];
+  };
+  for (let i = 0; i < segments; i++) {
+    const t0 = (i / segments) * TAU;
+    const t1 = ((i + 1) / segments) * TAU;
+    const [ax, az] = at(t0, -width / 2);
+    const [bx, bz] = at(t0, width / 2);
+    const [cx, cz] = at(t1, -width / 2);
+    const [dx, dz] = at(t1, width / 2);
+    pts.push(ax, 0, az, dx, 0, dz, bx, 0, bz, ax, 0, az, cx, 0, cz, dx, 0, dz);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Point of an ellipse (half-axes a along x, b along z) at parameter t, on the ground. */
+export function ellipsePoint(a, b, t, out = new THREE.Vector3()) {
+  return out.set(Math.cos(t) * a, 0, Math.sin(t) * b);
+}
+
+/** Yaw that faces the centre of an ellipse from its point at parameter t (models face +Z). */
+export function inwardYaw(a, b, t) {
+  return Math.atan2(-Math.cos(t) / a, -Math.sin(t) / b);
+}
+
+/**
+ * Parameters t of `count` points spread evenly by arc length along an ellipse, from t0 to t1
+ * (the whole ellipse by default, then the last point does not repeat the first).
+ */
+export function ellipseStations(a, b, count, t0 = 0, t1 = TAU) {
+  const closed = Math.abs(t1 - t0 - TAU) < 1e-9;
+  const steps = Math.max(64, count * 8);
+  const lengths = [0];
+  let prev = ellipsePoint(a, b, t0);
+  const p = new THREE.Vector3();
+  for (let i = 1; i <= steps; i++) {
+    ellipsePoint(a, b, t0 + ((t1 - t0) * i) / steps, p);
+    lengths.push(lengths[i - 1] + p.distanceTo(prev));
+    prev = prev.copy(p);
+  }
+  const total = lengths[steps];
+  const out = [];
+  const pieces = closed ? count : Math.max(1, count - 1);
+  for (let k = 0, i = 0; k < count; k++) {
+    const target = count === 1 ? total / 2 : (total * k) / pieces;
+    while (i < steps && lengths[i + 1] < target) i++;
+    const f = (target - lengths[i]) / Math.max(1e-9, lengths[i + 1] - lengths[i]);
+    out.push(t0 + ((t1 - t0) * (i + Math.min(1, f))) / steps);
+  }
+  return out;
+}
+
+/** The parameter reached by walking `distance` metres along an ellipse from parameter t (negative = backwards). */
+export function ellipseWalk(a, b, t, distance, step = 0.002) {
+  const dir = Math.sign(distance);
+  let left = Math.abs(distance);
+  while (left > 0) {
+    const speed = Math.hypot(a * Math.sin(t), b * Math.cos(t)); // metres per unit of t
+    const dt = Math.min(step, left / speed);
+    t += dir * dt;
+    left -= dt * speed;
+  }
+  return t;
+}
+
+/** Length of an ellipse between parameters t0 and t1. */
+export function ellipseLength(a, b, t0 = 0, t1 = TAU, steps = 256) {
+  let length = 0;
+  const p = ellipsePoint(a, b, t0);
+  const q = new THREE.Vector3();
+  for (let i = 1; i <= steps; i++) {
+    ellipsePoint(a, b, t0 + ((t1 - t0) * i) / steps, q);
+    length += p.distanceTo(q);
+    p.copy(q);
+  }
+  return length;
+}
+
+/**
+ * A band that follows an ellipse (a ring of quads) from `inner` to `outer`, each { a, b, y }.
+ * Used for the tiers, walls and roofs of round stands. Returns a non-indexed BufferGeometry.
+ */
+export function ellipseBand(inner, outer, segments = 128, t0 = 0, t1 = TAU) {
+  const pts = [];
+  const p = (e, t) => [Math.cos(t) * e.a, e.y, Math.sin(t) * e.b];
+  for (let i = 0; i < segments; i++) {
+    const ta = t0 + ((t1 - t0) * i) / segments;
+    const tb = t0 + ((t1 - t0) * (i + 1)) / segments;
+    const [a, b, c, d] = [p(inner, ta), p(outer, ta), p(inner, tb), p(outer, tb)];
+    pts.push(...a, ...c, ...b, ...b, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Merges non-indexed geometries that share the same attributes (position, and color when all have it). */
+export function mergeGeometries(list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  const withColor = parts.every((g) => g.attributes.color);
+  const total = parts.reduce((n, g) => n + g.attributes.position.array.length, 0);
+  const positions = new Float32Array(total);
+  const colors = withColor ? new Float32Array(total) : null;
+  let offset = 0;
+  for (const g of parts) {
+    positions.set(g.attributes.position.array, offset);
+    if (colors) colors.set(g.attributes.color.array, offset);
+    offset += g.attributes.position.array.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  if (colors) out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  out.computeVertexNormals();
+  return out;
+}
+
+/** Paints a whole non-indexed geometry in one colour (vertex colours, for merging). */
+export function paint(geometry, hex) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  color.set(hex);
+  const n = g.attributes.position.count;
+  const cols = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) cols.set([color.r, color.g, color.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return g;
+}

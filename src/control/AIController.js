@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, wrapAngle, yawOf } from '../core/math.js';
+import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, scatterDirection, wrapAngle, yawOf } from '../core/math.js';
 import { BRAINS } from './aiBrains.js';
-import { isProtectedWarden, pickBatTarget, sealGlint, swingBat, throwAt } from './actions.js';
+import {
+  bestShotHoop, heldStinger, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, releaseStinger, sealGlint, throwAt,
+  throwStinger,
+} from './actions.js';
 
 const F = CONFIG.flight;
-const B = CONFIG.bat;
+const SC = CONFIG.stingerCatch;
 const AI = CONFIG.ai;
 const KEYS = Object.keys(CONFIG.controls.keys);
 const DODGES = KEYS.filter((k) => CONFIG.tricks.list[k]?.dodge);
@@ -13,7 +16,7 @@ const FLAIR = KEYS.filter((k) => CONFIG.tricks.list[k]?.boost && !CONFIG.tricks.
 const to = new THREE.Vector3();
 const away = new THREE.Vector3();
 const push = new THREE.Vector3();
-const detour = new THREE.Vector3();
+const ZERO = new THREE.Vector3();
 
 /**
  * Runs every bot: a role brain decides (at human-like reaction intervals),
@@ -23,6 +26,7 @@ export class AIController {
   constructor(ctx) {
     this.ctx = ctx;
     this.memory = new Map();
+    ctx.events.on('stinger:catch', ({ rider, quality }) => rider.controller === 'ai' && (this.mem(rider).catchQuality = quality));
   }
 
   reset() {
@@ -55,10 +59,15 @@ export class AIController {
         this.walkToBroom(r, dt);
         continue;
       }
-      if (!r.controllable) {
+      if (!r.controllable || r.frozen) {
         i.yaw = i.pitch = i.throttle = 0;
         continue;
       }
+      if (r.pinned) {
+        this.penaltyShot(r, m, level, dt);
+        continue;
+      }
+      m.penaltyAim = m.penaltyHoop = undefined;
       if (ctx.glint.heldBy === r) {
         this.typeCode(r, m, level, dt);
         continue;
@@ -73,7 +82,7 @@ export class AIController {
         this.considerDodge(r, m, level);
         if (!r.hasComet && r.role !== 'warden' && Math.random() < AI.flairChance && FLAIR.length) ctx.tricks.start(r, pick(FLAIR));
       }
-      if (r.role === 'swatter') this.reflexSwing(r, level);
+      if (r.role === 'swatter') this.handleStingers(r, m, level, dt);
       this.steer(r, m.goal, dt);
     }
   }
@@ -84,6 +93,21 @@ export class AIController {
     else if (action.type === 'shove') r.startShove(to.subVectors(action.target.pos, r.pos));
     else if (action.type === 'reach') r.startReach(action.target);
     else if (action.type === 'trick') ctx.tricks.start(r, action.key);
+  }
+
+  /** Taking a penalty shot: turn to the least covered target, take aim for a moment, shoot. */
+  penaltyShot(r, m, level, dt) {
+    const i = r.intent;
+    const hoop = (m.penaltyHoop ??= bestShotHoop(this.ctx, r.team));
+    to.subVectors(hoop.pos, r.pos);
+    const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
+    const tilt = F.pitchRate * DEG * dt;
+    i.yaw = clamp(wrapAngle(yawOf(to) - r.yaw), -turn, turn);
+    i.pitch = clamp(pitchOf(to) - r.pitch, -tilt, tilt);
+    m.penaltyAim ??= randIn(AI.penaltyAim);
+    if ((m.penaltyAim -= dt) > 0 || !r.hasComet) return;
+    const quality = randIn(level.shotQuality);
+    throwAt(this.ctx, r, hoop.pos, ZERO, quality, quality);
   }
 
   /** A tracker holding the Glint "types the code": success depends on the difficulty. */
@@ -110,18 +134,43 @@ export class AIController {
     i.throttle = Math.abs(wrapAngle(yawOf(to) - r.yaw)) < 1 ? 1 : 0.2;
   }
 
-  /** Swatters react every frame: a Stinger in reach gets batted at the most useful rival. */
-  reflexSwing(r, level) {
-    if (r.cooldowns.swing > 0 || !r.controllable) return;
-    for (const s of this.ctx.stingers) {
-      if (s.lockedBy || (s.launched && s.launchTeam === r.team)) continue;
-      if (s.pos.distanceTo(r.pos) > B.reach * 0.95) continue;
-      if (away.subVectors(s.pos, r.pos).normalize().dot(r.forward) < -0.3) continue;
-      const target = pickBatTarget(this.ctx, r);
-      const dir = target ? new THREE.Vector3().subVectors(target.pos, s.pos).normalize() : r.forward.clone();
-      swingBat(this.ctx, r, dir, level.batAccuracy);
+  /**
+   * Swatters react every frame. An incoming Stinger: raise the hands when it is about `ideal` seconds away
+   * (off by up to the level's catchError). A caught one: tame it for a while (in a typing bubble), then throw it
+   * at the most useful rival, or fail and let it break free.
+   */
+  handleStingers(r, m, level, dt) {
+    const { ctx } = this;
+    const held = heldStinger(ctx, r);
+    if (held) {
+      m.catchAt = undefined;
+      if (m.tameTimer === undefined) {
+        m.tameTimer = randIn(level.tameTime);
+        r.shield = CONFIG.typing.bubble;
+      }
+      m.tameTimer -= dt;
+      if (m.tameTimer > 0) return;
+      m.tameTimer = undefined;
+      r.shield = false;
+      const target = pickStingerTarget(ctx, r);
+      if (!target || Math.random() > level.tameSuccess) {
+        releaseStinger(ctx, r, held, !!target);
+        return;
+      }
+      const quality = randIn(level.stingerThrow) * (m.catchQuality ?? 1);
+      const speed = lerp(SC.powerMin, SC.powerMax, quality);
+      const dir = scatterDirection(leadDirection(held.pos, target.pos, target.vel, speed, false), (1 - quality) * AI.maxAimError * DEG);
+      throwStinger(ctx, r, held, dir, speed, target, SC.homing.botTurn);
       return;
     }
+    m.tameTimer = undefined;
+    const incoming = incomingStinger(ctx, r);
+    if (!incoming) {
+      m.catchAt = undefined;
+      return;
+    }
+    m.catchAt ??= SC.ideal + rand(-1, 1) * level.catchError;
+    if (incoming.time <= m.catchAt && r.startCatch()) m.catchAt = undefined;
   }
 
   considerDodge(r, m, level) {
@@ -141,9 +190,6 @@ export class AIController {
 
   steer(r, goal, dt) {
     const i = r.intent;
-    // Knocked out through a gate or down a pit: find the way back onto the pitch first.
-    const back = this.ctx.pitch.routeInside(r.pos, detour);
-    if (back) goal = { point: back, speed: 'max', arrive: 0 };
     if (!goal) {
       i.yaw = i.pitch = i.throttle = 0;
       return;
@@ -160,10 +206,14 @@ export class AIController {
       if (d < 0.01 || d > 14) continue;
       away.divideScalar(d);
       const closing = Math.max(0, -away.dot(push.subVectors(r.vel, o.vel)));
-      const room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? 3 : 0);
-      if (d < room) to.addScaledVector(away, (room - d) * 3);
+      const room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? AI.wardenSpace : 0);
+      if (d < room) to.addScaledVector(away, (room - d) * AI.avoidPush);
     }
-    if (r.pos.y < 5 && to.y < 0 && !back) to.y *= this.ctx.pitch.holeAt(r.pos) ? 0 : 0.3; // never dive into the ground or a pit
+    // The target frames are solid: swerve around them the same way.
+    const gap = this.ctx.pitch.rimGap(r.pos, away) - CONFIG.physics.riderRadius;
+    const rimRoom = AI.rimSpace + Math.max(0, -r.vel.dot(away)) * AI.swerveLead;
+    if (gap < rimRoom) to.addScaledVector(away, (rimRoom - gap) * AI.avoidPush);
+    if (r.pos.y < AI.lowFlight && to.y < 0) to.y *= AI.lowDive; // never dive into the ground
     if (goal.face && dist < AI.hoverRange) {
       this.hover(r, goal.face, dt);
       return;

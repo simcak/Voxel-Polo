@@ -41,7 +41,7 @@ export class TypingChallenge {
   }
 
   /**
-   * kind: 'pass' | 'shot' | 'swat' | 'code'. Either `text` or a `distance` (picks a word).
+   * kind: 'pass' | 'shot' | 'tame' | 'code'. Either `text` or a `distance` (picks a word).
    * onDone(quality, { reason: 'done' | 'timeout' | 'error', speed01 }).
    */
   start({ text, distance = 0, strict = false, limit, kind, label = '', onDone }) {

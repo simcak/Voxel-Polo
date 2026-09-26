@@ -1,7 +1,7 @@
 import { CONFIG } from '../src/config.js';
 import { Simulation } from '../src/core/Simulation.js';
 import { runCommand } from '../src/control/commands.js';
-import { FORWARDED_EVENTS, packBalls, packEvent, packRider, unpackRider } from '../src/net/protocol.js';
+import { FORWARDED_EVENTS, packBalls, packEvent, packRider, r2, unpackRider } from '../src/net/protocol.js';
 
 const STEP = 1 / 60;
 const TRICKS = CONFIG.tricks.list;
@@ -13,11 +13,11 @@ const TRICKS = CONFIG.tricks.list;
  * (knocks, stuns, the bench) as effects.
  */
 export class MatchHost {
-  constructor({ teams, pitchSize, difficulty, humans }) {
-    this.options = { teams, pitchSize, difficulty };
+  constructor({ teams, pitchSize, arena, difficulty, humans }) {
+    this.options = { teams, pitchSize, arena, difficulty };
     this.ctx = { settings: { difficulty } };
     this.sim = new Simulation(this.ctx);
-    this.sim.setup({ teams, pitchSize, humans: humans.map((h) => ({ ...h, controller: 'remote' })) });
+    this.sim.setup({ teams, pitchSize, arena, humans: humans.map((h) => ({ ...h, controller: 'remote' })) });
     for (const r of this.ctx.riders) if (r.controller === 'remote') r.outbox = [];
     this.pending = [];                      // events waiting for the next snapshot: { ev, skip }
     for (const type of FORWARDED_EVENTS) {
@@ -89,7 +89,6 @@ export class MatchHost {
     if (wasFlying && r.mode === 'down') this.ctx.events.emit('rider:fell', { rider: r });
     r.boosting = o.boosting;
     r.shield = o.shield;
-    r.outside = o.outside;
     r.atHalfLine = o.atHalfLine;
     if (o.trick && TRICKS[o.trick]) {
       if (r.trick?.key !== o.trick) r.trick = { key: o.trick, def: TRICKS[o.trick], t: o.trickT, caught: false };
@@ -100,10 +99,9 @@ export class MatchHost {
     Object.assign(r.drift, o.drift);
     r.broomPos.set(...o.broomPos);
     r.broomYaw = o.broomYaw;
-    r.footFloor = o.footFloor;
     r.charge01 = o.charge01;
     r.anim.throw = Math.max(r.anim.throw, o.anim.throw);
-    r.swingTime = Math.max(r.swingTime, o.swingTime);
+    r.catchTime = o.catchTime;
     r.shoveTime = o.shoveTime;
     r.reachTime = o.reachTime;
     r.turnRate = o.turnRate;
@@ -138,7 +136,9 @@ export class MatchHost {
   snapshotBase() {
     const { ctx, sim } = this;
     const m = ctx.match;
+    const pen = sim.penalty;
     return {
+      pen: pen ? [pen.shooter.id, pen.keeper?.id ?? -1, r2(pen.setup), r2(pen.time)] : null,
       time: ctx.time,
       ph: sim.phase,
       pt: sim.phaseTime,

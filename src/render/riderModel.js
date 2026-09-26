@@ -10,7 +10,6 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 const geo = {
   handle: new THREE.CylinderGeometry(0.055, 0.07, 2.4, 6).rotateX(Math.PI / 2),
   bristles: new THREE.ConeGeometry(0.3, 0.95, 7).rotateX(Math.PI / 2),
-  bat: new THREE.CylinderGeometry(0.1, 0.05, 0.95, 6).translate(0, 0.45, 0),
   cape: new THREE.PlaneGeometry(0.46, 0.66).translate(0, -0.33, 0),
   number: new THREE.PlaneGeometry(0.3, 0.3),
 };
@@ -137,8 +136,9 @@ export function createRiderModel({ team, role, number, variant = 0 }) {
 
   // Arms
   const arms = {};
-  const glove = role === 'warden' ? toon(P.accent) : skin;
-  const gloveSize = role === 'warden' ? 0.2 : 0.12;
+  // Wardens catch the Comet and swatters catch Stingers: both wear big gloves.
+  const glove = role === 'warden' ? toon(P.accent) : role === 'swatter' ? kitLight : skin;
+  const gloveSize = role === 'warden' || role === 'swatter' ? 0.2 : 0.12;
   for (const [name, side] of [['L', 1], ['R', -1]]) {
     const upper = limb(spine, kitShade, 0.13, 0.27, 0.13, side * 0.3, 0.5, 0);
     const fore = limb(upper.end, role === 'swatter' ? kitLight : kit, 0.12, 0.25, 0.12, 0, 0, 0);
@@ -149,18 +149,10 @@ export function createRiderModel({ team, role, number, variant = 0 }) {
     arms[name] = { shoulder: upper.pivot, elbow: fore.pivot, hand };
   }
 
-  let bat = null;
-  if (role === 'swatter') {
-    bat = new THREE.Group();
-    bat.add(new THREE.Mesh(geo.bat, toon(P.woodDark)));
-    bat.rotation.x = Math.PI / 2 - 0.2; // sticks out of the fist
-    arms.R.hand.add(bat);
-  }
-
   const cape = new THREE.Group();
   cape.position.set(0, 0.52, -0.15);
   cape.add(new THREE.Mesh(geo.cape, toon(kitColors.color, { side: THREE.DoubleSide })));
   spine.add(cape);
 
-  return { root, body, broom, figure, hips, spine, head, legs, arms, cape, bat };
+  return { root, body, broom, figure, hips, spine, head, legs, arms, cape };
 }

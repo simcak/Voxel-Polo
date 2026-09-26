@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, randIn } from '../core/math.js';
-import { bestPassTarget, bestShotHoop, isProtectedWarden, nearestEnemyDistance } from './actions.js';
+import { bestPassTarget, bestShotHoop, heldStinger, isProtectedWarden, nearestEnemyDistance, pickStingerTarget } from './actions.js';
 
 // One decision function per role. Each returns a goal for the steering layer:
 // { point, speed: 'hover' | 'cruise' | 'max' | 'boost', arrive?, face?, action? }
-// face: a point to keep looking at while sliding into position (wardens hovering in front of their hoops).
+// face: a point to keep looking at while sliding into position (wardens hovering in front of their targets).
 // Actions: { type: 'throw', pos, vel, quality } | { type: 'shove', target } | { type: 'reach', target }
 //          | { type: 'trick', key }
 
@@ -34,9 +34,13 @@ function lane(ctx, rider) {
   return (i - (same.length - 1) / 2) * AI.supportSpread * ctx.pitch.scale;
 }
 
+/** Keeps a spot to fly to on the pitch, above the ground and out in front of both sets of targets. */
 function keepInside(ctx, point) {
-  ctx.pitch.clampInside(point, 0.88);
-  point.y = clamp(point.y, 5, 34 * ctx.pitch.heightScale);
+  const { pitch } = ctx;
+  pitch.clampInside(point, 0.88);
+  const limit = pitch.hoopX - AI.targetGap;
+  point.x = clamp(point.x, -limit, limit);
+  point.y = clamp(point.y, 5, 34 * pitch.heightScale);
   return point;
 }
 
@@ -133,7 +137,7 @@ function warden(ctx, r, memory, level) {
     if (d < r.roleCfg.catchRadius * RE.cometMultiplier && d > r.roleCfg.catchRadius) {
       return { point: comet.pos.clone(), speed: 'max', arrive: 0, action: { type: 'reach', target: comet.pos } };
     }
-    // Shot on the way: meet it where it crosses the hoop line, diving if it is wide.
+    // Shot on the way: meet it where it crosses the target line, diving if it is wide.
     const vx = comet.vel.x;
     if (vx * inward < -4) {
       const t = (home.x + inward * 1.5 - comet.pos.x) / vx;
@@ -153,10 +157,11 @@ function warden(ctx, r, memory, level) {
     if (comet.pos.distanceTo(home) < 32) return { point: predict(comet, 0.3), speed: 'max', arrive: 0 };
   }
 
-  // Stay between the Comet and the hoops.
+  // Stay between the Comet and the targets.
   const ball = comet.pos;
-  guardSpot.y = clamp(ball.y, 11 * pitch.heightScale, 20 * pitch.heightScale);
-  guardSpot.z = clamp(ball.z * 0.3, -11, 11);
+  const span = pitch.hoopSpan;
+  guardSpot.y = clamp(ball.y, span.minY, span.maxY);
+  guardSpot.z = clamp(ball.z * AI.wardenFollow, -span.maxZ, span.maxZ);
   return { point: guardSpot, speed: 'max', arrive: 2.5, face: ball.clone() };
 }
 
@@ -164,11 +169,17 @@ function swatter(ctx, r, memory, level) {
   const { stingers, comet, glint } = ctx;
   const isSwatter = (x) => x.role === 'swatter';
 
-  // 1. A Stinger is hunting a teammate: cut it off.
+  // 0. Taming a caught Stinger: close in on the rival it will be thrown at.
+  if (heldStinger(ctx, r)) {
+    const target = pickStingerTarget(ctx, r);
+    if (target) return { point: keepInside(ctx, target.pos.clone()), speed: 'max', arrive: AI.throwRange };
+  }
+
+  // 1. A Stinger is hunting a teammate: get in its way and catch it.
   let threat = null;
   let best = Infinity;
   for (const s of stingers) {
-    if (s.launched || s.lockedBy || !s.target || s.target.team !== r.team || s.target === r) continue;
+    if (s.launched || s.heldBy || !s.target || s.target.team !== r.team || s.target === r) continue;
     const d = s.pos.distanceTo(r.pos);
     const priority = d * (s.target.hasComet ? 0.5 : 1) * (s.target.isPlayer ? 0.7 : 1);
     if (d < 60 && priority < best) {
@@ -181,11 +192,11 @@ function swatter(ctx, r, memory, level) {
     return { point, speed: 'boost', arrive: 0 };
   }
 
-  // 2. Go and meet a free Stinger to bat it.
+  // 2. Go and meet a free Stinger to catch it.
   let nearest = null;
   let nd = 45;
   for (const s of stingers) {
-    if (s.lockedBy || (s.launched && s.launchTeam === r.team)) continue;
+    if (s.heldBy || (s.launched && s.launchTeam === r.team)) continue;
     const d = s.pos.distanceTo(r.pos);
     if (d < nd) {
       nd = d;

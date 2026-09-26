@@ -5,14 +5,14 @@ import { DEG, clamp, lerp, rand, scatterDirection } from '../core/math.js';
 // Ball actions shared by the player and the AI, so both play by the same rules.
 
 const C = CONFIG.balls.comet;
-const S = CONFIG.balls.stinger;
-const B = CONFIG.bat;
+const SC = CONFIG.stingerCatch;
 const T = CONFIG.typing;
 const AI = CONFIG.ai;
 const SH = CONFIG.shove;
 const hand = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const tmp = new THREE.Vector3();
+const rel = new THREE.Vector3();
 const ZERO = new THREE.Vector3();
 
 /**
@@ -34,7 +34,7 @@ export function leadDirection(from, targetPos, targetVel, speed, drag, out = new
 /** Releases the Comet from `rider`'s hand. `receiver`: the teammate a pass is meant for (it bends towards them). */
 export function throwComet(ctx, rider, dir, speed, receiver = null) {
   const { comet } = ctx;
-  if (comet.holder !== rider) return false;
+  if (comet.holder !== rider || rider.frozen) return false;
   comet.release();
   comet.aimAt(receiver);
   rider.handPosition(comet.pos).addScaledVector(dir, 0.6);
@@ -101,7 +101,7 @@ export function bestPassTarget(ctx, rider) {
   let best = null;
   let bestScore = -Infinity;
   for (const mate of ctx.riders) {
-    if (mate === rider || mate.team !== rider.team || !mate.canCatch || !mate.ready || !ctx.pitch.inArena(mate.pos)) continue;
+    if (mate === rider || mate.team !== rider.team || !mate.canCatch || !mate.ready) continue;
     const d = mate.pos.distanceTo(rider.pos);
     if (d < 5 || d > AI.passRange) continue;
     const progress = (mate.pos.x - rider.pos.x) * attack;
@@ -118,14 +118,14 @@ export function bestPassTarget(ctx, rider) {
   return best;
 }
 
-/** The rival hoop worth most per chance: least covered by their warden, bonus for points. */
+/** The rival target to shoot at: the one their warden covers least (with a little randomness). */
 export function bestShotHoop(ctx, team) {
   const wardens = ctx.riders.filter((r) => r.team !== team && r.role === 'warden' && r.ready);
   let best = null;
   let bestScore = -Infinity;
   for (const hoop of ctx.pitch.attackedHoops(team)) {
-    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(hoop.pos)), 40);
-    const score = cover + hoop.points * 0.4 + rand(0, 4);
+    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(hoop.pos)), AI.coverRange);
+    const score = cover + rand(0, AI.shotPick);
     if (score > bestScore) {
       bestScore = score;
       best = hoop;
@@ -163,9 +163,9 @@ export function shoveTarget(ctx, rider, origin, dir) {
   return assistTarget(origin, dir, rivals, SH.cone);
 }
 
-/** Who a swatter should aim a Stinger at: the ball carrier, then a hunting tracker, then anyone within `range`. */
-export function pickBatTarget(ctx, rider, range = 70) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.untouchable && ctx.pitch.inArena(r.pos));
+/** Who a swatter should throw a Stinger at: the ball carrier, then a hunting tracker, then anyone within `range`. */
+export function pickStingerTarget(ctx, rider, range = AI.stingerRange) {
+  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.untouchable);
   const carrier = enemies.find((r) => r.hasComet);
   if (carrier) return carrier;
   if (ctx.glint.active) {
@@ -184,41 +184,82 @@ export function pickBatTarget(ctx, rider, range = 70) {
   return best;
 }
 
-/** The rival a batted Stinger will chase: the one closest to where the swatter aims. */
-export function batTarget(ctx, rider, from, aimDir) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && ctx.pitch.inArena(r.pos));
-  return assistTarget(from, aimDir, enemies, B.homing.cone);
+// ── Stingers: catch, tame, throw ────────────────────────────────────────────
+
+/** The Stinger a rider holds (caught, being tamed), or null. */
+export function heldStinger(ctx, rider) {
+  return ctx.stingers.find((s) => s.heldBy === rider) ?? null;
 }
 
-/** Launch direction for a batted Stinger: towards the target (or down the aim), scattered by (1 - accuracy). */
-export function batDirection(from, target, aimDir, accuracy, speed = S.launchSpeed) {
-  const dir = target ? leadDirection(from, target.pos, target.vel, speed, false) : aimDir.clone().normalize();
-  return scatterDirection(dir, (1 - accuracy) * AI.maxAimError * DEG);
+/** A Stinger `rider` could catch: free, not thrown by their own team, and in front of them. */
+export function catchable(stinger, rider) {
+  if (stinger.heldBy || (stinger.launched && stinger.launchTeam === rider.team)) return false;
+  return rider.forward.angleTo(tmp.subVectors(stinger.pos, rider.pos)) <= SC.cone * DEG;
 }
 
 /**
- * Swatter swing: hits the nearest Stinger in reach (in front or beside the rider). A hit Stinger
- * chases the rival closest to the aim for a while (a barrel roll or a sharp turn shakes it off).
+ * Seconds until `stinger` reaches the catching distance of `rider` at the speed they close in
+ * (0 when it is already there, Infinity when it is not coming closer).
  */
-export function swingBat(ctx, rider, aimDir, accuracy = 1) {
-  if (rider.cooldowns.swing > 0 || !rider.controllable) return null;
-  rider.swing();
-  let hit = null;
-  let best = B.reach;
+export function catchContactTime(stinger, rider) {
+  rel.subVectors(rider.pos, stinger.pos);
+  const d = rel.length();
+  if (d <= SC.radius) return 0;
+  const closing = tmp.subVectors(stinger.vel, rider.vel).dot(rel) / d;
+  return closing > 0 ? (d - SC.radius) / closing : Infinity;
+}
+
+/** The catchable Stinger arriving soonest within the cue time, as { stinger, time }, or null. */
+export function incomingStinger(ctx, rider) {
+  let best = null;
   for (const s of ctx.stingers) {
-    if (s.lockedBy || (s.launched && s.launchTeam === rider.team)) continue;
-    const d = s.pos.distanceTo(rider.pos);
-    if (d > best) continue;
-    if (tmp.subVectors(s.pos, rider.pos).normalize().dot(rider.forward) < -0.3) continue;
-    best = d;
-    hit = s;
+    if (!catchable(s, rider) || s.pos.distanceTo(rider.pos) > SC.cueRange) continue;
+    const time = catchContactTime(s, rider);
+    if (time <= SC.cue && (!best || time < best.time)) best = { stinger: s, time };
   }
-  ctx.events.emit('swing', { rider, hit: !!hit });
-  if (!hit) return null;
-  const target = batTarget(ctx, rider, hit.pos, aimDir);
-  hit.launch(batDirection(hit.pos, target, aimDir, accuracy), rider, S.launchSpeed, target, B.homing.swingTurn);
-  ctx.events.emit('bat', { rider, stinger: hit });
-  return hit;
+  return best;
+}
+
+/** A swatter with raised hands caught a Stinger: it stays in their hands until tamed and thrown, or it breaks free. */
+export function catchStinger(ctx, rider, stinger) {
+  const quality = rider.catchQuality();
+  stinger.holdBy(rider);
+  rider.caughtStinger();
+  rider.stats.caught++;
+  ctx.events.emit('stinger:catch', { rider, stinger, quality });
+}
+
+/** Throws a held Stinger. With a `target` it chases that rival, turning at most `turn` degrees per second. */
+export function throwStinger(ctx, rider, stinger, dir, speed, target = null, turn = 0) {
+  if (stinger.heldBy !== rider) return false;
+  stinger.launch(dir, rider, speed, target, turn);
+  rider.anim.throw = CONFIG.animation.throw;
+  ctx.events.emit('stinger:throw', { rider, stinger, target });
+  return true;
+}
+
+/** Taming failed: the Stinger breaks free and stings its holder. With `sting` false it just wriggles away. */
+export function releaseStinger(ctx, rider, stinger, sting) {
+  if (stinger.heldBy !== rider) return;
+  stinger.heldBy = null;
+  rider.shield = false;
+  if (!sting) {
+    stinger.vel.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize().multiplyScalar(SC.wriggle);
+    return;
+  }
+  tmp.subVectors(rider.pos, stinger.pos).normalize();
+  tmp.y = Math.max(tmp.y, CONFIG.balls.stinger.liftOnHit);
+  rider.stunBy(tmp.normalize());
+  rider.stats.stung++;
+  stinger.bounceOff(rider);
+  ctx.events.emit('stinger:break', { rider, stinger });
+  ctx.events.emit('stung', { rider, by: null, stinger });
+}
+
+/** The rival a thrown Stinger will chase: the one closest to where the swatter aims. */
+export function stingerTarget(ctx, rider, from, aimDir) {
+  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready);
+  return assistTarget(from, aimDir, enemies, SC.homing.cone);
 }
 
 /** The tracker holding the Glint typed the code (or failed): end the match or let it escape. */

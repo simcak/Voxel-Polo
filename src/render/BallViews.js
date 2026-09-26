@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createComet, createGlint, createShadow, createStinger, placeShadow } from './models.js';
 
 const ahead = new THREE.Vector3();
+const STRUGGLE = { amount: 0.12, speed: [47, 53, 41] }; // a caught Stinger shakes in the hands
 
 /** What you see of a ball: its mesh, spin and blob shadow. Reads the ball entity, never changes it. */
 class BallView {
@@ -39,6 +40,12 @@ export class StingerView extends BallView {
     super.update(stinger, pitch);
     this.mesh.rotation.x += dt * 5;
     this.mesh.rotation.y += dt * 3;
+    if (stinger.heldBy) {
+      const [a, b, c] = STRUGGLE.speed;
+      this.mesh.position.x += Math.sin(time * a) * STRUGGLE.amount;
+      this.mesh.position.y += Math.sin(time * b) * STRUGGLE.amount;
+      this.mesh.position.z += Math.sin(time * c) * STRUGGLE.amount;
+    }
   }
 }
 

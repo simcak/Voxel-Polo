@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config.js';
 
 const inward = new THREE.Vector3();
 
@@ -14,9 +15,10 @@ export class Ball {
     this.visible = true;
   }
 
-  /** Bounces off the ground, the ceiling and the edge of the pitch (balls never leave the pitch). */
+  /** Bounces off the ground, the ceiling, the edge of the pitch (balls never leave it) and the target frames. */
   bounce(pitch, restitution) {
-    const floor = this.radius;
+    pitch.pushOffRims(this.pos, this.vel, this.radius, CONFIG.pitch.rimBounce);
+    const floor = pitch.groundAt(this.pos) + this.radius;
     if (this.pos.y < floor) {
       this.pos.y = floor;
       if (this.vel.y < 0) {

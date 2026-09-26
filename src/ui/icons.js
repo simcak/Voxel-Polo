@@ -12,10 +12,6 @@ const ICONS = {
     colors: { X: P.ink, o: P.hoop },
     rows: ['..oooo..', '.o....o.', 'o......o', 'o......o', '.o....o.', '..oooo..', '...XX...', '..XXXX..'],
   },
-  bat: {
-    colors: { X: P.ink, o: P.wood },
-    rows: ['......oo', '.....ooo', '....ooo.', '...ooo..', '..ooo...', '.XX.....', 'XX......', 'X.......'],
-  },
   glint: {
     colors: { X: P.ink, o: P.glint, w: P.skyTop },
     rows: ['ww....ww', 'www..www', '.wwXXww.', '..XooX..', '..XooX..', '.wwXXww.', 'www..www', 'ww....ww'],

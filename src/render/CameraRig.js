@@ -8,8 +8,8 @@ const tmpDir = new THREE.Vector3();
 const tmpGoal = new THREE.Vector3();
 
 /**
- * Chase camera behind the player (with free look and a short follow of batted Stingers),
- * a lower camera on foot, and a slow orbit around the pitch in menus.
+ * Chase camera behind the player (with free look and a short follow of thrown Stingers),
+ * a lower camera on foot, and a slow orbit around the arena in menus.
  */
 export class CameraRig {
   constructor(camera) {
@@ -18,7 +18,7 @@ export class CameraRig {
     this.look = new THREE.Vector3(0, 15, 0);
     this.shake = 0;
     this.orbitAngle = 0;
-    this.orbitScale = 1;
+    this.setOrbit(CONFIG.arenas[CONFIG.world.defaultArena].orbit, 1);
     this.lookYaw = 0;         // free-look offsets from the rider's heading
     this.lookPitch = 0;
     this.freeLooking = false;
@@ -61,9 +61,15 @@ export class CameraRig {
     this.look.copy(rider.pos).addScaledVector(tmpDir, C.lookAhead).y += C.lookHeight;
   }
 
+  /** The menu fly-around of an arena (`orbit` from CONFIG.arenas), for a pitch of `scale`. */
+  setOrbit(orbit, scale) {
+    this.orbitPath = orbit;
+    this.orbitScale = scale;
+  }
+
   /**
-   * `wide` (0..1) pulls the camera back and widens the view (a warden in front of his hoops).
-   * `pitch` keeps the camera out of the stands and inside a tunnel you fly through.
+   * `wide` (0..1) pulls the camera back and widens the view (a warden in front of his targets).
+   * `pitch` keeps the camera near the flight area, out of the scenery.
    */
   follow(rider, dt, speed01, wide = 0, pitch = null) {
     const onFoot = rider.mode !== 'fly' && rider.mode !== 'bench';
@@ -87,7 +93,6 @@ export class CameraRig {
     tmpGoal.y += height;
     if (pitch) this.keepClear(pitch, rider, tmpGoal);
     this.position.lerp(tmpGoal, dampFactor(C.followSharpness, dt));
-    if (pitch && rider.pos.y < -0.5) this.keepClear(pitch, rider, this.position); // no lag through tunnel walls
 
     dirFromYawPitch(yaw, basePitch + this.lookPitch, tmpDir);
     tmpGoal.copy(rider.pos).addScaledVector(tmpDir, C.lookAhead);
@@ -98,29 +103,38 @@ export class CameraRig {
   }
 
   /**
-   * Keeps the camera out of the stands, in front of the hoops (a warden's pulled-back view must not
-   * look through his own hoop) and, when the rider is underground, inside the tunnel.
+   * Keeps the camera close to the flight area (the arena's scenery stands further out), above the ground
+   * and in front of the targets (a warden's pulled-back view must not look through his own target).
    */
   keepClear(pitch, rider, goal) {
-    if (rider.pos.y < -0.5) {
-      goal.y = Math.min(goal.y, rider.pos.y + 1.4);
-      pitch.confineUnderground(goal, null, 0.5);
-    } else {
-      pitch.pushOutOfTowers(goal, null, 0.6);
-      for (const team of pitch.teams) {
-        const side = pitch.defendSide(team);
-        if (pitch.frontDistance(rider.pos, team) > 2 && pitch.frontDistance(goal, team) < 1.5) goal.x = side * (pitch.hoopX - 1.5);
+    pitch.clampInside(goal, 1 + C.edgeMargin / pitch.bounds.b);
+    for (const team of pitch.teams) {
+      const side = pitch.defendSide(team);
+      if (pitch.frontDistance(rider.pos, team) > C.hoopClear && pitch.frontDistance(goal, team) < C.hoopClear) {
+        goal.x = side * (pitch.hoopX - C.hoopClear);
       }
     }
-    goal.y = Math.max(goal.y, pitch.groundAt(goal) + 0.8);
+    goal.y = Math.max(goal.y, pitch.groundAt(goal) + C.groundClear);
+  }
+
+  /** A penalty shot seen from behind the shooter, looking at the targets (for everyone standing still). */
+  watch(shooter, goal, dt) {
+    const W = C.watch;
+    tmpDir.subVectors(shooter.pos, goal).setY(0).normalize();
+    tmpGoal.copy(shooter.pos).addScaledVector(tmpDir, W.distance);
+    tmpGoal.y += W.height;
+    this.position.lerp(tmpGoal, dampFactor(C.followSharpness, dt));
+    this.look.lerp(goal, dampFactor(C.lookSharpness, dt));
+    this.apply(dt, G.fov);
   }
 
   orbit(dt) {
-    const r = C.orbitRadius * this.orbitScale;
+    const O = this.orbitPath;
+    const r = O.radius * this.orbitScale;
     this.orbitAngle += C.orbitSpeed * dt;
-    tmpGoal.set(Math.cos(this.orbitAngle) * r, C.orbitHeight, Math.sin(this.orbitAngle) * r * 0.7);
-    this.position.lerp(tmpGoal, dampFactor(2, dt));
-    this.look.lerp(tmpGoal.set(0, 14, 0), dampFactor(2, dt));
+    tmpGoal.set(Math.cos(this.orbitAngle) * r, O.height * this.orbitScale, Math.sin(this.orbitAngle) * r * O.squash);
+    this.position.lerp(tmpGoal, dampFactor(C.orbitSharpness, dt));
+    this.look.lerp(tmpGoal.set(0, O.look, 0), dampFactor(C.orbitSharpness, dt));
     this.apply(dt, G.fov);
   }
 

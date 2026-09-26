@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
-import { Pitch, matchTeams, pitchScale } from '../world/Pitch.js';
+import { Pitch, arenaId, matchTeams, pitchScale } from '../world/Pitch.js';
 import { Rider } from '../entities/Rider.js';
 import { Comet } from '../entities/Comet.js';
 import { Stinger } from '../entities/Stinger.js';
 import { Glint } from '../entities/Glint.js';
 import { Tricks } from '../control/Tricks.js';
 import { AIController } from '../control/AIController.js';
-import { bestPassTarget, dropComet, sealGlint, throwAt, throwComet } from '../control/actions.js';
+import { bestPassTarget, dropComet, releaseStinger, sealGlint, throwAt, throwComet } from '../control/actions.js';
 import { resolveContacts } from '../rules/Contacts.js';
 import { resolveCollisions } from '../rules/Collisions.js';
 import { Match } from '../rules/Match.js';
 
 const M = CONFIG.match;
+const PEN = CONFIG.rules.penalty;
 const STEP = 1 / 60;                          // max physics sub-step
 const kickoffSpot = new THREE.Vector3();
 const toward = new THREE.Vector3();
+const spot = new THREE.Vector3();
 
 /**
  * The game itself: riders, balls, AI, rules and the match flow. No rendering, no DOM,
@@ -26,7 +28,7 @@ const toward = new THREE.Vector3();
  * the page fills its intent before every step) or 'remote' (a LAN player; the server copies the
  * state that player's browser sends and only simulates everything around them).
  *
- * Phases: countdown → play ⇄ goal → ending → over.
+ * Phases: countdown → play ⇄ goal → ending → over, and play → penalty → play (or goal) after a foul.
  */
 export class Simulation {
   /** `ctx` is the shared state object; the page adds its own fields (camera, input …) to the same object. */
@@ -48,6 +50,7 @@ export class Simulation {
     this.demo = false;
     this.active = false;
     this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
+    this.penalty = null;                      // { team, shooter, keeper, setup, time, after } while a penalty shot is on
     this.bindRules();
   }
 
@@ -67,16 +70,19 @@ export class Simulation {
    * `teams`: [attacks +X, attacks -X]. `humans`: [{ team, role, index, controller, name, owner }]
    * claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind the menu.
    */
-  setup({ teams, pitchSize, humans = [], demo = false }) {
+  setup({ teams, pitchSize, arena, humans = [], demo = false }) {
     this.activate();
     const { ctx } = this;
     const pair = matchTeams(teams?.[0], teams?.[1]);
     const scale = pitchScale(pitchSize);
-    if (!ctx.pitch || ctx.pitch.scale !== scale || ctx.pitch.teams.join() !== pair.join()) ctx.pitch = new Pitch(scale, pair);
+    const place = arenaId(arena);
+    const p = ctx.pitch;
+    if (!p || p.scale !== scale || p.teams.join() !== pair.join() || p.arena !== place) ctx.pitch = new Pitch({ scale, teams: pair, arena: place });
     const { pitch } = ctx;
     this.demo = demo;
     this.timers = [];
     this.hold = { rider: null, time: 0 };
+    this.penalty = null;
     ctx.riders = [];
     ctx.player = null;
     ctx.time = 0;
@@ -96,7 +102,7 @@ export class Simulation {
             isPlayer: human?.controller === 'local', controller: human?.controller ?? 'ai', owner: human?.owner ?? null,
             homeSide: pitch.defendSide(team), events: ctx.events,
           });
-          rider.placeAt(pitch.formation(team, role, index, count), pitch.attackSign(team) > 0 ? Math.PI / 2 : -Math.PI / 2);
+          rider.placeAt(pitch.formation(team, role, index, count), this.kickoffYaw(team));
           if (rider.isPlayer) ctx.player = rider;
           ctx.riders.push(rider);
         }
@@ -157,6 +163,7 @@ export class Simulation {
 
     on('goal', ({ team }) => {
       for (const r of ctx.riders) if (r.team === team) r.anim.cheer = CONFIG.animation.cheer;
+      if (this.penalty) this.endPenalty('goal');
       if (this.phase === 'play') this.setPhase('goal');
       this.after(M.goalCelebration, () => this.restartAfterGoal(ctx.pitch.otherTeam(team)));
     });
@@ -178,6 +185,7 @@ export class Simulation {
       loseGlint(fouler);
       dropComet(ctx, fouler);
       fouler.sendToBench(ctx.pitch.benchSpot(fouler.team), CONFIG.rules.foul.benchTime);
+      if (this.phase === 'play' && !ctx.comet.dead && this.startPenalty(victim.team)) return;
       if (!ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
     });
   }
@@ -198,6 +206,83 @@ export class Simulation {
     ctx.comet.reset(rider.handPosition(new THREE.Vector3()));
     ctx.comet.attach(rider);
     ctx.events.emit('catch', { rider, from: null, kind: 'given' });
+  }
+
+  /** Riders face the rival end at kickoff (and while they stand through a penalty shot). */
+  kickoffYaw(team) {
+    return (this.ctx.pitch.attackSign(team) * Math.PI) / 2;
+  }
+
+  // ── Penalty shot ─────────────────────────────────────────────────────────
+
+  /** Who takes a penalty for `team`: a human who can hold the Comet (not the warden), else a bot who can. */
+  penaltyShooter(team) {
+    const takers = this.ctx.riders.filter((r) => r.team === team && r.canCatch && r.role !== 'warden' && r.mode !== 'bench');
+    return takers.find((r) => r.controller !== 'ai') ?? takers.find((r) => r.ready) ?? takers[0] ?? null;
+  }
+
+  /**
+   * After a foul the fouled team shoots a penalty: their shooter hovers at the penalty spot with the Comet,
+   * alone against the rival warden; everyone else stands still at their kickoff spot and the Stingers rest.
+   * A tracker sealing the Glint may finish his code. Returns false when nobody can take the shot.
+   */
+  startPenalty(team) {
+    const { ctx } = this;
+    const { pitch } = ctx;
+    const shooter = this.penaltyShooter(team);
+    if (!shooter) return false;
+    const keeper = ctx.riders.find((r) => r.team !== team && r.role === 'warden' && r.mode !== 'bench') ?? null;
+    for (const r of ctx.riders) {
+      if (r.mode === 'bench' || r === ctx.glint.heldBy) continue;
+      if (r === shooter) {
+        pitch.penaltySpot(team, spot);
+        r.placeAt(spot, Math.atan2(pitch.attackedGoal(team).x - spot.x, pitch.attackedGoal(team).z - spot.z));
+      } else {
+        const count = ctx.riders.filter((x) => x.team === r.team && x.role === r.role).length;
+        r.placeAt(pitch.formation(r.team, r.role, r.index, count), this.kickoffYaw(r.team));
+      }
+      r.frozen = r !== keeper; // the shooter too, until the setup is over
+      r.pinned = r === shooter;
+    }
+    for (const s of ctx.stingers) {
+      if (s.heldBy) releaseStinger(ctx, s.heldBy, s, false);
+      s.rest(PEN.setup + PEN.time + PEN.after);
+    }
+    this.giveComet(shooter);
+    this.penalty = { team, shooter, keeper, setup: PEN.setup, time: PEN.time, after: null };
+    this.setPhase('penalty');
+    ctx.events.emit('penalty:start', { team, shooter, keeper });
+    return true;
+  }
+
+  /** Setup, then the time to shoot, then a moment for the shot to arrive. A goal ends it through the goal rules. */
+  updatePenalty(dt) {
+    const pen = this.penalty;
+    const { comet } = this.ctx;
+    if (pen.setup > 0) {
+      pen.setup -= dt;
+      if (pen.setup <= 0) pen.shooter.frozen = false; // the shooter may aim and throw (still pinned to the spot)
+      return;
+    }
+    if (pen.after === null) {
+      if (comet.holder !== pen.shooter) pen.after = PEN.after; // the shot is away
+      else if ((pen.time -= dt) <= 0) {
+        if (pen.keeper?.mode === 'fly') this.giveComet(pen.keeper);
+        this.endPenalty('timeout');
+      }
+      return;
+    }
+    if (comet.holder && comet.holder === pen.keeper) this.endPenalty('saved');
+    else if (comet.holder || (pen.after -= dt) <= 0) this.endPenalty('missed');
+  }
+
+  endPenalty(result) {
+    const { ctx } = this;
+    const pen = this.penalty;
+    this.penalty = null;
+    for (const r of ctx.riders) r.frozen = r.pinned = false;
+    if (this.phase === 'penalty') this.setPhase('play');
+    ctx.events.emit('penalty:end', { team: pen.team, shooter: pen.shooter, keeper: pen.keeper, result });
   }
 
   /** At the whistle: rocket starts (the page decides them for its own player, bots roll the dice). */
@@ -249,21 +334,6 @@ export class Simulation {
     ctx.events.emit('warden:autopass', { rider: h });
   }
 
-  /** The Comet and the Glint never leave the pitch: carrying them out of it drops them. */
-  keepBallsOnPitch() {
-    const { ctx } = this;
-    const { comet, glint, pitch } = ctx;
-    const holder = comet.holder;
-    if (holder && !pitch.inArena(holder.pos)) {
-      dropComet(ctx, holder);
-      pitch.clampInside(comet.pos, 0.97);
-      comet.pos.y = Math.max(comet.pos.y, 2);
-      comet.vel.set(0, 2, 0);
-      ctx.events.emit('comet:blocked', { rider: holder });
-    }
-    if (glint.heldBy && !pitch.inArena(glint.heldBy.pos)) sealGlint(ctx, glint.heldBy, false);
-  }
-
   // ── Loop ─────────────────────────────────────────────────────────────────
 
   /**
@@ -291,7 +361,7 @@ export class Simulation {
   physics(dt, contacts) {
     const { ctx } = this;
     this.ai.update(dt);
-    for (const r of ctx.riders) if (r.controller !== 'remote') r.steer(dt);
+    for (const r of ctx.riders) if (r.controller !== 'remote' && !r.frozen) r.steer(dt);
     const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
@@ -301,6 +371,7 @@ export class Simulation {
           r.remoteTick(h, ctx.pitch);
           continue;
         }
+        if (r.frozen) continue; // standing still through a penalty shot
         this.tricks.update(r, h);
         r.update(h, ctx.pitch);
       }
@@ -310,10 +381,10 @@ export class Simulation {
       ctx.glint.update(h, ctx, ctx.time);
       if (contacts) {
         resolveContacts(ctx);
-        this.keepBallsOnPitch();
         this.updateWardenHold(h);
+        if (this.penalty) this.updatePenalty(h);
       }
-      this.match.update(h);
+      this.match.update(h, !this.penalty); // the clock stops for a penalty shot
     }
   }
 

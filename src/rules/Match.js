@@ -28,10 +28,11 @@ export class Match {
     return Math.max(0, M.minutes * 60 - this.clock);
   }
 
-  update(dt) {
+  /** `clockRuns`: false while the clock is stopped (a penalty shot); goals still count. */
+  update(dt, clockRuns = true) {
     if (this.over) return;
     const { ctx } = this;
-    this.clock += dt;
+    if (clockRuns) this.clock += dt;
     if (!this.glintSpawned && this.clock >= M.glintSpawnAfter) {
       this.glintSpawned = true;
       ctx.glint.spawn(ctx.pitch);
@@ -50,9 +51,9 @@ export class Match {
   }
 
   /**
-   * A goal is the Comet crossing a hoop's plane, inside the ring, moving away from the pitch.
-   * It only counts when thrown from outside the crease; a shot from the sand bounces off and
-   * carrying the Comet through a hoop never counts.
+   * A goal is the Comet crossing a target's plane inside its face, moving away from the pitch; the ring of the
+   * face it went through decides the points. It only counts when thrown from outside the crease: a shot from
+   * the water bounces off, and carrying the Comet through a target never counts.
    */
   detectGoal() {
     const { comet, pitch } = this.ctx;
@@ -71,7 +72,8 @@ export class Match {
         if (!hoop) continue;
         if (comet.holder) continue; // carried through: never a goal
         const attackers = pitch.otherTeam(team);
-        if (comet.shotValid && comet.lastThrower?.team === attackers) this.goal(attackers, hoop);
+        const zone = pitch.zoneAt(hoop, Math.hypot(y - hoop.pos.y, z - hoop.pos.z));
+        if (comet.shotValid && comet.lastThrower?.team === attackers) this.goal(attackers, hoop, zone);
         else this.deny(team, hoop, planeX);
         break;
       }
@@ -79,19 +81,20 @@ export class Match {
     prev.copy(cur);
   }
 
-  goal(team, hoop) {
+  goal(team, hoop, zone) {
     const { comet, events } = this.ctx;
-    this.score[team] += hoop.points;
+    const { points, label = null } = zone;
+    this.score[team] += points;
     const credited = comet.lastThrower?.team === team ? comet.lastThrower : null;
     if (credited) {
       credited.stats.goals++;
-      credited.stats.points += hoop.points;
+      credited.stats.points += points;
     }
     comet.dead = true;
-    events.emit('goal', { team, scorer: credited, hoop, points: hoop.points });
+    events.emit('goal', { team, scorer: credited, hoop, points, label });
   }
 
-  /** Thrown from the crease (or not a shot at all): the hoop glows red and the Comet bounces back. */
+  /** Thrown from the crease (or not a shot at all): the target glows red and the Comet bounces back. */
   deny(defendingTeam, hoop, planeX) {
     const { comet, events } = this.ctx;
     const side = Math.sign(planeX);

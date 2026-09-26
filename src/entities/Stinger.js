@@ -4,14 +4,22 @@ import { DEG, dampFactor, randIn } from '../core/math.js';
 import { Ball } from './Ball.js';
 
 const S = CONFIG.balls.stinger;
-const H = CONFIG.bat.homing;
+const H = CONFIG.stingerCatch.homing;
+const HOLD = { forward: 1.15, up: 0.5 }; // where a caught Stinger sits: in front of the chest (× rider scale)
+const HOLD_FOLLOW = 12;          // how fast it settles into the hands
 const aim = new THREE.Vector3();
 const steer = new THREE.Vector3();
 const axis = new THREE.Vector3();
 
+/** Where a Stinger held by `rider` is: in both hands, in front of the chest. */
+export function holdPoint(rider, out) {
+  const s = CONFIG.graphics.riderScale;
+  return out.copy(rider.pos).addScaledVector(rider.forward, HOLD.forward * s).setY(rider.pos.y + HOLD.up * s);
+}
+
 /**
- * Aggressive ball that hunts riders. Swatters can bat it: it then flies straight
- * as a projectile of their team for a moment ("launched").
+ * Aggressive ball that hunts every rider. A swatter can catch it, tame it and throw it:
+ * it then flies as a projectile of their team for a moment ("launched"), chasing the rival they aimed at.
  */
 export class Stinger extends Ball {
   constructor(index) {
@@ -24,9 +32,9 @@ export class Stinger extends Ball {
     this.launchedBy = null;
     this.ignored = null;        // last victim, left alone for a moment
     this.ignoreTimer = 0;
-    this.lockedBy = null;       // held in front of a swatter during a typed swat
+    this.heldBy = null;         // caught by a swatter, who is taming it
     this.restTimer = 0;         // drifting after a hit
-    this.homingTarget = null;   // the rival a batted Stinger chases
+    this.homingTarget = null;   // the rival a thrown Stinger chases
     this.homingTurn = 0;        // degrees per second it can turn
   }
 
@@ -37,7 +45,7 @@ export class Stinger extends Ball {
     this.retargetTimer = 0;
     this.launchTimer = 0;
     this.launchTeam = null;
-    this.lockedBy = null;
+    this.heldBy = null;
     this.ignored = null;
     this.restTimer = 0;
     this.homingTarget = null;
@@ -48,11 +56,11 @@ export class Stinger extends Ball {
   }
 
   /**
-   * Batted by `rider`: only hurts the other team for a while. With a `target` it chases that rival,
+   * Thrown by `rider`: only hurts the other team for a while. With a `target` it chases that rival,
    * turning at most `turn` degrees per second; without one it flies straight.
    */
-  launch(dir, rider, speed = S.launchSpeed, target = null, turn = 0) {
-    this.lockedBy = null;
+  launch(dir, rider, speed, target = null, turn = 0) {
+    this.heldBy = null;
     this.restTimer = 0;
     this.vel.copy(dir).multiplyScalar(speed);
     this.launchTimer = target ? H.time : S.launchTime;
@@ -65,10 +73,10 @@ export class Stinger extends Ball {
   }
 
   /** Bends the flight towards the homing target without losing speed. A barrel roll breaks the lock. */
-  home(dt, pitch) {
+  home(dt) {
     const t = this.homingTarget;
     if (!t) return;
-    if (!t.ready || t.invuln > 0 || !pitch.inArena(t.pos)) {
+    if (!t.ready || t.invuln > 0) {
       this.homingTarget = null;
       return;
     }
@@ -86,9 +94,22 @@ export class Stinger extends Ball {
     this.vel.applyAxisAngle(axis.normalize(), maxTurn).setLength(speed);
   }
 
-  lockTo(rider) {
-    this.lockedBy = rider;
+  /** Calms down for a while (a penalty shot): drifts to a stop and hunts nobody. */
+  rest(seconds) {
+    this.launchTimer = 0;
+    this.launchTeam = null;
+    this.homingTarget = null;
     this.target = null;
+    this.restTimer = seconds;
+  }
+
+  /** Caught: it stays in the swatter's hands until it is thrown or breaks free. */
+  holdBy(rider) {
+    this.heldBy = rider;
+    this.target = null;
+    this.launchTimer = 0;
+    this.launchTeam = null;
+    this.homingTarget = null;
   }
 
   bounceOff(rider) {
@@ -105,13 +126,12 @@ export class Stinger extends Ball {
   update(dt, ctx) {
     this.ignoreTimer = Math.max(0, this.ignoreTimer - dt);
 
-    const holder = this.lockedBy;
+    const holder = this.heldBy;
     if (holder) {
       if (!holder.ready) {
-        this.lockedBy = null;
+        this.heldBy = null;
       } else {
-        aim.copy(holder.pos).addScaledVector(holder.forward, 2.2).addScaledVector(holder.right, 1.3).y += 0.6;
-        this.pos.lerp(aim, dampFactor(12, dt));
+        this.pos.lerp(holdPoint(holder, aim), dampFactor(HOLD_FOLLOW, dt));
         this.vel.copy(holder.vel);
         return;
       }
@@ -119,7 +139,7 @@ export class Stinger extends Ball {
 
     if (this.launchTimer > 0) {
       this.launchTimer -= dt;
-      this.home(dt, ctx.pitch);
+      this.home(dt);
       if (this.launchTimer <= 0) {
         this.launchTeam = null;
         this.homingTarget = null;
@@ -130,7 +150,7 @@ export class Stinger extends Ball {
     } else {
       this.retargetTimer -= dt;
       const t = this.target;
-      if (!t || this.retargetTimer <= 0 || !t.ready || t.untouchable || !ctx.pitch.inArena(t.pos)) this.chooseTarget(ctx);
+      if (!t || this.retargetTimer <= 0 || !t.ready || t.untouchable) this.chooseTarget(ctx);
       if (this.target) {
         const close = this.pos.distanceTo(this.target.pos) < S.lungeRadius;
         aim.copy(this.target.pos).addScaledVector(this.target.vel, 0.35).sub(this.pos).normalize().multiplyScalar(close ? S.lungeSpeed : S.speed);
@@ -152,7 +172,7 @@ export class Stinger extends Ball {
     const weights = [];
     for (const r of ctx.riders) {
       const d = r.pos.distanceTo(this.pos);
-      if (!r.ready || r.untouchable || d > S.maxTargetRange || (r === this.ignored && this.ignoreTimer > 0) || !ctx.pitch.inArena(r.pos)) continue;
+      if (!r.ready || r.untouchable || d > S.maxTargetRange || (r === this.ignored && this.ignoreTimer > 0)) continue;
       let w = 1 / (1 + d / 30);
       if (r.isPlayer) w *= b.player;
       if (r.hasComet) w *= b.holder;

@@ -26,7 +26,7 @@ export function toon(color, options = {}) {
   return toonCache.get(key);
 }
 
-/** An uncached toon material, for surfaces that change colour at runtime (hoop tint, kits). */
+/** An uncached toon material, for surfaces that change colour at runtime (target tint, kits). */
 export function toonFresh(color, options = {}) {
   return new THREE.MeshToonMaterial({ color, gradientMap: gradientMap(), ...options });
 }

@@ -8,6 +8,8 @@ const UI = CONFIG.ui;
 const TX = UI.texts;
 const ACT = UI.actions;
 const G = CONFIG.ground;
+const SC = CONFIG.stingerCatch;
+const CUE_MAX = 5;               // the timing ring starts at most this many times bigger than the ideal ring
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -114,7 +116,7 @@ export class Hud {
       E.typing.hidden = false;
       E.typing.dataset.kind = kind;
       E.typingWord.classList.remove('is-error');
-      const template = { shot: TX.typeShot, swat: TX.typeSwat, code: TX.codeTitle }[kind] ?? TX.typePass;
+      const template = { shot: TX.typeShot, tame: TX.typeTame, code: TX.codeTitle }[kind] ?? TX.typePass;
       E.typingLabel.textContent = fmt(template, { name: label });
       E.typingWord.replaceChildren(...[...word].map((ch, i) => el('span', { class: i === 0 ? 'is-next' : '' }, ch)));
     });
@@ -142,6 +144,12 @@ export class Hud {
     });
 
     events.on('trick', ({ rider, label, combo }) => mine(rider) && this.popup(combo > 1 ? `${label} ×${combo}` : label));
+    events.on('stinger:catch', ({ rider, quality }) => {
+      if (!mine(rider)) return;
+      const grade = CONFIG.typing.grades.find((g) => quality >= g.min)?.label ?? '';
+      this.popup(fmt(TX.caught, { grade }));
+    });
+    events.on('stinger:break', ({ rider }) => mine(rider) && this.banner(TX.brokeFree, 'danger'));
     events.on('notice', ({ text }) => {
       if (![...E.popups.children].some((n) => n.textContent === text)) this.popup(text, 'notice');
     });
@@ -149,11 +157,19 @@ export class Hud {
     events.on('drift:turbo', ({ rider }) => mine(rider) && this.popup(TX.turbo));
     events.on('kickoff', ({ rider, kind }) => mine(rider) && this.popup({ perfect: TX.rocket, good: TX.goodStart, stall: TX.stall }[kind] ?? ''));
     events.on('warden:autopass', ({ rider }) => mine(rider) && this.popup(TX.autoPass));
-    events.on('goal', ({ team, scorer, points }) => {
-      this.banner(TX.goal, team);
+    events.on('goal', ({ team, scorer, points, label }) => {
+      this.banner(label ?? TX.goal, team);
       this.feed(fmt(TX.goalFeed, { points, name: scorer ? scorer.name : teamName(team), team: teamName(team) }), team);
     });
     events.on('goal:denied', () => this.banner(TX.denied, 'danger'));
+    events.on('penalty:start', ({ team, shooter, keeper }) => {
+      this.banner(TX.penalty, team);
+      this.feed(fmt(TX.penaltyFeed, { name: shooter.name, keeper: keeper?.name ?? '', team: teamName(team) }), team);
+    });
+    events.on('penalty:end', ({ result, keeper }) => {
+      if (result === 'saved') this.banner(TX.saved, keeper?.team ?? 'danger');
+      else if (result !== 'goal') this.banner(TX.missed, 'danger');
+    });
     events.on('catch', ({ rider, from, kind }) => {
       if (kind === 'pass' && (mine(rider) || mine(from))) this.feed(fmt(TX.pass, { name: from.name }), rider.team);
       if (kind === 'intercept') this.feed(fmt(TX.intercept, { name: rider.name }), rider.team);
@@ -164,7 +180,7 @@ export class Hud {
     });
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
-      this.banner(TX.foul, 'danger');
+      if (!this.ctx.sim?.penalty) this.banner(TX.foul, 'danger'); // a penalty shot has its own banner
       this.feed(fmt(TX.foulFeed, { name: fouler.name, team: teamName(victim.team) }), victim.team);
     });
     events.on('glint:spawn', () => {
@@ -278,7 +294,7 @@ export class Hud {
       const note = ctx.input.lockFailed ? TX.joystickNote : TX.lockPrompt;
       if (E.lockHint.textContent !== note) E.lockHint.textContent = note;
     }
-    const edge = p.mode === 'fly' && (p.edge === 'wall' ? TX.outside : p.edge === 'edge' ? TX.ringEdge : p.atHalfLine ? TX.halfLine : '');
+    const edge = p.mode === 'fly' && (p.edge === 'wall' ? TX.outside : p.atHalfLine ? TX.halfLine : '');
     E.outside.hidden = !edge;
     if (edge && E.outside.textContent !== edge) E.outside.textContent = edge;
     const height = p.pos.y - ctx.pitch.groundAt(p.pos) - CONFIG.flight.minAltitude;
@@ -286,7 +302,7 @@ export class Hud {
     E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
     this.updateReticle(charge);
     this.updateIndicators();
-    if (this.frame % 2 === 0) this.minimap.draw(dt * 2);
+    if (this.frame % 2 === 0) this.minimap.draw();
   }
 
   /** Crosshair: follows the cursor when it steers like a joystick, says what the left button does. */
@@ -332,6 +348,12 @@ export class Hud {
       }
       const plan = this.pc.primary;
       if (plan?.kind === 'ram') items.push({ id: 'ram', pos: plan.target.pos, onlyOnScreen: true });
+      // Catch timing: a ring closing in on the incoming Stinger; click as it meets the inner ring.
+      if (plan?.kind === 'catch') {
+        const cue = Math.min(CUE_MAX, plan.time / SC.ideal);
+        const ready = plan.time <= SC.window;
+        items.push({ id: 'catch', pos: plan.stinger.pos, onlyOnScreen: true, vars: { '--cue': cue.toFixed(2) }, cls: ready ? 'is-ready' : '' });
+      }
     }
 
     const w = this.el.hud.clientWidth;
@@ -347,6 +369,8 @@ export class Hud {
         this.markers.set(item.id, node);
       }
       node.classList.toggle('is-picked', item.cls === 'is-picked');
+      node.classList.toggle('is-ready', item.cls === 'is-ready');
+      for (const [k, value] of Object.entries(item.vars ?? {})) node.style.setProperty(k, value);
       const behind = toItem.subVectors(item.pos, cam.position).dot(camDir) < 0;
       v.copy(item.pos).project(cam);
       let x = behind ? -v.x : v.x;

@@ -18,7 +18,7 @@ const RECIPES = {
   countdown: (s) => s.tone(440, 0.12, 'square', 0.18),
   go: (s) => s.tone(880, 0.35, 'square', 0.2),
   stung: (s) => { s.tone(110, 0.3, 'triangle', 0.5, 0, 40); s.noise(0.18, 300, 200, 0.35); },
-  bat: (s) => { s.noise(0.06, 3200, 3200, 0.45); s.tone(320, 0.06, 'square', 0.18); },
+  hurl: (s) => { s.noise(0.08, 3200, 1400, 0.45); s.tone(320, 0.08, 'square', 0.18, 0, 520); },
   swing: (s) => s.noise(0.16, 500, 1800, 0.18),
   steal: (s) => s.tone(330, 0.14, 'square', 0.2, 0, 180),
   trick: (s) => s.tone(520, 0.16, 'square', 0.12, 0, 900),
@@ -43,6 +43,7 @@ const RECIPES = {
   aim: (s) => s.tone(1046, 0.06, 'triangle', 0.12),
   skid: (s) => s.noise(0.22, 1100, 500, 0.14),
   notice: (s) => s.tone(520, 0.07, 'triangle', 0.12),
+  splash: (s) => { s.noise(0.35, 1800, 500, 0.32); s.tone(240, 0.14, 'sine', 0.12, 0, 110); },
 };
 
 export class Sfx {

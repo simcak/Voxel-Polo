@@ -21,10 +21,10 @@ export function resolveCollisions(ctx) {
   const minDist = PH.riderRadius * 2;
   for (let i = 0; i < riders.length; i++) {
     const a = riders[i];
-    if (a.mode !== 'fly') continue;
+    if (a.mode !== 'fly' || a.frozen) continue;
     for (let k = i + 1; k < riders.length; k++) {
       const b = riders[k];
-      if (b.mode !== 'fly') continue;
+      if (b.mode !== 'fly' || b.frozen) continue;
       n.subVectors(b.pos, a.pos);
       const dist = n.length();
       if (dist >= minDist || dist < 1e-4) continue;
@@ -74,7 +74,7 @@ function impact(ctx, victim, other, dv, sign) {
     knockComet(ctx, victim, other, push);
     victim.addRecover(PH.knockRecover);
   } else if (dv >= PH.bumpDv) {
-    victim.addRecover(0.12);
+    victim.addRecover(PH.bumpRecover);
   }
 }
 

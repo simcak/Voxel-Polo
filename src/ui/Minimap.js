@@ -1,67 +1,121 @@
 import { CONFIG } from '../config.js';
 
 const P = CONFIG.palette;
+const LINES = CONFIG.pitch.markings;
+const MARGIN = 2;                // pixels between the flight area and the edge of the map
+const DOT = 2;                   // pixels of a rider or a Stinger
+const BIG = 3;                   // …of the Comet and of a broom on the ground
+const ARROW = { length: 4, width: 2 }; // the player: an arrow pointing where they fly
 
-/** Top-down pixel radar. Rotated so the player always attacks to the right. */
+/**
+ * Top-down pixel map of the pitch drawn to scale (one scale for both axes): the flight area, the grass
+ * with its lines, the water of the creases, the targets, the penalty boxes, riders, Stingers and the
+ * Comet (in its carrier's hands too). Turned so the player always attacks to the right.
+ */
 export class Minimap {
   constructor(canvas, ctx) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
     this.ctx = ctx;
-    this.time = 0;
+    this.pitch = null;
   }
 
-  draw(dt) {
-    this.time += dt;
+  /** Sizes the map for a pitch: the canvas keeps its height, its width follows the flight area. */
+  fit(pitch) {
+    const { a, b } = pitch.bounds;
+    this.scale = (this.canvas.height / 2 - MARGIN) / b; // pixels per metre
+    this.canvas.width = Math.round(2 * (a * this.scale + MARGIN));
+    this.pitch = pitch;
+  }
+
+  draw() {
     const { g, canvas, ctx } = this;
+    const { pitch } = ctx;
+    if (pitch !== this.pitch) this.fit(pitch);
     const W = canvas.width;
     const H = canvas.height;
-    const { a, b } = ctx.pitch.bounds;
+    const k = this.scale;
     const p = ctx.player;
-    const flip = p && ctx.pitch.attackSign(p.team) < 0 ? -1 : 1;
-    // Riders out in the ring or a tunnel stick to the rim of the map.
-    const sx = (x) => Math.round(Math.max(1, Math.min(W - 2, W / 2 + (flip * x * (W / 2 - 3)) / a)));
-    const sy = (z) => Math.round(Math.max(1, Math.min(H - 2, H / 2 + (flip * z * (H / 2 - 3)) / b)));
-    const dot = (pos, color, size = 2) => {
+    const flip = p && pitch.attackSign(p.team) < 0 ? -1 : 1;
+    const X = (x) => W / 2 + flip * x * k;
+    const Y = (z) => H / 2 + flip * z * k;
+    const ellipse = (a, b) => {
+      g.beginPath();
+      g.ellipse(W / 2, H / 2, a * k, b * k, 0, 0, Math.PI * 2);
+    };
+    const box = (x, z, w, h, color) => {
       g.fillStyle = color;
-      g.fillRect(sx(pos.x) - Math.floor(size / 2), sy(pos.z) - Math.floor(size / 2), size, size);
+      g.fillRect(Math.round(X(x) - w / 2), Math.round(Y(z) - h / 2), w, h);
     };
 
     g.fillStyle = P.paper;
     g.fillRect(0, 0, W, H);
-    g.fillStyle = P.pitch;
-    g.beginPath();
-    g.ellipse(W / 2, H / 2, W / 2 - 3, H / 2 - 3, 0, 0, Math.PI * 2);
+    // The flight area, the grass on it and the water of both creases (cut to the grass).
+    g.fillStyle = P.grass;
+    ellipse(pitch.bounds.a, pitch.bounds.b);
     g.fill();
-    // Sand of the two creases (no goals from there)
-    g.fillStyle = P.sand;
-    for (const side of [-1, 1]) {
-      const x1 = sx(side * ctx.pitch.creaseX);
-      const x2 = sx(side * ctx.pitch.surface.a);
-      g.fillRect(Math.min(x1, x2), Math.round(H * 0.3), Math.abs(x2 - x1), Math.round(H * 0.4));
-    }
+    const { a, b } = pitch.surface;
+    g.fillStyle = P.pitch;
+    ellipse(a, b);
+    g.fill();
+    g.save();
+    ellipse(a, b);
+    g.clip();
+    g.fillStyle = P.shallows;
+    const crease = pitch.creaseX * k;
+    g.fillRect(0, 0, W / 2 - crease, H);
+    g.fillRect(W / 2 + crease, 0, W / 2 - crease, H);
+    g.restore();
+    // Lines: the edge of the grass, the centre line and the centre circle.
+    g.strokeStyle = P.pitchLine;
+    g.lineWidth = 1;
+    ellipse(a - LINES.edge, b - LINES.edge);
+    g.stroke();
+    g.beginPath();
+    g.arc(W / 2, H / 2, LINES.centre * k, 0, Math.PI * 2);
+    g.stroke();
     g.fillStyle = P.pitchLine;
-    g.fillRect(Math.round(W / 2), 4, 1, H - 8);
-    g.fillStyle = P.ink;
-    for (const t of ctx.pitch.tunnels) g.fillRect(sx(t.pit.x) - 1, sy(t.pit.z) - 1, 3, 3); // pits
+    g.fillRect(Math.round(W / 2), Math.round(H / 2 - (b - LINES.edge) * k), 1, Math.round(2 * (b - LINES.edge) * k));
 
-    for (const team of ctx.pitch.teams) {
-      for (const h of ctx.pitch.defendedHoops(team)) dot(h.pos, P.hoop, 2);
+    // Targets seen from above: a short bar each, as long as the frame is wide. Penalty boxes by the centre line.
+    for (const h of pitch.allHoops) {
+      const length = Math.max(1, Math.round(2 * (h.radius + 2 * h.rim) * k));
+      box(h.pos.x, h.pos.z, DOT, length, P.hoop);
     }
+    for (const team of pitch.teams) {
+      const spot = pitch.benchSpot(team);
+      box(spot.x, spot.z, BIG, DOT, CONFIG.teams[team].color);
+    }
+
     for (const r of ctx.riders) {
       if (r === p) continue;
       const kit = r.role === 'warden' ? CONFIG.teams[r.team].wardenKit : CONFIG.teams[r.team];
-      dot(r.pos, r.ready ? kit.color : P.inkSoft, 2);
+      box(r.pos.x, r.pos.z, DOT, DOT, r.ready ? kit.color : P.inkSoft);
     }
-    for (const s of ctx.stingers) dot(s.pos, P.ink, 2);
-    if (!ctx.comet.holder) dot(ctx.comet.pos, P.comet, 3);
+    for (const s of ctx.stingers) {
+      const hunting = p && s.launched && s.launchTeam !== p.team; // thrown at the player's team
+      box(s.pos.x, s.pos.z, DOT, DOT, hunting ? P.danger : P.ink);
+    }
+    if (p && p.mode !== 'fly') box(p.broomPos.x, p.broomPos.z, BIG, BIG, P.wood);
+    if (p) this.drawPlayer(X(p.pos.x), Y(p.pos.z), flip * p.forward.x, flip * p.forward.z, CONFIG.teams[p.team].color);
+    if (!ctx.comet.dead) box(ctx.comet.pos.x, ctx.comet.pos.z, BIG, BIG, P.comet);
+  }
 
-    if (p && p.mode !== 'fly') dot(p.broomPos, P.wood, 3);
-    if (p) {
-      dot(p.pos, P.ink, 4);
-      dot(p.pos, p.hasComet ? P.comet : CONFIG.teams[p.team].color, 2);
-      g.fillStyle = P.ink;
-      g.fillRect(sx(p.pos.x + p.forward.x * 7) , sy(p.pos.z + p.forward.z * 7), 1, 1);
-    }
+  /** The player: an arrow in their team colour, outlined, pointing where they fly. */
+  drawPlayer(x, y, dx, dz, color) {
+    const g = this.g;
+    const len = Math.hypot(dx, dz) || 1;
+    const fx = dx / len;
+    const fz = dz / len;
+    const { length, width } = ARROW;
+    g.beginPath();
+    g.moveTo(x + fx * length, y + fz * length);
+    g.lineTo(x - fx * width + fz * width, y - fz * width - fx * width);
+    g.lineTo(x - fx * width - fz * width, y - fz * width + fx * width);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    g.strokeStyle = P.ink;
+    g.stroke();
   }
 }
