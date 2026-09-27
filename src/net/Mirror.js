@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { clamp, dirFromYawPitch, lerp, rightFromYaw, wrapAngle } from '../core/math.js';
+import { clamp, lerp, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
 import { holdPoint } from '../entities/Stinger.js';
 import { Pitch, arenaId, pitchScale } from '../world/Pitch.js';
@@ -8,6 +8,8 @@ import { Tricks, trickRotation } from '../control/Tricks.js';
 import { NET, packRider, unpackEvent, unpackRider } from './protocol.js';
 
 const M = CONFIG.match;
+const FOUL = CONFIG.rules.foul;
+const PEN = CONFIG.rules.penalty;
 const TRICKS = CONFIG.tricks.list;
 const STEP = 1 / 60;
 const LOCAL_STATS = ['tricks', 'falls', 'typed', 'typedQuality']; // counted in this page, the rest on the server
@@ -24,14 +26,9 @@ class MatchMirror {
     this.teams = [...teams];
     this.score = Object.fromEntries(this.teams.map((t) => [t, 0]));
     this.clock = 0;
-    this.overtime = false;
     this.over = false;
     this.winner = null;
-    this.catcher = null;
-  }
-
-  get timeLeft() {
-    return Math.max(0, M.minutes * 60 - this.clock);
+    this.reason = null;
   }
 }
 
@@ -55,7 +52,7 @@ export class Mirror {
     this.clock = 0;           // local seconds since the match was joined
     this.sendTimer = 0;
     this.send = null;         // (packedRider) → sends the own rider to the server
-    this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time }
+    this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time, shot }
   }
 
   activate() {
@@ -80,9 +77,10 @@ export class Mirror {
       const mine = d.owner === you;
       const count = CONFIG.lineup[d.role] ?? 1;
       const r = new Rider({
-        id: d.id, team: d.team, role: d.role, index: d.index, number: d.number, name: mine ? CONFIG.ui.texts.playerName : d.name,
+        id: d.id, team: d.team, role: d.slot.role, index: d.slot.index, number: d.number, name: mine ? CONFIG.ui.texts.playerName : d.name,
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
+      r.setRole(d.role, d.index); // a tracker may already play on in another role
       r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
       return r;
     });
@@ -113,6 +111,8 @@ export class Mirror {
   timeScale() {
     if (this.phase === 'goal') return M.goalSlowMo;
     if (this.phase === 'ending') return M.endSlowMo;
+    if (this.phase === 'foul') return FOUL.slowMo;
+    if (this.penalty?.shot) return PEN.shotSlowMo;
     return 1;
   }
 
@@ -121,6 +121,10 @@ export class Mirror {
   applySnapshot(s) {
     const { ctx } = this;
     const riders = new Map(s.r.map((a) => [a[0], unpackRider(a)]));
+    for (const r of ctx.riders) {
+      const role = riders.get(r.id)?.role;
+      if (role && role !== r.role) this.changeRole(r, role);
+    }
     this.snaps.push({ at: this.clock, riders });
     while (this.snaps.length > 12) this.snaps.shift();
     this.latest = s;
@@ -130,10 +134,9 @@ export class Mirror {
     const m = this.match;
     ctx.pitch.teams.forEach((t, i) => (m.score[t] = s.sc[i] ?? 0));
     m.clock = s.cl;
-    m.overtime = !!s.ot;
     m.over = !!s.ov;
     m.winner = s.ov?.winner ?? null;
-    m.catcher = this.byId(s.ov?.catcher);
+    m.reason = s.ov?.reason ?? null;
     this.phaseTime = s.pt;
     if (s.ph !== this.phase) this.setPhase(s.ph);
 
@@ -154,6 +157,12 @@ export class Mirror {
       const [type, payload] = unpackEvent(e, ctx, v3);
       ctx.events.emit(type, payload);
     }
+  }
+
+  /** The server moved a rider to another role (a tracker after sealing the Glint): the same here. */
+  changeRole(rider, role) {
+    rider.setRole(role, this.ctx.riders.filter((r) => r.team === rider.team && r.role === role).length);
+    this.ctx.events.emit('rider:role', { rider, role });
   }
 
   setPhase(phase) {
@@ -178,14 +187,14 @@ export class Mirror {
     glint.active = !!s.g[6];
     glint.visible = !!s.g[7];
     glint.heldBy = this.byId(s.g[8]);
-    glint.tired = !!s.g[9];
+    glint.fatigue = s.g[9];
   }
 
   /** A penalty shot: my rider stands still, or takes the shot pinned to the spot, or keeps goal. */
   applyPenalty(pen) {
     const { ctx } = this;
     const shooter = pen ? this.byId(pen[0]) : null;
-    this.penalty = shooter ? { team: shooter.team, shooter, keeper: this.byId(pen[1]), setup: pen[2], time: pen[3] } : null;
+    this.penalty = shooter ? { team: shooter.team, shooter, keeper: this.byId(pen[1]), setup: pen[2], time: pen[3], shot: !!pen[4] } : null;
     const p = ctx.player;
     if (!p) return;
     const P = this.penalty;
@@ -206,7 +215,9 @@ export class Mirror {
 
     if (p && this.phase === 'countdown') {
       p.trackKickoff(p.intent.throttle > 0, this.countdownLeft);
-    } else if (p && !p.frozen && this.phase !== 'idle' && this.phase !== 'over') {
+    } else if (p?.frozen) {
+      p.updateGlide(dt); // lining up for a penalty shot, then standing still
+    } else if (p && this.phase !== 'idle' && this.phase !== 'over') {
       // My own rider: the same physics as in single-player, right here.
       p.steer(dt);
       const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
@@ -248,7 +259,7 @@ export class Mirror {
       r.pos.set(lerp(oa.pos[0], ob.pos[0], k), lerp(oa.pos[1], ob.pos[1], k), lerp(oa.pos[2], ob.pos[2], k));
       r.vel.set(...ob.vel);
       r.yaw = oa.yaw + wrapAngle(ob.yaw - oa.yaw) * k;
-      r.pitch = lerp(oa.pitch, ob.pitch, k);
+      r.pitch = wrapAngle(oa.pitch + wrapAngle(ob.pitch - oa.pitch) * k);
       r.speed = ob.speed;
       r.turnRate = ob.turnRate;
       r.mode = ob.mode;
@@ -264,8 +275,7 @@ export class Mirror {
       const def = ob.trick && TRICKS[ob.trick];
       if (def) trickRotation(r.trickRotation, def, clamp(ob.trickT / def.duration, 0, 1));
       else r.trickRotation.set(0, 0, 0);
-      dirFromYawPitch(r.yaw, r.mode === 'fly' ? r.pitch : 0, r.forward);
-      rightFromYaw(r.yaw, r.right);
+      r.orient();
     }
   }
 

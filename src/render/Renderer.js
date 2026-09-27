@@ -7,6 +7,14 @@ const P = CONFIG.palette;
 export const SUN_DIRECTION = new THREE.Vector3(-0.45, 0.8, 0.4).normalize();
 
 /**
+ * Draw order (renderOrder) of the sky and of the flat layers of the ground, first to last; everything else keeps 0
+ * and comes after them. The ground layers lie too close together for the depth buffer to tell them apart from far
+ * away, so they are painted over each other in this order instead: the grass and its lines skip the depth buffer,
+ * the water, the crease lines and the blob shadows only test it (against riders and the ground under them).
+ */
+export const DRAW_ORDER = { sky: -9, sun: -8, ground: -7, grass: -6, lines: -5, water: -4, foam: -3, shadow: -2 };
+
+/**
  * Owns the WebGL renderer, scene, camera and lights.
  * The scene is drawn at 1/pixelSize resolution and scaled up without smoothing,
  * which is what gives the 3D world its pixel-art look.

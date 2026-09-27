@@ -40,18 +40,20 @@ export class MatchHost {
     return this.ctx.riders.find((r) => r.owner === owner && r.controller === 'remote') ?? null;
   }
 
-  /** What a joining page needs to build the same line-up (ids and order match the server). */
+  /** What a joining page needs to build the same line-up (ids and order match the server; roles as they are now). */
   setupMessage() {
     return {
       ...this.options,
-      riders: this.ctx.riders.map((r) => ({ id: r.id, team: r.team, role: r.role, index: r.index, number: r.number, name: r.name, owner: r.owner })),
+      riders: this.ctx.riders.map((r) => ({
+        id: r.id, team: r.team, slot: r.slot, role: r.role, index: r.index, number: r.number, name: r.name, owner: r.owner,
+      })),
     };
   }
 
   /** A player takes over a bot mid-match (or joins with the match). */
   join(owner, name, team, role, index) {
     if (this.riderOf(owner)) return this.riderOf(owner);
-    const r = this.ctx.riders.find((x) => x.team === team && x.role === role && x.index === index && x.controller === 'ai');
+    const r = this.ctx.riders.find((x) => x.team === team && x.slot.role === role && x.slot.index === index && x.controller === 'ai');
     if (!r) return null;
     r.controller = 'remote';
     r.owner = owner;
@@ -70,7 +72,7 @@ export class MatchHost {
     this.sim.releaseRider(r);
   }
 
-  /** A player's own rider, as flown in their browser. The server keeps what it owns (stun, bench, the Comet). */
+  /** A player's own rider, as flown in their browser. The server keeps what it owns (stun, bench, the Comet, the role). */
   applyState(owner, packed) {
     const r = this.riderOf(owner);
     if (!r || !Array.isArray(packed)) return;
@@ -138,14 +140,13 @@ export class MatchHost {
     const m = ctx.match;
     const pen = sim.penalty;
     return {
-      pen: pen ? [pen.shooter.id, pen.keeper?.id ?? -1, r2(pen.setup), r2(pen.time)] : null,
+      pen: pen ? [pen.shooter.id, pen.keeper?.id ?? -1, r2(pen.setup), r2(pen.time), pen.after !== null ? 1 : 0] : null,
       time: ctx.time,
       ph: sim.phase,
       pt: sim.phaseTime,
       cl: m.clock,
-      ot: m.overtime ? 1 : 0,
       sc: ctx.pitch.teams.map((t) => m.score[t]),
-      ov: m.over ? { winner: m.winner, catcher: m.catcher?.id ?? null } : null,
+      ov: m.over ? { winner: m.winner, reason: m.reason } : null,
       r: ctx.riders.map(packRider),
       ...packBalls(ctx),
     };

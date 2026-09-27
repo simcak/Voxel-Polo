@@ -15,6 +15,8 @@ import { Match } from '../rules/Match.js';
 
 const M = CONFIG.match;
 const PEN = CONFIG.rules.penalty;
+const FOUL = CONFIG.rules.foul;
+const AFTER_GLINT = CONFIG.rules.afterGlint;
 const STEP = 1 / 60;                          // max physics sub-step
 const kickoffSpot = new THREE.Vector3();
 const toward = new THREE.Vector3();
@@ -28,7 +30,7 @@ const spot = new THREE.Vector3();
  * the page fills its intent before every step) or 'remote' (a LAN player; the server copies the
  * state that player's browser sends and only simulates everything around them).
  *
- * Phases: countdown → play ⇄ goal → ending → over, and play → penalty → play (or goal) after a foul.
+ * Phases: countdown → play ⇄ goal → ending → over, and play → foul → penalty → play (or goal) after a foul.
  */
 export class Simulation {
   /** `ctx` is the shared state object; the page adds its own fields (camera, input …) to the same object. */
@@ -51,6 +53,7 @@ export class Simulation {
     this.active = false;
     this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
     this.penalty = null;                      // { team, shooter, keeper, setup, time, after } while a penalty shot is on
+    this.roleChoices = new Map();             // rider → seconds left to pick a new role after sealing the Glint
     this.bindRules();
   }
 
@@ -83,6 +86,7 @@ export class Simulation {
     this.timers = [];
     this.hold = { rider: null, time: 0 };
     this.penalty = null;
+    this.roleChoices.clear();
     ctx.riders = [];
     ctx.player = null;
     ctx.time = 0;
@@ -131,10 +135,12 @@ export class Simulation {
     return this.phase === 'countdown' ? Math.max(0, M.countdown - this.phaseTime) : 0;
   }
 
-  /** Shared slow motion after a goal and at the end (the same for every player). */
+  /** Shared slow motion after a goal, a foul, a penalty shot on its way and at the end (the same for every player). */
   timeScale() {
     if (this.phase === 'goal') return M.goalSlowMo;
     if (this.phase === 'ending') return M.endSlowMo;
+    if (this.phase === 'foul') return FOUL.slowMo;
+    if (this.penalty && this.penalty.after !== null) return PEN.shotSlowMo;
     return 1;
   }
 
@@ -167,8 +173,8 @@ export class Simulation {
       if (this.phase === 'play') this.setPhase('goal');
       this.after(M.goalCelebration, () => this.restartAfterGoal(ctx.pitch.otherTeam(team)));
     });
-    on('match:over', ({ catcher, winner }) => {
-      for (const r of ctx.riders) if (r.team === (catcher?.team ?? winner)) r.anim.cheer = M.endCelebration;
+    on('match:over', ({ winner }) => {
+      for (const r of ctx.riders) if (r.team === winner) r.anim.cheer = M.endCelebration;
       if (this.demo) {
         this.after(4, () => ctx.events.emit('demo:restart', {}));
         return;
@@ -181,13 +187,55 @@ export class Simulation {
       loseGlint(rider);
       dropComet(ctx, rider);
     });
+    // A foul: the whistle, a moment of slow motion while the fouler flies off to the bench, then the penalty shot.
     on('foul', ({ fouler, victim }) => {
       loseGlint(fouler);
       dropComet(ctx, fouler);
-      fouler.sendToBench(ctx.pitch.benchSpot(fouler.team), CONFIG.rules.foul.benchTime);
-      if (this.phase === 'play' && !ctx.comet.dead && this.startPenalty(victim.team)) return;
+      fouler.sendToBench(ctx.pitch.benchSpot(fouler.team), FOUL.benchTime, FOUL.benchTravel);
+      if (this.phase === 'play' && !ctx.comet.dead && this.penaltyShooter(victim.team)) {
+        this.setPhase('foul');
+        this.after(FOUL.showTime, () => this.phase === 'foul' && this.afterFoul(victim));
+        return;
+      }
       if (!ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
     });
+    on('glint:caught', ({ rider }) => this.afterGlint(rider));
+  }
+
+  /** The slow motion of a foul is over: the penalty shot, or (nobody can take it) the Comet for the fouled rider. */
+  afterFoul(victim) {
+    if (this.startPenalty(victim.team)) return;
+    this.setPhase('play');
+    if (!this.ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
+  }
+
+  // ── Roles ────────────────────────────────────────────────────────────────
+
+  /** A tracker who sealed the Glint plays on in another role: bots take theirs, a person may still pick for a while. */
+  afterGlint(rider) {
+    const human = rider.controller !== 'ai';
+    this.changeRole(rider, human ? AFTER_GLINT.default : CONFIG.ai.afterGlintRole);
+    if (human) this.roleChoices.set(rider, AFTER_GLINT.choiceTime);
+  }
+
+  /** A person's pick (the command 'role'), only within the choice time after sealing the Glint. */
+  pickRole(rider, role) {
+    if (this.roleChoices.has(rider) && AFTER_GLINT.roles.includes(role)) this.changeRole(rider, role);
+  }
+
+  /** `rider` plays on as `role`, last in that role's line-up (so kickoff spots stay apart). */
+  changeRole(rider, role) {
+    if (!CONFIG.roles[role] || rider.role === role) return;
+    const index = this.ctx.riders.filter((r) => r.team === rider.team && r.role === role).length;
+    rider.setRole(role, index);
+    this.ctx.events.emit('rider:role', { rider, role });
+  }
+
+  updateRoleChoices(dt) {
+    for (const [rider, left] of this.roleChoices) {
+      if (left - dt <= 0) this.roleChoices.delete(rider);
+      else this.roleChoices.set(rider, left - dt);
+    }
   }
 
   restartAfterGoal(team) {
@@ -222,8 +270,8 @@ export class Simulation {
   }
 
   /**
-   * After a foul the fouled team shoots a penalty: their shooter hovers at the penalty spot with the Comet,
-   * alone against the rival warden; everyone else stands still at their kickoff spot and the Stingers rest.
+   * After a foul the fouled team shoots a penalty: their shooter glides to the penalty spot with the Comet,
+   * alone against the rival warden; everyone else glides to their kickoff spot and stands still, the Stingers rest.
    * A tracker sealing the Glint may finish his code. Returns false when nobody can take the shot.
    */
   startPenalty(team) {
@@ -236,10 +284,10 @@ export class Simulation {
       if (r.mode === 'bench' || r === ctx.glint.heldBy) continue;
       if (r === shooter) {
         pitch.penaltySpot(team, spot);
-        r.placeAt(spot, Math.atan2(pitch.attackedGoal(team).x - spot.x, pitch.attackedGoal(team).z - spot.z));
+        r.glideTo(spot, Math.atan2(pitch.attackedGoal(team).x - spot.x, pitch.attackedGoal(team).z - spot.z), PEN.setup);
       } else {
         const count = ctx.riders.filter((x) => x.team === r.team && x.role === r.role).length;
-        r.placeAt(pitch.formation(r.team, r.role, r.index, count), this.kickoffYaw(r.team));
+        r.glideTo(pitch.formation(r.team, r.role, r.index, count), this.kickoffYaw(r.team), PEN.setup);
       }
       r.frozen = r !== keeper; // the shooter too, until the setup is over
       r.pinned = r === shooter;
@@ -261,7 +309,9 @@ export class Simulation {
     const { comet } = this.ctx;
     if (pen.setup > 0) {
       pen.setup -= dt;
-      if (pen.setup <= 0) pen.shooter.frozen = false; // the shooter may aim and throw (still pinned to the spot)
+      if (pen.setup > 0) return;
+      pen.shooter.frozen = false; // the shooter may aim and throw (still pinned to the spot)
+      this.ctx.events.emit('penalty:go', { team: pen.team, shooter: pen.shooter });
       return;
     }
     if (pen.after === null) {
@@ -348,6 +398,7 @@ export class Simulation {
     }
     this.phaseTime += realDt;
     this.runTimers(realDt);
+    this.updateRoleChoices(realDt);
     if (this.phase === 'countdown') {
       ctx.time += realDt;
       const left = this.countdownLeft;
@@ -355,7 +406,7 @@ export class Simulation {
       if (left <= 0) this.setPhase('play');
       return;
     }
-    this.physics(realDt * this.timeScale() * extraScale, this.phase !== 'ending');
+    this.physics(realDt * this.timeScale() * extraScale, this.phase !== 'ending' && this.phase !== 'foul');
   }
 
   physics(dt, contacts) {
@@ -371,7 +422,10 @@ export class Simulation {
           r.remoteTick(h, ctx.pitch);
           continue;
         }
-        if (r.frozen) continue; // standing still through a penalty shot
+        if (r.frozen) {
+          r.updateGlide(h); // lining up for a penalty shot, then standing still
+          continue;
+        }
         this.tricks.update(r, h);
         r.update(h, ctx.pitch);
       }
@@ -384,7 +438,7 @@ export class Simulation {
         this.updateWardenHold(h);
         if (this.penalty) this.updatePenalty(h);
       }
-      this.match.update(h, !this.penalty); // the clock stops for a penalty shot
+      this.match.update(h, !this.penalty && this.phase !== 'foul'); // the clock stops for fouls and penalty shots
     }
   }
 
@@ -394,6 +448,7 @@ export class Simulation {
     rider.owner = null;
     rider.isPlayer = false;
     rider.shield = false;
-    rider.name = CONFIG.roles[rider.role].name + ((CONFIG.lineup[rider.role] ?? 1) > 1 ? ` ${rider.index + 1}` : '');
+    const { role, index } = rider.slot;
+    rider.name = CONFIG.roles[role].name + ((CONFIG.lineup[role] ?? 1) > 1 ? ` ${index + 1}` : '');
   }
 }

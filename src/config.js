@@ -12,10 +12,10 @@ export const CONFIG = {
 
   // ── Match flow ─────────────────────────────────────────────────────────────
   match: {
-    minutes: 6,                 // regular time; afterwards the Glint gets tired and slower
-    maxMinutes: 12,             // hard stop: if nobody has caught the Glint, the score decides
+    targetScore: 242,           // the first team to reach this many points wins the match
+    maxMinutes: 0,              // optional hard stop, then the score decides (0 = play until a team reaches targetScore)
     countdown: 3,               // seconds before the whistle
-    glintPoints: 150,
+    glintPoints: 150,           // for sealing the Glint (the match goes on)
     glintSpawnAfter: 90,        // seconds into the match before the Glint appears
     goalCelebration: 2.4,       // seconds of slow motion after a goal (same for everyone)
     goalSlowMo: 0.4,
@@ -40,19 +40,36 @@ export const CONFIG = {
     // carrying the Comet through a target never counts, and the Warden inside his crease is protected.
     creaseDepth: 16,            // metres from the targets out into the pitch
     deniedBounce: 0.5,          // share of speed a shot from inside the crease keeps when it bounces off a target
+    // Holding the Comet: right after a catch it is tucked in tight, and whoever lost it fumbles for a moment.
+    possession: {
+      secure: 1,                // seconds after a catch in which bumps and rams cannot knock it loose (a stun still does)
+      lostHands: 0.8,           // seconds a rider who lost the Comet cannot catch it back
+    },
     foul: {
       minImpact: 7,             // a protected Warden is fouled by rams (left button) that change his speed this much (m/s)…
       bumpImpact: 13,           // …and from plain collisions this hard (flying into him)
-      benchTime: 5,             // seconds the fouler sits out at the side of the pitch
+      benchTime: 5,             // seconds the fouler sits out at the side of the pitch (from the moment he lands there)
+      showTime: 1.6,            // seconds of slow motion after the whistle while the fouler is sent off
+      slowMo: 0.35,
+      benchTravel: 1.4,         // seconds the fouler flies to the bench…
+      benchArc: 6,              // …on an arc this many metres high
     },
     // After a foul the fouled team gets a penalty shot: one shooter alone against the rival Warden,
-    // everyone else stands still at their kickoff spots and the clock stops.
+    // everyone else glides back to their kickoff spots and stands still, and the clock stops.
     penalty: {
       distance: 10,             // metres outside the rival crease where the shooter hovers
-      height: 15,               // metres up (grows with the pitch like the targets)
-      setup: 1.6,               // seconds everyone stands still before the shooter may throw
+      height: 24,               // metres up (grows with the pitch like the targets)
+      setup: 2.2,               // seconds everyone glides to their spot before the shooter may throw
       time: 7,                  // seconds to take the shot, then the Comet goes to the Warden
-      after: 2.5,               // seconds after the throw before play goes on (unless it scored or was caught)
+      after: 1.8,               // seconds (slowed down by shotSlowMo) after the throw before play goes on, unless it scored or was caught
+      shotSlowMo: 0.5,          // time runs this slow while the shot is on its way
+    },
+    // A tracker who sealed the Glint plays on in another role. A person picks it with the keys pickRole1 / pickRole2
+    // (roles[0] / roles[1]) within choiceTime seconds, otherwise `default`; bots take ai.afterGlintRole.
+    afterGlint: {
+      roles: ['striker', 'swatter'],
+      choiceTime: 6,
+      default: 'striker',
     },
   },
 
@@ -125,7 +142,8 @@ export const CONFIG = {
     climbSpeed: 9,
     yawRate: 160,               // max turn rate for AI steering, deg/s
     pitchRate: 120,
-    maxPitch: 78,
+    loop: true,                 // the mouse pitch goes all the way round: loops and flying upside down…
+    maxPitch: 78,               // …or, with loop: false, it stops at this many degrees up or down
     bankPerTurn: 0.22,          // visual roll per deg/s of turning
     maxBank: 55,
     strafeBank: 24,
@@ -159,9 +177,16 @@ export const CONFIG = {
   physics: {
     riderRadius: 1.1,           // collision sphere of a rider
     restitution: 0.45,
-    bumpDv: 3,                  // speed change (m/s) a rider must feel to wobble
-    knockDv: 7,                 // …to lose the Comet (it is knocked out of the hands)
-    stunDv: 24,                 // …to be stunned (a head-on ram or crash)
+    // How hard a hit feels (m/s × a weight for where it comes from) decides what it does:
+    bumpDv: 3,                  // a wobble…
+    knockDv: 7,                 // …the Comet knocked out of the hands…
+    stunDv: 24,                 // …or a stun
+    // From the side a hit throws you off course and knocks the Comet loose; head-on both riders brake hard;
+    // from behind it only pushes you on.
+    hit: { side: 1, front: 0.4, rear: 0.15 },
+    sideSlow: 30,               // a side hit of this many m/s would stop a rider dead (speed lost = dv / sideSlow)…
+    maxSideLoss: 0.8,           // …but never more than this share of the speed
+    teammate: 0.3,              // bumps between teammates feel this much softer
     knockRecover: 0.35,         // seconds without control after a hard bump…
     bumpRecover: 0.12,          // …and after a light one
     cometKnockSpeed: 12,
@@ -228,9 +253,9 @@ export const CONFIG = {
       back: ['KeyS'],
       left: ['KeyA'],
       right: ['KeyD'],
-      up: ['Space'],
+      up: ['ShiftLeft', 'ShiftRight'],
       down: ['KeyC', 'KeyX'],
-      boost: ['ShiftLeft', 'ShiftRight'],
+      boost: ['Space'],
       turnLeft: ['ArrowLeft'],
       turnRight: ['ArrowRight'],
       pitchUp: ['ArrowUp'],
@@ -242,6 +267,8 @@ export const CONFIG = {
       rollRight: ['KeyE'],
       backflip: ['KeyR'],
       corkscrew: ['KeyF'],
+      pickRole1: ['Digit1'],    // after sealing the Glint: play on as rules.afterGlint.roles[0]…
+      pickRole2: ['Digit2'],    // …or roles[1]
       pause: ['KeyP', 'Escape'],
     },
   },
@@ -279,14 +306,17 @@ export const CONFIG = {
       maxTargetRange: 90,
       bias: { player: 4, holder: 2.4, tracker: 1.6, swatter: 1 }, // who they prefer to hunt (they go for everyone)
     },
+    // A fluttering little cube. Once one tracker has sealed it, it hides for a moment and comes back for the other one.
     glint: {
       radius: 0.2,
       cruiseSpeed: 16,
       burstSpeed: 34,           // faster than a tracker at full throttle, slower than boost
       accel: 42,
       fleeRadius: 16,
-      burstTime: 5,             // seconds of stamina for dodging bursts
+      burstTime: 5,             // seconds of stamina for dodging bursts…
       staminaRegen: 0.35,
+      recoverAt: 0.6,           // …once spent, it is winded until the stamina is back to this share…
+      windedSpeed: 12,          // …and flies this fast: slower than a tracker, the moment to catch it
       jukeRadius: 5,            // a tracker this close makes it dart sideways…
       jukeCooldown: 1.6,        // …but not again for this long: that is the moment to reach
       visibleFor: [12, 22],     // it shows itself for a while…
@@ -296,7 +326,12 @@ export const CONFIG = {
       grabRadius: 2.6,          // grab radius without reaching
       minAltitude: 4,
       maxAltitude: 44,
-      tiredFactor: 0.72,        // speed multiplier after regular time
+      tireTime: 75,             // seconds of one hunt until it is fully tired…
+      tiredFactor: 0.72,        // …and flies this much slower
+      respawnAfter: 8,          // seconds it hides after being sealed before the next tracker can hunt it
+      // Looks: edge of the cube (m), how fast it tumbles (turns per second), wing beats per second and a flutter
+      // up and down (m) that is only seen, it does not move the ball.
+      look: { size: 0.3, spin: 0.6, flap: 7, flutter: 0.18 },
     },
   },
 
@@ -339,11 +374,11 @@ export const CONFIG = {
   // Then type the word to tame it (too slow: it breaks free and stings) and click the rival to throw it at.
   // How true it flies: catch timing × typing quality × click timing; how fast: typing speed.
   stingerCatch: {
-    window: 0.45,
-    radius: 2.6,
+    window: 0.55,
+    radius: 3,
     cone: 110,
     ideal: 0.2,
-    tolerance: 0.3,
+    tolerance: 0.35,
     floor: 0.3,
     cooldown: 0.8,              // seconds before the hands can go up again
     missRecover: 0.35,          // the hands came down empty: a clumsy moment without control
@@ -353,15 +388,17 @@ export const CONFIG = {
     powerMax: 54,               // …and fast
     wriggle: 8,                 // m/s a Stinger darts off when its holder is interrupted
     cameraFollow: 1.4,          // seconds the camera follows a Stinger you threw
-    // A thrown Stinger chases its rival for a while, turning at most this many degrees per second,
-    // so a sharp turn can shake it off; a barrel roll breaks the lock for good.
+    // A thrown Stinger chases its rival for a while. The better the throw (catch timing × typing × click timing,
+    // 0..1), the tighter it turns: its turning circle shrinks from radius[0] to radius[1] metres, however fast it
+    // flies, so a sharp turn shakes off only a poor throw. A barrel roll breaks the lock, unless the throw was at
+    // least `grip` good (null: never): then it comes round again after the roll.
     homing: {
       time: 2.4,                // seconds it hunts before it becomes a normal Stinger again
       cone: 16,                 // degrees around your aim in which a rival becomes the target
-      lead: 0.3,                // seconds it aims ahead of the target
-      botTurn: 60,              // thrown by a bot
-      typedTurn: 80,            // target picked for you (nobody clicked)
-      clickedTurn: 150,         // you clicked the rival: a guided missile
+      maxLead: 1,               // it aims where the rival will be when it gets there, at most this many seconds ahead
+      clicked: { radius: [10, 3], grip: 0.6 },    // you clicked the rival: a guided missile
+      picked: { radius: [16, 7], grip: null },    // nobody clicked: the rival was picked for you
+      bot: { radius: [150, 90], grip: null },     // thrown by a bot
     },
   },
 
@@ -417,10 +454,10 @@ export const CONFIG = {
       backflip: { label: 'BACKFLIP', axis: 'pitch', dir: 1, duration: 0.9, cooldown: 0.4, boost: 0.16, rise: 3 },
       corkscrew: { label: 'CORKSCREW', axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.5, boost: 0.2 },
       // Warden saves: a quick dive that stretches the catch radius, then a short recovery.
-      diveLeft: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.3 },
-      diveRight: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.3 },
-      diveUp: { label: 'LEAP', axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, rise: 5.5, reach: 1.8, recover: 0.3 },
-      diveDown: { label: 'DROP', axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, rise: -5.5, reach: 1.8, recover: 0.3 },
+      diveLeft: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
+      diveRight: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
+      diveUp: { label: 'LEAP', axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, rise: 5.5, reach: 1.8, recover: 0.1 },
+      diveDown: { label: 'DROP', axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, rise: -5.5, reach: 1.8, recover: 0.1 },
     },
   },
 
@@ -454,6 +491,13 @@ export const CONFIG = {
       },
     },
     passRange: 55,
+    pressers: 1,                // strikers that go after a rival carrier at once (the others mark)…
+    flankOffset: 6,             // …coming in this many metres to the side of the carrier…
+    ramSide: 0.5,               // …and ramming (shoulder first) only when the hit comes this much from the side (0 behind, 1 square on)
+    ramFacing: 0.8,             // other rams only at a rival this much in front of them (1 = straight ahead)
+    carrierSpace: 6,            // teammates keep this far from their own carrier
+    afterGlintRole: 'striker',  // a bot tracker plays on as this after sealing the Glint
+    tiredGrab: 0.6,             // a fully tired Glint makes trackers reach this much more often
     pressureRadius: 7,
     maxHoldTime: 4.5,
     wardenHoldTime: 0.8,
@@ -476,6 +520,7 @@ export const CONFIG = {
     shotSpot: 10,               // bots carry the Comet to this many metres outside the crease…
     shotRange: 34,              // …and shoot from anywhere between the crease and this far beyond it
     coverRange: 40,             // a warden further than this from a target does not cover it at all
+    coverMargin: 10,            // a warden goes for shots crossing the target line this close outside his targets
     penaltyAim: [0.8, 2.2],     // seconds bots take aim before a penalty shot
     stingerRange: 70,           // swatters throw Stingers at rivals up to this far (the carrier and a hunting tracker at any range)…
     throwRange: 22,             // …and while taming one they close in to about this distance
@@ -488,17 +533,19 @@ export const CONFIG = {
     surface: { a: 112, b: 54 },          // grass ellipse half-axes (x, z) at scale 1
     bounds: { a: 126, b: 64, top: 166 }, // flight area at scale 1: an invisible wall around it, balls bounce off it
     hoopX: 92,                          // distance of the targets from the centre line at scale 1
-    // Three floating targets per goal, in a triangle. Each is a solid frame (riders and balls bounce off it)
-    // around an imaginary target face: radius = the face, where a shot through counts.
+    // Four floating targets per goal, set out as a diamond. Each target is a square turned by 45° (a diamond too):
+    // a solid frame (riders and balls bounce off it) around an imaginary target face where a shot through counts.
+    // radius = from the centre of the face to its corners.
     hoops: [
-      { z: -12, height: 12, radius: 4 },
-      { z: 12, height: 12, radius: 4 },
-      { z: 0, height: 24, radius: 4 },
+      { z: 0, height: 36, radius: 5 },
+      { z: -12, height: 24, radius: 5 },
+      { z: 12, height: 24, radius: 5 },
+      { z: 0, height: 12, radius: 5 },
     ],
-    hoopRim: 0.5,               // thickness (tube radius) of the solid frame
+    hoopRim: 0.5,               // half the thickness of the solid frame
     rimBounce: 0.55,            // share of speed a ball keeps when it bounces off a frame
-    // Rings of the target face, from the centre out: a shot through the inner `within` share of the radius scores `points`.
-    // Only the rider holding the Comet sees the face (on the rival targets).
+    // Rings of the target face (smaller diamonds), from the centre out: a shot through the inner `within` share
+    // of the radius scores `points`. Only the rider holding the Comet sees the face (on the rival targets).
     zones: [
       { within: 0.3, points: 10, label: 'BULLSEYE!', color: '#e5534b' },
       { within: 0.65, points: 7, color: '#fffaf0' },
@@ -507,12 +554,31 @@ export const CONFIG = {
     waterDepth: 0.3,            // the crease is shallow water: its surface is this high over the grass
     // Lines on the grass (m): the edge line this far inside the grass, the centre circle, their widths.
     markings: { edge: 1.5, width: 0.9, centre: 9, centreWidth: 0.7, crease: 1.1 },
-    bench: { x: 9, height: 7, out: 5 }, // penalty boxes: metres from the centre line, height, metres beyond the grass
+    // Penalty boxes: a floating wooden deck per team, solid like the target frames.
+    bench: {
+      x: 9,                     // metres from the centre line
+      height: 7,                // height of a benched rider (grows with the pitch like the targets)
+      out: 5,                   // metres beyond the grass
+      deck: 1.45,               // metres from the benched rider down to the middle of the deck
+      pole: 0.3,                // width of the pole from the deck down to the grass
+      // The parts: size [x, y, z] and centre [x, y, z] in metres from the middle of the deck, +z facing the pitch.
+      // color: wood | woodDark | team | teamLight. mirror: a second one at -x. Parts of different colours either
+      // stand on each other or sink a few cm into each other, never share a face (it would flicker from far away).
+      parts: [
+        { size: [5, 0.35, 3.4], at: [0, 0, 0], color: 'wood' },                                  // deck (top at 0.175)
+        { size: [5.2, 0.15, 0.2], at: [0, 0.45, 1.6], color: 'woodDark' },                        // front rail
+        { size: [0.16, 0.425, 0.16], at: [2.4, 0.3875, 1.6], color: 'woodDark', mirror: true },   // rail posts on the deck
+        { size: [0.22, 2.425, 0.22], at: [2.4, 1.3875, -1.6], color: 'woodDark', mirror: true },  // corner posts…
+        { size: [0.1, 0.6, 0.9], at: [2.4, 2.25, -1.06], color: 'teamLight', mirror: true },      // …with little flags
+        { size: [4.8, 0.7, 0.14], at: [0, 0.525, -1.6], color: 'team' },                          // low back board between them
+        { size: [4.8, 0.14, 0.16], at: [0, 0.945, -1.6], color: 'teamLight' },                    // and its top strip
+      ],
+    },
     // Kickoff spots per role: x = metres from the centre line into the own half (fromHoops: metres in front of
     // the own targets), y = height, spread = width the riders of one role spread across.
     formation: {
       striker: { x: 30, y: 16, spread: 20 },
-      warden: { fromHoops: 8, y: 16, spread: 10 },
+      warden: { fromHoops: 8, y: 24, spread: 10 },
       swatter: { x: 48, y: 22, spread: 26 },
       tracker: { x: 62, y: 34, spread: 10 },
     },
@@ -522,6 +588,7 @@ export const CONFIG = {
       { id: 'standard', name: 'Standard', scale: 1 },
       { id: 'large', name: 'Large', scale: 1.3 },
       { id: 'huge', name: 'Huge', scale: 1.6 },
+      { id: 'giant', name: 'Giant', scale: 2 },
     ],
     defaultSize: 'standard',
     // How the (same-sized) targets follow a bigger pitch. 1 = like the pitch, 0 = not at all.
@@ -689,6 +756,10 @@ export const CONFIG = {
     riderScale: 1.25,           // visual size of riders (does not change physics)
     playerMarker: 0.045,        // size of the arrow above your own rider (0 hides it)
     bubbleOpacity: 0.32,
+    // The flat layers of the pitch (grass, lines, crease water, crease lines, blob shadows) are painted over each
+    // other in a fixed order, so they never flicker. Only the blob shadows float this high (m) over the grass or
+    // the water: enough to stay in front of the ground in the depth test that hides them behind riders.
+    shadowLift: 0.1,
   },
 
   // Rider animation timing (poses themselves live in src/render/riderPoses.js).
@@ -713,14 +784,18 @@ export const CONFIG = {
     freeLookReturn: 5,          // how fast the view swings back after free look
     freeLookMaxPitch: 70,
     trackSharpness: 7,          // how fast the view turns towards a Stinger you threw
-    // A warden in front of his targets sees more: the camera pulls back and the view widens,
-    // blending back to normal between `near` and `far` metres out from his targets.
-    warden: { distance: 12, height: 4.6, fov: 14, near: 24, far: 55, blend: 2.5 },
+    // A warden over the water of his crease sees more: the camera pulls back and the view widens (fov: degrees more),
+    // the same all the way to his targets (and behind them), blending back to normal over `fade` metres beyond the
+    // crease line; `blend` smooths it over time.
+    warden: { distance: 12, height: 4.6, fov: 14, fade: 14, blend: 2.5 },
     walkDistance: 6,            // camera distance while on foot
     walkHeight: 2.6,
     edgeMargin: 5,              // metres the camera may trail behind a rider beyond the edge of the flight area
     watch: { distance: 12, height: 4 }, // a penalty shot seen over the shooter's shoulder (for everyone else)
-    hoopClear: 1.5,             // metres the camera keeps in front of a target plane while you are in front of it
+    keepInView: 0.7,            // your rider never drifts further from the middle of the view than this share of half of it
+    // A target between the camera and your rider (a warden seen from behind his targets) turns see-through:
+    // down to `opacity` while the line of sight passes within `margin` m of it, blending at `speed`.
+    seeThrough: { opacity: 0.25, margin: 1.5, speed: 6 },
     groundClear: 0.8,           // metres the camera keeps above the ground
     orbitSpeed: 0.035,          // menu fly-around (radius and height per arena, see arenas.*.orbit)
     orbitSharpness: 2,
@@ -770,8 +845,9 @@ export const CONFIG = {
     cometSeam: '#fff1dd',
     stinger: '#3c3a4b',
     stingerGlow: '#ff6a55',
-    glint: '#ffd23f',
+    glint: '#cdb6ff',           // the Glint: a light purple cube
     glintWing: '#ffffff',
+    highlight: '#ffd23f',       // HUD: picked targets, the catch ring, good grades, dizzy stars
     bubble: '#bfe6ff',
     marker: '#fffaf0',
     shadow: '#1d2b3a',
@@ -809,14 +885,23 @@ export const CONFIG = {
       foul: 'FOUL!',
       foulFeed: 'Foul by {name} · penalty shot for {team}',
       penalty: 'PENALTY SHOT!',
+      penaltyGo: 'SHOOT!',
       penaltyFeed: 'Penalty shot · {name} against {keeper}',
       saved: 'SAVED!',
       missed: 'MISSED!',
       denied: 'TOO CLOSE!',
       turbo: 'MINI-TURBO',
       glintSpawn: 'THE GLINT IS LOOSE!',
-      glintCaught: '{name} caught the Glint!',
+      glintCaught: '{name} sealed the Glint! +{points}',
+      glintFeed: '+{points} for {team} · {name} sealed the Glint',
       timeUp: 'Time is up · the score decides',
+      targetReached: '{team} reached {points} points',
+      firstTo: 'First to {points} points wins',
+      howtoIntro: 'The first team to {target} points wins. Sealing the purple Glint is worth {glintPoints}, and the match goes on.',
+      guideTitle: 'How to play · {role}',
+      roleChoice: 'Play on as',
+      roleOption: '{key} · {role}',
+      newRole: 'You play on as {role}',
       glintEscaped: 'The Glint slipped away!',
       codeTitle: 'Seal the catch · type the code',
       go: 'GO!',
@@ -836,7 +921,6 @@ export const CONFIG = {
       halfLine: 'Wardens stay in their own half',
       look: 'LOOK',
       playerName: 'You',
-      overtime: 'Overtime · the Glint is tiring',
       fumble: 'FUMBLE',
       kickoffAttack: 'You attack the {other} targets',
       win: '{team} WIN',
@@ -866,6 +950,7 @@ export const CONFIG = {
       grab: 'GRAB',
       catch: 'CATCH',
       ram: 'RAM {name}',
+      ramSide: 'SIDE RAM {name}',  // the hit would come from the side: it knocks the Comet loose
       pick: 'CLICK TARGET',
       pass: 'PASS {name}',
     },
@@ -879,7 +964,7 @@ export const CONFIG = {
       typeShot: '{typePass} · type a SHOT',
       typePass: '{typePass} · type a PASS',
       tooClose: 'Too close to score · get out of the water or pass',
-      shove: '{action} · ram {name}',
+      shove: '{action} · ram {name} · from the side it knocks the Comet loose',
       protectedWarden: 'Their Warden is near his targets · ramming him is a foul and a penalty shot',
       reach: '{action} · reach for the Comet',
       getOpen: 'Get open for a pass',
@@ -901,8 +986,39 @@ export const CONFIG = {
       penaltyShoot: 'Penalty shot · aim and throw · {seconds} s',
       penaltyKeep: 'Penalty shot against you · save it!',
       penaltyWatch: 'Penalty shot · {name} shoots',
+      roleChoice: 'Glint sealed! Pick how you play on · {seconds} s',
     },
-    // Rows of the controls table: [action from controls.keys or 'mouse:left' / 'mouse:right' / 'mouse:move', description].
+    // How to play each role: in the pause menu (your role) and on the menu's How to play page (all roles).
+    // Keys: {action} {typePass} {look} {dives} {up} {down} {boost} {pickRole1} {pickRole2};
+    // numbers from this file: {window} {ideal} {secure} {hold} {spawn} {glintPoints} {target}; roles: {role1} {role2}.
+    guides: {
+      striker: [
+        'Throw the red Comet through a rival target from outside the shallow water. The nearer the centre of the diamond, the more points.',
+        'Click a teammate under the crosshair to pass, hold {action} and release to throw, or press {typePass}, type the word and click the target.',
+        'Rivals knock the Comet loose by ramming you from the side, so keep them in front of you or pass. Right after a catch it sits tight for {secure} s.',
+        'Without the Comet, ram the carrier from the side ({action} with him under the crosshair). From behind you only push him on.',
+      ],
+      warden: [
+        'Hover in front of your four targets: W forward, S back, A and D sidestep, {up} up and {down} down.',
+        '{dives} dive to save and stretch your reach. After a catch you have {hold} s of protected throw-out.',
+        'Over the water of your crease nobody may ram you: that is a foul and a penalty shot for your team.',
+      ],
+      swatter: [
+        'The two Stingers hunt everyone. You catch them with your hands, but only from the front: face the Stinger and let it come to you.',
+        'When one flies at you a ring appears around it and shrinks. Click {action} as it meets the inner ring, about {ideal} s before it arrives. Your hands stay up for {window} s.',
+        'Too early or too late and it stings you. Clicking with nothing coming leaves you clumsy for a moment.',
+        'Caught: type the word to tame it (too slow and it breaks free and stings you), then click a rival to throw it at. A clicked rival gets a guided missile.',
+        'Stay near your teammates: the Stingers chasing them come your way. The markers show where every Stinger is.',
+      ],
+      tracker: [
+        'After {spawn} s the Glint appears: a small, fluttering purple cube. Find it, fly close and press {action} to reach for it.',
+        'It darts away when you come near, but after a dash it is winded and slow for a moment, and the longer the hunt, the slower it gets.',
+        'In your hand, type the line of code exactly to seal it: +{glintPoints} for your team. Then play on as {role1} ({pickRole1}) or {role2} ({pickRole2}).',
+        'The Glint then comes back for the other tracker. The first team to {target} points wins.',
+      ],
+    },
+    // Rows of the controls table: [action from controls.keys or 'mouse:left' / 'mouse:right' / 'mouse:move', description]
+    // ({role1} {role2} as in guides).
     controlHelp: [
       ['mouse:move', 'Steer (click the game to lock the mouse)'],
       ['mouse:left', 'Pass to the teammate under the crosshair · throw (hold, release) · catch a Stinger · reach · ram · click a target'],
@@ -921,6 +1037,8 @@ export const CONFIG = {
       ['rollRight', 'Barrel roll right · dodges Stingers and rams (Warden: dive)'],
       ['backflip', 'Backflip (Warden: leap up)'],
       ['corkscrew', 'Corkscrew (Warden: drop down)'],
+      ['pickRole1', 'After sealing the Glint: play on as {role1}'],
+      ['pickRole2', 'After sealing the Glint: play on as {role2}'],
       ['pause', 'Pause'],
     ],
   },

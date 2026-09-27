@@ -105,7 +105,7 @@ body {
 .reticle i:nth-child(4) { right: 0; top: 11px; width: 6px; height: 2px; }
 .reticle.is-charging i { background: var(--accent); }
 .reticle.is-aiming { width: 34px; height: 34px; }
-.reticle.is-aiming i { background: var(--glint); }
+.reticle.is-aiming i { background: var(--highlight); }
 .reticle.is-looking i { opacity: 0.35; }
 .reticle.is-free { transform: translate(-50%, -50%); }
 .reticle__label,
@@ -159,7 +159,7 @@ body {
   box-shadow: inset 0 0 0 3px var(--paper), 0 0 0 2px var(--ink);
   opacity: 0.7;
 }
-.indicator--aim.is-picked::before { box-shadow: inset 0 0 0 4px var(--glint), 0 0 0 2px var(--ink); opacity: 1; }
+.indicator--aim.is-picked::before { box-shadow: inset 0 0 0 4px var(--highlight), 0 0 0 2px var(--ink); opacity: 1; }
 /* Catching a Stinger: the outer ring closes in as it comes; click as it meets the inner (ideal) ring. */
 .indicator--catch::before,
 .indicator--catch::after {
@@ -172,7 +172,7 @@ body {
   clip-path: none;
   filter: none;
 }
-.indicator--catch::after { content: ''; position: absolute; box-shadow: inset 0 0 0 3px var(--glint), 0 0 0 2px var(--ink); }
+.indicator--catch::after { content: ''; position: absolute; box-shadow: inset 0 0 0 3px var(--highlight), 0 0 0 2px var(--ink); }
 .indicator--catch::before { box-shadow: inset 0 0 0 2px var(--paper), 0 0 0 2px var(--ink); transform: scale(var(--cue, 3)); }
 .indicator--catch.is-ready::after { box-shadow: inset 0 0 0 4px var(--danger), 0 0 0 2px var(--ink); }
 .indicator--ram::before {
@@ -229,7 +229,7 @@ body {
   text-shadow: 3px 3px 0 var(--ink);
   opacity: 0;
 }
-.grade[data-quality='good'] { color: var(--glint); }
+.grade[data-quality='good'] { color: var(--highlight); }
 .grade[data-quality='bad'] { color: var(--danger); }
 .grade.is-shown { animation: popup 1.4s steps(10) both; }
 
@@ -325,6 +325,20 @@ body {
 }
 .aim__label { margin-bottom: 8px; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; }
 .aim__label strong { color: var(--ink-soft); }
+/* After sealing the Glint: pick the role to play on as. */
+.rolechoice {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 48px);
+  transform: translateX(-50%);
+  min-width: 280px;
+  padding: 8px 16px 12px;
+  text-align: center;
+}
+.rolechoice__title { margin-bottom: 8px; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; }
+.rolechoice__options { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+.rolechoice__option { padding: 4px 10px; font-family: var(--font-display); font-size: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
+.rolechoice__option.is-current { background: var(--ink); color: var(--paper); }
 .gauge {
   position: absolute;
   right: calc(50% + 190px);
@@ -483,6 +497,10 @@ body {
 
 .howto summary { cursor: pointer; font-family: var(--font-display); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 .howto p { margin: 10px 0; font-size: 14px; line-height: 1.45; max-width: 60ch; }
+.guide { margin: 12px 0; }
+.guide__title { margin: 0 0 4px; font-family: var(--font-display); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.guide ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; max-width: 60ch; }
+.guide li + li { margin-top: 4px; }
 .keys { width: 100%; border-collapse: collapse; font-size: 13px; }
 .keys th { padding: 4px 12px 4px 0; font-family: var(--font-display); font-size: 11px; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
 .keys td { padding: 4px 0; color: var(--ink-soft); }

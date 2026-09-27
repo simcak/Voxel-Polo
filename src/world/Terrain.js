@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { lerp, smoothstep } from '../core/math.js';
 import { flat, pixelTexture } from '../render/materials.js';
+import { DRAW_ORDER } from '../render/Renderer.js';
 
 const W = CONFIG.world;
 const P = CONFIG.palette;
@@ -64,7 +65,9 @@ export class Terrain {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    world.add(new THREE.Mesh(geo, flat('#ffffff', { vertexColors: true })));
+    const ground = new THREE.Mesh(geo, flat('#ffffff', { vertexColors: true }));
+    ground.renderOrder = DRAW_ORDER.ground; // under the grass, which is painted over it (see World.buildPitch)
+    world.add(ground);
 
     const L = this.lake;
     if (!L) return;

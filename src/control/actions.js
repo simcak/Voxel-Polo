@@ -73,7 +73,7 @@ export function dropComet(ctx, rider) {
   comet.release();
   comet.vel.copy(rider.vel).multiplyScalar(0.5).add(tmp.set(rand(-3, 3), 3, rand(-3, 3)));
   comet.blockedRider = rider;
-  comet.blockTimer = 0.8;
+  comet.blockTimer = CONFIG.rules.possession.lostHands;
   comet.lastThrower = null;
   ctx.events.emit('fumble', { rider });
 }
@@ -155,6 +155,13 @@ export function isProtectedWarden(ctx, rider) {
   return rider.role === 'warden' && ctx.pitch.inCrease(rider.pos, rider.team);
 }
 
+/** How square on the side of `target` a ram from `from` would hit: 0 from behind or head-on, 1 right from the side. */
+export function hitSide(from, target) {
+  tmp.subVectors(target.pos, from);
+  const d = tmp.length();
+  return d > 1e-3 ? Math.abs(tmp.dot(target.right)) / d : 0;
+}
+
 /** A rival close in front of `origin` along `dir`, the target of a ram (never a protected warden). */
 export function shoveTarget(ctx, rider, origin, dir) {
   const rivals = ctx.riders.filter(
@@ -229,10 +236,20 @@ export function catchStinger(ctx, rider, stinger) {
   ctx.events.emit('stinger:catch', { rider, stinger, quality });
 }
 
+/**
+ * How a thrown Stinger chases its rival (`kind`: clicked | picked | bot, see stingerCatch.homing): its turning
+ * radius and whether it keeps its lock through a barrel roll, both from the throw quality (0..1).
+ */
+export function stingerHoming(kind, quality) {
+  const H = SC.homing[kind];
+  const q = clamp(quality, 0, 1);
+  return { radius: lerp(H.radius[0], H.radius[1], q), grip: H.grip !== null && q >= H.grip };
+}
+
 /** Throws a held Stinger. With a `target` it chases that rival, turning at most `turn` degrees per second. */
-export function throwStinger(ctx, rider, stinger, dir, speed, target = null, turn = 0) {
+export function throwStinger(ctx, rider, stinger, dir, speed, target = null, homing = null) {
   if (stinger.heldBy !== rider) return false;
-  stinger.launch(dir, rider, speed, target, turn);
+  stinger.launch(dir, rider, speed, target, homing);
   rider.anim.throw = CONFIG.animation.throw;
   ctx.events.emit('stinger:throw', { rider, stinger, target });
   return true;

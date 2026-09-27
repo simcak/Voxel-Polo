@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { dropComet, releaseStinger, sealGlint, throwAt, throwComet, throwStinger } from './actions.js';
+import { dropComet, releaseStinger, sealGlint, stingerHoming, throwAt, throwComet, throwStinger } from './actions.js';
 
 // What a human player can do with the balls, as small serializable commands.
 // The page runs them on its own Simulation in single-player; on the LAN the browser sends them
@@ -30,10 +30,12 @@ export const COMMANDS = {
     dropComet(ctx, rider);
   },
 
-  /** Throw the tamed Stinger (a clicked rival gets a guided missile). */
-  stingerThrow(ctx, rider, { stinger, dir, speed, target, turn }) {
+  /** Throw the tamed Stinger at `target` (a clicked rival gets a guided missile), homing as good as `quality`. */
+  stingerThrow(ctx, rider, { stinger, dir, speed, target, quality, clicked }) {
     const s = ctx.stingers[stinger];
-    return !!s && throwStinger(ctx, rider, s, v(dir).normalize(), speed, byId(ctx, target), turn);
+    const rival = byId(ctx, target);
+    const homing = rival ? stingerHoming(clicked ? 'clicked' : 'picked', quality) : null;
+    return !!s && throwStinger(ctx, rider, s, v(dir).normalize(), speed, rival, homing);
   },
 
   /** Taming failed and the Stinger breaks free (`sting`), or the swatter was interrupted and it wriggles away. */
@@ -45,6 +47,11 @@ export const COMMANDS = {
   /** The tracker typed the code line (or failed). */
   code(ctx, rider, { success }) {
     sealGlint(ctx, rider, !!success);
+  },
+
+  /** After sealing the Glint: play on as `role` (only within the choice time, see Simulation.pickRole). */
+  role(ctx, rider, { role }) {
+    ctx.sim?.pickRole?.(rider, role);
   },
 };
 

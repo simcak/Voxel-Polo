@@ -1,5 +1,10 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { TAU } from '../core/math.js';
 import { createComet, createGlint, createShadow, createStinger, placeShadow } from './models.js';
+
+const GLINT = CONFIG.balls.glint.look;
+const TUMBLE_ACROSS = 0.7;       // the Glint's cube turns this much slower around its second axis (a tumble, not a spin)
 
 const ahead = new THREE.Vector3();
 const STRUGGLE = { amount: 0.12, speed: [47, 53, 41] }; // a caught Stinger shakes in the hands
@@ -53,14 +58,20 @@ export class GlintView extends BallView {
   constructor() {
     const model = createGlint();
     super(model.group, 0.3);
+    this.cube = model.cube;
     this.wings = model.wings;
     this.sparkle = model.sparkle;
   }
 
-  update(glint, pitch, time) {
+  /** Faces where it flies, tumbles, flutters up and down with its wing beats (only seen, the ball stays put). */
+  update(glint, pitch, time, dt) {
     super.update(glint, pitch);
     if (glint.vel.lengthSq() > 0.01) this.mesh.lookAt(ahead.copy(glint.pos).add(glint.vel));
-    const flap = Math.sin(time * 42) * 0.9;
+    const beat = time * GLINT.flap * TAU;
+    this.mesh.position.y += Math.sin(beat) * GLINT.flutter;
+    this.cube.rotation.x += GLINT.spin * TAU * dt;
+    this.cube.rotation.z += GLINT.spin * TAU * dt * TUMBLE_ACROSS;
+    const flap = Math.sin(beat) * 0.9;
     this.wings[0].rotation.z = -flap;
     this.wings[1].rotation.z = flap;
     this.sparkle.scale.setScalar(0.04 + Math.abs(Math.sin(time * 6)) * 0.025);

@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { saveSettings } from '../core/settings.js';
 import { TEAM_IDS } from '../world/Pitch.js';
 import { pixelIcon } from './icons.js';
-import { el, fmt, keysFor, teamName } from './text.js';
+import { el, fmt, guideVars, keysFor, teamName } from './text.js';
 import { slotName, teamSlots } from '../net/protocol.js';
 import { lanAvailable } from '../net/NetClient.js';
 
@@ -23,6 +23,7 @@ export class Menus {
     this.buildMenu();
     this.buildPause();
     this.buildHelp();
+    this.buildGuides();
     $('[data-again]').addEventListener('click', () => game.playAgain());
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
   }
@@ -277,14 +278,33 @@ export class Menus {
   }
 
   buildHelp() {
+    const vars = guideVars();
     const rows = CONFIG.ui.controlHelp
       .filter(([action]) => keysFor(action))
-      .map(([action, text]) => el('tr', {}, el('th', {}, keysFor(action)), el('td', {}, text)));
+      .map(([action, text]) => el('tr', {}, el('th', {}, keysFor(action)), el('td', {}, fmt(text, vars))));
     for (const table of document.querySelectorAll('[data-help]')) table.replaceChildren(...rows.map((r) => r.cloneNode(true)));
+  }
+
+  /** How to play one role (CONFIG.ui.guides), with the keys and numbers of this config. */
+  guide(role, title = true) {
+    const vars = guideVars();
+    const box = el('div', { class: 'guide' });
+    if (title) box.append(el('h3', { class: 'guide__title' }, CONFIG.roles[role].name));
+    box.append(el('ul', {}, ...(CONFIG.ui.guides[role] ?? []).map((line) => el('li', {}, fmt(line, vars)))));
+    return box;
+  }
+
+  /** The menu's How to play: the goal of the match and a guide for every role. */
+  buildGuides() {
+    this.$('[data-howto-intro]').textContent = fmt(TX.howtoIntro, guideVars());
+    this.$('[data-guides]').replaceChildren(...Object.keys(CONFIG.roles).map((role) => this.guide(role)));
   }
 
   showPause() {
     this.syncers.forEach((sync) => sync());
+    const role = this.game.ctx.player?.role ?? this.settings.role;
+    this.$('[data-guide-title]').textContent = fmt(TX.guideTitle, { role: CONFIG.roles[role].name });
+    this.$('[data-guide]').replaceChildren(this.guide(role, false));
     this.show('pause');
   }
 
@@ -295,8 +315,8 @@ export class Menus {
     const titleEl = $('[data-end-title]');
     titleEl.textContent = title;
     titleEl.style.setProperty('--team', match.winner ? CONFIG.teams[match.winner].color : CONFIG.palette.ink);
-    $('[data-end-reason]').textContent = match.catcher
-      ? fmt(TX.glintCaught, { name: match.catcher.isPlayer ? match.catcher.name : `${match.catcher.name} (${teamName(match.catcher.team)})` })
+    $('[data-end-reason]').textContent = match.reason === 'target'
+      ? fmt(TX.targetReached, { team: teamName(match.winner), points: CONFIG.match.targetScore })
       : TX.timeUp;
     $('[data-end-score]').replaceChildren(
       el('span', { style: { color: CONFIG.teams[a].shade } }, `${teamName(a)} ${match.score[a]}`),

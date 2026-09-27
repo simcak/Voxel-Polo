@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { Ball } from './Ball.js';
 
 const C = CONFIG.balls.comet;
+const POSSESSION = CONFIG.rules.possession;
 const toward = new THREE.Vector3();
 const PASS_TIME = 3; // seconds a pass keeps bending towards its receiver
 
@@ -19,6 +20,12 @@ export class Comet extends Ball {
     this.shotValid = false;     // thrown from outside the rival crease: may score
     this.passTarget = null;     // teammate a pass is meant for
     this.passTimer = 0;
+    this.heldFor = 0;           // seconds in the current holder's hands
+  }
+
+  /** Just caught: tucked in tight, bumps and rams cannot knock it loose yet. */
+  get secure() {
+    return !!this.holder && this.heldFor < POSSESSION.secure;
   }
 
   reset(pos) {
@@ -43,6 +50,7 @@ export class Comet extends Ball {
     this.release();
     this.aimAt(null);
     this.holder = rider;
+    this.heldFor = 0;
     rider.hasComet = true;
     this.dead = false;
     this.shotValid = false;
@@ -70,6 +78,7 @@ export class Comet extends Ball {
   update(dt, pitch) {
     this.blockTimer = Math.max(0, this.blockTimer - dt);
     if (this.holder) {
+      this.heldFor += dt;
       this.holder.handPosition(this.pos);
       this.vel.copy(this.holder.vel);
     } else {

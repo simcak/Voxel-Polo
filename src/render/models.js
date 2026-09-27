@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toon, unlit, pixelTexture } from './materials.js';
+import { DRAW_ORDER } from './Renderer.js';
 
 // Mesh factories for balls and shadows (riders live in riderModel.js, targets in world/Hoops.js).
 // Every model faces +Z; one unit is one metre.
@@ -39,16 +40,19 @@ export function createStinger() {
   return group;
 }
 
+/** The Glint: a little light purple cube that tumbles between two fluttering wings. */
 export function createGlint() {
+  const size = CONFIG.balls.glint.look.size;
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), unlit(P.glint)));
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), toon(P.glint));
+  group.add(cube);
   const wingGeo = new THREE.PlaneGeometry(0.42, 0.2).rotateX(-Math.PI / 2).translate(0.21, 0, 0);
   const wingMat = unlit(P.glintWing, { side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
   const wings = [];
   for (const side of [-1, 1]) {
     const w = new THREE.Mesh(wingGeo, wingMat);
     w.scale.x = side;
-    w.position.x = side * 0.1;
+    w.position.x = (side * size) / 2;
     group.add(w);
     wings.push(w);
   }
@@ -66,7 +70,7 @@ export function createGlint() {
   );
   sparkle.scale.setScalar(0.05);
   group.add(sparkle);
-  return { group, wings, sparkle };
+  return { group, cube, wings, sparkle };
 }
 
 const shadowMaterial = new THREE.MeshBasicMaterial({
@@ -74,16 +78,13 @@ const shadowMaterial = new THREE.MeshBasicMaterial({
   transparent: true,
   opacity: CONFIG.graphics.shadowOpacity,
   depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -4,
-  polygonOffsetUnits: -4,
 });
 
 /** Blob shadow: cheap, readable altitude cue for everything that flies. */
 export function createShadow(size) {
   const m = new THREE.Mesh(geo.shadow, shadowMaterial);
   m.userData.size = size;
-  m.renderOrder = 1;
+  m.renderOrder = DRAW_ORDER.shadow;
   return m;
 }
 
@@ -91,6 +92,6 @@ export function createShadow(size) {
 export function placeShadow(shadow, pos, pitch = null) {
   const ground = pitch ? pitch.surfaceAt(pos) : 0;
   const s = shadow.userData.size * Math.max(0.35, 1 - (pos.y - ground) / 70);
-  shadow.position.set(pos.x, ground + 0.06, pos.z);
+  shadow.position.set(pos.x, ground + CONFIG.graphics.shadowLift, pos.z);
   shadow.scale.set(s, 1, s);
 }

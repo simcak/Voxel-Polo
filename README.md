@@ -42,14 +42,14 @@ Poznámky:
 
 | Sekce | Co ovládá |
 | --- | --- |
-| `match` | délka zápasu, kdy přijde Glint, zpomalení po gólu, tvrdý konec (`maxMinutes`), raketový start (`rocketStart`) |
-| `rules` | brankoviště s vodou (`creaseDepth`), odraz neplatné střely, faul na Wardena, lavička a trestné střílení (`penalty`) |
+| `match` | na kolik bodů se hraje (`targetScore`), kdy přijde Glint, zpomalení po gólu, volitelný časový limit (`maxMinutes`), raketový start (`rocketStart`) |
+| `rules` | brankoviště s vodou (`creaseDepth`), odraz neplatné střely, jistý míč po chycení (`possession`), faul na Wardena, lavička a trestné střílení (`penalty`), nová role Trackera po Glintu (`afterGlint`) |
 | `teams` | čtyři týmy: název, znak (`crest`), barvy dresu a barvy Wardena (`wardenKit`) |
 | `lineup` | kolik hráčů které role tým má |
 | `roles` | rychlost, zatáčení, dosah chytání, hmotnost; u Wardena vznášení, úkrok, couvání, vlastní polovina, zákroky, čas na rozehrání |
-| `flight` | rychlosti, zrychlení, přilnavost, náklon, boost, omráčení, zatáčení při dojezdu |
+| `flight` | rychlosti, zrychlení, přilnavost, náklon, přemety a let hlavou dolů (`loop`), boost, omráčení, zatáčení při dojezdu |
 | `drift` | kdy začne a skončí smyk, samovolné zatáčení, jiskry, mini-turbo |
-| `physics` | srážky jezdců (i s rámy terčů): odraz, kdy vypadne míč, kdy omráčí, změkčení při barrel rollu |
+| `physics` | srážky jezdců (i s rámy terčů a lavičkami): odraz, odkud náraz přišel (`hit`), zpomalení, kdy vypadne míč, kdy omráčí, spoluhráči, změkčení při barrel rollu |
 | `shove` | výpad na soupeře (dosah, kužel míření, síla, cooldown) |
 | `reach` | natažení pro Comet a Glint, kdy levé tlačítko sahá po míči, dojezd po minutí |
 | `ground` | tlumení nad zemí, pád z koštěte, chůze (i pomalejší ve vodě), vzlet, ochrana po lavičce |
@@ -59,14 +59,14 @@ Poznámky:
 | `stingerCatch` | chytání Stingeru Swatterem: chytací okno, ideální načasování, kruh v HUD, síla hodu, navádění hozeného Stingeru |
 | `typing` | psané akce: slova, časy, přesnost, síla hodu, bublina, okno pro kliknutí na cíl |
 | `tricks` | triky a zákroky Wardena (o kolik metrů uhnou) |
-| `ai` | obtížnosti a chování botů (přesnost, odkud střílí, uhýbání, chytání a krocení Stingerů, trestné střílení) |
-| `pitch` | hřiště: rozměry, terče (`hoops`), zóny bodů (`zones`), voda, čáry, lavičky, výkopové pozice, velikosti v menu |
+| `ai` | obtížnosti a chování botů (přesnost, odkud střílí, napadání nosiče z boku, uhýbání, chytání a krocení Stingerů, trestné střílení, role po Glintu) |
+| `pitch` | hřiště: rozměry, terče (`hoops`), zóny bodů (`zones`), voda, čáry, lavičky a jejich díly (`bench`), výkopové pozice, velikosti v menu |
 | `world` | co mají všechny arény společné: výchozí aréna, mraky, pyl |
 | `arenas` | jednotlivé arény: Meadow (terén, stromy, hory, tribuna, obrazovky) a Colosseum (stavba, fanoušci, okolí) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
-| `graphics`, `camera`, `animation`, `palette` | vzhled, kamera (i široký pohled Wardena a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
-| `audio`, `ui` | hlasitost, fonty, texty, popisky pod zaměřovačem, nápovědy a tabulka ovládání |
+| `graphics`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`), kamera (i široký pohled Wardena, průhledné terče a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
+| `audio`, `ui` | hlasitost, fonty, texty, popisky pod zaměřovačem, nápovědy, návody k rolím (`guides`) a tabulka ovládání |
 
 ## 4. Nejčastější úpravy
 
@@ -97,6 +97,12 @@ Poznámky:
 - `list` jsou reklamy, které se na obrazovkách (Meadow) a praporech (Colosseum) střídají po `rotate` sekundách.
 - Reklama má `logo` (pixel art z `LOGOS` v `src/render/pixelFont.js`, teď `fortyTwo`), `text`, barvu `color` a pozadí `background`. Stačí text bez loga nebo logo bez textu. Nové logo nakresli do `LOGOS` stejně jako to v něm je (řádky, `#` je pixel).
 
+**Konec zápasu**
+
+- Hraje se, dokud jeden tým nemá aspoň `match.targetScore` bodů (242). Chycený Glint dá `glintPoints` (150), ale zápas pokračuje.
+- `match.maxMinutes` je volitelný časový limit: 0 znamená hrát až do cíle, jinak po tolika minutách rozhodne skóre (hodiny pak odpočítávají).
+- Jak dlouho to trvá: boti na hřišti Small a Standard zhruba 11 až 22 minut, Large 23 až 42, Huge 44 až 90 a Giant i přes dvě hodiny. Když chceš kratší zápasy, sniž `targetScore` nebo nastav `maxMinutes`.
+
 **Brankoviště a platný gól**
 
 - Před terči i za nimi je mělká voda do vzdálenosti `rules.creaseDepth` metrů. Terče svítí červeně, když jsi v ní s Cometem.
@@ -106,18 +112,20 @@ Poznámky:
 
 **Terče a body**
 
-- Na každé straně jsou tři plovoucí terče do trojúhelníku (`pitch.hoops`: pozice `z`, výška `height`, poloměr terče `radius`).
-- Rám terče je pevný (`hoopRim` je jeho tloušťka). Jezdci od něj odskočí a zakolísají, míče se odrazí (`rimBounce`).
-- Uvnitř rámu je terč, který vidí jen hráč, který drží Comet (na soupeřových terčích). Body určují zóny `pitch.zones`: střela skrz vnitřní část `within` poloměru dá `points`, `label` je nápis při gólu a `color` barva kruhu.
+- Na každé straně jsou čtyři plovoucí terče do kosočtverce: nahoře, vlevo, vpravo a dole (`pitch.hoops`: pozice `z`, výška `height`, velikost `radius`).
+- Každý terč je čtverec otočený o 45° (kosočtverec). `radius` je vzdálenost od středu do rohu.
+- Rám terče je pevný (`hoopRim` je polovina jeho tloušťky). Jezdci od něj odskočí a zakolísají, míče se odrazí (`rimBounce`).
+- Uvnitř rámu je terč, který vidí jen hráč, který drží Comet (na soupeřových terčích). Body určují zóny `pitch.zones` (menší kosočtverce): střela skrz vnitřní část `within` dá `points`, `label` je nápis při gólu a `color` barva zóny.
 
 **Faul na Wardena, lavička a trestné střílení**
 
 - Warden ve svém brankovišti je chráněný.
 - `rules.foul.minImpact` je od jaké síly je faul výpad (levé tlačítko), `bumpImpact` od jaké síly je faul obyčejný náraz.
-- Faulující jde na `benchTime` sekund na lavičku u středové čáry (`pitch.bench`), `ground.benchInvuln` je jak dlouho ho po návratu netrefí Stinger.
-- Pak faulovaný tým střílí **trestné střílení** (`rules.penalty`). Střelec (člověk, jinak bot striker) stojí `distance` metrů před soupeřovou vodou ve výšce `height`. Může se otáčet a házet, ale ne létat. Proti němu je jen soupeřův Warden, ostatní stojí na výkopových pozicích, Stingery odpočívají a čas zápasu stojí.
-- `setup` je pauza před střelou, `time` čas na střelu (pak Comet dostane Warden), `after` jak dlouho se po hodu čeká, než se hraje dál. Boti míří `ai.penaltyAim` sekund.
-- Kamera ukazuje trestné střílení přes rameno střelce (`camera.watch`).
+- Po faulu zazní píšťalka, objeví se nápis FOUL! a hra se na `showTime` sekund zpomalí (`slowMo`). Faulující mezitím odletí po oblouku (`benchArc` metrů vysoko, za `benchTravel` sekund) na lavičku u středové čáry (`pitch.bench`) a sedí tam `benchTime` sekund. `ground.benchInvuln` je jak dlouho ho po návratu netrefí Stinger.
+- Pak faulovaný tým střílí **trestné střílení** (`rules.penalty`). Během `setup` sekund všichni doklouzají na svá místa: střelec (člověk, jinak bot striker) `distance` metrů před soupeřovou vodu do výšky `height`, ostatní na výkopové pozice. Proti střelci je jen soupeřův Warden, Stingery odpočívají a čas zápasu stojí.
+- Když se objeví SHOOT!, střelec se může otáčet a házet, ale ne létat. Na střelu má `time` sekund (pak Comet dostane Warden). Letící střela je zpomalená (`shotSlowMo`) a po hodu se `after` sekund čeká, než se hraje dál. Boti míří `ai.penaltyAim` sekund.
+- Kamera ukazuje trestné střílení přes rameno střelce (`camera.watch`), přechody jsou plynulé.
+- Lavičky jsou pevné jako rámy terčů: jezdci od nich odskočí, míče se odrazí. Díly lavičky (paluba, zábradlí, sloupky, vlaječky, opěradlo) jsou v `pitch.bench.parts`.
 
 **Warden**
 
@@ -125,7 +133,7 @@ Poznámky:
 - `holdTime` je kolik sekund má po chycení Cometu na klidné rozehrání. Nikdo ho nesmí napadnout (kolem něj je bublina). Hází myší nebo psanou přihrávkou (T). Když to nestihne, míč přihraje sám nejlepšímu spoluhráči.
 - `boostRegen` je dobíjení boostu časem, `ownHalfOnly` ho drží na vlastní polovině (u středové čáry se ukáže hláška).
 - `tricks` přemapuje klávesy Q, E, R a F na zákroky `diveLeft`, `diveRight`, `diveUp` a `diveDown` v `tricks.list`.
-- Kamera: `camera.warden` určuje, o kolik dál (`distance`, `height`) a o kolik širší (`fov`, stupně navíc) je pohled před vlastními terči. Do `near` metrů od terčů platí naplno, do `far` se plynule vrací k normálu, `blend` je rychlost přechodu.
+- Kamera: `camera.warden` určuje, o kolik dál (`distance`, `height`) a o kolik širší (`fov`, stupně navíc) je pohled nad vodou vlastního brankoviště. Nad vodou platí naplno až k terčům (i za nimi), za vodou se během `fade` metrů plynule vrací k normálu, `blend` přechod ještě časově vyhlazuje. Kamera se přitom klidně dívá skrz vlastní terče: terč, který stojí mezi kamerou a tvým jezdcem, zprůhlední (`camera.seeThrough`). A kamera tě nikdy neztratí ze záběru: tvůj jezdec zůstane do `camera.keepInView` poloviny záběru od středu.
 
 **Raketový start (jako v Mario Kart)**
 
@@ -144,13 +152,13 @@ Při odpočtu drž W. Rozhoduje, kolik sekund před startem jsi ho zmáčkl (a p
 
 **Swatter: chytání Stingerů** (`stingerCatch`)
 
-Stingery honí všechny jezdce a snaží se je srazit (`balls.stinger.bias` určuje, koho mají radši). Swatter je nepálkuje, ale chytá:
+Stingery honí všechny jezdce a snaží se je srazit (`balls.stinger.bias` určuje, koho mají radši). Swatter je nepálkuje, ale chytá. Návod je ve hře v pauze (návod pro tvou roli) a v menu pod „How to play“ (návody všech rolí, `ui.guides`). Swatter vidí značky všech volných Stingerů do `cueRange` metrů.
 
 - Když na Swattera letí Stinger, objeví se kolem něj `cue` sekund před kontaktem kruh, který se zmenšuje. Klikni (levé tlačítko nebo J), když se potká s vnitřním kruhem.
 - Kliknutí zvedne ruce na `window` sekund. Stinger, který v té době doletí do `radius` metrů zepředu (do `cone` stupňů), je chycený, jinak zasáhne. Nejlepší chycení je při kliknutí `ideal` sekund před kontaktem. O `tolerance` sekund vedle klesne kvalita na `floor`. Prázdné ruce stojí chvilku bez kontroly (`missRecover`).
 - Chycený Stinger se v rukou cuká. Napiš slovo a zkrotíš ho (překlepy snižují kvalitu). Když to nestihneš, vytrhne se a zasáhne tě.
-- Pak klikni na soupeře, na kterého ho hodíš. Rychlost hodu je mezi `powerMin` a `powerMax` podle rychlosti psaní. Přesnost je načasování chycení × kvalita psaní × načasování kliku.
-- Hozený Stinger chvíli pronásleduje cíl (`homing`): `time`, `cone`, `lead` a zatáčení ve stupních za sekundu (`clickedTurn` když jsi na soupeře klikl, `typedTurn` když cíl vybrala hra, `botTurn` u botů). Uletět se dá prudkou zatáčkou, barrel roll zámek zruší úplně.
+- Pak klikni na soupeře, na kterého ho hodíš. Rychlost hodu je mezi `powerMin` a `powerMax` podle rychlosti psaní. Kvalita hodu je načasování chycení × kvalita psaní × načasování kliku.
+- Hozený Stinger `time` sekund pronásleduje cíl (`homing`) a míří tam, kde soupeř bude, až doletí (nejvýš `maxLead` s dopředu). Zatáčí po kruhu o poloměru `radius` metrů: od `radius[0]` u nejhoršího hodu po `radius[1]` u dokonalého, stejně ostře při jakékoli rychlosti. `clicked` platí, když jsi na soupeře klikl, `picked`, když cíl vybrala hra, `bot` u botů. Špatnému hodu se dá uletět prudkou zatáčkou. Barrel roll zámek zruší, ale hod aspoň `grip` dobrý se po výkrutu vrátí (`null`: nikdy). Hozený Stinger může chytit soupeřův Swatter.
 - Boti: `ai.levels.*.catchError` je o kolik sekund se nejvýš spletou v načasování, `tameTime` a `tameSuccess` jak dlouho krotí a jak často to zvládnou, `stingerThrow` přesnost hodu.
 
 **Jak daleko uhne barrel roll (a další triky)**
@@ -170,7 +178,7 @@ tricks: { list: {
 
 - `pitch.sizes` obsahuje velikosti v menu. `scale` násobí trávník, prostor pro let i celou arénu kolem. Přidat vlastní: `{ id: 'giant', name: 'Giant', scale: 2 }`.
 - `pitch.defaultSize` je výchozí volba (a pozor na uloženou volbu, viz bod 1).
-- Terče zůstávají stejně velké. Jak se posunou určují `hoopHeightFollow` (výška), `hoopDistanceFollow` (vzdálenost od středu) a `hoopSpacingFollow` (rozestup tří terčů). Hodnota 1 znamená stejně jako hřiště, 0 vůbec.
+- Terče zůstávají stejně velké. Jak se posunou určují `hoopHeightFollow` (výška), `hoopDistanceFollow` (vzdálenost od středu) a `hoopSpacingFollow` (rozestup terčů do stran). Hodnota 1 znamená stejně jako hřiště, 0 vůbec.
 - Základní rozměry při `scale: 1` jsou v `pitch.surface`, `pitch.bounds` (i strop `top`) a `pitch.hoopX`. Kolem hřiště je neviditelná stěna na elipse `bounds`, míče se od ní odrážejí.
 
 **Rychlost a pocit z létání**
@@ -201,10 +209,17 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 
 **Srážky a výpad**
 
-- `physics.knockDv` je od jaké síly nárazu vypadne Comet, `physics.stunDv` od jaké omráčí, `bumpRecover` a `knockRecover` jak dlouho po nárazu jezdec dojíždí bez kontroly.
-- `shove.speed` a `shove.cooldown` jsou síla a frekvence výpadu, `shove.range` a `shove.cone` odkud se dá mířit.
+- Náraz se chová jako ve skutečnosti a záleží, odkud přijde. Jak tvrdě ho jezdec cítí, je změna rychlosti × váha směru (`physics.hit`):
+  - z boku (`side`) ho vyhodí z kurzu, zpomalí (`sideSlow`, nejvýš `maxSideLoss`) a vyrazí mu Comet,
+  - čelně (`front`) oba prudce zabrzdí nebo se od sebe odrazí, míč vypadne jen při tvrdé srážce,
+  - zezadu (`rear`) ho jen postrčí dopředu.
+- Z tvrdosti nárazu `bumpDv` je zakolísání, `knockDv` vyražený Comet a `stunDv` omráčení. `bumpRecover` a `knockRecover` jsou jak dlouho po nárazu jezdec dojíždí bez kontroly.
+- Nárazy mezi spoluhráči jsou měkčí (`physics.teammate`), spoluhráč míč prakticky nevyrazí.
+- Míč jistě v rukou: `rules.possession.secure` sekund po chycení Comet nevyrazí žádný náraz ani výpad (jen omráčení). Kdo o míč přišel, nechytí ho zpátky `lostHands` sekund.
+- `shove.speed` a `shove.cooldown` jsou síla a frekvence výpadu, `shove.range` a `shove.cone` odkud se dá mířit. Když by výpad šel z boku, pod zaměřovačem svítí „SIDE RAM“.
+- Boti napadají nosiče jen po jednom (`ai.pressers`). Přiletí mu k boku (`flankOffset`), počkají, až míč přestane být jistý, a narazí ramenem, když je úhel dost boční (`ramSide`). Spoluhráči drží od svého nosiče odstup `carrierSpace`.
 - Hmotnost rolí je v `roles.<role>.mass`.
-- Boti se vyhýbají ostatním (`ai.personalSpace`, `swerveLead`) i rámům terčů (`ai.rimSpace`).
+- Boti se vyhýbají ostatním (`ai.personalSpace`, `swerveLead`) i rámům terčů a lavičkám (`ai.rimSpace`).
 
 **Pád z koštěte a chůze**
 
@@ -213,10 +228,14 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 
 **Glint a Tracker**
 
+- Glint je poletující světle fialová kostička (`palette.glint`, vzhled v `balls.glint.look`).
 - Tracker nemá žádnou šipku ani vzdálenost ke Glintu, musí ho najít sám.
 - `reach.glintRadius` je dosah natažení, `reach.recover` dojezd po minutí.
 - `balls.glint.jukeRadius` a `jukeCooldown` určují, kdy Glint uhne, `visibleFor` a `hiddenFor` jak dlouho je vidět a jak dlouho schovaný.
+- Glint se unavuje. Po úprku (`burstTime` sekund výdrže) je zadýchaný a letí jen `windedSpeed`, dokud nenabere `recoverAt` výdrže: to je chvíle ho chytit. Čím déle honička trvá, tím je pomalejší (za `tireTime` sekund plně unavený, rychlost × `tiredFactor`).
 - Kód na konci: `glintFinale.lines` je seznam řádků, stačí přidat vlastní. Čas na napsání je `baseTime + perChar × délka řádku`.
+- Po zapečetění dostane tým `match.glintPoints` a zápas běží dál. Tracker hraje dál v jiné roli: hráč si během `rules.afterGlint.choiceTime` sekund vybere klávesou 1 nebo 2 (`controls.keys.pickRole1/2`) jednu z `afterGlint.roles`, jinak dostane `default`. Bot rovnou `ai.afterGlintRole`.
+- Glint se pak na `balls.glint.respawnAfter` sekund schová a vrátí se pro Trackera druhého týmu. Když už žádný Tracker nezbývá, zmizí nadobro.
 
 **Psaní**
 
@@ -234,13 +253,16 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 **Ovládání**
 
 - `controls.keys` obsahuje kódy kláves (`KeyW`, `Space`, `ShiftLeft`, …). Každá akce může mít víc kláves a tabulka v menu se podle toho přepíše sama.
+- Stoupání je Shift, boost je mezerník (`keys.up`, `keys.boost`).
+- Myší nahoru nebo dolů se dá udělat přemet a letět hlavou dolů (`flight.loop`). Hlavou dolů myš zatáčí pořád tak, jak to vidíš na obrazovce, a kamera se s tebou otočí. `loop: false` vrátí dřívější omezení na `maxPitch`.
 - Rozhlížení je jen klávesou V (`keys.freeLook`). Tlačítka myši pro něj přidáš do `controls.freeLookButtons` (0 levé, 1 prostřední, 2 pravé), `ctrlClickLook` zapne Ctrl + klik.
 - `aimAssist` je přichycení míření hodu k cíli, `passAssist` k spoluhráči pro snadnou přihrávku.
 - Když prohlížeč nedovolí zamknout myš (třeba v rámu stránky), řídí se kurzorem jako joystickem: `joystickRate` je rychlost otáčení, `joystickLook` jak moc se při rozhlížení otočí pohled na celou šířku obrazovky.
 
 **Vzhled**
 
-- `palette` obsahuje barvy světa i HUD (i vodu brankoviště `shallows`, `shallowsLight`). Barvy Kolosea jsou v `arenas.colosseum.colors`.
+- `palette` obsahuje barvy světa i HUD (i vodu brankoviště `shallows`, `shallowsLight`, zvýraznění v HUD `highlight`). Barvy Kolosea jsou v `arenas.colosseum.colors`.
+- Ploché vrstvy hřiště (trávník, čáry, voda brankoviště, čára brankoviště, stíny) se kreslí přes sebe v pevném pořadí (`DRAW_ORDER` v `render/Renderer.js`), ne podle hloubky. Proto nic z nich neproblikává ani z dálky. Jen stíny se vznášejí `graphics.shadowLift` metru nad zemí, aby je schovali jezdci, kteří jsou před nimi. Díly laviček se nikdy nepotkávají stejnou plochou (buď na sobě stojí, nebo se o pár cm překrývají).
 - `graphics.pixelSize` je velikost pixelu. V menu už není, 1 znamená plné rozlišení, 2 a víc hrubší pixely.
 - `graphics.riderScale` je velikost jezdců, kamera je v `camera` (i `walkDistance` a `walkHeight` pro chůzi), rychlost animací v `animation`.
 - Pózy jezdců (úhly kloubů) jsou v `src/render/riderPoses.js`, tvary postav v `src/render/riderModel.js`.
@@ -260,12 +282,12 @@ Texty jsou v `ui.texts`, `ui.actions`, `ui.hints` a `ui.controlHelp`, texty cedu
 
 | Soubor | Co dělá |
 | --- | --- |
-| `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, pravidla, boti, fáze, trestné střílení. Běží v prohlížeči i na LAN serveru |
+| `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, pravidla, boti, fáze (i faul a trestné střílení), změna role po Glintu. Běží v prohlížeči i na LAN serveru |
 | `core/Game.js` | stránka kolem simulace: menu, zápas sám nebo v LAN, kamera, zvuky, herní smyčka |
 | `core/Input.js` | klávesnice a myš: zamčení myši, joystick, AltGr při psaní |
 | `entities/Rider.js` | let, drift, tlumení nad zemí, pád, chůze, lavička, výpad, chytací okno Swattera, raketový start (stejné pro hráče i boty) |
 | `entities/Comet.js`, `Stinger.js`, `Glint.js` | chování míčů (dotahování přihrávky, Stinger v rukou a navádění hozeného Stingeru) |
-| `rules/Collisions.js` | srážky jezdců a fauly |
+| `rules/Collisions.js` | srážky jezdců podle směru nárazu a fauly |
 | `rules/Contacts.js` | chytání Cometu, chycení a zásahy Stingerem, chycení Glintu |
 | `rules/Match.js` | skóre, góly podle zón terče, brankoviště, konec zápasu |
 | `control/PlayerController.js` | myš a klávesnice hráče, co dělá levé tlačítko, psané akce, krocení Stingeru, trestné střílení |
@@ -278,7 +300,7 @@ Texty jsou v `ui.texts`, `ui.actions`, `ui.hints` a `ui.controlHelp`, texty cedu
 | `render/RiderView.js`, `BallViews.js` | co je z jezdců a míčů vidět |
 | `render/CameraRig.js` | kamera (i široký pohled Wardena a pohled přes rameno při trestném střílení) |
 | `render/pixelFont.js` | pixelové písmo a loga pro cedule, reklamy a čísla na terčích |
-| `world/Pitch.js` | hřiště jako data: rozměry, terče a jejich pevné rámy, zóny, voda, lavičky, výkopové pozice |
+| `world/Pitch.js` | hřiště jako data: rozměry, kosočtvercové terče a jejich pevné rámy, zóny, voda, pevné lavičky, výkopové pozice |
 | `world/World.js` | vše, co je vidět: obloha, trávník s čarami a vodou, lavičky, mraky, a aréna kolem |
 | `world/Hoops.js`, `Crowd.js`, `AdBoards.js` | terče (i terč jen pro střelce), fanoušci s kartičkami a mozaikami, reklamní plochy |
 | `world/Terrain.js`, `geometry.js` | terén arény (kopce, jezero) a pomocné funkce pro stavby na elipsách |

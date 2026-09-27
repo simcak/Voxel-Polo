@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { UP, rand, randIn } from '../core/math.js';
+import { UP, lerp, rand, randIn } from '../core/math.js';
 import { Ball } from './Ball.js';
 
 const G = CONFIG.balls.glint;
@@ -11,7 +11,9 @@ const inward = new THREE.Vector3();
 const steer = new THREE.Vector3();
 
 /**
- * Tiny golden ball that wanders, darts away from trackers and ends the match when caught.
+ * A fluttering little cube that wanders and darts away from trackers. Every hunt tires it out (`fatigue`), and
+ * after a dash it is winded for a moment. Sealed by one tracker, it hides and comes back for the next one;
+ * when no tracker is left it is gone for good.
  * `active` = in play; `visible` = can be seen and caught right now (it vanishes from time to time);
  * `heldBy` = a tracker has it in hand but still has to type the code to seal the catch.
  */
@@ -24,10 +26,12 @@ export class Glint extends Ball {
 
   reset() {
     this.active = false;
-    this.caught = false;
-    this.tired = false;
     this.visible = false;
+    this.sealed = 0;            // how many times it has been sealed this match
     this.stamina = 1;
+    this.winded = false;
+    this.huntTime = 0;          // seconds seen in this hunt
+    this.fatigue = 0;           // 0..1 over the hunt
     this.age = 0;
     this.wanderTimer = 0;
     this.dodgeSign = 1;
@@ -46,6 +50,10 @@ export class Glint extends Ball {
 
   update(dt, ctx, time) {
     if (!this.active) return;
+    if (!this.heldBy && !ctx.riders.some((r) => r.role === 'tracker')) {
+      this.active = this.visible = false; // nobody left to hunt it
+      return;
+    }
     this.age += dt;
     const { pitch } = ctx;
     if (this.heldBy) {
@@ -66,6 +74,8 @@ export class Glint extends Ball {
       }
     }
     if (!this.visible) return;
+    this.huntTime += dt;
+    this.fatigue = Math.min(1, this.huntTime / G.tireTime);
 
     this.wanderTimer -= dt;
     if (this.wanderTimer <= 0 || this.pos.distanceTo(this.wanderTarget) < 4) {
@@ -84,9 +94,9 @@ export class Glint extends Ball {
       }
     }
 
-    const pace = this.tired ? G.tiredFactor : 1;
+    const pace = lerp(1, G.tiredFactor, this.fatigue);
     this.jukeTimer -= dt;
-    if (hunter && nearest < G.jukeRadius && this.jukeTimer <= 0) {
+    if (hunter && nearest < G.jukeRadius && this.jukeTimer <= 0 && !this.winded) {
       // Reflex dart: a sharp sideways jump when a hand reaches for it.
       away.subVectors(this.pos, hunter.pos).normalize();
       side.crossVectors(away, UP).normalize().multiplyScalar(Math.random() < 0.5 ? -1 : 1);
@@ -94,7 +104,15 @@ export class Glint extends Ball {
       this.jukeTimer = G.jukeCooldown;
     }
     let speed;
-    if (hunter && nearest < G.fleeRadius && this.stamina > 0) {
+    const chased = hunter && nearest < G.fleeRadius;
+    if (this.winded) {
+      // Out of breath: it only flutters slowly away until it has its stamina back. The moment to catch it.
+      if (chased) desired.subVectors(this.pos, hunter.pos);
+      else desired.subVectors(this.wanderTarget, this.pos);
+      speed = G.windedSpeed * pace;
+      this.stamina = Math.min(1, this.stamina + G.staminaRegen * dt);
+      if (this.stamina >= G.recoverAt) this.winded = false;
+    } else if (chased) {
       // Dart sideways rather than straight away: that is what makes it hard to catch.
       away.subVectors(this.pos, hunter.pos).normalize();
       side.crossVectors(away, UP).normalize().multiplyScalar(this.dodgeSign);
@@ -102,6 +120,10 @@ export class Glint extends Ball {
       if (Math.random() < dt * 0.8) this.dodgeSign *= -1;
       speed = G.burstSpeed * pace;
       this.stamina -= dt / G.burstTime;
+      if (this.stamina <= 0) {
+        this.stamina = 0;
+        this.winded = true;
+      }
     } else {
       desired.subVectors(this.wanderTarget, this.pos);
       speed = G.cruiseSpeed * pace;
@@ -133,12 +155,15 @@ export class Glint extends Ball {
     return true;
   }
 
-  /** The code was typed correctly: the match is over. */
+  /** The code was typed correctly: it hides, rested, and comes back later for the next tracker. */
   seal() {
     this.heldBy = null;
-    this.caught = true;
-    this.active = false;
+    this.sealed++;
     this.visible = false;
+    this.showTimer = G.respawnAfter;
+    this.huntTime = this.fatigue = 0;
+    this.stamina = 1;
+    this.winded = false;
   }
 
   /** A typo, a timeout or a hit: it wriggles free, vanishes and reappears elsewhere. */

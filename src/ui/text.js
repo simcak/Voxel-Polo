@@ -36,6 +36,24 @@ export const hintKeys = () => ({
   dives: ['rollLeft', 'rollRight', 'backflip', 'corkscrew'].map(keysFor).join(' '),
 });
 
+/** Values for the role guides and the controls table: the hint keys, more keys and numbers from the config. */
+export const guideVars = () => {
+  const [role1, role2] = CONFIG.rules.afterGlint.roles.map((id) => CONFIG.roles[id]?.name ?? id);
+  return {
+    ...hintKeys(),
+    ...Object.fromEntries(['up', 'down', 'boost', 'pickRole1', 'pickRole2'].map((k) => [k, keysFor(k)])),
+    role1,
+    role2,
+    window: CONFIG.stingerCatch.window,
+    ideal: CONFIG.stingerCatch.ideal,
+    secure: CONFIG.rules.possession.secure,
+    hold: CONFIG.roles.warden.holdTime,
+    spawn: CONFIG.match.glintSpawnAfter,
+    glintPoints: CONFIG.match.glintPoints,
+    target: CONFIG.match.targetScore,
+  };
+};
+
 /** Small DOM helper: el('div', { class: 'x' }, 'text', child). */
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);

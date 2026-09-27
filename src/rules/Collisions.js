@@ -8,13 +8,14 @@ const n = new THREE.Vector3();
 const push = new THREE.Vector3();
 const mid = new THREE.Vector3();
 /** Barrel rolls soften bumps and rams: a well-timed roll keeps the Comet in your hands. */
-const felt = (rider, dv) => (rider.trick?.def.dodge ? dv * PH.dodgeFactor : dv);
+const dodged = (rider) => (rider.trick?.def.dodge ? PH.dodgeFactor : 1);
 
 /**
- * Rider-to-rider collisions as mass-weighted impulses. How hard each rider is hit
- * (their change of speed) decides the result: a wobble, the Comet knocked loose, or a stun.
- * Untouchable riders (typing bubble, a warden's throw-out) are immovable and unaffected.
- * Every change goes through rider methods, so the LAN server can forward it to a remote player.
+ * Rider-to-rider collisions as mass-weighted impulses. Each rider feels the change of speed the impulse gives
+ * them, weighted by where it came from (see `hitFrom`): a wobble, the Comet knocked loose, or a stun. The speed
+ * the broom keeps changes like in a real crash: head-on both riders brake (or bounce back), from behind you are
+ * pushed on, from the side you lose speed and your line. Untouchable riders (typing bubble, a warden's throw-out)
+ * are immovable and unaffected. Every change goes through rider methods, so the LAN server can forward it.
  */
 export function resolveCollisions(ctx) {
   const riders = ctx.riders;
@@ -46,36 +47,48 @@ export function resolveCollisions(ctx) {
       const j = ((1 + PH.restitution) * closing) / (invA + invB);
       if (invA) a.push(n, -j * invA);
       if (invB) b.push(n, j * invB);
-      const dvA = felt(a, j * invA);
-      const dvB = felt(b, j * invB);
-      if (invA) a.scaleSpeed(Math.max(0.2, 1 - dvA / 25));
-      if (invB) b.scaleSpeed(Math.max(0.2, 1 - dvB / 25));
       if (ramA) a.endShove();
       if (ramB) b.endShove();
 
       const fouler = aggressorIsA ? a : b;
-      if (checkFoul(ctx, fouler, aggressorIsA ? b : a, aggressorIsA ? dvB : dvA, aggressorIsA ? ramA : ramB)) continue;
-      impact(ctx, a, b, dvA, -1);
-      impact(ctx, b, a, dvB, 1);
-      const strength = Math.max(dvA, dvB);
+      const foulDv = aggressorIsA ? j * invB * dodged(b) : j * invA * dodged(a);
+      if (checkFoul(ctx, fouler, aggressorIsA ? b : a, foulDv, aggressorIsA ? ramA : ramB)) continue;
+      const friendly = a.team === b.team;
+      const hitA = hit(ctx, a, b, push.copy(n).negate(), j * invA, friendly);
+      const hitB = hit(ctx, b, a, push.copy(n), j * invB, friendly);
+      const strength = Math.max(hitA, hitB);
       if (strength >= PH.bumpDv) ctx.events.emit('bump', { a, b, strength, pos: mid.addVectors(a.pos, b.pos).multiplyScalar(0.5).clone() });
     }
   }
 }
 
-function impact(ctx, victim, other, dv, sign) {
-  if (victim.untouchable || victim.mode !== 'fly') return;
-  push.copy(n).multiplyScalar(sign);
-  if (dv >= PH.stunDv) {
-    knockComet(ctx, victim, other, push);
-    victim.stunBy(push, CONFIG.flight.stunTime * 0.7);
+/**
+ * Where a push along `dir` comes from for `rider`: `along` > 0 pushes them on (hit from behind), < 0 holds them back
+ * (head-on), `lateral` is the part from the side (or from above or below).
+ */
+function hitFrom(rider, dir) {
+  const along = dir.dot(rider.forward);
+  return { along, lateral: Math.sqrt(Math.max(0, 1 - along * along)) };
+}
+
+/** What a hit of `dv` (m/s along `dir`) does to `victim`. Returns how hard it felt. */
+function hit(ctx, victim, other, dir, dv, friendly) {
+  if (victim.untouchable || victim.mode !== 'fly' || dv <= 0) return 0;
+  const { along, lateral } = hitFrom(victim, dir);
+  const soft = dodged(victim) * (friendly ? PH.teammate : 1);
+  const felt = dv * soft * (lateral * PH.hit.side + Math.max(0, -along) * PH.hit.front + Math.max(0, along) * PH.hit.rear);
+  victim.hitSpeed(dv * along, 1 - Math.min(PH.maxSideLoss, (lateral * dv * soft) / PH.sideSlow));
+  if (felt >= PH.stunDv) {
+    knockComet(ctx, victim, other, dir);
+    victim.stunBy(dir, CONFIG.flight.stunTime * 0.7);
     ctx.events.emit('knockdown', { rider: victim, by: other });
-  } else if (dv >= PH.knockDv) {
-    knockComet(ctx, victim, other, push);
+  } else if (felt >= PH.knockDv) {
+    if (!ctx.comet.secure) knockComet(ctx, victim, other, dir); // tucked in tight right after a catch
     victim.addRecover(PH.knockRecover);
-  } else if (dv >= PH.bumpDv) {
+  } else if (felt >= PH.bumpDv) {
     victim.addRecover(PH.bumpRecover);
   }
+  return felt;
 }
 
 function knockComet(ctx, victim, by, dir) {

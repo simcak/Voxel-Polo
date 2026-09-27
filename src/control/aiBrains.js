@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, randIn } from '../core/math.js';
-import { bestPassTarget, bestShotHoop, heldStinger, isProtectedWarden, nearestEnemyDistance, pickStingerTarget } from './actions.js';
+import { bestPassTarget, bestShotHoop, heldStinger, hitSide, isProtectedWarden, nearestEnemyDistance, pickStingerTarget } from './actions.js';
 
 // One decision function per role. Each returns a goal for the steering layer:
 // { point, speed: 'hover' | 'cruise' | 'max' | 'boost', arrive?, face?, action? }
@@ -57,10 +57,24 @@ function mark(ctx, rider, carrier) {
   return { point: keepInside(ctx, point), speed: 'max', arrive: 3 };
 }
 
-/** A ram at `target`, unless it would be a foul on a protected warden. */
-function shoveAction(ctx, r, target, level) {
+/**
+ * Goes after a rival carrier from the side: a hit from behind only pushes him on. Flies to a spot beside him and
+ * keeps it while the Comet is tucked in tight after his catch, then barges into him shoulder first.
+ */
+function press(ctx, r, carrier, level) {
+  const beside = carrier.pos.distanceTo(r.pos) < SH.range && hitSide(r.pos, carrier) >= AI.ramSide;
+  if (beside && !ctx.comet.secure) {
+    return { point: predict(carrier, SH.time), speed: 'boost', arrive: 0, action: shoveAction(ctx, r, carrier, level, -1) };
+  }
+  const side = Math.sign(tmp.subVectors(r.pos, carrier.pos).dot(carrier.right)) || 1; // the side of him we are on already
+  const point = predict(carrier, SH.time).addScaledVector(carrier.right, side * AI.flankOffset);
+  return { point: keepInside(ctx, point), speed: 'boost', arrive: 0 };
+}
+
+/** A ram at `target` (when facing it at least `minFacing`), unless it would be a foul on a protected warden. */
+function shoveAction(ctx, r, target, level, minFacing = AI.ramFacing) {
   const d = target.pos.distanceTo(r.pos);
-  if (d > SH.range * 0.8 || facing(r, target.pos) < 0.8 || Math.random() > level.shoveChance) return null;
+  if (d > SH.range * 0.8 || facing(r, target.pos) < minFacing || Math.random() > level.shoveChance) return null;
   if (isProtectedWarden(ctx, target)) return null;
   return { type: 'shove', target };
 }
@@ -96,9 +110,7 @@ function striker(ctx, r, memory, level) {
   if (carrier && carrier.team === r.team) return support(ctx, r, carrier);
   const protectedWarden = carrier && (carrier.untouchable || (carrier.role === 'warden' && pitch.frontDistance(carrier.pos, carrier.team) < RULES.creaseDepth + 6));
   if (carrier && !protectedWarden) {
-    if (rank(ctx, r, isStriker, (x) => x.pos.distanceTo(carrier.pos)) < 2) {
-      return { point: predict(carrier, 0.4), speed: 'boost', arrive: 0, action: shoveAction(ctx, r, carrier, level) };
-    }
+    if (rank(ctx, r, isStriker, (x) => x.pos.distanceTo(carrier.pos)) < AI.pressers) return press(ctx, r, carrier, level);
     return mark(ctx, r, carrier);
   }
   if (carrier) return mark(ctx, r, carrier); // never ram a warden in his own zone
@@ -144,7 +156,8 @@ function warden(ctx, r, memory, level) {
       if (t > 0 && t < 2.5) {
         const cross = predict(comet, t);
         cross.y -= 0.5 * CONFIG.balls.comet.gravity * t * t;
-        if (Math.abs(cross.z) < 22 && cross.y < 32 * pitch.heightScale) {
+        const span = pitch.hoopSpan;
+        if (Math.abs(cross.z) < span.maxZ + AI.coverMargin && cross.y < span.maxY + AI.coverMargin) {
           const off = tmp.subVectors(cross, r.pos);
           const lateral = off.dot(r.right);
           let action = null;
@@ -227,7 +240,7 @@ function tracker(ctx, r, memory, level) {
   }
   memory.seenGlint = true;
   const d = g.pos.distanceTo(r.pos);
-  const reach = d < RE.glintRadius * 0.8 && Math.random() < level.glintGrabChance * (g.tired ? 1.6 : 1);
+  const reach = d < RE.glintRadius * 0.8 && Math.random() < level.glintGrabChance * (1 + g.fatigue * AI.tiredGrab);
   return { point: predict(g, clamp(d / 30, 0.1, 0.6)), speed: d > 10 ? 'boost' : 'max', arrive: 0, action: reach ? { type: 'reach', target: g.pos } : null };
 }
 

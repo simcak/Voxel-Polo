@@ -113,7 +113,8 @@ export function createRiderModel({ team, role, number, variant = 0 }) {
   spine.add(numberPlate);
   if (role === 'warden') spine.add(box(kitShade, 0.62, 0.12, 0.34, 0, 0.52, 0)); // shoulder pads
 
-  // Head
+  // Head. Parts that cover others (band, cap, hat) are at least 1 cm bigger on every side they wrap,
+  // so no two faces of different colours share a plane (that would flicker).
   const head = new THREE.Group();
   head.position.y = 0.6;
   spine.add(head);
@@ -124,14 +125,14 @@ export function createRiderModel({ team, role, number, variant = 0 }) {
     head.add(box(kitShade, 0.38, 0.14, 0.38, 0, 0.38, 0), box(kitShade, 0.38, 0.26, 0.08, 0, 0.26, -0.17));
     for (const y of [0.13, 0.21]) head.add(box(ink, 0.3, 0.025, 0.02, 0, y, 0.2)); // face guard
   } else if (role === 'tracker') {
-    head.add(box(hair, 0.36, 0.1, 0.36, 0, 0.38, 0), box(kitShade, 0.37, 0.14, 0.37, 0, 0.36, -0.01));
+    head.add(box(hair, 0.36, 0.1, 0.36, 0, 0.38, 0), box(kitShade, 0.38, 0.15, 0.38, 0, 0.365, 0));
     head.add(box(kitShade, 0.06, 0.2, 0.16, 0.19, 0.2, -0.03), box(kitShade, 0.06, 0.2, 0.16, -0.19, 0.2, -0.03)); // ear flaps
     head.add(box(ink, 0.38, 0.08, 0.05, 0, 0.23, 0.18));
     head.add(box(toon(P.glint), 0.1, 0.07, 0.03, 0.08, 0.23, 0.205), box(toon(P.glint), 0.1, 0.07, 0.03, -0.08, 0.23, 0.205));
   } else {
-    head.add(box(hair, 0.37, 0.12, 0.37, 0, 0.38, -0.01), box(hair, 0.37, 0.24, 0.1, 0, 0.26, -0.14));
-    if (role === 'striker') head.add(box(kitLight, 0.38, 0.06, 0.38, 0, 0.3, 0));
-    if (role === 'swatter') head.add(box(kitShade, 0.38, 0.08, 0.38, 0, 0.4, 0), box(kitShade, 0.3, 0.03, 0.14, 0, 0.36, 0.22)); // cap
+    head.add(box(hair, 0.37, 0.12, 0.37, 0, 0.38, -0.01), box(hair, 0.37, 0.24, 0.1, 0, 0.26, -0.145));
+    if (role === 'striker') head.add(box(kitLight, 0.39, 0.06, 0.39, 0, 0.3, -0.01));
+    if (role === 'swatter') head.add(box(kitShade, 0.39, 0.09, 0.39, 0, 0.405, -0.01), box(kitShade, 0.3, 0.03, 0.14, 0, 0.36, 0.22)); // cap
   }
 
   // Arms

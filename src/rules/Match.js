@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 
 const M = CONFIG.match;
 
-/** Score, clock, goal detection and the end of the match. */
+/** Score, clock, goal detection and the end of the match: the first team to `match.targetScore` wins. */
 export class Match {
   constructor(ctx) {
     this.ctx = ctx;
@@ -16,16 +16,11 @@ export class Match {
     this.teams = [...(this.ctx.pitch?.teams ?? [])];
     this.score = Object.fromEntries(this.teams.map((id) => [id, 0]));
     this.clock = 0;
-    this.overtime = false;
     this.glintSpawned = false;
     this.over = false;
     this.winner = null;
-    this.catcher = null;
+    this.reason = null;         // why it ended: 'target' (a team reached the target score) or 'time' (maxMinutes)
     this.prevBall.copy(this.ctx.comet.pos);
-  }
-
-  get timeLeft() {
-    return Math.max(0, M.minutes * 60 - this.clock);
   }
 
   /** `clockRuns`: false while the clock is stopped (a penalty shot); goals still count. */
@@ -38,14 +33,9 @@ export class Match {
       ctx.glint.spawn(ctx.pitch);
       ctx.events.emit('glint:spawn', {});
     }
-    if (this.clock >= M.maxMinutes * 60) {
-      this.finish(null);
+    if (M.maxMinutes > 0 && this.clock >= M.maxMinutes * 60) {
+      this.finish('time');
       return;
-    }
-    if (!this.overtime && this.clock >= M.minutes * 60) {
-      this.overtime = true;
-      ctx.glint.tired = true;
-      ctx.events.emit('overtime', {});
     }
     this.detectGoal();
   }
@@ -68,11 +58,11 @@ export class Match {
         const t = a / (a - b);
         const y = prev.y + (cur.y - prev.y) * t;
         const z = prev.z + (cur.z - prev.z) * t;
-        const hoop = pitch.defendedHoops(team).find((h) => Math.hypot(y - h.pos.y, z - h.pos.z) < h.radius);
+        const hoop = pitch.defendedHoops(team).find((h) => pitch.faceOffset(h, y, z) < 1);
         if (!hoop) continue;
         if (comet.holder) continue; // carried through: never a goal
         const attackers = pitch.otherTeam(team);
-        const zone = pitch.zoneAt(hoop, Math.hypot(y - hoop.pos.y, z - hoop.pos.z));
+        const zone = pitch.zoneAt(pitch.faceOffset(hoop, y, z));
         if (comet.shotValid && comet.lastThrower?.team === attackers) this.goal(attackers, hoop, zone);
         else this.deny(team, hoop, planeX);
         break;
@@ -92,6 +82,7 @@ export class Match {
     }
     comet.dead = true;
     events.emit('goal', { team, scorer: credited, hoop, points, label });
+    this.checkTarget(team);
   }
 
   /** Thrown from the crease (or not a shot at all): the target glows red and the Comet bounces back. */
@@ -108,15 +99,19 @@ export class Match {
   glintCaught(rider) {
     if (this.over) return;
     this.score[rider.team] += M.glintPoints;
-    this.finish(rider);
+    this.checkTarget(rider.team);
   }
 
-  /** Ends the match: `catcher` is the tracker who sealed the Glint, or null when time ran out. */
-  finish(catcher) {
+  checkTarget(team) {
+    if (!this.over && this.score[team] >= M.targetScore) this.finish('target');
+  }
+
+  /** Ends the match (`reason`: 'target' or 'time'); the higher score wins. */
+  finish(reason) {
     this.over = true;
-    this.catcher = catcher;
+    this.reason = reason;
     const [a, b] = this.teams;
     this.winner = this.score[a] === this.score[b] ? null : this.score[a] > this.score[b] ? a : b;
-    this.ctx.events.emit('match:over', { winner: this.winner, catcher });
+    this.ctx.events.emit('match:over', { winner: this.winner, reason });
   }
 }

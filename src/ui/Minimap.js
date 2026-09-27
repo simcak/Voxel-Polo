@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { frameSize } from '../world/Pitch.js';
 
 const P = CONFIG.palette;
 const LINES = CONFIG.pitch.markings;
@@ -79,7 +80,7 @@ export class Minimap {
 
     // Targets seen from above: a short bar each, as long as the frame is wide. Penalty boxes by the centre line.
     for (const h of pitch.allHoops) {
-      const length = Math.max(1, Math.round(2 * (h.radius + 2 * h.rim) * k));
+      const length = Math.max(1, Math.round(2 * frameSize(h).outer * k));
       box(h.pos.x, h.pos.z, DOT, length, P.hoop);
     }
     for (const team of pitch.teams) {

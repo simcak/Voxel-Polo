@@ -3,8 +3,8 @@ import { CONFIG } from '../config.js';
 import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, scatterDirection, wrapAngle, yawOf } from '../core/math.js';
 import { BRAINS } from './aiBrains.js';
 import {
-  bestShotHoop, heldStinger, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, releaseStinger, sealGlint, throwAt,
-  throwStinger,
+  bestShotHoop, heldStinger, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, releaseStinger, sealGlint, stingerHoming,
+  throwAt, throwStinger,
 } from './actions.js';
 
 const F = CONFIG.flight;
@@ -90,7 +90,7 @@ export class AIController {
   act(r, action) {
     const { ctx } = this;
     if (action.type === 'throw' && r.hasComet) throwAt(ctx, r, action.pos, action.vel, action.quality, action.quality, action.receiver);
-    else if (action.type === 'shove') r.startShove(to.subVectors(action.target.pos, r.pos));
+    else if (action.type === 'shove') r.startShove(to.copy(action.target.pos).addScaledVector(action.target.vel, CONFIG.shove.time / 2).sub(r.pos)); // meet him mid-ram
     else if (action.type === 'reach') r.startReach(action.target);
     else if (action.type === 'trick') ctx.tricks.start(r, action.key);
   }
@@ -103,7 +103,7 @@ export class AIController {
     const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(to) - r.yaw), -turn, turn);
-    i.pitch = clamp(pitchOf(to) - r.pitch, -tilt, tilt);
+    i.pitch = clamp(wrapAngle(pitchOf(to) - r.pitch), -tilt, tilt);
     m.penaltyAim ??= randIn(AI.penaltyAim);
     if ((m.penaltyAim -= dt) > 0 || !r.hasComet) return;
     const quality = randIn(level.shotQuality);
@@ -160,7 +160,7 @@ export class AIController {
       const quality = randIn(level.stingerThrow) * (m.catchQuality ?? 1);
       const speed = lerp(SC.powerMin, SC.powerMax, quality);
       const dir = scatterDirection(leadDirection(held.pos, target.pos, target.vel, speed, false), (1 - quality) * AI.maxAimError * DEG);
-      throwStinger(ctx, r, held, dir, speed, target, SC.homing.botTurn);
+      throwStinger(ctx, r, held, dir, speed, target, stingerHoming('bot', quality));
       return;
     }
     m.tameTimer = undefined;
@@ -206,11 +206,12 @@ export class AIController {
       if (d < 0.01 || d > 14) continue;
       away.divideScalar(d);
       const closing = Math.max(0, -away.dot(push.subVectors(r.vel, o.vel)));
-      const room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? AI.wardenSpace : 0);
+      let room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? AI.wardenSpace : 0);
+      if (o.team === r.team && (o.hasComet || r.hasComet)) room = Math.max(room, AI.carrierSpace); // do not crowd your carrier
       if (d < room) to.addScaledVector(away, (room - d) * AI.avoidPush);
     }
-    // The target frames are solid: swerve around them the same way.
-    const gap = this.ctx.pitch.rimGap(r.pos, away) - CONFIG.physics.riderRadius;
+    // The target frames and the penalty benches are solid: swerve around them the same way.
+    const gap = this.ctx.pitch.solidGap(r.pos, away) - CONFIG.physics.riderRadius;
     const rimRoom = AI.rimSpace + Math.max(0, -r.vel.dot(away)) * AI.swerveLead;
     if (gap < rimRoom) to.addScaledVector(away, (rimRoom - gap) * AI.avoidPush);
     if (r.pos.y < AI.lowFlight && to.y < 0) to.y *= AI.lowDive; // never dive into the ground
@@ -227,7 +228,7 @@ export class AIController {
     const tilt = F.pitchRate * DEG * dt;
     const facing = Math.abs(wrapAngle(yawTarget - r.yaw));
     i.yaw = clamp(wrapAngle(yawTarget - r.yaw), -turn, turn);
-    i.pitch = clamp(pitchTarget - r.pitch, -tilt, tilt);
+    i.pitch = clamp(wrapAngle(pitchTarget - r.pitch), -tilt, tilt);
 
     const cruise = r.roleCfg.idleSpeed === 0 ? 0.55 : 0; // hovering roles need throttle to move at all
     let throttle = { hover: -1, cruise, max: 1, boost: 1 }[goal.speed] ?? 0;
@@ -252,7 +253,7 @@ export class AIController {
     const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(away) - r.yaw), -turn, turn);
-    i.pitch = clamp(clamp(pitchOf(away), -0.35, 0.35) - r.pitch, -tilt, tilt);
+    i.pitch = clamp(wrapAngle(clamp(pitchOf(away), -0.35, 0.35) - r.pitch), -tilt, tilt);
     const ahead = to.x * Math.sin(r.yaw) + to.z * Math.cos(r.yaw);
     i.throttle = clamp(ahead / 8, -1, 1);
     i.reverse = i.throttle < 0;

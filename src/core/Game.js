@@ -27,10 +27,11 @@ const G = CONFIG.graphics;
 const P = CONFIG.palette;
 const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
-const ACTIVE = ['countdown', 'play', 'goal', 'penalty', 'ending']; // sim phases while a match is on
-const STEERING = ['play', 'goal', 'penalty'];               // …and while the player steers
+const ACTIVE = ['countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match is on
+const STEERING = ['play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
 const BLOCKED_TINT = 0.85;                                  // how red the rival targets get when you cannot score
 const trailPos = new THREE.Vector3();
+const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
@@ -194,7 +195,7 @@ export class Game {
   enterPlay() {
     this.playerControl.reset();
     this.menus.hideAll();
-    document.activeElement?.blur?.(); // Space must climb, not press the focused menu button again
+    document.activeElement?.blur?.(); // Space must boost, not press the focused menu button again
     this.ui = 'playing';
     this.hud.setup();
     this.hud.show();
@@ -217,14 +218,20 @@ export class Game {
     }
     for (const view of this.views.values()) scene.remove(...view.objects);
     this.views.clear();
-    for (const r of ctx.riders) {
-      const view = new RiderView(r);
-      this.views.set(r, view);
-      scene.add(...view.objects);
-    }
+    for (const r of ctx.riders) this.buildView(r);
     this.syncVisuals(0);
     this.hud.setup();
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
+  }
+
+  /** The view of one rider (again when a tracker plays on in another role and changes kit). */
+  buildView(rider) {
+    const scene = this.renderer.scene;
+    const old = this.views.get(rider);
+    if (old) scene.remove(...old.objects);
+    const view = new RiderView(rider);
+    this.views.set(rider, view);
+    scene.add(...view.objects);
   }
 
   onPhase(phase) {
@@ -234,10 +241,6 @@ export class Game {
       this.hud.banner(TX.go, 'go');
       this.sfx.play('whistle');
     }
-    // Everyone was just moved for a penalty shot (or back into play after one): the camera jumps along.
-    const p = this.ctx.player;
-    if (p && (phase === 'penalty' || (phase === 'play' && this.wasPenalty))) this.cameraRig.snapTo(p);
-    this.wasPenalty = phase === 'penalty';
     if (phase === 'over') this.finish();
   }
 
@@ -296,10 +299,8 @@ export class Game {
     events.on('match:over', () => this.playerControl.interrupt());
     for (const type of ['stung', 'knockdown', 'rider:fell']) events.on(type, ({ rider }) => interrupt(rider));
     events.on('knock', ({ victim }) => interrupt(victim));
-    events.on('foul', ({ fouler }) => {
-      interrupt(fouler);
-      if (fouler === ctx.player) this.cameraRig.snapTo(fouler);
-    });
+    events.on('foul', ({ fouler }) => interrupt(fouler));
+    events.on('rider:role', ({ rider }) => this.views.has(rider) && this.buildView(rider));
     events.on('goal:denied', ({ team, hoop }) => this.world?.hoops.flash(team, hoop.index));
     // A penalty shot stops whatever you were typing (unless you are sealing the Glint).
     events.on('penalty:start', () => ctx.glint.heldBy !== ctx.player && this.playerControl.interrupt());
@@ -351,7 +352,7 @@ export class Game {
       if (near(rider.pos, rider)) sfx.play(wet ? 'splash' : 'crash');
       shake(rider, 1.2);
     });
-    events.on('rim:bump', ({ rider, strength, pos }) => {
+    events.on('solid:bump', ({ rider, strength, pos }) => {
       effects.burst(pos, [P.hoop, P.paper], { count: Math.min(24, 4 + strength), speed: 3 + strength * 0.3, life: 0.4, gravity: 0 });
       if (near(pos, rider)) sfx.play(strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
       shake(rider, strength / 12);
@@ -381,6 +382,7 @@ export class Game {
       if (live()) sfx.play('whistle');
       this.world?.penalty(team);
     });
+    events.on('penalty:go', () => live() && sfx.play('countdown'));
     events.on('penalty:end', ({ result }) => live() && result === 'saved' && sfx.play('denied'));
     events.on('drift:start', ({ rider }) => mine(rider) && sfx.play('skid'));
     events.on('drift:stage', ({ rider }) => mine(rider) && sfx.play('spark'));
@@ -414,9 +416,13 @@ export class Game {
       puff({ pos: ctx.glint.pos });
       if (near(rider.pos, rider)) sfx.play('codeFail');
     });
-    events.on('match:over', ({ catcher, winner }) => {
-      if (catcher) effects.burst(catcher.pos, [P.glint, P.paper, P.accent], { count: 90, speed: 12, life: 1.6, gravity: -4 });
-      if (catcher || winner) this.world?.celebrate(catcher?.team ?? winner, 6);
+    events.on('glint:caught', ({ rider }) => {
+      effects.burst(rider.pos, [P.glint, P.paper, P.highlight], { count: 90, speed: 12, life: 1.6, gravity: -4 });
+      this.world?.celebrate(rider.team, M.goalCelebration + 1);
+      if (live()) sfx.play('glint');
+    });
+    events.on('match:over', ({ winner }) => {
+      if (winner) this.world?.celebrate(winner, 6);
       if (live()) sfx.play('victory');
     });
   }
@@ -488,7 +494,8 @@ export class Game {
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
       this.updateHoopTints();
-      this.world.update(realDt, ctx.camera, p?.hasComet && this.ui === 'playing' ? p.team : null);
+      const own = this.ui === 'playing' || this.ui === 'paused' ? p : null;
+      this.world.update(realDt, ctx.camera, own?.hasComet ? p.team : null, own?.pos ?? null);
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
@@ -504,11 +511,12 @@ export class Game {
     }
   }
 
-  /** 0..1: how much of the wide view a warden gets (full in front of his targets). */
+  /** 0..1: how much of the wide view a warden gets (full over the water of his crease, fading out beyond it). */
   wardenView(p) {
     if (p.role !== 'warden' || p.mode !== 'fly') return 0;
     const d = this.ctx.pitch.frontDistance(p.pos, p.team);
-    return 1 - smoothstep(CAM.warden.near, CAM.warden.far, d);
+    const crease = CONFIG.rules.creaseDepth;
+    return 1 - smoothstep(crease, crease + CAM.warden.fade, d);
   }
 
   syncVisuals(dt) {
@@ -524,8 +532,10 @@ export class Game {
         effects.trail(tail(), CONFIG.teams[r.team].light, 0.4);
       } else if (r.stall > 0 && Math.random() < 0.5) {
         effects.trail(tail(), P.inkSoft, 0.5); // spluttering broom
+      } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
+        effects.trail(r.pos, CONFIG.teams[r.team].light, 0.5, true); // sent off: on the way to the bench
       }
-      if (r.mode === 'down' && Math.random() < dt * 10) effects.daze(r.pos, P.glint); // dizzy stars over a fallen rider
+      if (r.mode === 'down' && Math.random() < dt * 10) effects.daze(r.pos, P.highlight); // dizzy stars over a fallen rider
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
         effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], { count: 5, speed: 2.5, life: 0.4, gravity: -9 });
       }

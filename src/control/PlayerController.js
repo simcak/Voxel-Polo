@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { DEG, clamp, lerp, pick, scatterDirection } from '../core/math.js';
 import { AimWindow } from './AimWindow.js';
 import {
-  assistTarget, bestPassTarget, bestShotHoop, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, shoveTarget,
+  assistTarget, bestPassTarget, bestShotHoop, hitSide, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, shoveTarget,
 } from './actions.js';
 
 const K = CONFIG.controls;
@@ -13,6 +13,8 @@ const T = CONFIG.typing;
 const RE = CONFIG.reach;
 const D = CONFIG.drift;
 const GF = CONFIG.glintFinale;
+const AFTER_GLINT = CONFIG.rules.afterGlint;
+const PICK_KEYS = ['pickRole1', 'pickRole2'];
 const TX = CONFIG.ui.texts;
 const ZERO = new THREE.Vector3();
 const hand = new THREE.Vector3();
@@ -43,7 +45,9 @@ export class PlayerController {
     this.lookAnchor = null;
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
+    this.roleChoice = null;              // { time } while you may pick how to play on after sealing the Glint
     ctx.events.on('glint:grab', ({ rider }) => rider === ctx.player && this.startCode());
+    ctx.events.on('glint:caught', ({ rider }) => rider === ctx.player && (this.roleChoice = { time: AFTER_GLINT.choiceTime }));
     ctx.events.on('stinger:catch', ({ rider, stinger, quality }) => rider === ctx.player && this.startTaming(stinger, quality));
     ctx.events.on('stinger:throw', ({ rider, stinger }) => rider === ctx.player && this.cam.track(stinger, SC.cameraFollow));
   }
@@ -65,6 +69,7 @@ export class PlayerController {
     this.primary = null;
     this.lookAnchor = null;
     this.power.time = 0;
+    this.roleChoice = null;
   }
 
   /** Stops any typed action (pause, stun, fall, goal). A held Glint slips away. */
@@ -121,6 +126,7 @@ export class PlayerController {
     this.aim.update(realDt);
     this.power.time = Math.max(0, this.power.time - realDt);
     this.primary = null;
+    this.updateRoleChoice(realDt);
 
     // Mouse: steer, or look around while the look key is held.
     const invert = settings.invertY ? -1 : 1;
@@ -169,8 +175,8 @@ export class PlayerController {
       return;
     }
     if (!r.ready) return;
-    i.yaw = yaw;     // the rider scales turning down while coasting (flight.recoverTurn)
-    i.pitch = pitch;
+    i.yaw = r.upsideDown ? -yaw : yaw; // on your back, the mouse still turns the way the screen does
+    i.pitch = pitch;                   // (the rider scales both down while coasting, flight.recoverTurn)
     if (typing.active) return; // the keyboard is typing; the mouse still steers
 
     const primaryDown = input.mouseDown(0) || input.isDown('action');
@@ -211,6 +217,19 @@ export class PlayerController {
     this.ctx.events.emit('notice', { text });
   }
 
+  /** After sealing the Glint: the pick keys choose how you play on, until the time is up. */
+  updateRoleChoice(dt) {
+    const choice = this.roleChoice;
+    if (!choice) return;
+    if ((choice.time -= dt) <= 0) {
+      this.roleChoice = null;
+      return;
+    }
+    PICK_KEYS.forEach((key, i) => {
+      if (AFTER_GLINT.roles[i] && this.ctx.input.wasPressed(key)) this.command('role', { role: AFTER_GLINT.roles[i] });
+    });
+  }
+
   // ── Left button without the Comet ────────────────────────────────────────
   /** A rival under the crosshair and close enough to ram (never a protected warden). */
   ramTarget() {
@@ -219,6 +238,12 @@ export class PlayerController {
     this.aimRay(aimDir);
     const rival = shoveTarget(ctx, r, ctx.camera.position, aimDir);
     return rival && r.cooldowns.shove <= 0 ? rival : null;
+  }
+
+  /** A ram at the rival under the crosshair; `side` when it would hit him from the side (and knock the Comet loose). */
+  ramPlan() {
+    const rival = this.ramTarget();
+    return rival ? { kind: 'ram', target: rival, side: hitSide(this.ctx.player.pos, rival) >= CONFIG.ai.ramSide } : null;
   }
 
   /**
@@ -231,8 +256,7 @@ export class PlayerController {
     if (r.role === 'swatter') {
       const incoming = this.heldStinger ? null : incomingStinger(ctx, r);
       if (incoming) return { kind: 'catch', stinger: incoming.stinger, time: incoming.time };
-      const rival = this.ramTarget();
-      return rival ? { kind: 'ram', target: rival } : null;
+      return this.ramPlan();
     }
     if (r.role === 'tracker') {
       const g = ctx.glint;
@@ -242,8 +266,7 @@ export class PlayerController {
       const reach = r.roleCfg.catchRadius * RE.cometMultiplier * RE.tryRange;
       if (!c.holder && !c.dead && c.pos.distanceTo(r.pos) < reach) return { kind: 'reach' };
     }
-    const rival = this.ramTarget();
-    return rival ? { kind: 'ram', target: rival } : null;
+    return this.ramPlan();
   }
 
   doPrimary(plan) {
@@ -415,8 +438,7 @@ export class PlayerController {
             const dir = leadDirection(stinger.pos, target.pos, target.vel ?? ZERO, speed, false);
             const q = clamp(catchQuality * quality * timing * angleFactor(r.forward, dir), 0, 1);
             scatterDirection(dir, (1 - q) * T.maxAimError * DEG);
-            const turn = rival ? (clicked ? SC.homing.clickedTurn : SC.homing.typedTurn) : 0;
-            this.command('stingerThrow', { stinger: stinger.index, dir: arr(dir), speed, target: rival?.id ?? null, turn });
+            this.command('stingerThrow', { stinger: stinger.index, dir: arr(dir), speed, target: rival?.id ?? null, quality: q, clicked });
             ctx.events.emit('typed:resolve', { rider: r, quality: q });
             r.stats.typed++;
             r.stats.typedQuality += q;
@@ -465,6 +487,7 @@ export class PlayerController {
     if (r.mode === 'mount') return [{ key: 'mount' }];
     if (r.mode === 'bench') return [{ key: 'bench', vars: { seconds: Math.ceil(r.modeTime) } }];
     if (r.stun > 0) return [{ key: 'stunned' }];
+    if (this.roleChoice) return [{ key: 'roleChoice', vars: { seconds: Math.ceil(this.roleChoice.time) } }];
     const plan = this.primary;
     const ram = plan?.kind === 'ram' ? { key: 'shove', vars: { name: plan.target.name } } : null;
     const lines = [];

@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { Minimap } from './Minimap.js';
 import { pixelIcon } from './icons.js';
-import { clock, el, fmt, hintKeys, teamName } from './text.js';
+import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
 const ACT = UI.actions;
 const G = CONFIG.ground;
 const SC = CONFIG.stingerCatch;
+const AFTER_GLINT = CONFIG.rules.afterGlint;
+const PICK_KEYS = ['pickRole1', 'pickRole2'];
+const HUNT_MARK = 40;            // metres: a Stinger hunting you this close gets an arrow at the edge of the screen
 const CUE_MAX = 5;               // the timing ring starts at most this many times bigger than the ideal ring
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
@@ -52,6 +55,10 @@ export class Hud {
       reticle: $('[data-reticle]'),
       reticleLabel: $('[data-reticle-label]'),
       look: $('[data-look]'),
+      roleChoice: $('[data-role-choice]'),
+      roleChoiceTitle: $('[data-role-choice-title]'),
+      roleChoiceOptions: $('[data-role-choice-options]'),
+      roleChoiceTimer: $('[data-role-choice-timer]'),
     };
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
@@ -76,6 +83,7 @@ export class Hud {
     this.ctx.input.surface.classList.remove('is-joystick');
     this.el.typing.hidden = true;
     this.el.aim.hidden = true;
+    this.el.roleChoice.hidden = true;
   }
 
   /** Called when a match is built: team names, colours and the player's role card. */
@@ -95,9 +103,17 @@ export class Hud {
     this.el.grade.className = 'grade';
     this.el.typing.hidden = true;
     this.el.aim.hidden = true;
+    this.el.roleChoice.hidden = true;
+    delete this.el.roleChoice.dataset.role;
     this.joystickNoteLeft = 8;
     this.markers.forEach((m) => m.remove());
     this.markers.clear();
+    this.roleCard();
+  }
+
+  /** The player's role card (again when a tracker plays on in another role). */
+  roleCard() {
+    const p = this.ctx.player;
     if (!p) return;
     const role = CONFIG.roles[p.role];
     const kit = p.role === 'warden' ? CONFIG.teams[p.team].wardenKit : CONFIG.teams[p.team];
@@ -154,6 +170,11 @@ export class Hud {
       if (![...E.popups.children].some((n) => n.textContent === text)) this.popup(text, 'notice');
     });
     events.on('rider:unbenched', ({ rider }) => mine(rider) && this.popup(TX.benched));
+    events.on('rider:role', ({ rider, role }) => {
+      if (!mine(rider)) return;
+      this.roleCard();
+      this.popup(fmt(TX.newRole, { role: CONFIG.roles[role].name }));
+    });
     events.on('drift:turbo', ({ rider }) => mine(rider) && this.popup(TX.turbo));
     events.on('kickoff', ({ rider, kind }) => mine(rider) && this.popup({ perfect: TX.rocket, good: TX.goodStart, stall: TX.stall }[kind] ?? ''));
     events.on('warden:autopass', ({ rider }) => mine(rider) && this.popup(TX.autoPass));
@@ -166,6 +187,7 @@ export class Hud {
       this.banner(TX.penalty, team);
       this.feed(fmt(TX.penaltyFeed, { name: shooter.name, keeper: keeper?.name ?? '', team: teamName(team) }), team);
     });
+    events.on('penalty:go', ({ team }) => this.banner(TX.penaltyGo, team));
     events.on('penalty:end', ({ result, keeper }) => {
       if (result === 'saved') this.banner(TX.saved, keeper?.team ?? 'danger');
       else if (result !== 'goal') this.banner(TX.missed, 'danger');
@@ -180,7 +202,7 @@ export class Hud {
     });
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
-      if (!this.ctx.sim?.penalty) this.banner(TX.foul, 'danger'); // a penalty shot has its own banner
+      this.banner(TX.foul, 'danger');
       this.feed(fmt(TX.foulFeed, { name: fouler.name, team: teamName(victim.team) }), victim.team);
     });
     events.on('glint:spawn', () => {
@@ -191,8 +213,15 @@ export class Hud {
       if (mine(rider)) this.banner(TX.glintEscaped, 'danger');
       this.feed(TX.glintEscaped, null);
     });
-    events.on('overtime', () => this.feed(TX.overtime, null));
-    events.on('match:over', ({ catcher }) => this.banner(catcher ? fmt(TX.glintCaught, { name: catcher.name }) : TX.timeUp, 'glint'));
+    events.on('glint:caught', ({ rider }) => {
+      const points = CONFIG.match.glintPoints;
+      this.banner(fmt(TX.glintCaught, { name: rider.name, points }), 'glint');
+      this.feed(fmt(TX.glintFeed, { name: rider.name, points, team: teamName(rider.team) }), rider.team);
+    });
+    events.on('match:over', ({ winner, reason }) => {
+      const text = reason === 'target' ? fmt(TX.targetReached, { team: teamName(winner), points: CONFIG.match.targetScore }) : TX.timeUp;
+      this.banner(text, winner ?? '');
+    });
   }
 
   restartAnimation(node, cls) {
@@ -234,7 +263,9 @@ export class Hud {
   kickoff() {
     const p = this.ctx.player;
     const other = p && this.ctx.pitch.otherTeam(p.team);
-    if (p) this.feed(fmt(TX.kickoffAttack, { other: teamName(other) }), other);
+    if (!p) return;
+    this.feed(fmt(TX.firstTo, { points: CONFIG.match.targetScore }), null);
+    this.feed(fmt(TX.kickoffAttack, { other: teamName(other) }), other);
   }
 
   update(dt, { locked, playing, power, phase }) {
@@ -250,7 +281,8 @@ export class Hud {
       const score = String(m.score[id] ?? 0);
       if (pts && pts.textContent !== score) pts.textContent = score;
     });
-    const time = m.overtime ? `+${clock(m.clock - CONFIG.match.minutes * 60)}` : clock(m.timeLeft);
+    const cap = CONFIG.match.maxMinutes * 60;
+    const time = clock(cap > 0 ? cap - m.clock : m.clock); // counts down to a time cap, otherwise up
     if (E.clock.textContent !== time) E.clock.textContent = time;
     if (!p) return;
 
@@ -300,9 +332,28 @@ export class Hud {
     const height = p.pos.y - ctx.pitch.groundAt(p.pos) - CONFIG.flight.minAltitude;
     const secondsToGround = p.vel.y < 0 ? height / -p.vel.y : Infinity;
     E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
+    this.updateRoleChoice();
     this.updateReticle(charge);
     this.updateIndicators();
     if (this.frame % 2 === 0) this.minimap.draw();
+  }
+
+  /** After sealing the Glint: the roles you can play on as, with their keys and the time left to pick. */
+  updateRoleChoice() {
+    const E = this.el;
+    const choice = this.pc.roleChoice;
+    E.roleChoice.hidden = !choice;
+    if (!choice) return;
+    E.roleChoiceTimer.style.width = `${Math.round((choice.time / AFTER_GLINT.choiceTime) * 100)}%`;
+    const role = this.ctx.player.role;
+    if (E.roleChoice.dataset.role === role) return;
+    E.roleChoice.dataset.role = role;
+    E.roleChoiceTitle.textContent = TX.roleChoice;
+    E.roleChoiceOptions.replaceChildren(...AFTER_GLINT.roles.map((id, i) => el(
+      'span',
+      { class: id === role ? 'rolechoice__option is-current' : 'rolechoice__option' },
+      fmt(TX.roleOption, { key: keysFor(PICK_KEYS[i]), role: CONFIG.roles[id].name }),
+    )));
   }
 
   /** Crosshair: follows the cursor when it steers like a joystick, says what the left button does. */
@@ -322,7 +373,7 @@ export class Hud {
     E.look.hidden = !looking;
 
     const plan = ctx.player.mode === 'fly' ? this.pc.primary : null;
-    const text = plan ? fmt(ACT[plan.kind] ?? '', { name: plan.target?.name ?? '' }) : '';
+    const text = plan ? fmt(ACT[plan.side ? 'ramSide' : plan.kind] ?? '', { name: plan.target?.name ?? '' }) : '';
     E.reticleLabel.hidden = !text;
     if (text && E.reticleLabel.textContent !== text) E.reticleLabel.textContent = text;
     const kind = plan?.idle ? 'idle' : plan?.kind ?? '';
@@ -339,9 +390,12 @@ export class Hud {
     else {
       if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
       if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
+      // Stingers hunting you get an arrow at the edge; a swatter sees every free one around (on screen too).
       for (const s of ctx.stingers) {
+        const d = s.pos.distanceTo(p.pos);
         const hunting = s.target === p || s.homingTarget === p || (s.launched && s.launchTeam !== p.team);
-        if (hunting && s.pos.distanceTo(p.pos) < 40) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: true });
+        const spotting = p.role === 'swatter' && !s.heldBy && d < SC.cueRange;
+        if (spotting || (hunting && d < HUNT_MARK)) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: !spotting });
       }
       if (ctx.aim.active) {
         ctx.aim.candidates.forEach((c, i) => items.push({ id: `aim${i}`, pos: c.pos, onlyOnScreen: true, cls: c === ctx.aim.highlight ? 'is-picked' : '' }));

@@ -44,6 +44,11 @@
       <div class="aim__label">Click your target <strong data-aim-target></strong></div>
       <div class="typing__timer"><div class="typing__fill" data-aim-timer></div></div>
     </div>
+    <div class="rolechoice px-panel" data-role-choice hidden>
+      <div class="rolechoice__title" data-role-choice-title></div>
+      <div class="rolechoice__options" data-role-choice-options></div>
+      <div class="typing__timer"><div class="typing__fill" data-role-choice-timer></div></div>
+    </div>
     <div class="gauge px-panel" data-power hidden>
       <span class="gauge__label">Power</span>
       <div class="gauge__bar"><div class="gauge__fill"></div></div>
@@ -107,10 +112,11 @@
       <p class="lan__note" data-show="lan" data-lan-note></p>
       <details class="howto" data-show="home">
         <summary>How to play</summary>
-        <p>Throw the red <b>Comet</b> through one of the three floating rival targets from outside the shallow water in front of them (from the water it bounces off). The closer to the centre, the more points: only the one holding the Comet sees the rings. The frames are solid. Catch the golden <b>Glint</b>, then type the line of code for 150 and the end of the match.</p>
-        <p>The two <b>Stingers</b> try to knock everyone off their brooms. Swatters catch them: click just before one arrives, as the closing ring meets the inner one, type the word to tame it, then click the rival to throw it at.</p>
-        <p>Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, reach, or ram a rival to knock the Comet loose. Never ram a Warden in his crease: that sends you to the bench and gives the other team a penalty shot.</p>
-        <p>Hold <b>V</b> to look around without changing course. At the whistle, hold <b>W</b> just as the 1 appears for a rocket start. Turning fast? Hold <b>A</b> or <b>D</b> into the turn to drift and let go for a mini-turbo.</p>
+        <p data-howto-intro></p>
+        <p>Throw the red <b>Comet</b> through one of the four floating rival targets (diamonds) from outside the shallow water in front of them (from the water it bounces off). The closer to the centre, the more points: only the one holding the Comet sees the rings. The frames and the penalty benches are solid.</p>
+        <p>Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press <b>T</b>, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, reach, or ram a rival. Rams and bumps from the side knock the Comet loose; from behind they only push. Never ram a Warden in his crease: that sends you to the bench and gives the other team a penalty shot.</p>
+        <p>Hold <b>V</b> to look around without changing course. At the whistle, hold <b>W</b> just as the 1 appears for a rocket start. Turning fast? Hold <b>A</b> or <b>D</b> into the turn to drift and let go for a mini-turbo. Keep pulling up or down to loop and fly upside down.</p>
+        <div data-guides></div>
         <table class="keys" data-help></table>
       </details>
       <p class="touch-note">Skyhoop is made for keyboard and mouse.</p>
@@ -130,6 +136,10 @@
         <button type="button" class="btn btn--primary" data-resume data-autofocus>Resume</button>
         <button type="button" class="btn" data-quit>Quit to menu</button>
       </div>
+      <details class="howto" open>
+        <summary data-guide-title></summary>
+        <div data-guide></div>
+      </details>
       <details class="howto">
         <summary>Controls</summary>
         <table class="keys" data-help></table>

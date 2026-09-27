@@ -12,6 +12,7 @@ export const NET = {
 };
 
 const MODES = ['fly', 'down', 'walk', 'mount', 'bench'];
+const ROLES = Object.keys(CONFIG.roles);
 const TRICKS = Object.keys(CONFIG.tricks.list);
 export const r2 = (v) => Math.round(v * 100) / 100;
 const vec = (v) => [r2(v.x), r2(v.y), r2(v.z)];
@@ -19,7 +20,7 @@ const vec = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 // ── Riders ────────────────────────────────────────────────────────────────
 // [id, x,y,z, vx,vy,vz, yaw, pitch, speed, mode, flags, trick, trickT, drift, stun, recover, protected,
 //  broomX, broomY, broomZ, broomYaw, modeTime, charge, animThrow, animCatch, animCheer, catch,
-//  shove, reach, turnRate, invuln, boost, turbo]
+//  shove, reach, turnRate, invuln, boost, turbo, role]
 const FLAG = { boosting: 1, shield: 2, atHalfLine: 4 };
 
 export function packRider(r) {
@@ -31,7 +32,7 @@ export function packRider(r) {
     trick, r2(r.trick?.t ?? 0), drift, r2(r.stun), r2(r.recover), r2(r.protectedTime),
     ...vec(r.broomPos), r2(r.broomYaw ?? 0), r2(r.modeTime), r2(r.charge01),
     r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r2(r.catchTime), r2(r.shoveTime), r2(r.reachTime),
-    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time),
+    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), ROLES.indexOf(r.role),
   ];
 }
 
@@ -53,6 +54,7 @@ export function unpackRider(a) {
   Object.assign(o, { stun: n(), recover: n(), protectedTime: n(), broomPos: v3(), broomYaw: n(), modeTime: n(), charge01: n() });
   o.anim = { throw: n(), catch: n(), cheer: n() };
   Object.assign(o, { catchTime: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n() });
+  o.role = ROLES[n()] ?? null;
   return o;
 }
 
@@ -68,7 +70,7 @@ export function packBalls(ctx) {
   return {
     c: [...vec(comet.pos), ...vec(comet.vel), idOf(comet.holder), comet.dead ? 1 : 0],
     s: stingers.map((s) => [...vec(s.pos), ...vec(s.vel), s.launched ? ctx.pitch.teams.indexOf(s.launchTeam) : -1, idOf(s.heldBy), idOf(s.homingTarget), idOf(s.target)]),
-    g: [...vec(glint.pos), ...vec(glint.vel), glint.active ? 1 : 0, glint.visible ? 1 : 0, idOf(glint.heldBy), glint.tired ? 1 : 0],
+    g: [...vec(glint.pos), ...vec(glint.vel), glint.active ? 1 : 0, glint.visible ? 1 : 0, idOf(glint.heldBy), r2(glint.fatigue)],
   };
 }
 
@@ -77,10 +79,10 @@ export function packBalls(ctx) {
 export const FORWARDED_EVENTS = [
   'catch', 'throw', 'stinger:catch', 'stinger:throw', 'stinger:break', 'stung', 'bump', 'knock', 'knockdown', 'foul', 'goal', 'goal:denied',
   'glint:spawn', 'glint:vanish', 'glint:appear', 'glint:grab', 'glint:escaped', 'glint:caught', 'match:over',
-  'overtime', 'fumble', 'shield:block', 'shield:pop', 'warden:hold', 'warden:autopass', 'rider:fell', 'rim:bump',
-  'penalty:start', 'penalty:end',
+  'fumble', 'shield:block', 'shield:pop', 'warden:hold', 'warden:autopass', 'rider:fell', 'solid:bump',
+  'penalty:start', 'penalty:go', 'penalty:end',
 ];
-const RIDER_KEYS = ['rider', 'by', 'from', 'victim', 'fouler', 'a', 'b', 'catcher', 'scorer', 'target', 'shooter', 'keeper'];
+const RIDER_KEYS = ['rider', 'by', 'from', 'victim', 'fouler', 'a', 'b', 'scorer', 'target', 'shooter', 'keeper'];
 
 export function packEvent(type, e) {
   const out = {};
@@ -108,7 +110,7 @@ export function unpackEvent([type, e], ctx, vector) {
   return [type, out];
 }
 
-/** The line-up slots of one team: [{ role, index }] in lineup order. */
+/** The line-up slots of one team: [{ role, index }] in lineup order (a rider keeps its slot when its role changes). */
 export function teamSlots() {
   const slots = [];
   for (const [role, count] of Object.entries(CONFIG.lineup)) {

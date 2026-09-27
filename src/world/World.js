@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { seededRandom } from '../core/math.js';
 import { flat, toon, unlit, pixelTexture, speckle } from '../render/materials.js';
-import { SUN_DIRECTION } from '../render/Renderer.js';
+import { DRAW_ORDER, SUN_DIRECTION } from '../render/Renderer.js';
 import { ellipseRing, instanced } from './geometry.js';
 import { Hoops } from './Hoops.js';
 import { Crowd } from './Crowd.js';
@@ -16,7 +16,6 @@ const dummy = new THREE.Object3D();
 const color = new THREE.Color();
 const SKY_RADIUS = 1300;
 const LINE = CONFIG.pitch.markings;
-const LIFT = { surface: 0.02, lines: 0.04, foam: 0.01 };                           // layers over the grass (m)
 const WATER_FLOW = [0.03, 0.015];  // how fast the shallow water drifts (texture repeats per second)
 
 /**
@@ -91,18 +90,22 @@ export class World {
       geo,
       new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
     );
-    this.sky.renderOrder = -2;
+    this.sky.renderOrder = DRAW_ORDER.sky;
 
+    // The order goes on the meshes: a group's renderOrder would sort its meshes ahead of everything, sky included.
     this.sun = new THREE.Group();
-    this.sun.add(new THREE.Mesh(new THREE.CircleGeometry(95, 10), unlit(P.sun, { fog: false, transparent: true, opacity: 0.35, depthWrite: false })));
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(95, 10), unlit(P.sun, { fog: false, transparent: true, opacity: 0.35, depthWrite: false }));
     const disc = new THREE.Mesh(new THREE.CircleGeometry(58, 10), unlit(P.sun, { fog: false, depthWrite: false }));
     disc.position.z = 1;
-    this.sun.add(disc);
-    this.sun.renderOrder = -1;
+    glow.renderOrder = disc.renderOrder = DRAW_ORDER.sun;
+    this.sun.add(glow, disc);
     this.add(this.sky, this.sun);
   }
 
-  /** Mown grass with its markings, and the shallow water of both creases. */
+  /**
+   * Mown grass with its markings, and the shallow water of both creases. All of it lies flat on the ground and is
+   * painted over it layer by layer (DRAW_ORDER), so nothing here flickers, however far away.
+   */
   buildPitch() {
     const { a, b } = this.pitch.surface;
     const tex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
@@ -115,17 +118,21 @@ export class World {
     }, { repeat: [12, 6], seed: 11 });
     const surface = new THREE.Mesh(
       new THREE.CircleGeometry(1, 72).scale(a, b, 1).rotateX(-Math.PI / 2),
-      flat('#ffffff', { map: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+      flat('#ffffff', { map: tex, depthTest: false, depthWrite: false }),
     );
-    surface.position.y = LIFT.surface;
+    surface.renderOrder = DRAW_ORDER.grass;
+    this.add(surface);
 
-    const lineMat = flat(P.pitchLine, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const lines = new THREE.Group();
-    lines.position.y = LIFT.lines;
-    lines.add(new THREE.Mesh(ellipseRing(a - LINE.edge, b - LINE.edge, LINE.width), lineMat));
-    lines.add(new THREE.Mesh(ellipseRing(LINE.centre, LINE.centre, LINE.centreWidth, 40), lineMat));
-    lines.add(new THREE.Mesh(new THREE.PlaneGeometry(LINE.centreWidth, (b - LINE.edge) * 2).rotateX(-Math.PI / 2), lineMat));
-    this.add(surface, lines);
+    const lineMat = flat(P.pitchLine, { side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+    for (const lineGeo of [
+      ellipseRing(a - LINE.edge, b - LINE.edge, LINE.width),
+      ellipseRing(LINE.centre, LINE.centre, LINE.centreWidth, 40),
+      new THREE.PlaneGeometry(LINE.centreWidth, (b - LINE.edge) * 2).rotateX(-Math.PI / 2),
+    ]) {
+      const line = new THREE.Mesh(lineGeo, lineMat);
+      line.renderOrder = DRAW_ORDER.lines;
+      this.add(line);
+    }
 
     // The creases: shallow water between the crease line and the end of the pitch. No goals from here, slow going on foot.
     const depth = CONFIG.pitch.waterDepth;
@@ -138,8 +145,8 @@ export class World {
       for (let i = 0; i < 6; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
       speckle(ctx, w, h, rnd, P.paper, 4);
     }, { repeat: [3, 6], seed: 5 });
-    this.water = flat('#ffffff', { map: waterTex, transparent: true, opacity: 0.88 });
-    const foam = flat(P.paper);
+    this.water = flat('#ffffff', { map: waterTex, transparent: true, opacity: 0.88, depthWrite: false });
+    const foam = flat(P.paper, { transparent: true }); // drawn with the transparent water, after it
     const t0 = Math.acos(Math.min(1, zoneX / a));
     const steps = 24;
     for (const side of [-1, 1]) {
@@ -150,39 +157,22 @@ export class World {
       }
       const pool = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), this.water);
       pool.position.y = depth;
+      pool.renderOrder = DRAW_ORDER.water;
       const edge = new THREE.Mesh(new THREE.PlaneGeometry(LINE.crease, zoneHalf * 2).rotateX(-Math.PI / 2), foam);
-      edge.position.set(side * zoneX, depth + LIFT.foam, 0);
+      edge.position.set(side * zoneX, depth, 0);
+      edge.renderOrder = DRAW_ORDER.foam;
       this.add(pool, edge);
     }
   }
 
-  /** Penalty boxes: a floating wooden deck per team where a fouler sits out his time. */
+  /** Penalty boxes: the solid parts the Pitch defines (open at the top, so the camera still sees the match). */
   buildBenches() {
-    const wood = toon(P.wood);
-    const dark = toon(P.woodDark);
-    for (const team of this.pitch.teams) {
-      const T = CONFIG.teams[team];
-      const spot = this.pitch.benchSpot(team);
-      const box = new THREE.Group();
-      box.position.set(spot.x, spot.y - 1.45, spot.z);
-      box.rotation.y = Math.atan2(-spot.x, -spot.z); // open side faces the pitch
-      const part = (mat, sx, sy, sz, x, y, z) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-        m.position.set(x, y, z);
-        box.add(m);
-      };
-      // Open at the top, so the camera behind a benched rider still sees the match.
-      part(wood, 5, 0.35, 3.4, 0, 0, 0);                       // deck
-      part(dark, 5.2, 0.15, 0.2, 0, 0.45, 1.6);                // front rail
-      for (const x of [-2.4, 2.4]) {
-        part(dark, 0.2, 0.6, 0.2, x, 0.3, 1.6);                // rail posts
-        part(dark, 0.22, 2.6, 0.22, x, 1.3, -1.6);             // corner posts…
-        part(toon(T.light), 0.1, 0.6, 0.9, x, 2.3, -1.1);      // …with little team flags
-      }
-      part(toon(T.color), 5, 0.7, 0.14, 0, 0.55, -1.62);       // low back board in team colours
-      part(toon(T.light), 5, 0.14, 0.16, 0, 0.95, -1.62);
-      part(dark, 0.3, spot.y - 1.6, 0.3, 0, -(spot.y - 1.6) / 2 - 0.15, 0); // pole down to the grass
-      this.add(box);
+    const colors = (team) => ({ wood: P.wood, woodDark: P.woodDark, team: CONFIG.teams[team].color, teamLight: CONFIG.teams[team].light });
+    for (const box of this.pitch.solids) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(box.half.x * 2, box.half.y * 2, box.half.z * 2), toon(colors(box.team)[box.color]));
+      mesh.position.copy(box.center);
+      mesh.rotation.y = box.yaw;
+      this.add(mesh);
     }
   }
 
@@ -262,14 +252,15 @@ export class World {
   }
 
   /** `shooterTeam`: the team of the page's own player while holding the Comet (they see the target faces). */
-  update(dt, camera, shooterTeam = null) {
+  /** `focus`: the page's own rider (null in menus), whom the targets never hide from the camera. */
+  update(dt, camera, shooterTeam = null, focus = null) {
     this.time += dt;
     this.sky.position.copy(camera.position);
     this.sun.position.copy(camera.position).addScaledVector(SUN_DIRECTION, 1100);
     this.sun.lookAt(camera.position);
 
     this.updateClouds(dt);
-    this.hoops.update(dt, this.time, shooterTeam);
+    this.hoops.update(dt, this.time, shooterTeam, camera.position, focus);
     this.crowd.update(dt);
     this.ads.update(dt);
     this.scenery.update?.(dt, this.time);

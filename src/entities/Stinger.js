@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, dampFactor, randIn } from '../core/math.js';
+import { dampFactor, randIn } from '../core/math.js';
 import { Ball } from './Ball.js';
 
 const S = CONFIG.balls.stinger;
@@ -35,7 +35,8 @@ export class Stinger extends Ball {
     this.heldBy = null;         // caught by a swatter, who is taming it
     this.restTimer = 0;         // drifting after a hit
     this.homingTarget = null;   // the rival a thrown Stinger chases
-    this.homingTurn = 0;        // degrees per second it can turn
+    this.homingRadius = Infinity; // its turning radius (m)
+    this.homingGrip = false;    // keeps the lock through a barrel roll
   }
 
   reset(pos) {
@@ -56,10 +57,10 @@ export class Stinger extends Ball {
   }
 
   /**
-   * Thrown by `rider`: only hurts the other team for a while. With a `target` it chases that rival,
-   * turning at most `turn` degrees per second; without one it flies straight.
+   * Thrown by `rider`: only hurts the other team for a while. With a `target` it chases that rival as
+   * `homing` says ({ radius, grip }, see actions.stingerHoming); without one it flies straight.
    */
-  launch(dir, rider, speed, target = null, turn = 0) {
+  launch(dir, rider, speed, target = null, homing = null) {
     this.heldBy = null;
     this.restTimer = 0;
     this.vel.copy(dir).multiplyScalar(speed);
@@ -67,24 +68,29 @@ export class Stinger extends Ball {
     this.launchTeam = rider.team;
     this.launchedBy = rider;
     this.homingTarget = target;
-    this.homingTurn = turn;
+    this.homingRadius = homing?.radius ?? Infinity;
+    this.homingGrip = !!homing?.grip;
     this.target = null;
     this.retargetTimer = 0;
   }
 
-  /** Bends the flight towards the homing target without losing speed. A barrel roll breaks the lock. */
+  /**
+   * Bends the flight towards where the homing target will be when it gets there, without losing speed.
+   * A barrel roll (or anything else that makes the target untouchable) breaks the lock, unless it grips.
+   */
   home(dt) {
     const t = this.homingTarget;
     if (!t) return;
-    if (!t.ready || t.invuln > 0) {
+    if (!t.ready || (t.invuln > 0 && !(this.homingGrip && t.trick?.def.dodge))) {
       this.homingTarget = null;
       return;
     }
     const speed = this.vel.length();
-    aim.copy(t.pos).addScaledVector(t.vel, H.lead).sub(this.pos);
-    if (speed < 1 || aim.lengthSq() < 0.01) return;
+    if (speed < 1) return;
+    aim.copy(t.pos).addScaledVector(t.vel, Math.min(H.maxLead, this.pos.distanceTo(t.pos) / speed)).sub(this.pos);
+    if (aim.lengthSq() < 0.01) return;
     const angle = this.vel.angleTo(aim);
-    const maxTurn = this.homingTurn * DEG * dt;
+    const maxTurn = (speed / this.homingRadius) * dt;
     if (angle <= maxTurn) {
       this.vel.copy(aim).setLength(speed);
       return;

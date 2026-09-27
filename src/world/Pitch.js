@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 
 const PC = CONFIG.pitch;
 const FLOOR = 0;                 // the pitch and everything around it is flat at this height
+const SQRT2 = Math.SQRT2;
 
 /** Every team of the league. A match picks two of them. */
 export const TEAM_IDS = Object.keys(CONFIG.teams);
@@ -23,11 +24,19 @@ export function matchTeams(team, rival) {
   return [a, b];
 }
 
+/** Half-diagonals of a target's frame: `inner` touches the face, `centre` is the middle of the bar, `outer` its outside. */
+export function frameSize(hoop) {
+  return { inner: hoop.radius, centre: hoop.radius + SQRT2 * hoop.rim, outer: hoop.radius + 2 * SQRT2 * hoop.rim };
+}
+
 /**
  * The playing field as data for one pitch size, pair of teams and arena: the flight area, the floating
  * targets, the shallow water of the creases, the penalty boxes and the kickoff spots. Nothing here renders;
  * physics, rules, AI and the world all read their numbers from this object (it also runs on the LAN server).
  * The field is the same in every arena: an arena only decides the scenery around it.
+ *
+ * A target is a diamond (a square turned by 45°) standing upright in an x = const plane; its frame is a bar
+ * of half-thickness `rim` along the diamond, as solid as the boxes of the penalty benches.
  */
 export class Pitch {
   constructor({ scale = 1, teams = TEAM_IDS.slice(0, 2), arena } = {}) {
@@ -64,6 +73,8 @@ export class Pitch {
       maxY: Math.max(...own.map((h) => h.pos.y)),
       maxZ: Math.max(...own.map((h) => Math.abs(h.pos.z))),
     };
+    this.solids = teams.flatMap((id) => this.benchSolids(id));
+    this.solidReach = Math.max(...PC.bench.parts.map((p) => Math.hypot(Math.abs(p.at[0]) + p.size[0] / 2, Math.abs(p.at[2]) + p.size[2] / 2)));
   }
 
   // ── Teams ────────────────────────────────────────────────────────────────
@@ -119,9 +130,14 @@ export class Pitch {
     return Math.abs(pos.x) >= this.creaseX && (pos.x / this.surface.a) ** 2 + (pos.z / this.surface.b) ** 2 <= 1;
   }
 
-  /** The ring of a target face a shot went through, from its distance to the centre (null outside the face). */
-  zoneAt(hoop, distance) {
-    return PC.zones.find((z) => distance <= z.within * hoop.radius) ?? null;
+  /** Where a point crosses a target face: 0 in the centre, 1 on the edge of the diamond, more outside it. */
+  faceOffset(hoop, y, z) {
+    return (Math.abs(y - hoop.pos.y) + Math.abs(z - hoop.pos.z)) / hoop.radius;
+  }
+
+  /** The ring of a target face a shot went through, from its faceOffset (null outside the face). */
+  zoneAt(offset) {
+    return PC.zones.find((z) => offset <= z.within) ?? null;
   }
 
   inOwnHalf(pos, teamId) {
@@ -180,27 +196,32 @@ export class Pitch {
   }
 
   /**
-   * Distance from a point to the centre line of a target's frame tube; `out` becomes the unit direction
-   * from the tube to the point. Infinity at the very middle of the target (it is open).
+   * Distance from a point to the middle line of a target's frame bar; `out` becomes the unit direction
+   * from the bar to the point. The diamond is folded into its first quadrant, where the bar is one segment.
    */
   rimOffset(hoop, pos, out) {
-    const dx = pos.x - hoop.pos.x;
-    const dy = pos.y - hoop.pos.y;
-    const dz = pos.z - hoop.pos.z;
-    const rho = Math.hypot(dy, dz);
-    if (rho < 1e-6) return Infinity;
-    const k = (hoop.radius + hoop.rim) / rho; // closest point on the centre circle of the tube
-    out.set(dx, dy - dy * k, dz - dz * k);
+    const c = frameSize(hoop).centre;
+    const u = pos.z - hoop.pos.z;
+    const v = pos.y - hoop.pos.y;
+    const t = clamp01((Math.abs(v) - Math.abs(u) + c) / (2 * c)); // along the segment from (c, 0) to (0, c)
+    out.set(pos.x - hoop.pos.x, v - Math.sign(v || 1) * c * t, u - Math.sign(u || 1) * c * (1 - t));
     const d = out.length();
     if (d > 1e-6) out.divideScalar(d);
     return d;
   }
 
-  /** Gap between a point and the nearest target frame (its surface); `out` points away from that frame. */
-  rimGap(pos, out) {
+  /** Gap between a point and the nearest solid (a target frame or a part of a bench); `out` points away from it. */
+  solidGap(pos, out) {
     let best = Infinity;
     for (const h of this.allHoops) {
       const d = this.rimOffset(h, pos, n) - h.rim;
+      if (d < best) {
+        best = d;
+        out.copy(n);
+      }
+    }
+    for (const box of this.nearSolids(pos, best)) {
+      const d = boxOffset(box, pos, n);
       if (d < best) {
         best = d;
         out.copy(n);
@@ -210,24 +231,63 @@ export class Pitch {
   }
 
   /**
-   * Target frames are solid: pushes a sphere (a rider or a ball) out of every frame it overlaps and bounces
-   * its velocity off with `restitution`. Returns the speed it hit a frame with (0 = no contact).
+   * Target frames and penalty benches are solid: pushes a sphere (a rider or a ball) out of every one it
+   * overlaps and bounces its velocity off with `restitution`. Returns the speed it hit with (0 = no contact).
    */
-  pushOffRims(pos, vel, radius, restitution) {
+  pushOffSolids(pos, vel, radius, restitution) {
     let impact = 0;
-    for (const h of this.allHoops) {
-      const reach = h.rim + radius;
-      if (Math.abs(pos.x - h.pos.x) >= reach) continue; // a frame stands upright in its x = const plane
-      const d = this.rimOffset(h, pos, n);
-      if (d >= reach || d < 1e-6) continue;
-      pos.addScaledVector(n, reach - d);
+    const bounce = (depth) => {
+      pos.addScaledVector(n, depth);
       const into = vel ? vel.dot(n) : 0;
       if (into < 0) {
         vel.addScaledVector(n, -into * (1 + restitution));
         impact = Math.max(impact, -into);
       }
+    };
+    for (const h of this.allHoops) {
+      const reach = h.rim + radius;
+      if (Math.abs(pos.x - h.pos.x) >= reach) continue; // a frame stands upright in its x = const plane
+      const d = this.rimOffset(h, pos, n);
+      if (d < reach && d > 1e-6) bounce(reach - d);
+    }
+    for (const box of this.nearSolids(pos, radius)) {
+      const d = boxOffset(box, pos, n);
+      if (d < radius) bounce(radius - d);
     }
     return impact;
+  }
+
+  /** Bench parts that may be within `range` of a point (a quick test around each bench). */
+  nearSolids(pos, range) {
+    const near = [];
+    for (const box of this.solids) {
+      if (Math.hypot(pos.x - box.bench.x, pos.z - box.bench.z) < this.solidReach + range) near.push(box);
+    }
+    return near;
+  }
+
+  /**
+   * The parts of a team's penalty bench as boxes in world space: { center, half, yaw, color, bench }
+   * (turned by `yaw` around the vertical, the open side facing the pitch), plus the pole down to the grass.
+   */
+  benchSolids(teamId) {
+    const B = PC.bench;
+    const seat = this.benchSpot(teamId);
+    const deck = seat.y - B.deck;
+    const yaw = Math.atan2(-seat.x, -seat.z);
+    const bench = new THREE.Vector3(seat.x, deck, seat.z);
+    const parts = B.parts.flatMap((p) => (p.mirror ? [p, { ...p, at: [-p.at[0], p.at[1], p.at[2]] }] : [p]));
+    parts.push({ size: [B.pole, deck, B.pole], at: [0, -deck / 2, 0], color: 'woodDark' });
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    return parts.map(({ size, at, color }) => ({
+      center: new THREE.Vector3(seat.x + at[0] * cos + at[2] * sin, deck + at[1], seat.z - at[0] * sin + at[2] * cos),
+      half: new THREE.Vector3(size[0] / 2, size[1] / 2, size[2] / 2),
+      yaw,
+      color,
+      team: teamId,
+      bench,
+    }));
   }
 
   randomPoint(margin, minY, maxY, out = new THREE.Vector3()) {
@@ -261,6 +321,36 @@ export class Pitch {
 }
 
 const n = new THREE.Vector3();
+const local = new THREE.Vector3();
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+
+/**
+ * Distance from a point to the surface of a box turned by `yaw` around the vertical; `out` becomes the unit
+ * direction from the box to the point. Inside the box it is negative and `out` points out the nearest face.
+ */
+function boxOffset(box, pos, out) {
+  const cos = Math.cos(box.yaw);
+  const sin = Math.sin(box.yaw);
+  const dx = pos.x - box.center.x;
+  const dz = pos.z - box.center.z;
+  local.set(dx * cos - dz * sin, pos.y - box.center.y, dx * sin + dz * cos);
+  const h = box.half;
+  const ox = local.x - Math.max(-h.x, Math.min(h.x, local.x));
+  const oy = local.y - Math.max(-h.y, Math.min(h.y, local.y));
+  const oz = local.z - Math.max(-h.z, Math.min(h.z, local.z));
+  let d = Math.hypot(ox, oy, oz);
+  if (d > 1e-6) {
+    out.set(ox / d, oy / d, oz / d);
+  } else {
+    // Inside: out through the face that is closest.
+    const gaps = [h.x - Math.abs(local.x), h.y - Math.abs(local.y), h.z - Math.abs(local.z)];
+    const axis = gaps.indexOf(Math.min(...gaps));
+    out.set(0, 0, 0).setComponent(axis, Math.sign(local.getComponent(axis)) || 1);
+    d = -gaps[axis];
+  }
+  out.set(out.x * cos + out.z * sin, out.y, -out.x * sin + out.z * cos);
+  return d;
+}
 
 function removeInto(vel, normal) {
   if (!vel) return;

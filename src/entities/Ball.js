@@ -15,9 +15,9 @@ export class Ball {
     this.visible = true;
   }
 
-  /** Bounces off the ground, the ceiling, the edge of the pitch (balls never leave it) and the target frames. */
+  /** Bounces off the ground, the ceiling, the edge of the pitch (balls never leave it), the target frames and the benches. */
   bounce(pitch, restitution) {
-    pitch.pushOffRims(this.pos, this.vel, this.radius, CONFIG.pitch.rimBounce);
+    pitch.pushOffSolids(this.pos, this.vel, this.radius, CONFIG.pitch.rimBounce);
     const floor = pitch.groundAt(this.pos) + this.radius;
     if (this.pos.y < floor) {
       this.pos.y = floor;

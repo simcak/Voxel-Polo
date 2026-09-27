@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import {
-  DEG, UP, clamp, lerp, approach, damp, dampFactor, wrapAngle, dirFromYawPitch, rightFromYaw, rand, yawOf,
+  DEG, UP, clamp, lerp, approach, damp, dampFactor, easeInOut, smoothstep, wrapAngle, dirFromYawPitch, rightFromYaw, rand, yawOf,
 } from '../core/math.js';
 
 const F = CONFIG.flight;
@@ -12,6 +12,8 @@ const SH = CONFIG.shove;
 const RE = CONFIG.reach;
 const RS = CONFIG.match.rocketStart;
 const PH = CONFIG.physics;
+const FOUL = CONFIG.rules.foul;
+const BENCH_TURN = [0.7, 1];      // share of the trip to the bench over which the rider turns to face the play
 const desired = new THREE.Vector3();
 const flat = new THREE.Vector3();
 const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false }; // hovering on the spot, turning only
@@ -26,13 +28,14 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  */
 export class Rider {
   constructor({ id, team, role, index, number, isPlayer = false, controller = 'ai', owner = null, name, homeSide, events }) {
-    Object.assign(this, { id, team, role, index, number, isPlayer, controller, owner, name, homeSide, events });
-    this.roleCfg = CONFIG.roles[role];
-    this.mass = this.roleCfg.mass ?? 1;
+    Object.assign(this, { id, team, number, isPlayer, controller, owner, name, homeSide, events });
+    this.slot = { role, index };      // the place in the line-up (a LAN seat); the role may change during the match
+    this.setRole(role, index);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.forward = new THREE.Vector3(0, 0, 1);
     this.right = new THREE.Vector3(-1, 0, 0);
+    this.up = new THREE.Vector3(0, 1, 0);
     this.yaw = 0;
     this.pitch = 0;
     this.speed = 0;
@@ -48,6 +51,8 @@ export class Rider {
     this.modeTime = 0;
     this.broomPos = new THREE.Vector3();
     this.benchSpot = new THREE.Vector3();
+    this.benchTrip = { from: new THREE.Vector3(), time: 0, t: 0, yaw: 0 }; // flying to the bench after a foul
+    this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
     this.stun = 0;
     this.recover = 0;                 // coasting without control (after a miss or a hard bump)
     this.invuln = 0;
@@ -81,8 +86,29 @@ export class Rider {
     this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, hits: 0, caught: 0, stung: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
+  /** Plays on in another role (a tracker after sealing the Glint): its numbers, and `index` among that role's riders. */
+  setRole(role, index) {
+    this.role = role;
+    this.index = index;
+    this.roleCfg = CONFIG.roles[role];
+    this.mass = this.roleCfg.mass ?? 1;
+  }
+
   get canCatch() {
     return this.roleCfg.catchRadius > 0;
+  }
+
+  /** Flying on your back, past the top of a loop. */
+  get upsideDown() {
+    return this.mode === 'fly' && Math.cos(this.pitch) < 0;
+  }
+
+  /** forward, right and up from the yaw and pitch (on foot the body stays upright). */
+  orient() {
+    const pitch = this.mode === 'fly' ? this.pitch : 0;
+    dirFromYawPitch(this.yaw, pitch, this.forward);
+    dirFromYawPitch(this.yaw, pitch + Math.PI / 2, this.up);
+    rightFromYaw(this.yaw, this.right); // the same for any pitch: a loop does not swap sides
   }
 
   /** On the broom and not stunned: can be hit, can catch. */
@@ -117,6 +143,36 @@ export class Rider {
   /** Puts the rider on the broom at `pos`, facing `yaw`, with every action and knock cleared (kickoff, penalty shot). */
   placeAt(pos, yaw) {
     this.report('placeAt', pos, yaw);
+    this.settle(pos, yaw);
+  }
+
+  /**
+   * Glides to `pos`, turning to face `yaw`, over `seconds` (lining up for a penalty shot), with every action and
+   * knock cleared. It moves even while frozen.
+   */
+  glideTo(pos, yaw, seconds) {
+    this.report('glideTo', pos, yaw, seconds);
+    const from = { pos: this.pos.clone(), yaw: this.yaw, pitch: this.mode === 'fly' ? this.pitch : 0 };
+    this.settle(pos, yaw);
+    if (seconds <= 0) return;
+    this.glide = { from: from.pos, to: this.pos.clone(), fromYaw: from.yaw, toYaw: yaw, fromPitch: from.pitch, t: 0, time: seconds };
+    this.updateGlide(0);
+  }
+
+  updateGlide(dt) {
+    const g = this.glide;
+    if (!g) return;
+    g.t = Math.min(g.time, g.t + dt);
+    const k = easeInOut(g.t / g.time);
+    this.pos.lerpVectors(g.from, g.to, k);
+    this.yaw = wrapAngle(g.fromYaw + wrapAngle(g.toYaw - g.fromYaw) * k);
+    this.pitch = wrapAngle(g.fromPitch - g.fromPitch * k);
+    this.orient();
+    if (g.t >= g.time) this.glide = null;
+  }
+
+  /** On the broom at `pos`, facing `yaw`, standing still with every action and knock cleared. */
+  settle(pos, yaw) {
     this.pos.copy(pos);
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
@@ -132,8 +188,8 @@ export class Rider {
     this.trickRotation.set(0, 0, 0);
     this.drift.active = false;
     this.hasComet = false;
-    dirFromYawPitch(yaw, 0, this.forward);
-    rightFromYaw(yaw, this.right);
+    this.glide = null;
+    this.orient();
   }
 
   /** How much of the controller's turning gets through: none while stunned or off the broom, a little while coasting. */
@@ -154,7 +210,7 @@ export class Rider {
     let dYaw = i.yaw * k;
     if (this.drift.active) dYaw -= this.drift.dir * D.carve * DEG * frameDt;
     this.yaw = wrapAngle(this.yaw + dYaw);
-    if (this.mode === 'fly') this.pitch = clamp(this.pitch + i.pitch * k, -F.maxPitch * DEG, F.maxPitch * DEG);
+    if (this.mode === 'fly') this.pitch = F.loop ? wrapAngle(this.pitch + i.pitch * k) : clamp(this.pitch + i.pitch * k, -F.maxPitch * DEG, F.maxPitch * DEG);
     else this.pitch = clamp(this.pitch + i.pitch, -0.6, 0.9); // on foot: only tilts the camera
     this.turnRate = damp(this.turnRate, dYaw / frameDt, 10, frameDt);
   }
@@ -179,8 +235,11 @@ export class Rider {
         this.events.emit('catch:miss', { rider: this });
       }
     }
-    dirFromYawPitch(this.yaw, this.mode === 'fly' ? this.pitch : 0, this.forward);
-    rightFromYaw(this.yaw, this.right);
+    if (this.glide) {
+      this.updateGlide(dt);
+      return;
+    }
+    this.orient();
 
     if (this.mode === 'fly') this.updateFlight(dt, pitch);
     else if (this.mode === 'walk') this.updateWalk(dt, pitch);
@@ -253,7 +312,7 @@ export class Rider {
     if (!d.active) {
       const turnRight = -this.turnRate / DEG; // deg/s, positive when turning right
       const into = i.strafe !== 0 && Math.sign(i.strafe) === Math.sign(turnRight);
-      if (into && Math.abs(turnRight) > D.minTurnRate && this.speed > D.minSpeed && !this.trick) {
+      if (into && Math.abs(turnRight) > D.minTurnRate && this.speed > D.minSpeed && !this.trick && !this.upsideDown) {
         Object.assign(d, { active: true, dir: Math.sign(i.strafe), time: 0, stage: 0 });
         this.events.emit('drift:start', { rider: this });
       }
@@ -315,7 +374,7 @@ export class Rider {
     this.modeTime -= dt;
     this.vel.set(0, 0, 0);
     if (this.mode === 'bench') {
-      this.pos.copy(this.benchSpot);
+      this.rideToBench(dt);
       if (this.modeTime <= 0) {
         this.takeOff(G.takeoffSpeed * 0.5);
         this.invuln = G.benchInvuln;
@@ -341,10 +400,25 @@ export class Rider {
     this.vel.set(0, upSpeed, 0);
   }
 
-  /** The edge of the flight area, the target frames, the ground, the ceiling and (for wardens) the centre line. */
+  /** Sent off: an arc through the air to the bench, turning to face the play at the end; then sitting on it. */
+  rideToBench(dt) {
+    const trip = this.benchTrip;
+    const seated = yawOf(flat.set(-this.benchSpot.x, 0, -this.benchSpot.z));
+    if (trip.t >= trip.time) {
+      this.pos.copy(this.benchSpot);
+      this.yaw = seated;
+      return;
+    }
+    trip.t = Math.min(trip.time, trip.t + dt);
+    const k = easeInOut(trip.t / trip.time);
+    this.pos.lerpVectors(trip.from, this.benchSpot, k).y += Math.sin(Math.PI * k) * FOUL.benchArc;
+    this.yaw = wrapAngle(trip.yaw + wrapAngle(seated - trip.yaw) * smoothstep(BENCH_TURN[0], BENCH_TURN[1], k));
+  }
+
+  /** The edge of the flight area, the target frames and benches, the ground, the ceiling and (for wardens) the centre line. */
   constrain(pitch) {
     this.edge = pitch.confine(this.pos, this.vel);
-    this.hitRim(pitch.pushOffRims(this.pos, this.vel, PH.riderRadius, PH.restitution));
+    this.hitSolid(pitch.pushOffSolids(this.pos, this.vel, PH.riderRadius, PH.restitution));
     this.atHalfLine = false;
     const ground = pitch.groundAt(this.pos);
     if (this.pos.y < ground + F.minAltitude) {
@@ -365,13 +439,13 @@ export class Rider {
     }
   }
 
-  /** Crashed into a target frame (`impact`: speed into it): a bump shakes you, a hard one leaves you coasting. */
-  hitRim(impact) {
+  /** Crashed into a target frame or a bench (`impact`: speed into it): a bump shakes you, a hard one leaves you coasting. */
+  hitSolid(impact) {
     const strength = impact * (1 + PH.restitution);
     if (strength < PH.bumpDv) return;
     this.endDrift(false);
     this.addRecover(strength >= PH.knockDv ? PH.knockRecover : PH.bumpRecover);
-    this.events.emit('rim:bump', { rider: this, strength, pos: this.pos.clone() });
+    this.events.emit('solid:bump', { rider: this, strength, pos: this.pos.clone() });
   }
 
   /** Thrown off the broom: dazed, then walks to where the broom landed. */
@@ -400,17 +474,19 @@ export class Rider {
     this.events.emit('rider:fell', { rider: this });
   }
 
-  /** Sent off for a foul: straight to the bench at the side of the pitch, facing the play. */
-  sendToBench(spot, seconds) {
-    this.report('sendToBench', spot, seconds);
+  /** Sent off for a foul: flies to the bench at the side of the pitch in `travel` seconds, then sits out `seconds`. */
+  sendToBench(spot, seconds, travel = 0) {
+    this.report('sendToBench', spot, seconds, travel);
     this.mode = 'bench';
-    this.modeTime = seconds;
+    this.modeTime = seconds + travel;
     this.benchSpot.copy(spot);
-    this.pos.copy(spot);
+    Object.assign(this.benchTrip, { time: travel, t: 0, yaw: yawOf(flat.subVectors(spot, this.pos).setY(0)) });
+    this.benchTrip.from.copy(this.pos);
     this.vel.set(0, 0, 0);
     this.speed = 0;
     this.pitch = 0;
-    this.yaw = yawOf(flat.set(-spot.x, 0, -spot.z));
+    this.glide = null;
+    this.rideToBench(0);
     this.stun = this.recover = this.shoveTime = this.reachTime = this.catchTime = 0;
     this.shield = false;
     this.trick = null;
@@ -446,9 +522,10 @@ export class Rider {
     this.vel.addScaledVector(dir, amount);
   }
 
-  scaleSpeed(factor) {
-    this.report('scaleSpeed', factor);
-    this.speed *= factor;
+  /** A hit changes the speed the broom keeps: pushed on or held back by `delta` (m/s), then only `keep` of it is left. */
+  hitSpeed(delta, keep) {
+    this.report('hitSpeed', delta, keep);
+    this.speed = (this.speed + delta) * keep;
   }
 
   /** A collision ends a ram; it counts as a hit (no clumsy miss afterwards). */
@@ -489,7 +566,7 @@ export class Rider {
 
   /** Applies an effect recorded by the server to this (local) rider. */
   applyEffect([name, args]) {
-    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'scaleSpeed', 'endShove', 'addRecover', 'caught', 'caughtStinger', 'reachSucceeded', 'sendToBench', 'placeAt'];
+    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'endShove', 'addRecover', 'caught', 'caughtStinger', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
     if (!allowed.includes(name)) return;
     this[name](...args.map((a) => (Array.isArray(a) ? new THREE.Vector3(...a) : a)));
   }
@@ -591,7 +668,7 @@ export class Rider {
       .copy(this.pos)
       .addScaledVector(this.forward, 0.75 * s)
       .addScaledVector(this.right, 0.5 * s)
-      .addScaledVector(UP, 0.5 * s);
+      .addScaledVector(this.up, 0.5 * s);
   }
 
 }

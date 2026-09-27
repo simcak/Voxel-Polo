@@ -12,6 +12,7 @@ export function applyTheme(root = document.documentElement) {
     '--danger': P.danger,
     '--comet': P.comet,
     '--glint': P.glint,
+    '--highlight': P.highlight,
     '--stinger': P.stinger,
     '--sky-top': P.skyTop,
     '--sky-horizon': P.skyHorizon,
