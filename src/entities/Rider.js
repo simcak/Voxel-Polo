@@ -360,6 +360,7 @@ export class Rider {
     this.vel.lerp(flat.multiplyScalar(speed), dampFactor(10, dt));
     this.pos.addScaledVector(this.vel, dt);
     pitch.confine(this.pos, this.vel);
+    pitch.clearFlat(this.pos, PH.riderRadius);
     this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
     const dx = this.broomPos.x - this.pos.x;
     const dz = this.broomPos.z - this.pos.z;
@@ -415,7 +416,10 @@ export class Rider {
     this.yaw = wrapAngle(trip.yaw + wrapAngle(seated - trip.yaw) * smoothstep(BENCH_TURN[0], BENCH_TURN[1], k));
   }
 
-  /** The edge of the flight area, the target frames and benches, the ground, the ceiling and (for wardens) the centre line. */
+  /**
+   * The edge of the flight area, the target frames and benches, the ground, the ceiling and (for wardens, in a match)
+   * the centre line. In free flight: the edge of the map and the buildings.
+   */
   constrain(pitch) {
     this.edge = pitch.confine(this.pos, this.vel);
     this.hitSolid(pitch.pushOffSolids(this.pos, this.vel, PH.riderRadius, PH.restitution));
@@ -429,7 +433,7 @@ export class Rider {
       this.pos.y = ground + F.minAltitude;
       if (this.vel.y < 0) this.vel.y = 0;
     }
-    if (this.roleCfg.ownHalfOnly) {
+    if (this.roleCfg.ownHalfOnly && !pitch.open) {
       const over = -this.pos.x * this.homeSide; // metres into the rival half
       if (over > 0) {
         if (this.vel.x * this.homeSide < 0) this.vel.x *= Math.max(0, 1 - over * 0.4);
@@ -457,7 +461,8 @@ export class Rider {
     const floor = pitch.groundAt(this.pos);
     this.broomPos.set(this.pos.x, floor, this.pos.z).addScaledVector(flat, slide); // the broom slides on
     pitch.confine(this.broomPos);
-    this.broomPos.y = floor;
+    pitch.clearFlat(this.broomPos, G.pickupRadius); // never inside a house, so you can walk to it
+    this.broomPos.y = pitch.groundAt(this.broomPos);
     this.broomYaw = rand(0, Math.PI * 2);
     this.mode = 'down';
     this.modeTime = G.dazeTime;

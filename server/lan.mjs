@@ -74,9 +74,10 @@ function humans() {
   return [...lobby.players.values()].filter((p) => p.slot).map((p) => ({ ...p.slot, name: p.name, owner: p.id }));
 }
 
-function startMatch() {
+/** Starts a match (in an arena with free flight: the flight there first, `roam`) for everybody with a place. */
+function startMatch(roam = !!CONFIG.arenas[lobby.options.arena]?.roam) {
   if (lobby.match || !humans().length) return;
-  lobby.match = new MatchHost({ ...lobby.options, humans: humans() });
+  lobby.match = new MatchHost({ ...lobby.options, humans: humans(), roam });
   const setup = lobby.match.setupMessage();
   for (const p of lobby.players.values()) if (p.slot) send(p.ws, { t: 'start', setup, you: p.id });
   broadcastLobby();
@@ -127,6 +128,13 @@ function onMessage(player, msg) {
       break;
     case 'start':
       if (isHost) startMatch();
+      break;
+    case 'begin':
+      // Everybody has flown into the arena: the match itself.
+      if (isHost && match?.gathered) {
+        lobby.match = null;
+        startMatch(false);
+      }
       break;
     case 'leave':
       if (match && player.slot) match.leave(player.id);

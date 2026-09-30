@@ -126,9 +126,11 @@ export class CameraRig {
   /**
    * Keeps the camera close to the flight area (the arena's scenery stands further out) and above the ground.
    * It may look through targets from behind them: a warden over his crease sees the same all the way to them.
+   * In free flight it follows you anywhere, only out of the ground, the walls and the roofs.
    */
   keepClear(pitch, goal) {
-    pitch.clampInside(goal, 1 + C.edgeMargin / pitch.bounds.b);
+    if (pitch.open) pitch.pushOffSolids(goal, null, pitch.region.clearRadius, 0);
+    else pitch.clampInside(goal, 1 + C.edgeMargin / pitch.bounds.b);
     goal.y = Math.max(goal.y, pitch.groundAt(goal) + C.groundClear);
   }
 

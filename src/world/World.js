@@ -176,8 +176,13 @@ export class World {
     }
   }
 
+  /** The clouds of every arena (CONFIG.world.clouds), with the arena's own changes. */
+  get cloudCfg() {
+    return { ...W.clouds, ...this.arena.clouds };
+  }
+
   buildClouds() {
-    const C = W.clouds;
+    const C = this.cloudCfg;
     this.clouds = [];
     const parts = [];
     for (let i = 0; i < C.count; i++) {
@@ -236,7 +241,7 @@ export class World {
   }
 
   updateClouds(dt) {
-    const C = W.clouds;
+    const C = this.cloudCfg;
     for (const cloud of this.clouds) {
       cloud.x += C.drift * dt;
       if (cloud.x > C.spread) cloud.x -= C.spread * 2;

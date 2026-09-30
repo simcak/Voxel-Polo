@@ -1,67 +1,59 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { lerp, smoothstep } from '../core/math.js';
 import { flat, pixelTexture } from '../render/materials.js';
 import { DRAW_ORDER } from '../render/Renderer.js';
+import { TerrainShape } from './terrainShape.js';
 
 const W = CONFIG.world;
 const P = CONFIG.palette;
-// The shape of the hills: a few sine waves [x frequency, z frequency, x phase, z phase, weight] over each other.
-const WAVES = [[1, 1.3, 0, Math.PI / 2, 1], [2.3, 1.9, 1.7, 0.4, 0.6]];
-const DIAGONAL = { frequency: 4.1, weight: 0.3 };
-const WEIGHT = WAVES.reduce((s, w) => s + w[4], DIAGONAL.weight);
 const FLAT_EPSILON = 0.05;       // ground lower than this under the floor is lake bed
 const color = new THREE.Color();
+const shade = new THREE.Color();
 
 /**
- * The ground of an arena: flat around the stadium, rolling hills further out and an optional lake.
- * cfg (from CONFIG.arenas.*.terrain): { flat: { a, b }, hills: { amplitude, scale, from, full },
- * lake?: { x, z, rx, rz, depth, shore: [inner, outer], level }, colors?: { floor, low, high, bed } }.
+ * The ground of an arena as a mesh (the heights come from TerrainShape): flat around the stadium, rolling hills
+ * further out and an optional lake. cfg (CONFIG.arenas.*.terrain) as in TerrainShape, plus optional
+ * colors: { floor, low, high, bed }, size and segments (the square of ground, else CONFIG.world), and smooth:
+ * a big ground shares its vertices (colours blend between faces) to stay light.
  */
-export class Terrain {
-  constructor(cfg, scale) {
-    this.flat = { a: cfg.flat.a * scale, b: cfg.flat.b * scale };
-    this.hills = cfg.hills;
-    this.lake = cfg.lake ? { ...cfg.lake, x: cfg.lake.x * scale, z: cfg.lake.z * scale } : null;
+export class Terrain extends TerrainShape {
+  constructor(cfg, scale, options) {
+    super(cfg, scale, options);
+    this.cfg = cfg;
     this.colors = { floor: P.grass, low: P.grass, high: P.grassHigh, bed: P.shore, ...cfg.colors };
-    this.water = null;
+    this.lakeMesh = null;
   }
 
-  /** 0 inside the flat stadium area, growing outwards (1 = on the edge of the flat area). */
-  flatRatio(x, z) {
-    return Math.sqrt((x / this.flat.a) ** 2 + (z / this.flat.b) ** 2);
+  /** The colour of the ground at a point of height y: the floor of the flat area (`inside`), lake bed or hills. */
+  colorAt(x, z, y, out, inside, world) {
+    const C = this.colors;
+    if (inside) return out.set(C.floor);
+    if (y < -FLAT_EPSILON) return out.set(C.bed);
+    return out.set(C.low).lerp(shade.set(C.high), Math.min(1, y / this.hills.amplitude) + world.r(-0.06, 0.06));
   }
 
-  heightAt(x, z) {
-    const H = this.hills;
-    const s = H.scale;
-    let n = DIAGONAL.weight * Math.sin((x + z) * s * DIAGONAL.frequency);
-    for (const [fx, fz, px, pz, w] of WAVES) n += w * Math.sin(x * s * fx + px) * Math.sin(z * s * fz + pz);
-    let h = ((n / WEIGHT) * 0.5 + 0.5) * H.amplitude * smoothstep(H.from, H.full, this.flatRatio(x, z));
-    const L = this.lake;
-    if (L) {
-      const d = ((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2;
-      if (d < L.shore[1]) h = lerp(-L.depth, h, smoothstep(L.shore[0], L.shore[1], d));
-    }
-    return h;
-  }
-
-  /** Adds the ground mesh (and the lake) to the world. */
-  build(world) {
-    const geo = new THREE.PlaneGeometry(W.groundSize, W.groundSize, W.groundSegments, W.groundSegments).rotateX(-Math.PI / 2).toNonIndexed();
+  /** Adds the ground mesh (and the lake) to the world. `colorAt(x, z, y, out, inside)` may paint it instead. */
+  build(world, colorAt = (x, z, y, out, inside) => this.colorAt(x, z, y, out, inside, world)) {
+    const size = this.cfg.size ?? W.groundSize;
+    const segments = this.cfg.segments ?? W.groundSegments;
+    const plane = new THREE.PlaneGeometry(size, size, segments, segments).rotateX(-Math.PI / 2);
+    const geo = this.cfg.smooth ? plane : plane.toNonIndexed();
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, this.heightAt(pos.getX(i), pos.getZ(i)));
-    const C = this.colors;
-    const low = new THREE.Color(C.low);
-    const high = new THREE.Color(C.high);
     const cols = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i += 3) {
-      const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-      const inside = [0, 1, 2].every((k) => this.flatRatio(pos.getX(i + k), pos.getZ(i + k)) <= 1);
-      if (inside) color.set(C.floor);
-      else if (y < -FLAT_EPSILON) color.set(C.bed);
-      else color.copy(low).lerp(high, Math.min(1, y / this.hills.amplitude) + world.r(-0.06, 0.06));
-      for (let k = 0; k < 3; k++) cols.set([color.r, color.g, color.b], (i + k) * 3);
+    const step = this.cfg.smooth ? 1 : 3; // one colour per vertex, or per face
+    for (let i = 0; i < pos.count; i += step) {
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      for (let k = 0; k < step; k++) {
+        x += pos.getX(i + k) / step;
+        y += pos.getY(i + k) / step;
+        z += pos.getZ(i + k) / step;
+      }
+      const inside = [...Array(step).keys()].every((k) => this.flatRatio(pos.getX(i + k), pos.getZ(i + k)) <= 1);
+      colorAt(x, z, y, color, inside);
+      for (let k = 0; k < step; k++) cols.set([color.r, color.g, color.b], (i + k) * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
@@ -77,16 +69,16 @@ export class Terrain {
       ctx.fillStyle = P.waterLight;
       for (let i = 0; i < 7; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
     }, { repeat: [10, 5], seed: 3 });
-    const size = Math.sqrt(L.shore[1]); // the ground dips below the water inside this × the lake ellipse
-    this.water = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 40).scale(L.rx * size, L.rz * size, 1).rotateX(-Math.PI / 2),
+    const extent = Math.sqrt(L.shore[1]); // the ground dips below the water inside this × the lake ellipse
+    this.lakeMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 40).scale(L.rx * extent, L.rz * extent, 1).rotateX(-Math.PI / 2),
       flat('#ffffff', { map: tex }),
     );
-    this.water.position.set(L.x, L.level, L.z);
-    world.add(this.water);
+    this.lakeMesh.position.set(L.x, L.level, L.z);
+    world.add(this.lakeMesh);
   }
 
   update(time) {
-    if (this.water) this.water.material.map.offset.x = (time * this.lake.flow) % 1;
+    if (this.lakeMesh) this.lakeMesh.material.map.offset.x = (time * this.lake.flow) % 1;
   }
 }

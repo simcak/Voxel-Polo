@@ -17,14 +17,16 @@ export class Menus {
     this.settings = game.settings;
     const $ = (s) => root.querySelector(s);
     this.$ = $;
-    this.screens = { menu: $('#menu'), pause: $('#pause'), end: $('#end') };
+    this.screens = { menu: $('#menu'), pause: $('#pause'), end: $('#end'), arrival: $('#arrival') };
     this.refreshers = [];
     this.mode = 'home';
     this.buildMenu();
     this.buildPause();
     this.buildHelp();
     this.buildGuides();
+    this.buildArrival();
     $('[data-again]').addEventListener('click', () => game.playAgain());
+    $('[data-roam]').addEventListener('click', () => game.startRoam('arena'));
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
   }
 
@@ -89,16 +91,7 @@ export class Menus {
       pickTeams();
     }, (id) => id === s.team);
 
-    this.choiceGroup(
-      $('[data-role-choices]'),
-      Object.entries(CONFIG.roles).map(([id, role]) => ({
-        id,
-        cls: 'choice--role',
-        html: `${pixelIcon(role.icon, 32)}<span class="choice__text"><strong>${role.name}</strong><small>${role.blurb}</small></span>`,
-      })),
-      (id) => s.role === id,
-      (id) => (s.role = id),
-    );
+    this.choiceGroup($('[data-role-choices]'), this.roleItems(), (id) => s.role === id, (id) => (s.role = id));
 
     this.choiceGroup(
       $('[data-level-choices]'),
@@ -118,6 +111,7 @@ export class Menus {
       (id) => {
         s.arena = id;
         saveSettings(s);
+        this.updatePlayLabel();
         this.game.menuOptionsChanged();
         if (this.game.ui === 'menu') this.game.startDemo(); // fly around the new arena behind the menu
       },
@@ -136,6 +130,7 @@ export class Menus {
     );
 
     $('[data-play]').addEventListener('click', () => this.game.startMatch());
+    this.updatePlayLabel();
 
     for (const b of this.screens.menu.querySelectorAll('[data-mode]')) {
       b.addEventListener('click', () => {
@@ -155,6 +150,74 @@ export class Menus {
       if (e.key === 'Escape' && this.mode !== 'home' && e.target.tagName !== 'INPUT') this.setMode('home');
     });
     this.updatePage();
+  }
+
+  roleItems() {
+    return Object.entries(CONFIG.roles).map(([id, role]) => ({
+      id,
+      cls: 'choice--role',
+      html: `${pixelIcon(role.icon, 32)}<span class="choice__text"><strong>${role.name}</strong><small>${role.blurb}</small></span>`,
+    }));
+  }
+
+  /** Play flies to the arena first when it has land around it. */
+  updatePlayLabel() {
+    this.$('[data-play]').textContent = this.game.roams ? TX.playRoam : TX.playMatch;
+  }
+
+  // ── Arriving in the arena (free flight) ──────────────────────────────────
+
+  buildArrival() {
+    const s = this.settings;
+    const $ = this.$;
+    this.choiceGroup($('[data-arrival-roles]'), this.roleItems(), (id) => s.role === id, (id) => {
+      s.role = id;
+      saveSettings(s);
+    });
+    $('[data-arrival-start]').textContent = TX.startMatch;
+    $('[data-arrival-fly]').textContent = TX.keepFlying;
+    $('[data-arrival-start]').addEventListener('click', () => this.game.startFromArrival());
+    $('[data-arrival-fly]').addEventListener('click', () => this.game.keepFlying());
+  }
+
+  /** The match menu in the arena: your role alone; on the LAN who is here yet, and the host's start. */
+  showArrival() {
+    const $ = this.$;
+    const lan = this.game.inLan;
+    $('[data-arrival-title]').textContent = CONFIG.arenas[this.game.ctx.pitch.arena].name;
+    $('[data-arrival-solo]').hidden = lan;
+    $('[data-arrival-people]').hidden = !lan;
+    this.arrivalShown = '';
+    this.refreshChoices();
+    this.updateArrival();
+    this.show('arrival');
+  }
+
+  /** Keeps the LAN list of who is in the arena up to date while the menu is open. */
+  updateArrival() {
+    const $ = this.$;
+    const { ctx } = this.game;
+    const city = ctx.pitch.region?.cfg.roam.city ?? '';
+    if (!this.game.inLan) {
+      $('[data-arrival-text]').textContent = fmt(TX.arrivalSolo, { city });
+      $('[data-arrival-start]').hidden = $('[data-arrival-start]').disabled = false;
+      return;
+    }
+    const net = this.game.net;
+    const people = ctx.riders.filter((r) => r.owner !== null && r.owner !== undefined);
+    const here = people.filter((r) => ctx.sim.arrived?.has(r.id));
+    const host = net.lobby?.players.find((p) => p.id === net.lobby.hostId)?.name ?? '';
+    const shown = people.map((r) => `${r.id}:${here.includes(r)}`).join() + net.isHost;
+    if (shown === this.arrivalShown) return;
+    this.arrivalShown = shown;
+    const vars = { here: here.length, total: people.length, host };
+    $('[data-arrival-text]').textContent = fmt(net.isHost ? TX.arrivalHost : TX.arrivalWait, vars);
+    $('[data-arrival-people]').replaceChildren(...people.map((r) => el(
+      'li', { class: here.includes(r) ? 'is-here' : '' }, el('span', {}, r.name), el('small', {}, here.includes(r) ? TX.arrivalHere : TX.arrivalAway),
+    )));
+    const start = $('[data-arrival-start]');
+    start.hidden = !net.isHost;
+    start.disabled = !ctx.sim.gathered;
   }
 
   /** Switches the main menu between the mode picker ('home') and the 'solo' or 'lan' page. */
@@ -341,6 +404,9 @@ export class Menus {
       : [];
     $('[data-end-stats]').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, String(v)))));
     $('[data-again]').textContent = this.game.inLan ? TX.backToLobby : TX.playAgain;
+    const roam = $('[data-roam]');
+    roam.hidden = this.game.inLan || !this.game.roams;
+    if (!roam.hidden) roam.textContent = fmt(TX.flyAround, { city: CONFIG.arenas[this.settings.arena].roam.city });
     this.show('end');
   }
 }

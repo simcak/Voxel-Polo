@@ -1,4 +1,5 @@
 import { Colosseum } from './Colosseum.js';
+import { Krakow } from './Krakow.js';
 import { Meadow } from './Meadow.js';
 
 /**
@@ -6,4 +7,4 @@ import { Meadow } from './Meadow.js';
  * adds its scenery to the world and sets `stands` (crowd sections) and `adSlots` (ad faces); `update(dt, time)`
  * is optional. See Meadow.js.
  */
-export const SCENERY = { meadow: Meadow, colosseum: Colosseum };
+export const SCENERY = { meadow: Meadow, colosseum: Colosseum, krakow: Krakow };

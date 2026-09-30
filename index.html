@@ -31,6 +31,8 @@
     <div class="popups" data-popups></div>
     <div class="grade" data-grade></div>
     <div class="outside" data-outside hidden></div>
+    <div class="compass px-panel" data-compass hidden><span class="compass__arrow" data-compass-arrow>&#9650;</span><span data-compass-text></span></div>
+    <div class="place" data-place hidden></div>
     <div class="pullup" data-pullup hidden>PULL UP!</div>
     <div class="vignette" data-vignette></div>
 
@@ -147,6 +149,23 @@
     </div>
   </section>
 
+  <!-- Flown into the arena during the free flight: the match menu -->
+  <section id="arrival" class="screen screen--center" hidden>
+    <div class="menu px-panel">
+      <h2 class="screen__title" data-arrival-title></h2>
+      <p class="arrival__text" data-arrival-text></p>
+      <fieldset class="group" data-arrival-solo>
+        <legend>Your role</legend>
+        <div class="choices choices--role" data-arrival-roles></div>
+      </fieldset>
+      <ul class="arrival__people" data-arrival-people></ul>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" data-arrival-start data-autofocus></button>
+        <button type="button" class="btn" data-arrival-fly></button>
+      </div>
+    </div>
+  </section>
+
   <!-- End of match -->
   <section id="end" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">
@@ -156,6 +175,7 @@
       <table class="stats" data-end-stats></table>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-again data-autofocus>Play again</button>
+        <button type="button" class="btn" data-roam hidden></button>
         <button type="button" class="btn" data-menu>Change team or role</button>
       </div>
     </div>

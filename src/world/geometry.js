@@ -163,3 +163,33 @@ export function paint(geometry, hex) {
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   return g;
 }
+
+/**
+ * Fans of round stands in `W.wedges` crowd sections (W: { wedges, fill, seats }), left to right as seen from the
+ * pitch, each filling `fill` of its share of the ellipse `base`. seatRows: [{ e: { a, b }, y }], one per row of fans;
+ * cards are cardHeight high and as wide as the gap between two fans of the front row (wider further up).
+ */
+export function ellipseCrowd(pitch, base, seatRows, W, cardHeight) {
+  const edges = ellipseStations(base.a, base.b, W.wedges);
+  const sections = [];
+  for (let w = 0; w < W.wedges; w++) {
+    const t0 = edges[w];
+    const t1 = w + 1 < W.wedges ? edges[w + 1] : edges[0] + TAU;
+    const span = (t1 - t0) * W.fill;
+    const start = t0 + (t1 - t0 - span) / 2;
+    const middle = start + span / 2;
+    const team = pitch.teams.find((id) => pitch.defendSide(id) === Math.sign(Math.cos(middle))) ?? pitch.teams[w % 2];
+    const rows = seatRows.map(({ e, y }) => Array.from({ length: W.seats }, (_, c) => {
+      const t = start + ((c + 0.5) / W.seats) * span;
+      return { pos: ellipsePoint(e.a, e.b, t).setY(y), yaw: inwardYaw(e.a, e.b, t) };
+    }));
+    const spacing = (row) => row[0].pos.distanceTo(row[1].pos);
+    const front = spacing(rows[0]);
+    for (const row of rows) {
+      const k = spacing(row) / front; // rows further up are longer: their cards stretch to close the gaps
+      for (const seat of row) seat.width = k;
+    }
+    sections.push({ team, rows, card: [front, cardHeight] });
+  }
+  return sections;
+}

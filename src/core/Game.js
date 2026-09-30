@@ -27,15 +27,16 @@ const G = CONFIG.graphics;
 const P = CONFIG.palette;
 const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
-const ACTIVE = ['countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match is on
-const STEERING = ['play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
+const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or the free flight before it) is on
+const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
 const BLOCKED_TINT = 0.85;                                  // how red the rival targets get when you cannot score
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
- * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'over' (end screen).
+ * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'arrival' (flown into the arena during the
+ * free flight: the match menu) · 'over' (end screen).
  * The Simulation (local play) or a LAN mirror (see net/) owns the game state in `ctx`.
  */
 export class Game {
@@ -97,7 +98,23 @@ export class Game {
     this.localSim.setup({ teams: this.teams, pitchSize: this.settings.pitchSize, arena: this.settings.arena, demo: true });
   }
 
+  /** The menu's Play: the match, or in an arena with free flight first the flight there from the city. */
   startMatch() {
+    if (this.roams) this.startRoam('city');
+    else this.beginMatch();
+  }
+
+  /** A local match in the arena, right away. */
+  beginMatch() {
+    this.setupLocal(false);
+  }
+
+  /** Free flight over the land around the arena: from the city, or from the arena after a match. */
+  startRoam(from) {
+    this.setupLocal(from);
+  }
+
+  setupLocal(roam) {
     this.sfx.unlock();
     saveSettings(this.settings);
     this.useSim(this.localSim);
@@ -107,14 +124,62 @@ export class Game {
       pitchSize: this.settings.pitchSize,
       arena: this.settings.arena,
       humans: [{ team, role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }],
+      roam,
     });
     this.enterPlay();
+  }
+
+  /** The arena picked in the menu has land around it to fly over before the match. */
+  get roams() {
+    return !!CONFIG.arenas[this.settings.arena]?.roam;
   }
 
   /** End screen "Play again": a new local match, or back to the lobby after a LAN match. */
   playAgain() {
     if (this.inLan) this.quitToMenu(true); // keep your place for the next LAN match
-    else this.startMatch();
+    else this.beginMatch();
+  }
+
+  // ── Free flight: arriving in the arena ───────────────────────────────────
+
+  /**
+   * Opens the match menu when your rider flies into the arena (again only after flying out), and for the LAN host
+   * once more when the last one arrives.
+   */
+  watchArrival() {
+    const p = this.ctx.player;
+    if (!p || this.sim.phase !== 'roam') return;
+    const inside = this.ctx.pitch.inArena(p.pos);
+    const gathered = this.inLan && this.net.isHost && this.sim.gathered;
+    if (inside && this.ui === 'playing' && (!this.wasInside || (gathered && !this.wasGathered))) this.showArrival();
+    this.wasInside = inside;
+    this.wasGathered = gathered;
+  }
+
+  showArrival() {
+    this.ui = 'arrival';
+    this.playerControl.interrupt();
+    this.input.captureKeys = false;
+    this.input.releaseAll();
+    this.input.exitLock();
+    this.menus.showArrival();
+    this.sfx.play('whistle');
+  }
+
+  /** "Keep flying": back to the free flight. */
+  keepFlying() {
+    if (this.ui !== 'arrival') return;
+    this.ui = 'playing';
+    this.menus.hideAll();
+    document.activeElement?.blur?.();
+    this.input.captureKeys = true;
+    this.input.requestLock();
+  }
+
+  /** "Start match" in the arena: alone right away; on the LAN the host starts it once everybody is there. */
+  startFromArrival() {
+    if (this.inLan) this.net.begin();
+    else this.beginMatch();
   }
 
   // ── LAN ──────────────────────────────────────────────────────────────────
@@ -199,11 +264,13 @@ export class Game {
     this.ui = 'playing';
     this.hud.setup();
     this.hud.show();
-    this.hud.kickoff();
+    if (this.sim.phase !== 'roam') this.hud.kickoff();
     this.input.captureKeys = true;
     this.input.requestLock();
     this.lastCount = null;
-    if (this.ctx.player) this.cameraRig.snapTo(this.ctx.player);
+    const p = this.ctx.player;
+    this.wasInside = !!p && this.ctx.pitch.inArena(p.pos);
+    if (p) this.cameraRig.snapTo(p);
   }
 
   /** A new line-up was built: rebuild the scenery for a new pitch or arena, and the rider views. */
@@ -215,6 +282,8 @@ export class Game {
       this.world?.dispose();
       this.world = new World(scene, ctx.pitch);
       this.cameraRig.setOrbit(this.world.arena.orbit, ctx.pitch.scale);
+      this.renderer.camera.far = this.world.arena.view?.far ?? G.far;
+      this.renderer.camera.updateProjectionMatrix();
     }
     for (const view of this.views.values()) scene.remove(...view.objects);
     this.views.clear();
@@ -435,6 +504,7 @@ export class Game {
     input.onKey = (code) => {
       if (!CONFIG.controls.keys.pause.includes(code)) return;
       if (this.ui === 'playing') this.pause();
+      else if (this.ui === 'arrival') this.keepFlying();
       else if (this.ui === 'paused' && performance.now() - this.pausedAt > 400) this.resume(); // the Esc that unlocked the mouse must not resume
     };
     // Any click during a match (re)locks the mouse; the HUD never blocks it.
@@ -463,24 +533,27 @@ export class Game {
   tick(realDt) {
     const { ctx, sim } = this;
     const p = ctx.player;
-    // A LAN match goes on while you look at the pause menu; a local one waits.
-    const running = this.ui !== 'paused' || sim !== this.localSim;
+    // A LAN match goes on while you look at the pause menu (or the match menu in the arena); a local one waits.
+    const running = (this.ui !== 'paused' && this.ui !== 'arrival') || sim !== this.localSim;
     const steering = this.ui === 'playing' && !!p;
     if (running) {
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
+      else if (p && this.ui === 'arrival') this.playerControl.hover();
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
     }
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
+    this.watchArrival();
+    if (this.ui === 'arrival') this.menus.updateArrival();
 
     const speed = p ? p.vel.length() : 0;
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
       const pen = sim.penalty;
-      if ((this.ui === 'playing' || this.ui === 'paused') && p && ACTIVE.includes(sim.phase)) {
+      if (['playing', 'paused', 'arrival'].includes(this.ui) && p && ACTIVE.includes(sim.phase)) {
         if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
         else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {

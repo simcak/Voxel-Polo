@@ -706,6 +706,162 @@ export const CONFIG = {
         colossus: { x: -250, z: -175, height: 34 },
       },
     },
+
+    // Tauron Arena Kraków (2014) with its LED facade, the roof left open over the flight area, standing in the fields
+    // east of Renaissance Kraków around 1600. Here a match starts with free flight: you set off over the Rynek and the
+    // match menu opens once you fly into the arena (on the LAN once everybody has gathered there). The arena grows
+    // with the pitch like every arena; the city does not (city sizes and places are real metres, see roam and city).
+    krakow: {
+      name: 'Tauron Arena Kraków',
+      sky: { top: '#6fb4e6', horizon: '#fdf0d8', fog: '#f1e9d7', fogNear: 400, fogFar: 2700 },
+      orbit: { radius: 360, height: 170, look: 20, squash: 0.85 },
+      view: { far: 4600 },      // camera far plane: the city is a few kilometres wide
+      clouds: { count: 80, spread: 2900 },
+      segments: 200,            // smoothness of every ring of the arena
+      // The ground of the whole map (not scaled with the pitch: fixed). flat: the valley (centre x, z in world metres),
+      // hills rise beyond it; bumps (city metres, see roam.origin): dome | cone | mesa (steep sides from `rim` × radius);
+      // water: rivers and moats are cut `bed` metres deep, their surface lies at `level`, the banks slope over `bank` m.
+      terrain: {
+        fixed: true,
+        smooth: true,
+        size: 9000,
+        segments: 600,
+        flat: { a: 3100, b: 2350, x: -900, z: 300 },
+        hills: { amplitude: 110, scale: 0.0017, from: 1.02, full: 1.5 },
+        bumps: [
+          { x: -60, z: 800, rx: 165, rz: 215, height: 24, shape: 'mesa', rim: 0.72 },    // Wawel hill
+          { x: 1250, z: 2200, rx: 420, rz: 420, height: 38, shape: 'dome' },            // Lasota hill…
+          { x: 1350, z: 2150, rx: 55, rz: 55, height: 16, shape: 'cone' },              // …with the Krakus Mound on top
+          { x: 450, z: 2150, rx: 380, rz: 300, height: 30, shape: 'dome' },             // Krzemionki
+          { x: -1500, z: 1150, rx: 380, rz: 330, height: 26, shape: 'dome' },           // Skałki Twardowskiego
+        ],
+        water: { level: -0.4, bed: -4, bank: 14, flow: 0.015 },
+        colors: {
+          floor: '#b9d27f', low: '#a9c86f', high: '#d7d08e', bed: '#cfc08e',
+          fields: ['#b9d27f', '#a7c46a', '#d8cf86', '#c6db8f', '#9fbe63', '#dcc27a'],
+          town: '#cdbb95', plaza: '#d6d4cc',
+        },
+        fieldSize: [90, 140],   // metres of one field (x, z) in the patchwork around the city
+      },
+      colors: {
+        plaster: ['#efe2c4', '#e9d3a8', '#f3e9d6', '#e4c9a0', '#dcc6b0', '#f1dbbd', '#e8d8c8'],
+        roof: ['#b5533a', '#a8472f', '#c0643f', '#9b3f2c', '#b85f45'],
+        brick: '#a9513a', brickDark: '#86402f', stone: '#dcd2bf', stoneDark: '#b3a892', attic: '#f3ebdb',
+        copper: '#6fae94', lead: '#6d7782', gold: '#eabb3c', wood: '#8b6443', timber: '#5e4630', dark: '#3a3530',
+        wall: '#cbb897', thatch: '#c9a95c', tree: ['#5f8f45', '#6f9c4c', '#4f7d3d', '#7aa654'], trunk: '#7b5b3e', scaffold: '#b0905f',
+        glass: '#1f2b38', frame: '#39444f', roofMetal: '#e6eaee', concrete: '#c9cdd1',
+        seat: '#2e5c9c', seatUpper: '#3a6db2', ribbon: '#101418',
+      },
+      // The arena (metres at pitch scale 1, out from the edge of the flight area).
+      tauron: {
+        gap: 6,                 // flight edge to the front wall of the stands
+        podium: 3,              // height of that wall
+        concourse: 3,           // walkway between the two tiers
+        ribbon: 1.8,            // the LED ribbon board along the front of the upper tier
+        tiers: [
+          { depth: 26, height: 11, rows: 14, color: 'seat' },
+          { depth: 22, height: 17, rows: 12, color: 'seatUpper' },
+        ],
+        facade: { gap: 5, height: 36, bulge: 6, bands: 7 }, // walls: stands to facade; bulge: how far the middle swells out
+        roof: { height: 38, thickness: 1.4, reach: 10 },    // the roof ring reaches in to `reach` m past the front wall
+        // The LED facade: a strip of `pixels` (width × height) scrolling around the building, in the team colours.
+        led: { pixels: [96, 8], repeat: 10, speed: 0.04 },
+        crowd: { wedges: 18, fill: 0.84, tiers: 2, stride: 2, seats: 22 },
+        ads: { outside: 2, ribbon: 4, width: 30, height: 8, ribbonWidth: 24 },
+        plaza: 1.35,            // the paved square around the arena, × the facade ellipse
+      },
+      // Free flight before the match. World metres: the arena is at (0, 0); `origin` is where the middle of the
+      // Rynek lies, and the city (city, landmarks) is laid out in metres from there (+x east, +z south).
+      roam: {
+        city: 'Kraków',
+        arenaLabel: 'Tauron Arena',
+        origin: [-1850, -450],
+        bounds: { x: -900, z: 300, a: 3400, b: 2600 }, // the edge of the map (ellipse, world metres)
+        ceiling: 420,
+        speed: 1.6,             // your broom flies this much faster over the city (1 in the match)
+        spawn: { at: [-60, -60], height: 30, yaw: 90, spread: 7 }, // city metres, degrees (90 = facing east)
+        grid: 60,               // metres per cell of the collision grid
+        labelRadius: 170,       // the name of a landmark shows while you are this close
+        clearRadius: 1,         // metres the camera keeps from walls and roofs
+      },
+      // The city (city metres). A district is a walled town or a suburb: streets on a grid (street centre lines at
+      // origin + k × pitch), houses along the edges of each block, inside its ellipse (centre, a, b).
+      city: {
+        seed: 1257,
+        districts: [
+          { id: 'oldTown', name: 'Old Town', center: [-20, 60], a: 330, b: 470, grid: { origin: [-110.5, -110.5], pitch: [110.5, 110.5], street: 11 }, houses: 'town', walls: 'oldTown' },
+          { id: 'wawel', name: 'Wawel Hill', center: [-60, 800], a: 150, b: 200, walls: 'wawel' },
+          { id: 'kazimierz', name: 'Kazimierz', center: [650, 1270], a: 300, b: 190, grid: { origin: [560, 1330], pitch: [80, 75], street: 10 }, houses: 'town', walls: 'kazimierz' },
+          { id: 'stradom', name: 'Stradom', center: [240, 930], a: 170, b: 85, grid: { origin: [240, 930], pitch: [65, 60], street: 9 }, houses: 'suburb' },
+          { id: 'kleparz', name: 'Kleparz', center: [140, -770], a: 210, b: 150, grid: { origin: [140, -770], pitch: [75, 65], street: 10 }, houses: 'suburb' },
+          { id: 'garbary', name: 'Garbary', center: [-540, -200], a: 150, b: 230, grid: { origin: [-540, -200], pitch: [70, 70], street: 9 }, houses: 'suburb' },
+          { id: 'podgorze', name: 'Podgórze', center: [800, 1800], a: 280, b: 130, grid: { origin: [800, 1800], pitch: [75, 65], street: 9 }, houses: 'suburb' },
+        ],
+        // Houses: frontage, depth and height ranges (m), roof height as a share of the depth, the share of houses with a
+        // Renaissance attic (a parapet hiding the roof), and the share of plots that are built at all.
+        houses: {
+          town: { front: [7, 12], depth: [14, 22], height: [11, 17], roof: [0.35, 0.5], attic: 0.3, fill: 1 },
+          suburb: { front: [8, 14], depth: [8, 12], height: [5, 8], roof: [0.5, 0.7], attic: 0, fill: 0.55 },
+        },
+        // Town walls: a high inner wall with towers and gates, a low outer wall and a moat (m; moat 0 = none).
+        // gates: where the street lines of these grid indices (x lines, z lines) cross the wall.
+        walls: {
+          oldTown: { height: 11, thickness: 3, towers: 36, tower: [8, 20], outer: { offset: 10, height: 5 }, moat: { offset: 30, width: 26 }, gates: { x: [1, 2], z: [2] } },
+          wawel: { height: 8, thickness: 3, towers: 10, tower: [8, 16] },
+          kazimierz: { height: 8, thickness: 2.5, towers: 14, tower: [7, 15], gates: { x: [0], z: [0] } },
+        },
+        gate: { width: 14, size: [12, 24] },      // gap in the wall, gate tower (width, height)
+        squares: [                               // open places: [x, z, width, depth], no houses there
+          [0, 0, 221, 221],                      // Rynek Główny
+          [255, -40, 60, 90],                    // Mały Rynek
+          [-150, -150, 70, 60],                  // Plac Szczepański
+          [560, 1330, 90, 80],                   // Plac Wolnica (Kazimierz)
+          [140, -770, 90, 70],                   // Rynek Kleparski
+        ],
+        clearance: 6,           // metres kept free around every landmark
+        roof: 0.55,             // share of the roof height that counts as solid
+        farms: { count: 110, houses: [1, 3], size: [9, 16], height: [5, 7], spread: 18 },
+        trees: { count: 1100, size: [0.8, 1.5], clusters: 70, spread: 60 },
+        clear: 1.15,            // farms and trees keep this × a district ellipse (and the arena plaza) free
+      },
+      // The Vistula and its old arm (city metres), under the Wawel and around Kazimierz.
+      rivers: [
+        { width: 110, points: [[-2600, 440], [-2200, 520], [-1300, 640], [-700, 760], [-330, 870], [-230, 1000], [-120, 1150], [150, 1400], [600, 1560], [1100, 1530], [1600, 1420], [2200, 1300], [2900, 1200], [3800, 1000], [5200, 880]] },
+        { width: 40, points: [[-120, 1150], [100, 1080], [400, 1040], [800, 1030], [1100, 1130], [1300, 1330], [1420, 1470]] },
+      ],
+      bridge: { width: 9, height: 4, pier: 1.2, piers: 7 },
+      // Landmarks (city metres, yaw in degrees: 0 = the long axis runs north–south, 90 = east–west with the front
+      // to the west). kind picks the model (see src/world/krakow/landmarks.js); the numbers are its main sizes.
+      landmarks: {
+        clothHall: { name: 'Rynek · Sukiennice', kind: 'hall', at: [0, 0], yaw: 0, size: [22, 100], height: 11, attic: 4 },
+        townHall: { name: 'Town Hall Tower', kind: 'townHall', at: [-50, 55], tower: [11, 68], hall: [28, 15, 24] },
+        stAdalbert: { name: "St Adalbert's Church", kind: 'church', at: [42, 72], yaw: 90, length: 20, width: 12, height: 10, domes: [[0, 0, 5]] },
+        stMary: {
+          name: "St Mary's Basilica", kind: 'church', at: [158, -82], yaw: 90, length: 80, width: 26, height: 28, chancel: [30, 16, 25],
+          towers: [{ side: 1, size: 10, height: 81, top: 'gothic' }, { side: -1, size: 9, height: 69, top: 'dome' }],
+        },
+        collegium: { name: 'Collegium Maius', kind: 'court', at: [-205, -35], size: [45, 50], height: 16, court: [22, 26] },
+        franciscan: { name: 'Franciscan Church', kind: 'church', at: [-150, 265], yaw: 90, length: 70, width: 22, height: 22, towers: [{ side: -1, size: 8, height: 45, top: 'pyramid', at: 0.55 }] },
+        dominican: { name: 'Dominican Church', kind: 'church', at: [80, 250], yaw: 90, length: 80, width: 26, height: 25, turret: true },
+        peterPaul: { name: 'Sts Peter and Paul · being built', kind: 'church', at: [-5, 415], yaw: 90, length: 60, width: 26, height: 24, domes: [[0, 8, 9]], scaffold: true },
+        stAndrew: { name: "St Andrew's Church", kind: 'church', at: [-30, 475], yaw: 90, length: 32, width: 14, height: 16, towers: [{ side: 1, size: 6, height: 32, top: 'helm' }, { side: -1, size: 6, height: 32, top: 'helm' }] },
+        florianGate: { name: 'Florian Gate', kind: 'gate', at: [110.5, -372], size: 12, height: 34 },
+        barbican: { name: 'Barbican', kind: 'barbican', at: [110.5, -442], radius: 24, height: 12, turrets: 7, neck: 40 },
+        wawelCastle: { name: 'Wawel Royal Castle', kind: 'castle', at: [-10, 855], size: [95, 80], height: 20, court: [60, 46], towers: 26 },
+        wawelCathedral: {
+          name: 'Wawel Cathedral', kind: 'church', at: [-95, 770], yaw: 90, length: 85, width: 24, height: 26,
+          towers: [{ side: 1, size: 10, height: 58, top: 'helm' }, { side: -1, size: 9, height: 52, top: 'helm' }], domes: [[-18, 10, 7, 'gold']],
+        },
+        dragonDen: { name: "Dragon's Den", kind: 'den', at: [-215, 880], size: 14 },
+        stFlorian: { name: "St Florian's Church", kind: 'church', at: [150, -790], yaw: 90, length: 45, width: 18, height: 20, towers: [{ side: 0, size: 8, height: 40, top: 'helm' }] },
+        corpusChristi: { name: 'Corpus Christi Church', kind: 'church', at: [710, 1200], yaw: 90, length: 75, width: 26, height: 28, towers: [{ side: 0, size: 10, height: 62, top: 'spire', at: 0 }] },
+        stCatherine: { name: "St Catherine's Church", kind: 'church', at: [470, 1290], yaw: 90, length: 75, width: 24, height: 30, turret: true },
+        oldSynagogue: { name: 'Old Synagogue', kind: 'hall', at: [930, 1175], yaw: 0, size: [18, 30], height: 10, attic: 3 },
+        kazimierzHall: { name: 'Kazimierz Town Hall', kind: 'townHall', at: [560, 1330], tower: [8, 34], hall: [24, 12, 18] },
+        krakusMound: { name: 'Krakus Mound', kind: 'marker', at: [1350, 2150] },
+        bridge: { name: 'Vistula Bridge', kind: 'bridge', at: [640, 1560], yaw: 0, length: 170 },
+      },
+    },
   },
 
   // ── Fans (in every arena) ──────────────────────────────────────────────────
@@ -927,6 +1083,20 @@ export const CONFIG = {
       draw: 'DRAW',
       needComet: 'You need the Comet to pass or shoot',
       playAgain: 'Play again',
+      playMatch: 'Play match',
+      playRoam: 'Fly to the arena',   // the Play button in an arena with free flight first
+      mapEdge: 'Edge of {city} · turn back',
+      compass: '{name} · {distance}',
+      metres: '{n} m',
+      kilometres: '{n} km',
+      arrivalSolo: 'You made it to the arena. Pick your role and start the match, or fly on over {city}.',
+      arrivalHost: 'The match starts once everybody is in the arena · {here}/{total} here',
+      arrivalWait: '{host} starts the match once everybody is in the arena · {here}/{total} here',
+      arrivalHere: 'in the arena',
+      arrivalAway: 'on the way',
+      startMatch: 'Start match',
+      keepFlying: 'Keep flying',
+      flyAround: 'Fly around {city}',
       backToLobby: 'Back to the lobby',
       bot: 'Bot',
       lanConnecting: 'Connecting to the LAN server…',
@@ -987,6 +1157,10 @@ export const CONFIG = {
       penaltyKeep: 'Penalty shot against you · save it!',
       penaltyWatch: 'Penalty shot · {name} shoots',
       roleChoice: 'Glint sealed! Pick how you play on · {seconds} s',
+      roam: 'Free flight over {city} · the arrow shows the way to {arena}',
+      roamWait: 'In the arena · waiting until everybody is here',
+      roamReady: 'Everybody is here · the host starts the match',
+      gathering: 'In the arena: {here}/{total}',
     },
     // How to play each role: in the pause menu (your role) and on the menu's How to play page (all roles).
     // Keys: {action} {typePass} {look} {dives} {up} {down} {boost} {pickRole1} {pickRole2};

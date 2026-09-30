@@ -53,6 +53,7 @@ export class Mirror {
     this.sendTimer = 0;
     this.send = null;         // (packedRider) → sends the own rider to the server
     this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time, shot }
+    this.arrived = new Set(); // free flight: ids of the people inside the arena
   }
 
   activate() {
@@ -81,7 +82,8 @@ export class Mirror {
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
       r.setRole(d.role, d.index); // a tracker may already play on in another role
-      r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
+      if (d.at) r.placeAt(new THREE.Vector3(d.at[0], d.at[1], d.at[2]), d.at[3]);
+      else r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
       return r;
     });
     ctx.player = ctx.riders.find((r) => r.isPlayer) ?? null;
@@ -94,9 +96,18 @@ export class Mirror {
     this.latest = null;
     this.clock = 0;
     this.penalty = null;
-    this.phase = 'countdown';
+    this.arrived.clear();
+    this.phase = setup.phase ?? 'countdown';
     this.phaseTime = 0;
+    pitch.setOpen(this.phase === 'roam');
+    if (this.phase === 'roam' && ctx.player) ctx.player.speedFactor = pitch.region.cfg.roam.speed;
     ctx.events.emit('sim:setup', { riders: ctx.riders });
+  }
+
+  /** Free flight, and every person is inside the arena (as the server last said). */
+  get gathered() {
+    const people = this.ctx.riders.filter((r) => r.owner !== null && r.owner !== undefined);
+    return this.phase === 'roam' && people.length > 0 && people.every((r) => this.arrived.has(r.id));
   }
 
   /** A player now controlled by someone else (or a bot) keeps showing up through snapshots. */
@@ -139,6 +150,7 @@ export class Mirror {
     m.reason = s.ov?.reason ?? null;
     this.phaseTime = s.pt;
     if (s.ph !== this.phase) this.setPhase(s.ph);
+    this.arrived = new Set(s.ar ?? []);
 
     // Who holds what (the page needs these at once, for hints and the throw buttons)
     const holder = this.byId(s.c[6]);
@@ -168,6 +180,7 @@ export class Mirror {
   setPhase(phase) {
     const was = this.phase;
     this.phase = phase;
+    this.ctx.pitch.setOpen(phase === 'roam');
     if (was === 'countdown' && phase === 'play') this.ctx.player?.launchKickoff();
     this.ctx.events.emit('phase', { phase });
   }

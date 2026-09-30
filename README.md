@@ -29,6 +29,7 @@ Víc lidí hraje jeden zápas, každý na svém počítači. Volná místa hraj�
 5. Po startu hrají všichni, kdo mají místo. Kdo přijde později, klikne na volné místo a naskočí do běžícího zápasu místo bota.
 6. Když někdo odejde (pauza → menu, zavřené okno), jeho jezdce převezme bot.
 7. Po konci zápasu se na koncové obrazovce klikne na „Back to the lobby“. Místo ti zůstane a hostitel může spustit další zápas.
+8. V aréně **Tauron Arena Kraków** se po startu nejdřív volně létá: všichni začínají vedle sebe nad Rynkem a vidí se navzájem. Kdo doletí do arény, uvidí seznam, kdo už tam je. Hostitel spustí zápas tlačítkem „Start match“, až jsou v aréně všichni.
 
 Poznámky:
 
@@ -62,7 +63,7 @@ Poznámky:
 | `ai` | obtížnosti a chování botů (přesnost, odkud střílí, napadání nosiče z boku, uhýbání, chytání a krocení Stingerů, trestné střílení, role po Glintu) |
 | `pitch` | hřiště: rozměry, terče (`hoops`), zóny bodů (`zones`), voda, čáry, lavičky a jejich díly (`bench`), výkopové pozice, velikosti v menu |
 | `world` | co mají všechny arény společné: výchozí aréna, mraky, pyl |
-| `arenas` | jednotlivé arény: Meadow (terén, stromy, hory, tribuna, obrazovky) a Colosseum (stavba, fanoušci, okolí) |
+| `arenas` | jednotlivé arény: Meadow (terén, stromy, hory, tribuna, obrazovky), Colosseum (stavba, fanoušci, okolí) a Kraków (Tauron Arena, volný let `roam`, město `city`, řeky `rivers`, dominanty `landmarks`) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
 | `graphics`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`), kamera (i široký pohled Wardena, průhledné terče a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
@@ -82,7 +83,18 @@ Poznámky:
 - V menu je volba **Arena**. Výchozí aréna je `world.defaultArena`.
 - **Meadow**: kopce, jezero, lesy a hory. Na straně trestných laviček stojí tribuna (`arenas.meadow.grandstand`): `blocks` bloků po `rows` řadách a `seats` fanoušcích. Každý blok je jeden sektor mozaiky, bloky vlevo fandí týmu, který brání levou stranu. Naproti stojí obrazovky (`screens`) pro reklamy.
 - **Colosseum**: Koloseum jako nové v roce 80. Podium kolem arény (`podium`), hlediště po patrech (`cavea.tiers`), tři patra oblouků se sochami a atika se stěžni (`facade`), plátěné velarium (`velarium`), císařská lóže (`pulvinar`), reklamní prapory na podiu (`banners`) a Řím kolem (`backdrop`: domy, cypřiše, pinie, akvadukt, Kolos). Fanoušci sedí ve výsečích dolních pater (`crowd`).
-- Všechny rozměry arény jsou metry při velikosti hřiště 1 a rostou s ním. `orbit` je kamera, která krouží za menu, `sky` přebarví oblohu a mlhu.
+- **Kraków** (`arenas.krakow`): Tauron Arena Kraków (2014) na polích východně od renesančního Krakova kolem roku 1600.
+  - Aréna (`tauron`) má dvě patra sedadel s LED pásem mezi nimi (`tiers`, `ribbon`) a vyboulenou fasádu z tmavého skla a LED pásů v barvách týmů (`facade`, `led`). Střecha (`roof`) je prstenec s velkým otvorem nad hřištěm, kterým se do arény vlétá. Kolem je dlážděné náměstí (`plaza`).
+  - Město se staví samo z configu (`src/world/krakow/plan.js`). Čtvrti (`city.districts`) jsou elipsy s pravidelnou sítí ulic (`grid`). Domy (`city.houses`) stojí po obvodu bloků, některé mají renesanční atiku. Hradby (`city.walls`) mají věže, brány v místech, kde je protínají ulice (`gates`), nízkou vnější zeď a příkop s mosty. Náměstí (`city.squares`) zůstávají volná.
+  - Dominanty (`landmarks`) mají jméno, druh modelu (`kind`: `church`, `hall`, `townHall`, `court`, `gate`, `barbican`, `castle`, `den`, `bridge`, `marker`), polohu `at` v metrech od středu Rynku (+x na východ, +z na jih), natočení `yaw` a hlavní rozměry. Patří k nim Sukiennice, radnice s věží, Mariánský kostel, Barbakán s Floriánskou bránou, Wawel s hradem a katedrálou, Kazimierz se synagogou a kostely a kopec Krakusa. Proporce modelů jsou v `src/world/krakow/landmarks.js`.
+  - Visla a Stará Visla (`rivers`) jsou lomené čáry vyhloubené do terénu. Kopce (Wawel, Lasota, Krzemionki) jsou `terrain.bumps`.
+  - Kde město leží vůči aréně, určuje `roam.origin` (aréna stojí v bodě 0, 0).
+- **Volný let** (`arenas.*.roam`): v aréně s `roam` zápas nezačíná hned.
+  - Play match (tlačítko „Fly to the arena“) postaví hráče nad Rynek (`roam.spawn`). Boti čekají v aréně a nahoře ukazuje šipka cestu k aréně i vzdálenost. Pod ní se ukazuje jméno místa, nad kterým letíš (`roam.labelRadius`).
+  - Nad městem se létá rychleji (`roam.speed`). Okraj mapy je elipsa `roam.bounds`, strop je `roam.ceiling`. Domy, věže, hradby i stěny arény jsou pevné, kamera se jim vyhýbá (`roam.clearRadius`).
+  - Kdo vletí do arény otvorem ve střeše, uvidí menu arény: výběr role, „Start match“ a „Keep flying“. Po zápase se dá z koncové obrazovky znovu vyletět nad město („Fly around Kraków“).
+- Všechny rozměry arény jsou metry při velikosti hřiště 1 a rostou s ním. Výjimkou je město kolem Krakova: jeho metry jsou skutečné a s hřištěm nerostou. `orbit` je kamera, která krouží za menu, `sky` přebarví oblohu a mlhu. Volitelně `view.far` posune hranici dohledu kamery a `clouds` změní mraky (třeba pro velkou mapu).
+- **Nová aréna s volným letem**: přidej do záznamu arény `roam`, `city`, `rivers` a `landmarks` podle Krakova. Scenérie pak vykreslí plán přes `City` (`src/world/krakow/City.js`) a fyzika ho převezme sama (`src/world/Region.js`).
 - **Nová aréna**: záznam v `arenas` (`name`, `orbit`, `terrain` a co scenérie potřebuje), modul se scenérií v `src/world/arenas/` a jeden řádek v `src/world/arenas/index.js`. Scenérie postaví, co je kolem hřiště, a vrátí `stands` (sektory sedadel pro fanoušky, v řadách zleva doprava, jak je vidí hřiště) a `adSlots` (plochy pro reklamy). Vzor je `Meadow.js`.
 
 **Fanoušci a cedule** (`crowd`)
@@ -282,7 +294,7 @@ Texty jsou v `ui.texts`, `ui.actions`, `ui.hints` a `ui.controlHelp`, texty cedu
 
 | Soubor | Co dělá |
 | --- | --- |
-| `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, pravidla, boti, fáze (i faul a trestné střílení), změna role po Glintu. Běží v prohlížeči i na LAN serveru |
+| `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, pravidla, boti, fáze (i faul, trestné střílení a volný let `roam` před zápasem), změna role po Glintu. Běží v prohlížeči i na LAN serveru |
 | `core/Game.js` | stránka kolem simulace: menu, zápas sám nebo v LAN, kamera, zvuky, herní smyčka |
 | `core/Input.js` | klávesnice a myš: zamčení myši, joystick, AltGr při psaní |
 | `entities/Rider.js` | let, drift, tlumení nad zemí, pád, chůze, lavička, výpad, chytací okno Swattera, raketový start (stejné pro hráče i boty) |
@@ -303,6 +315,9 @@ Texty jsou v `ui.texts`, `ui.actions`, `ui.hints` a `ui.controlHelp`, texty cedu
 | `world/Pitch.js` | hřiště jako data: rozměry, kosočtvercové terče a jejich pevné rámy, zóny, voda, pevné lavičky, výkopové pozice |
 | `world/World.js` | vše, co je vidět: obloha, trávník s čarami a vodou, lavičky, mraky, a aréna kolem |
 | `world/Hoops.js`, `Crowd.js`, `AdBoards.js` | terče (i terč jen pro střelce), fanoušci s kartičkami a mozaikami, reklamní plochy |
-| `world/Terrain.js`, `geometry.js` | terén arény (kopce, jezero) a pomocné funkce pro stavby na elipsách |
-| `world/arenas/` | scenérie arén (`Meadow.js`, `Colosseum.js`) a jejich seznam (`index.js`) |
+| `world/Terrain.js`, `terrainShape.js`, `geometry.js` | terén arény jako mesh a jako čistá čísla (kopce, jezero, samostatné kopce, řeky), pomocné funkce pro stavby na elipsách (i fanoušci po sektorech) |
+| `world/solids.js` | pevná tělesa (otočené kvádry, válce), odrazy od nich a mřížka pro rychlé hledání |
+| `world/Region.js` | volný let jako fyzika: terén a voda města, okraj mapy, strop, pevné budovy, stěny arény, kdo je v aréně, start nad Rynkem. Běží i na LAN serveru |
+| `world/krakow/` | renesanční Krakov: plán města ze configu (`plan.js`), modely dominant (`landmarks.js`) a jejich vykreslení (`City.js`) |
+| `world/arenas/` | scenérie arén (`Meadow.js`, `Colosseum.js`, `Krakow.js`) a jejich seznam (`index.js`) |
 | `ui/Hud.js`, `Menus.js`, `Minimap.js`, `icons.js` | rozhraní (i kruh pro chytání Stingeru), menu a LAN lobby, minimapa, znaky týmů |

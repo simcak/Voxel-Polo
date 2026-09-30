@@ -3,7 +3,7 @@ import { CONFIG } from '../../config.js';
 import { TAU, rightFromYaw } from '../../core/math.js';
 import { toon } from '../../render/materials.js';
 import { Terrain } from '../Terrain.js';
-import { ellipseBand, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';
+import { ellipseBand, ellipseCrowd, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';
 
 // Model details of the building and of Rome around it (metres at pitch scale 1). The sizes that shape the
 // arena live in CONFIG.arenas.colosseum; these only draw it.
@@ -153,7 +153,7 @@ export class Colosseum {
       this.columns.push({ p: it.p.setY(colY + colH / 2), s: [r, colH, r], c: C.marble });
     }
     this.floor(top, this.ring(V.depth + this.cfg.facade.gap), colY + colH, C.travertineShade);
-    return this.crowdSections(seatRows, rowRise * W.stride * s);
+    return ellipseCrowd(this.world.pitch, this.base, seatRows, W, rowRise * W.stride * s);
   }
 
   /** Dark openings in a wall between two tiers: the vomitoria the crowd pours out of. */
@@ -162,34 +162,6 @@ export class Colosseum {
       const p = it.p.addScaledVector(it.out, -0.02).setY(y + (h * VOMITORIUM.height) / 2);
       this.boxes.push({ p, yaw: it.yaw, s: [h * VOMITORIUM.width, h * VOMITORIUM.height, 0.1], c: this.colors.gallery });
     }
-  }
-
-  /** Fans in `wedges` sections of the lower tiers, left to right as seen from the arena; cards follow the seats. */
-  crowdSections(seatRows, cardHeight) {
-    const W = this.cfg.crowd;
-    const pitch = this.world.pitch;
-    const edges = ellipseStations(this.base.a, this.base.b, W.wedges);
-    const sections = [];
-    for (let w = 0; w < W.wedges; w++) {
-      const t0 = edges[w];
-      const t1 = w + 1 < W.wedges ? edges[w + 1] : edges[0] + TAU;
-      const span = (t1 - t0) * W.fill;
-      const start = t0 + (t1 - t0 - span) / 2;
-      const middle = start + span / 2;
-      const team = pitch.teams.find((id) => pitch.defendSide(id) === Math.sign(Math.cos(middle))) ?? pitch.teams[w % 2];
-      const rows = seatRows.map(({ e, y }) => Array.from({ length: W.seats }, (_, c) => {
-        const t = start + ((c + 0.5) / W.seats) * span;
-        return { pos: ellipsePoint(e.a, e.b, t).setY(y), yaw: inwardYaw(e.a, e.b, t) };
-      }));
-      const spacing = (row) => row[0].pos.distanceTo(row[1].pos);
-      const front = spacing(rows[0]);
-      for (const row of rows) {
-        const k = spacing(row) / front; // rows further up are longer: their cards stretch to close the gaps
-        for (const seat of row) seat.width = k;
-      }
-      sections.push({ team, rows, card: [front, cardHeight] });
-    }
-    return sections;
   }
 
   /** The outer wall: three arcades with half-columns and statues, the attic with windows, shields and masts. */

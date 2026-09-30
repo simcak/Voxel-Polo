@@ -31,6 +31,8 @@ const spot = new THREE.Vector3();
  * state that player's browser sends and only simulates everything around them).
  *
  * Phases: countdown → play ⇄ goal → ending → over, and play → foul → penalty → play (or goal) after a foul.
+ * In an arena with free flight a match is set up in the phase 'roam' first: the people fly over the land around
+ * it (see Pitch.open) while the bots wait in the arena; the match itself is a new setup once everyone is there.
  */
 export class Simulation {
   /** `ctx` is the shared state object; the page adds its own fields (camera, input …) to the same object. */
@@ -54,6 +56,7 @@ export class Simulation {
     this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
     this.penalty = null;                      // { team, shooter, keeper, setup, time, after } while a penalty shot is on
     this.roleChoices = new Map();             // rider → seconds left to pick a new role after sealing the Glint
+    this.arrived = new Set();                 // people inside the arena during free flight
     this.bindRules();
   }
 
@@ -72,8 +75,10 @@ export class Simulation {
    * Builds both teams and resets the balls.
    * `teams`: [attacks +X, attacks -X]. `humans`: [{ team, role, index, controller, name, owner }]
    * claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind the menu.
+   * `roam` (an arena with free flight only): 'city' starts the people over the land around the arena, 'arena' where
+   * they are in it (after a match); the bots wait on their kickoff spots.
    */
-  setup({ teams, pitchSize, arena, humans = [], demo = false }) {
+  setup({ teams, pitchSize, arena, humans = [], demo = false, roam = false }) {
     this.activate();
     const { ctx } = this;
     const pair = matchTeams(teams?.[0], teams?.[1]);
@@ -118,9 +123,71 @@ export class Simulation {
     ctx.glint.reset();
     this.match.reset();
     this.ai.reset();
+    this.arrived.clear();
+    const roaming = !!roam && !demo && !!pitch.region;
+    pitch.setOpen(roaming);
+    if (roaming) this.startRoam(roam);
     ctx.events.emit('sim:setup', { riders: ctx.riders });
-    this.setPhase(demo ? 'play' : 'countdown');
+    this.setPhase(roaming ? 'roam' : demo ? 'play' : 'countdown');
     return ctx.riders;
+  }
+
+  // ── Free flight ──────────────────────────────────────────────────────────
+
+  /** The people fly faster over the land (from the city or from where they stand in the arena); the bots wait. */
+  startRoam(from) {
+    const { ctx } = this;
+    const region = ctx.pitch.region;
+    let n = 0;
+    for (const r of ctx.riders) {
+      if (r.controller === 'ai') {
+        r.frozen = true;
+        continue;
+      }
+      r.speedFactor = region.cfg.roam.speed;
+      if (from === 'city') r.placeAt(region.spawn(n++), region.spawnYaw);
+      else this.arrived.add(r); // already inside: the arena counts once they have flown out and back in
+    }
+  }
+
+  /** Who is inside the arena now; 'roam:arrived' / 'roam:left' when that changes. */
+  updateArrivals() {
+    const { ctx } = this;
+    for (const r of ctx.riders) {
+      if (r.controller === 'ai') continue;
+      const inside = ctx.pitch.inArena(r.pos);
+      if (inside === this.arrived.has(r)) continue;
+      if (inside) this.arrived.add(r);
+      else this.arrived.delete(r);
+      ctx.events.emit(inside ? 'roam:arrived' : 'roam:left', { rider: r });
+    }
+  }
+
+  /** Free flight, and every person is inside the arena: the match may start. */
+  get gathered() {
+    const people = this.ctx.riders.filter((r) => r.controller !== 'ai');
+    return this.phase === 'roam' && people.length > 0 && people.every((r) => this.arrived.has(r));
+  }
+
+  /** Free flight: only the people move (their tricks too); no bots, balls, contacts or clock. */
+  roamPhysics(dt) {
+    const { ctx } = this;
+    const people = ctx.riders.filter((r) => r.controller !== 'ai');
+    for (const r of people) if (r.controller !== 'remote') r.steer(dt);
+    const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      ctx.time += h;
+      for (const r of people) {
+        if (r.controller === 'remote') {
+          r.remoteTick(h, ctx.pitch);
+          continue;
+        }
+        this.tricks.update(r, h);
+        r.update(h, ctx.pitch);
+      }
+    }
+    this.updateArrivals();
   }
 
   setPhase(phase) {
@@ -411,6 +478,10 @@ export class Simulation {
 
   physics(dt, contacts) {
     const { ctx } = this;
+    if (this.phase === 'roam') {
+      this.roamPhysics(dt);
+      return;
+    }
     this.ai.update(dt);
     for (const r of ctx.riders) if (r.controller !== 'remote' && !r.frozen) r.steer(dt);
     const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));

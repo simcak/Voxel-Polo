@@ -112,6 +112,12 @@ export class PlayerController {
     this.primary = null;
   }
 
+  /** No controls, the broom braking to a hover (the match menu open in the arena while the LAN plays on). */
+  hover() {
+    this.idle();
+    this.ctx.player.intent.throttle = -1;
+  }
+
   /** Countdown: only the throttle counts (a well-timed W gives a rocket start). */
   updateCountdown() {
     const { input } = this.ctx;
@@ -477,6 +483,7 @@ export class PlayerController {
     const { ctx } = this;
     const r = ctx.player;
     if (phase === 'countdown') return [{ key: 'rocket' }];
+    if (phase === 'roam') return this.roamHints(r);
     const pen = ctx.sim?.penalty;
     if (pen) {
       if (r === pen.shooter) return [{ key: pen.setup > 0 ? 'penaltyReady' : 'penaltyShoot', vars: { seconds: Math.ceil(pen.time) } }];
@@ -524,6 +531,18 @@ export class PlayerController {
     if (early && r.role !== 'warden' && !r.drift.active && Math.abs(r.turnRate) > D.minTurnRate * DEG && r.speed > D.minSpeed) lines.push({ key: 'drift' });
     if (early || this.cam.freeLooking) lines.push({ key: 'look' });
     return lines.slice(0, 3);
+  }
+
+  /** Free flight: the way to the arena; on the LAN also how many have gathered there. */
+  roamHints(r) {
+    const { ctx } = this;
+    const R = ctx.pitch.region.cfg.roam;
+    const vars = { city: R.city, arena: R.arenaLabel };
+    if (!ctx.remote) return [{ key: 'roam', vars }];
+    const people = ctx.riders.filter((x) => x.owner !== null && x.owner !== undefined);
+    const here = people.filter((x) => ctx.sim.arrived?.has(x.id)).length;
+    const key = !ctx.pitch.inArena(r.pos) ? 'roam' : ctx.sim.gathered ? 'roamReady' : 'roamWait';
+    return [{ key, vars }, { key: 'gathering', vars: { here, total: people.length } }];
   }
 
   get chargeLevel() {

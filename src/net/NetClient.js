@@ -102,6 +102,11 @@ export class NetClient {
     this.send({ t: 'leave' });
   }
 
+  /** The host starts the match once everybody has flown into the arena (free flight). */
+  begin() {
+    this.send({ t: 'begin' });
+  }
+
   sendState(packed) {
     this.send({ t: 'state', r: packed });
   }

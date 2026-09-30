@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { bounceOff, boxOffset, pushOutFlat, removeInto } from './solids.js';
+import { Region } from './Region.js';
 
 const PC = CONFIG.pitch;
 const FLOOR = 0;                 // the pitch and everything around it is flat at this height
@@ -75,6 +77,19 @@ export class Pitch {
     };
     this.solids = teams.flatMap((id) => this.benchSolids(id));
     this.solidReach = Math.max(...PC.bench.parts.map((p) => Math.hypot(Math.abs(p.at[0]) + p.size[0] / 2, Math.abs(p.at[2]) + p.size[2] / 2)));
+    // An arena with free flight (CONFIG.arenas.*.roam): the land around it, open while `open` is set (before a match).
+    this.region = CONFIG.arenas[this.arena].roam ? new Region(this, CONFIG.arenas[this.arena]) : null;
+    this.open = false;
+  }
+
+  /** Free flight over the land around the arena (true) or the match inside it (false). */
+  setOpen(open) {
+    this.open = open && !!this.region;
+  }
+
+  /** Inside the arena: within the flight area and under its roof (always, when there is no land around it). */
+  inArena(pos) {
+    return this.region ? this.region.inArena(pos) : true;
   }
 
   // ── Teams ────────────────────────────────────────────────────────────────
@@ -125,8 +140,9 @@ export class Pitch {
     return !this.inCrease(pos, this.otherTeam(attackingTeam));
   }
 
-  /** In the shallow water of either crease (on the grass, beyond a crease line). */
+  /** In the shallow water of either crease (on the grass, beyond a crease line), or in a river in free flight. */
   inWater(pos) {
+    if (this.open && this.region.waterAt(pos)) return true;
     return Math.abs(pos.x) >= this.creaseX && (pos.x / this.surface.a) ** 2 + (pos.z / this.surface.b) ** 2 <= 1;
   }
 
@@ -145,13 +161,14 @@ export class Pitch {
   }
 
   // ── Space ────────────────────────────────────────────────────────────────
-  /** Height of the floor under a point (flat everywhere). */
-  groundAt() {
-    return FLOOR;
+  /** Height of the floor under a point (flat everywhere around the pitch; the land in free flight). */
+  groundAt(pos) {
+    return this.open ? this.region.heightAt(pos.x, pos.z) : FLOOR;
   }
 
-  /** Height of what you see under a point: the grass, or the surface of the shallow water. */
+  /** Height of what you see under a point: the grass, the surface of the shallow water or of a river. */
   surfaceAt(pos) {
+    if (this.open && this.region.waterAt(pos)) return this.region.waterLevel;
     return this.groundAt(pos) + (this.inWater(pos) ? PC.waterDepth : 0);
   }
 
@@ -179,9 +196,10 @@ export class Pitch {
   /**
    * Keeps a body (rider, walker, broom or camera) inside the flight area: an invisible wall around the
    * pitch and the ceiling. Moves `pos` and removes the part of `vel` pushing out.
-   * Returns 'wall' when the edge was in the way, otherwise ''.
+   * Returns 'wall' when the edge was in the way, otherwise ''. In free flight: the edge of the map ('edge').
    */
   confine(pos, vel = null) {
+    if (this.open) return this.region.confine(pos, vel);
     let hit = '';
     if (this.boundsRatio(pos) > 1) {
       this.clampInside(pos, 1);
@@ -231,30 +249,30 @@ export class Pitch {
   }
 
   /**
-   * Target frames and penalty benches are solid: pushes a sphere (a rider or a ball) out of every one it
-   * overlaps and bounces its velocity off with `restitution`. Returns the speed it hit with (0 = no contact).
+   * Target frames and penalty benches (in free flight also the buildings) are solid: pushes a sphere (a rider,
+   * a ball or the camera) out of every one it overlaps and bounces its velocity off with `restitution`.
+   * Returns the speed it hit with (0 = no contact).
    */
   pushOffSolids(pos, vel, radius, restitution) {
     let impact = 0;
-    const bounce = (depth) => {
-      pos.addScaledVector(n, depth);
-      const into = vel ? vel.dot(n) : 0;
-      if (into < 0) {
-        vel.addScaledVector(n, -into * (1 + restitution));
-        impact = Math.max(impact, -into);
-      }
-    };
     for (const h of this.allHoops) {
       const reach = h.rim + radius;
       if (Math.abs(pos.x - h.pos.x) >= reach) continue; // a frame stands upright in its x = const plane
       const d = this.rimOffset(h, pos, n);
-      if (d < reach && d > 1e-6) bounce(reach - d);
+      if (d < reach && d > 1e-6) impact = Math.max(impact, bounceOff(pos, vel, n, reach - d, restitution));
     }
     for (const box of this.nearSolids(pos, radius)) {
       const d = boxOffset(box, pos, n);
-      if (d < radius) bounce(radius - d);
+      if (d < radius) impact = Math.max(impact, bounceOff(pos, vel, n, radius - d, restitution));
     }
+    if (this.open) impact = Math.max(impact, this.region.pushOff(pos, vel, radius, restitution));
     return impact;
+  }
+
+  /** Moves a point on the ground (a walker, a dropped broom) sideways out of anything solid standing there. */
+  clearFlat(pos, radius) {
+    for (const box of this.nearSolids(pos, radius)) pushOutFlat(box, pos, radius);
+    if (this.open) this.region.clearFlat(pos, radius);
   }
 
   /** Bench parts that may be within `range` of a point (a quick test around each bench). */
@@ -321,39 +339,4 @@ export class Pitch {
 }
 
 const n = new THREE.Vector3();
-const local = new THREE.Vector3();
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
-
-/**
- * Distance from a point to the surface of a box turned by `yaw` around the vertical; `out` becomes the unit
- * direction from the box to the point. Inside the box it is negative and `out` points out the nearest face.
- */
-function boxOffset(box, pos, out) {
-  const cos = Math.cos(box.yaw);
-  const sin = Math.sin(box.yaw);
-  const dx = pos.x - box.center.x;
-  const dz = pos.z - box.center.z;
-  local.set(dx * cos - dz * sin, pos.y - box.center.y, dx * sin + dz * cos);
-  const h = box.half;
-  const ox = local.x - Math.max(-h.x, Math.min(h.x, local.x));
-  const oy = local.y - Math.max(-h.y, Math.min(h.y, local.y));
-  const oz = local.z - Math.max(-h.z, Math.min(h.z, local.z));
-  let d = Math.hypot(ox, oy, oz);
-  if (d > 1e-6) {
-    out.set(ox / d, oy / d, oz / d);
-  } else {
-    // Inside: out through the face that is closest.
-    const gaps = [h.x - Math.abs(local.x), h.y - Math.abs(local.y), h.z - Math.abs(local.z)];
-    const axis = gaps.indexOf(Math.min(...gaps));
-    out.set(0, 0, 0).setComponent(axis, Math.sign(local.getComponent(axis)) || 1);
-    d = -gaps[axis];
-  }
-  out.set(out.x * cos + out.z * sin, out.y, -out.x * sin + out.z * cos);
-  return d;
-}
-
-function removeInto(vel, normal) {
-  if (!vel) return;
-  const into = vel.dot(normal);
-  if (into < 0) vel.addScaledVector(normal, -into);
-}
