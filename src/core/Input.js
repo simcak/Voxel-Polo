@@ -94,7 +94,7 @@ export class Input {
       }
       this.setCursor(e.clientX, e.clientY);
     });
-    // The cursor left the page: centre the joystick so the broom does not keep turning.
+    // The cursor left the page: centre the joystick so the scooter does not keep turning.
     document.addEventListener('mouseout', (e) => {
       if (!e.relatedTarget) this.centreCursor();
     });

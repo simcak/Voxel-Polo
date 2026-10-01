@@ -1,15 +1,12 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, scatterDirection, wrapAngle, yawOf } from '../core/math.js';
+import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, wrapAngle, yawOf } from '../core/math.js';
 import { BRAINS } from './aiBrains.js';
-import {
-  bestShotHoop, heldStinger, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, releaseStinger, sealGlint, stingerHoming,
-  throwAt, throwStinger,
-} from './actions.js';
+import { bestShotSpot, fireMissile, isProtectedWarden, loadMissile, throwAt } from './actions.js';
 
 const F = CONFIG.flight;
-const SC = CONFIG.stingerCatch;
 const AI = CONFIG.ai;
+const AW = AI.warden;
 const KEYS = Object.keys(CONFIG.controls.keys);
 const DODGES = KEYS.filter((k) => CONFIG.tricks.list[k]?.dodge);
 const FLAIR = KEYS.filter((k) => CONFIG.tricks.list[k]?.boost && !CONFIG.tricks.list[k].dodge);
@@ -26,7 +23,6 @@ export class AIController {
   constructor(ctx) {
     this.ctx = ctx;
     this.memory = new Map();
-    ctx.events.on('stinger:catch', ({ rider, quality }) => rider.controller === 'ai' && (this.mem(rider).catchQuality = quality));
   }
 
   reset() {
@@ -38,7 +34,7 @@ export class AIController {
   }
 
   mem(rider) {
-    if (!this.memory.has(rider)) this.memory.set(rider, { think: rand(0, 0.3), goal: null, holdTime: 0, dodgeCooldown: 0 });
+    if (!this.memory.has(rider)) this.memory.set(rider, { think: rand(0, AI.thinkStart), goal: null, holdTime: 0, dodgeCooldown: 0 });
     return this.memory.get(rider);
   }
 
@@ -47,18 +43,18 @@ export class AIController {
     const level = this.level();
     for (const r of ctx.riders) {
       if (r.controller !== 'ai') continue;
-      r.speedFactor = r.role === 'tracker' ? Math.min(level.speed, AI.trackerSpeedCap) : level.speed;
+      r.speedFactor = level.speed;
       r.catchBonus = r.role === 'warden' ? level.wardenReach : 1;
       const m = this.mem(r);
       const i = r.intent;
       i.strafe = i.lift = 0;
       i.boost = i.reverse = false;
-      if (m.codeTimer !== undefined && ctx.glint.heldBy !== r) m.codeTimer = undefined;
 
       if (r.mode === 'walk') {
-        this.walkToBroom(r, dt);
+        this.walkToScooter(r, dt);
         continue;
       }
+      this.loading(r, m, level, dt);
       if (!r.controllable || r.frozen) {
         i.yaw = i.pitch = i.throttle = 0;
         continue;
@@ -67,22 +63,17 @@ export class AIController {
         this.penaltyShot(r, m, level, dt);
         continue;
       }
-      m.penaltyAim = m.penaltyHoop = undefined;
-      if (ctx.glint.heldBy === r) {
-        this.typeCode(r, m, level, dt);
-        continue;
-      }
+      m.penaltyAim = m.penaltySpot = undefined;
       m.holdTime = r.hasComet ? m.holdTime + dt : 0;
       m.dodgeCooldown -= dt;
       m.think -= dt;
       if (m.think <= 0) {
-        m.think = level.reaction * rand(0.8, 1.25);
+        m.think = level.reaction * randIn(AI.thinkJitter);
         m.goal = BRAINS[r.role]?.(ctx, r, m, level) ?? null;
         if (m.goal?.action) this.act(r, m.goal.action);
         this.considerDodge(r, m, level);
         if (!r.hasComet && r.role !== 'warden' && Math.random() < AI.flairChance && FLAIR.length) ctx.tricks.start(r, pick(FLAIR));
       }
-      if (r.role === 'swatter') this.handleStingers(r, m, level, dt);
       this.steer(r, m.goal, dt);
     }
   }
@@ -93,13 +84,14 @@ export class AIController {
     else if (action.type === 'shove') r.startShove(to.copy(action.target.pos).addScaledVector(action.target.vel, CONFIG.shove.time / 2).sub(r.pos)); // meet him mid-ram
     else if (action.type === 'reach') r.startReach(action.target);
     else if (action.type === 'trick') ctx.tricks.start(r, action.key);
+    else if (action.type === 'fire') fireMissile(ctx, r, action.target, 'bot');
   }
 
-  /** Taking a penalty shot: turn to the least covered target, take aim for a moment, shoot. */
+  /** Taking a penalty shot: turn to the least covered spot of the goal, take aim for a moment, shoot. */
   penaltyShot(r, m, level, dt) {
     const i = r.intent;
-    const hoop = (m.penaltyHoop ??= bestShotHoop(this.ctx, r.team));
-    to.subVectors(hoop.pos, r.pos);
+    const spot = (m.penaltySpot ??= bestShotSpot(this.ctx, r.team));
+    to.subVectors(spot, r.pos);
     const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(to) - r.yaw), -turn, turn);
@@ -107,82 +99,42 @@ export class AIController {
     m.penaltyAim ??= randIn(AI.penaltyAim);
     if ((m.penaltyAim -= dt) > 0 || !r.hasComet) return;
     const quality = randIn(level.shotQuality);
-    throwAt(this.ctx, r, hoop.pos, ZERO, quality, quality);
+    throwAt(this.ctx, r, spot, ZERO, quality, quality);
   }
 
-  /** A tracker holding the Glint "types the code": success depends on the difficulty. */
-  typeCode(r, m, level, dt) {
-    const i = r.intent;
-    i.yaw = i.pitch = i.throttle = 0;
-    if (m.codeTimer === undefined) {
-      m.codeTimer = randIn(level.codeTime);
-      r.shield = CONFIG.typing.bubble;
+  /** A gunner at a beacon "types the word" for a while (in a typing bubble): a missile, or the beacon is lost. */
+  loading(r, m, level, dt) {
+    const beacon = r.claiming;
+    if (!beacon) {
+      m.loadTimer = undefined;
+      return;
     }
-    m.codeTimer -= dt;
-    if (m.codeTimer <= 0) {
-      m.codeTimer = undefined;
-      sealGlint(this.ctx, r, Math.random() < level.codeSuccess);
-    }
+    m.loadTimer ??= randIn(level.loadTime);
+    if ((m.loadTimer -= dt) > 0) return;
+    m.loadTimer = undefined;
+    const quality = randIn(level.loadQuality);
+    loadMissile(this.ctx, r, beacon, Math.random() < level.loadSuccess, quality, quality);
   }
 
-  walkToBroom(r, dt) {
+  walkToScooter(r, dt) {
     const i = r.intent;
-    to.subVectors(r.broomPos, r.pos);
+    to.subVectors(r.scooterPos, r.pos);
     const turn = F.yawRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(to) - r.yaw), -turn, turn);
     i.pitch = 0;
-    i.throttle = Math.abs(wrapAngle(yawOf(to) - r.yaw)) < 1 ? 1 : 0.2;
+    i.throttle = Math.abs(wrapAngle(yawOf(to) - r.yaw)) < AI.walk.facing * DEG ? 1 : AI.walk.slow;
   }
 
-  /**
-   * Swatters react every frame. An incoming Stinger: raise the hands when it is about `ideal` seconds away
-   * (off by up to the level's catchError). A caught one: tame it for a while (in a typing bubble), then throw it
-   * at the most useful rival, or fail and let it break free.
-   */
-  handleStingers(r, m, level, dt) {
-    const { ctx } = this;
-    const held = heldStinger(ctx, r);
-    if (held) {
-      m.catchAt = undefined;
-      if (m.tameTimer === undefined) {
-        m.tameTimer = randIn(level.tameTime);
-        r.shield = CONFIG.typing.bubble;
-      }
-      m.tameTimer -= dt;
-      if (m.tameTimer > 0) return;
-      m.tameTimer = undefined;
-      r.shield = false;
-      const target = pickStingerTarget(ctx, r);
-      if (!target || Math.random() > level.tameSuccess) {
-        releaseStinger(ctx, r, held, !!target);
-        return;
-      }
-      const quality = randIn(level.stingerThrow) * (m.catchQuality ?? 1);
-      const speed = lerp(SC.powerMin, SC.powerMax, quality);
-      const dir = scatterDirection(leadDirection(held.pos, target.pos, target.vel, speed, false), (1 - quality) * AI.maxAimError * DEG);
-      throwStinger(ctx, r, held, dir, speed, target, stingerHoming('bot', quality));
-      return;
-    }
-    m.tameTimer = undefined;
-    const incoming = incomingStinger(ctx, r);
-    if (!incoming) {
-      m.catchAt = undefined;
-      return;
-    }
-    m.catchAt ??= SC.ideal + rand(-1, 1) * level.catchError;
-    if (incoming.time <= m.catchAt && r.startCatch()) m.catchAt = undefined;
-  }
-
+  /** A rival missile closing in fast: a barrel roll, as often as the level dodges. */
   considerDodge(r, m, level) {
+    const D = AI.dodge;
     if (m.dodgeCooldown > 0 || r.trick || !DODGES.length || r.shield) return;
-    for (const s of this.ctx.stingers) {
-      const hunting = s.target === r || (s.launched && s.launchTeam !== r.team);
-      if (!hunting) continue;
+    for (const s of this.ctx.missiles) {
+      if (s.team === r.team || !s.alive) continue;
       const d = s.pos.distanceTo(r.pos);
-      if (d > 10) continue;
-      const closing = s.vel.dot(away.subVectors(r.pos, s.pos).normalize()) > 5;
-      if (!closing) continue;
-      m.dodgeCooldown = 0.8;
+      if (d > D.range) continue;
+      if (s.vel.dot(away.subVectors(r.pos, s.pos).normalize()) < D.closing) continue;
+      m.dodgeCooldown = D.cooldown;
       if (Math.random() < level.dodgeChance) this.ctx.tricks.start(r, pick(DODGES));
       return;
     }
@@ -203,62 +155,64 @@ export class AIController {
       if (o === r || o.mode !== 'fly' || goal.action?.target === o) continue;
       away.subVectors(r.pos, o.pos);
       const d = away.length();
-      if (d < 0.01 || d > 14) continue;
+      if (d < 0.01 || d > AI.avoidRange) continue;
       away.divideScalar(d);
       const closing = Math.max(0, -away.dot(push.subVectors(r.vel, o.vel)));
       let room = AI.personalSpace + closing * AI.swerveLead + (o.team !== r.team && isProtectedWarden(this.ctx, o) ? AI.wardenSpace : 0);
       if (o.team === r.team && (o.hasComet || r.hasComet)) room = Math.max(room, AI.carrierSpace); // do not crowd your carrier
       if (d < room) to.addScaledVector(away, (room - d) * AI.avoidPush);
     }
-    // The target frames and the penalty benches are solid: swerve around them the same way.
+    // The goal frames and the penalty benches are solid: swerve around them the same way.
     const gap = this.ctx.pitch.solidGap(r.pos, away) - CONFIG.physics.riderRadius;
     const rimRoom = AI.rimSpace + Math.max(0, -r.vel.dot(away)) * AI.swerveLead;
     if (gap < rimRoom) to.addScaledVector(away, (rimRoom - gap) * AI.avoidPush);
     if (r.pos.y < AI.lowFlight && to.y < 0) to.y *= AI.lowDive; // never dive into the ground
     if (goal.face && dist < AI.hoverRange) {
-      this.hover(r, goal.face, dt);
+      this.hover(r, goal, dt);
       return;
     }
 
     const yawTarget = yawOf(to);
-    let pitchTarget = clamp(pitchOf(to), -50 * DEG, 60 * DEG);
+    let pitchTarget = clamp(pitchOf(to), AI.pitchLimits[0] * DEG, AI.pitchLimits[1] * DEG);
     const secondsToGround = r.vel.y < 0 ? (r.pos.y - F.minAltitude) / -r.vel.y : Infinity;
-    if (secondsToGround < 1.1) pitchTarget = Math.max(pitchTarget, 0.2); // pull up before crashing
+    if (secondsToGround < AI.pullUp.seconds) pitchTarget = Math.max(pitchTarget, AI.pullUp.pitch * DEG); // pull up before crashing
     const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
     const tilt = F.pitchRate * DEG * dt;
     const facing = Math.abs(wrapAngle(yawTarget - r.yaw));
     i.yaw = clamp(wrapAngle(yawTarget - r.yaw), -turn, turn);
     i.pitch = clamp(wrapAngle(pitchTarget - r.pitch), -tilt, tilt);
 
-    const cruise = r.roleCfg.idleSpeed === 0 ? 0.55 : 0; // hovering roles need throttle to move at all
+    const cruise = r.roleCfg.idleSpeed === 0 ? AI.hoverThrottle : 0; // hovering roles need throttle to move at all
     let throttle = { hover: -1, cruise, max: 1, boost: 1 }[goal.speed] ?? 0;
-    const arrive = goal.arrive ?? 3;
+    const arrive = goal.arrive ?? AI.arrive;
     if (arrive > 0) {
       if (dist < arrive) throttle = -1;
-      else if (dist < arrive + 10) throttle = Math.min(throttle, lerp(-1, throttle, (dist - arrive) / 10));
+      else if (dist < arrive + AI.arriveRamp) throttle = Math.min(throttle, lerp(-1, throttle, (dist - arrive) / AI.arriveRamp));
     }
-    if (facing > 1.6) throttle = Math.min(throttle, -0.4); // brake to turn around tighter
+    if (facing > AI.turnBrake.angle * DEG) throttle = Math.min(throttle, AI.turnBrake.throttle); // brake to turn around tighter
     i.throttle = throttle;
-    i.boost = goal.speed === 'boost' && r.boost > 0.25 && facing < 0.5 && dist > 18;
-    i.lift = clamp(to.y / 8, -1, 1) * 0.5;
+    const B = AI.boost;
+    i.boost = goal.speed === 'boost' && r.boost > B.min && facing < B.facing * DEG && dist > B.distance && !r.roleCfg.boostAxes;
+    i.lift = clamp(to.y / AI.climb.range, -1, 1) * AI.climb.share;
   }
 
   /**
-   * Warden movement: keep facing `face` and slide towards the goal point (already in `to`)
-   * with forward/back, sidestep and climb, like a player hovering with W A S D.
+   * Warden movement: keep facing `goal.face` and slide towards the goal point (already in `to`)
+   * with forward/back, sidestep and climb, like a player hovering in front of his goal (boosting the slide for a save).
    */
-  hover(r, face, dt) {
+  hover(r, goal, dt) {
+    const H = AW.hover;
     const i = r.intent;
-    away.subVectors(face, r.pos);
+    away.subVectors(goal.face, r.pos);
     const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(away) - r.yaw), -turn, turn);
-    i.pitch = clamp(wrapAngle(clamp(pitchOf(away), -0.35, 0.35) - r.pitch), -tilt, tilt);
+    i.pitch = clamp(wrapAngle(clamp(pitchOf(away), -H.pitch * DEG, H.pitch * DEG) - r.pitch), -tilt, tilt);
     const ahead = to.x * Math.sin(r.yaw) + to.z * Math.cos(r.yaw);
-    i.throttle = clamp(ahead / 8, -1, 1);
+    i.throttle = clamp(ahead / H.forward, -1, 1);
     i.reverse = i.throttle < 0;
-    i.strafe = r.speed > CONFIG.drift.minSpeed * 0.8 ? 0 : clamp(to.dot(r.right) / 3, -1, 1); // sidestep only when slow (no drifting)
-    i.lift = clamp(to.y / 3, -1, 1);
-    i.boost = false;
+    i.strafe = clamp(to.dot(r.right) / H.side, -1, 1);
+    i.lift = clamp(to.y / H.lift, -1, 1);
+    i.boost = goal.speed === 'boost' && r.boost > AI.boost.min;
   }
 }

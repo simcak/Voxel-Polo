@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { seededRandom } from '../core/math.js';
-import { flat, toon, unlit, pixelTexture, speckle } from '../render/materials.js';
-import { DRAW_ORDER, SUN_DIRECTION } from '../render/Renderer.js';
+import { flat, toon, pixelTexture, speckle } from '../render/materials.js';
+import { DRAW_ORDER } from '../render/Renderer.js';
+import { Daylight } from '../render/Daylight.js';
 import { ellipseRing, instanced } from './geometry.js';
-import { Hoops } from './Hoops.js';
+import { Goals } from './Goals.js';
 import { Crowd } from './Crowd.js';
 import { AdBoards } from './AdBoards.js';
 import { SCENERY } from './arenas/index.js';
@@ -12,19 +13,21 @@ import { SCENERY } from './arenas/index.js';
 const W = CONFIG.world;
 const P = CONFIG.palette;
 const G = CONFIG.graphics;
+const DL = CONFIG.daylight;
 const dummy = new THREE.Object3D();
 const color = new THREE.Color();
-const SKY_RADIUS = 1300;
+const lampOff = new THREE.Color(DL.lamps.off);
+const lampOn = new THREE.Color(DL.lamps.on);
 const LINE = CONFIG.pitch.markings;
 const WATER_FLOW = [0.03, 0.015];  // how fast the shallow water drifts (texture repeats per second)
 
 /**
- * Everything you see around the players: the sky, the pitch with its lines, water and targets, the penalty
- * boxes, the fans, the ad faces and the scenery of the arena (see arenas/). Built for one Pitch; another pitch
- * size or arena builds a new World. Also runs the small ambient animations.
+ * Everything you see around the players: the sky through the day and night, the pitch with its lines, water and
+ * goals, the penalty boxes, the fans, the ad faces, the scenery of the arena (see arenas/) and its lights at night.
+ * Built for one Pitch; another pitch size or arena builds a new World. Also runs the small ambient animations.
  */
 export class World {
-  constructor(scene, pitch) {
+  constructor(scene, pitch, lights) {
     this.scene = scene;
     this.pitch = pitch;
     this.arena = CONFIG.arenas[pitch.arena];
@@ -32,16 +35,19 @@ export class World {
     scene.add(this.root);
     this.rnd = seededRandom(W.seed);
     this.time = 0;
+    this.night = 0;
 
-    this.buildSky();
+    this.buildFog();
+    this.daylight = new Daylight(this, lights, this.arena.sky);
     this.buildPitch();
-    this.hoops = new Hoops(this);
+    this.goals = new Goals(this);
     this.buildBenches();
     this.scenery = new SCENERY[pitch.arena](this, this.arena);
     this.crowd = new Crowd(this, this.scenery.stands);
     this.ads = new AdBoards(this, this.scenery.adSlots);
     this.buildClouds();
     this.buildPollen();
+    this.buildNightLights(this.scenery.lamps ?? []);
   }
 
   r(a = 0, b = 1) {
@@ -63,43 +69,37 @@ export class World {
         m.dispose();
       }
     });
-    this.hoops.dispose();
+    this.goals.dispose();
     this.crowd.dispose();
     this.ads.dispose();
   }
 
-  /** Sky dome and sun; the arena may recolour the sky and the fog, and move the fog. */
-  buildSky() {
-    const sky = { top: P.skyTop, horizon: P.skyHorizon, fog: P.fog, fogNear: G.fogNear, fogFar: G.fogFar, ...this.arena.sky };
-    this.scene.background.set(sky.horizon);
-    this.scene.fog.color.set(sky.fog);
+  /** How far the fog starts and ends (the arena may move it; a bigger pitch pushes it out). Its colour follows the day. */
+  buildFog() {
+    const sky = { fogNear: G.fogNear, fogFar: G.fogFar, ...this.arena.sky };
     this.scene.fog.near = sky.fogNear;
     this.scene.fog.far = sky.fogFar * (1 + (this.pitch.scale - 1) * G.fogGrow);
-    const geo = new THREE.SphereGeometry(SKY_RADIUS, 24, 14);
-    const top = new THREE.Color(sky.top);
-    const horizon = new THREE.Color(sky.horizon);
-    const pos = geo.attributes.position;
-    const cols = [];
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, pos.getY(i) / SKY_RADIUS) ** 0.55;
-      color.copy(horizon).lerp(top, t);
-      cols.push(color.r, color.g, color.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    this.sky = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
-    );
-    this.sky.renderOrder = DRAW_ORDER.sky;
+  }
 
-    // The order goes on the meshes: a group's renderOrder would sort its meshes ahead of everything, sky included.
-    this.sun = new THREE.Group();
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(95, 10), unlit(P.sun, { fog: false, transparent: true, opacity: 0.35, depthWrite: false }));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(58, 10), unlit(P.sun, { fog: false, depthWrite: false }));
-    disc.position.z = 1;
-    glow.renderOrder = disc.renderOrder = DRAW_ORDER.sun;
-    this.sun.add(glow, disc);
-    this.add(this.sky, this.sun);
+  /**
+   * At night: a floodlight high over the middle of the pitch, its cone just covering the flight area, and the lamps of
+   * the arena (`lamps`: [{ p, s, yaw }] from the scenery) glowing.
+   */
+  buildNightLights(lamps) {
+    const FL = DL.floodlight;
+    const height = FL.height * this.pitch.heightScale;
+    const reach = Math.max(this.pitch.bounds.a, this.pitch.bounds.b) * FL.spill;
+    this.floodlight = new THREE.SpotLight(FL.color, 0, 0, Math.atan(reach / height), FL.penumbra, 0);
+    this.floodlight.position.set(0, height, 0);
+    this.floodlight.target.position.set(0, 0, 0);
+    this.add(this.floodlight, this.floodlight.target);
+    this.lampMaterial = new THREE.MeshBasicMaterial({ color: DL.lamps.off });
+    if (lamps.length) this.add(instanced(new THREE.BoxGeometry(1, 1, 1), this.lampMaterial, lamps.map((l) => ({ ...l, c: '#ffffff' }))));
+  }
+
+  /** Clouds take the colour of the sky's light (white by day, glowing at dusk, dark at night). */
+  tintClouds(tint) {
+    this.cloudMesh.material.color.copy(tint);
   }
 
   /**
@@ -108,6 +108,7 @@ export class World {
    */
   buildPitch() {
     const { a, b } = this.pitch.surface;
+    const TX = CONFIG.pitch.texture;
     const tex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
       ctx.fillStyle = P.pitch;
       ctx.fillRect(0, 0, w, h);
@@ -115,7 +116,7 @@ export class World {
       ctx.fillRect(w / 2, 0, w / 2, h);
       speckle(ctx, w, h, rnd, P.grassDark, 10);
       speckle(ctx, w, h, rnd, P.grassHigh, 6);
-    }, { repeat: [12, 6], seed: 11 });
+    }, { repeat: [(2 * a) / TX.grass, (2 * b) / TX.grass], seed: 11 });
     const surface = new THREE.Mesh(
       new THREE.CircleGeometry(1, 72).scale(a, b, 1).rotateX(-Math.PI / 2),
       flat('#ffffff', { map: tex, depthTest: false, depthWrite: false }),
@@ -144,7 +145,7 @@ export class World {
       ctx.fillStyle = P.shallowsLight;
       for (let i = 0; i < 6; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
       speckle(ctx, w, h, rnd, P.paper, 4);
-    }, { repeat: [3, 6], seed: 5 });
+    }, { repeat: TX.water, seed: 5 });
     this.water = flat('#ffffff', { map: waterTex, transparent: true, opacity: 0.88, depthWrite: false });
     const foam = flat(P.paper, { transparent: true }); // drawn with the transparent water, after it
     const t0 = Math.acos(Math.min(1, zoneX / a));
@@ -256,19 +257,23 @@ export class World {
     this.cloudMesh.instanceMatrix.needsUpdate = true;
   }
 
-  /** `shooterTeam`: the team of the page's own player while holding the Comet (they see the target faces). */
-  /** `focus`: the page's own rider (null in menus), whom the targets never hide from the camera. */
-  update(dt, camera, shooterTeam = null, focus = null) {
+  /**
+   * `dayTime`: the time of day (0..1). `shooterTeam`: the team of the page's own player while holding the Comet (they
+   * see the goal faces). `focus`: the page's own rider (null in menus), whom the goals never hide from the camera.
+   * `detail`: metres round the camera within which a city gets its details (see render/Quality).
+   */
+  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0 }) {
     this.time += dt;
-    this.sky.position.copy(camera.position);
-    this.sun.position.copy(camera.position).addScaledVector(SUN_DIRECTION, 1100);
-    this.sun.lookAt(camera.position);
+    this.daylight.update(dayTime, camera);
+    this.night = this.daylight.night;
+    this.floodlight.intensity = DL.floodlight.intensity * this.night;
+    this.lampMaterial.color.copy(lampOff).lerp(lampOn, this.night);
 
     this.updateClouds(dt);
-    this.hoops.update(dt, this.time, shooterTeam, camera.position, focus);
+    this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
     this.crowd.update(dt);
     this.ads.update(dt);
-    this.scenery.update?.(dt, this.time);
+    this.scenery.update?.(dt, this.time, this.night, { camera, detail });
     this.water.map.offset.set((this.time * WATER_FLOW[0]) % 1, (this.time * WATER_FLOW[1]) % 1);
 
     const { a, b, top } = this.pitch.bounds;

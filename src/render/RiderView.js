@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, damp, dampFactor, pitchOf, wrapAngle, yawOf } from '../core/math.js';
-import { createBroom, createRiderModel } from './riderModel.js';
+import { DEG, clamp, damp, dampFactor, lerp, pitchOf, wrapAngle, yawOf } from '../core/math.js';
+import { createRiderModel, kitOf } from './riderModel.js';
+import { createScooter } from './scooterModel.js';
 import { ACTION_POSES, BASE_POSES, JOINTS, blendPose, copyPose } from './riderPoses.js';
 import { createShadow, placeShadow } from './models.js';
 import { pixelTexture, unlit } from './materials.js';
@@ -10,12 +11,12 @@ const F = CONFIG.flight;
 const A = CONFIG.animation;
 const G = CONFIG.graphics;
 const P = CONFIG.palette;
+const J = CONFIG.scooter.jets;
 const bubbleGeometry = new THREE.IcosahedronGeometry(2.1, 1);
 const bubbleMaterial = new THREE.MeshLambertMaterial({
   color: P.bubble, transparent: true, opacity: G.bubbleOpacity, flatShading: true, depthWrite: false,
 });
 const ringGeometry = new THREE.RingGeometry(1.05, 1.45, 20).rotateX(-Math.PI / 2);
-const CATCH_READY = 9;           // metres: a swatter gets ready when a Stinger comes this close
 const beamGeometry = new THREE.CylinderGeometry(0.12, 0.12, 7, 6, 1, true).translate(0, 3.5, 0);
 const look = new THREE.Vector3();
 const glowMaterials = new Map(); // one per colour and opacity, shared by every rider
@@ -46,25 +47,25 @@ function playerMarker() {
 }
 
 /**
- * Everything you see of a rider: the articulated model, its poses and one-shot actions,
- * the broom lying on the ground after a fall, the typing bubble and the marker above the player.
+ * Everything you see of a rider: the articulated model on its jet scooter (flames, missiles on the rails), its poses
+ * and one-shot actions, the scooter lying on the ground after a fall, the typing bubble and the marker above the player.
  */
 export class RiderView {
   constructor(rider) {
     this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id });
     this.shadow = createShadow(1.2);
-    this.groundBroom = createBroom();
-    this.groundBroom.scale.setScalar(G.riderScale);
-    this.groundBroom.visible = false;
+    this.groundScooter = createScooter(kitOf(rider.team, rider.role), rider.team).group;
+    this.groundScooter.scale.setScalar(G.riderScale);
+    this.groundScooter.visible = false;
     this.bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
     this.bubble.visible = false;
     this.marker = rider.isPlayer && G.playerMarker > 0 ? playerMarker() : null;
-    // A glowing ring (and for the player a light beam) marks a broom lying on the grass.
+    // A glowing ring (and for the player a light beam) marks a scooter lying on the grass.
     const light = CONFIG.teams[rider.team].light;
-    this.broomRing = new THREE.Mesh(ringGeometry, glow(light, 0.8));
-    if (rider.isPlayer) this.broomRing.add(new THREE.Mesh(beamGeometry, glow(light, 0.35)));
-    this.broomRing.visible = false;
-    this.objects = [this.model.root, this.shadow, this.groundBroom, this.broomRing, this.bubble, ...(this.marker ? [this.marker] : [])];
+    this.scooterRing = new THREE.Mesh(ringGeometry, glow(light, 0.8));
+    if (rider.isPlayer) this.scooterRing.add(new THREE.Mesh(beamGeometry, glow(light, 0.35)));
+    this.scooterRing.visible = false;
+    this.objects = [this.model.root, this.shadow, this.groundScooter, this.scooterRing, this.bubble, ...(this.marker ? [this.marker] : [])];
     this.joints = copyPose({}, BASE_POSES.ride);
     this.target = {};
     this.roll = 0;
@@ -74,11 +75,11 @@ export class RiderView {
 
   update(rider, ctx, time, dt) {
     const m = this.model;
-    const onBroom = rider.mode === 'fly' || rider.mode === 'bench';
+    const onScooter = rider.mode === 'fly' || rider.mode === 'bench';
     const speed01 = clamp(Math.abs(rider.speed) / F.maxSpeed, 0, 1.5);
 
     // Root transform
-    if (onBroom) {
+    if (onScooter) {
       const bob = Math.sin(time * 2.2 + this.bobPhase) * F.bob * Math.max(0, 1 - speed01);
       m.root.position.set(rider.pos.x, rider.pos.y + bob, rider.pos.z);
       // Bank into turns and slides; in a drift A/D is the drift key, so it adds no extra lean.
@@ -99,23 +100,24 @@ export class RiderView {
       m.body.rotation.set(Math.sin(time * 11) * 0.55 * s, Math.sin(time * 7) * 0.35 * s, Math.sin(time * 9) * 0.85 * s);
     } else if (rider.mode === 'down') m.body.rotation.set(-Math.PI / 2, 0, 0);
     else m.body.rotation.set(rider.trickRotation.x, rider.trickRotation.y + this.driftYaw, rider.trickRotation.z);
-    m.broom.visible = onBroom;
-    m.cape.rotation.x = onBroom ? 0.2 + Math.min(speed01, 1.2) * 1.05 + Math.sin(time * 14 + this.bobPhase) * 0.12 * (0.3 + speed01) : 0.15;
+    m.scooter.group.visible = onScooter;
+    this.updateJets(rider, time, speed01);
+    m.cape.rotation.x = onScooter ? 0.2 + Math.min(speed01, 1.2) * 1.05 + Math.sin(time * 14 + this.bobPhase) * 0.12 * (0.3 + speed01) : 0.15;
 
     this.pose(rider, ctx, time, speed01);
     const k = dampFactor(A.blend, dt);
     for (const j of JOINTS) this.joints[j] += (this.target[j] - this.joints[j]) * k;
     this.applyJoints();
 
-    // Broom on the ground, bubble, marker, shadow
-    const broomDown = rider.mode === 'down' || rider.mode === 'walk' || rider.mode === 'mount';
-    this.groundBroom.visible = broomDown;
-    this.broomRing.visible = broomDown && rider.mode !== 'mount';
-    if (broomDown) {
-      this.groundBroom.position.set(rider.broomPos.x, rider.broomPos.y + 0.2, rider.broomPos.z);
-      this.groundBroom.rotation.set(0, rider.broomYaw ?? 0, 0);
-      this.broomRing.position.set(rider.broomPos.x, rider.broomPos.y + 0.08, rider.broomPos.z);
-      this.broomRing.scale.setScalar(1 + Math.sin(time * 5) * 0.12);
+    // Scooter on the ground, bubble, marker, shadow
+    const scooterDown = rider.mode === 'down' || rider.mode === 'walk' || rider.mode === 'mount';
+    this.groundScooter.visible = scooterDown;
+    this.scooterRing.visible = scooterDown && rider.mode !== 'mount';
+    if (scooterDown) {
+      this.groundScooter.position.set(rider.scooterPos.x, rider.scooterPos.y + G.groundScooter, rider.scooterPos.z);
+      this.groundScooter.rotation.set(0, rider.scooterYaw, 0);
+      this.scooterRing.position.set(rider.scooterPos.x, rider.scooterPos.y + 0.08, rider.scooterPos.z);
+      this.scooterRing.scale.setScalar(1 + Math.sin(time * 5) * 0.12);
     }
     this.bubble.visible = rider.untouchable; // typing, or a warden's protected throw-out
     if (rider.untouchable) {
@@ -129,6 +131,20 @@ export class RiderView {
       this.marker.visible = ctx.camera.position.distanceTo(rider.pos) > 12;
     }
     placeShadow(this.shadow, rider.pos, ctx.pitch);
+  }
+
+  /**
+   * The jets: the rear flames grow with the speed (longest while boosting), the lift flames burn hardest while
+   * hovering; both flicker, and splutter after a botched rocket start. Missiles sit on the rails as loaded.
+   */
+  updateJets(rider, time, speed01) {
+    const { rear, lift, rails } = this.model.scooter;
+    const flicker = 1 + Math.sin(time * J.flickerSpeed + this.bobPhase) * J.flicker;
+    const power = rider.stall > 0 ? Math.abs(Math.sin(time * J.stallSpeed)) : flicker;
+    const boost = rider.boosting || rider.turbo.time > 0;
+    rear.scale.z = Math.max(0.01, (boost ? J.length[2] : lerp(J.length[0], J.length[1], clamp(speed01, 0, 1))) * power);
+    lift.scale.y = Math.max(0.01, lerp(J.liftLength[1], J.liftLength[0], clamp(speed01, 0, 1)) * power);
+    rails.forEach((m, i) => (m.visible = i < rider.ammo.length));
   }
 
   /** Picks the target joint angles: a base pose for the rider's state plus blended actions. */
@@ -172,11 +188,6 @@ export class RiderView {
       const near = !c.holder && c.pos.distanceTo(rider.pos) < 16;
       if (near || rider.trick?.def.reach) blendPose(t, ACTION_POSES.block, 1);
     }
-    if (rider.role === 'swatter') {
-      if (ctx.stingers.some((s) => s.heldBy === rider)) blendPose(t, ACTION_POSES.holdStinger, 1);
-      else if (rider.catchTime > 0) blendPose(t, ACTION_POSES.catchUp, 1);
-      else if (ctx.stingers.some((s) => !s.heldBy && s.pos.distanceTo(rider.pos) < CATCH_READY)) blendPose(t, ACTION_POSES.catchReady, 1);
-    }
     if (rider.reaching) blendPose(t, ACTION_POSES.reach, 1);
     if (rider.shoveTime > 0) blendPose(t, ACTION_POSES.shove, 1);
     if (rider.shield) blendPose(t, ACTION_POSES.type, 1);
@@ -191,18 +202,7 @@ export class RiderView {
   /** Turns head (and a little of the chest) towards what this rider cares about. */
   lookAtInterest(rider, ctx, t) {
     let target = null;
-    if (rider.role === 'tracker' && ctx.glint.visible) target = ctx.glint.pos;
-    else if (rider.role === 'swatter') {
-      let best = 30;
-      for (const s of ctx.stingers) {
-        const d = s.pos.distanceTo(rider.pos);
-        if (d < best) {
-          best = d;
-          target = s.pos;
-        }
-      }
-    }
-    if (!target && ctx.comet.holder !== rider && !ctx.comet.dead) target = ctx.comet.pos;
+    if (ctx.comet.holder !== rider && !ctx.comet.dead) target = ctx.comet.pos;
     if (!target) return;
     look.subVectors(target, rider.pos);
     const dist = look.length();

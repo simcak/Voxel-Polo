@@ -3,13 +3,15 @@ import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
 import { Input } from './Input.js';
 import { loadSettings, saveSettings } from './settings.js';
+import { DayClock } from './DayClock.js';
 import { clamp, smoothstep } from './math.js';
 import { Simulation } from './Simulation.js';
 import { Renderer } from '../render/Renderer.js';
+import { Quality } from '../render/Quality.js';
 import { CameraRig } from '../render/CameraRig.js';
 import { Effects } from '../render/Effects.js';
 import { RiderView } from '../render/RiderView.js';
-import { CometView, GlintView, StingerView } from '../render/BallViews.js';
+import { BeaconView, CometView, MissileViews } from '../render/BallViews.js';
 import { World } from '../world/World.js';
 import { matchTeams } from '../world/Pitch.js';
 import { TypingChallenge } from '../control/TypingChallenge.js';
@@ -27,9 +29,10 @@ const G = CONFIG.graphics;
 const P = CONFIG.palette;
 const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
+const SC = CONFIG.scooter;
+const MS = CONFIG.missiles;
 const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or the free flight before it) is on
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
-const BLOCKED_TINT = 0.85;                                  // how red the rival targets get when you cannot score
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
 
@@ -49,6 +52,8 @@ export class Game {
     this.effects = new Effects(this.renderer.scene, this.renderer.camera);
     this.cameraRig = new CameraRig(this.renderer.camera);
     this.sfx = new Sfx(this.settings.volume);
+    this.dayClock = new DayClock(this.settings.daytime);
+    this.quality = new Quality();
     this.views = new Map();
     this.world = null;
 
@@ -58,10 +63,10 @@ export class Game {
     this.sim = this.localSim;
     this.ballViews = {
       comet: new CometView(),
-      stingers: ctx.stingers.map(() => new StingerView()),
-      glint: new GlintView(),
+      beacons: ctx.beacons.map(() => new BeaconView()),
+      missiles: new MissileViews(this.renderer.scene),
     };
-    for (const v of [this.ballViews.comet, ...this.ballViews.stingers, this.ballViews.glint]) this.renderer.scene.add(...v.objects);
+    for (const v of [this.ballViews.comet, ...this.ballViews.beacons]) this.renderer.scene.add(...v.objects);
     ctx.typing = new TypingChallenge(this.input, this.events);
     // Ball commands of the player: run here in single-player (a LAN client sends them to the server instead).
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
@@ -228,7 +233,7 @@ export class Game {
     const net = this.net;
     if (!net?.isHost || net.lobby?.running) return;
     const s = this.settings;
-    net.setOptions({ teams: this.teams, pitchSize: s.pitchSize, arena: s.arena, difficulty: s.difficulty });
+    net.setOptions({ teams: this.teams, pitchSize: s.pitchSize, arena: s.arena, difficulty: s.difficulty, daytime: s.daytime });
   }
 
   /** The server started a match (or let this player join one): fly our rider, mirror the rest. */
@@ -280,7 +285,7 @@ export class Game {
     this.playerControl.interrupt();
     if (!this.world || this.world.pitch !== ctx.pitch) {
       this.world?.dispose();
-      this.world = new World(scene, ctx.pitch);
+      this.world = new World(scene, ctx.pitch, this.renderer.lights);
       this.cameraRig.setOrbit(this.world.arena.orbit, ctx.pitch.scale);
       this.renderer.camera.far = this.world.arena.view?.far ?? G.far;
       this.renderer.camera.updateProjectionMatrix();
@@ -293,7 +298,7 @@ export class Game {
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
   }
 
-  /** The view of one rider (again when a tracker plays on in another role and changes kit). */
+  /** The view of one rider. */
   buildView(rider) {
     const scene = this.renderer.scene;
     const old = this.views.get(rider);
@@ -331,8 +336,6 @@ export class Game {
     document.activeElement?.blur?.();
     this.input.captureKeys = true;
     this.input.requestLock();
-    const p = this.ctx.player;
-    if (p && this.ctx.glint.heldBy === p) this.playerControl.startCode(); // a fresh line after a pause
   }
 
   /** Back to the menu. From a LAN match this gives your place to a bot unless `keepSlot`. */
@@ -366,13 +369,11 @@ export class Game {
     const interrupt = (rider) => rider && rider === ctx.player && this.playerControl.interrupt();
     events.on('goal', () => this.playerControl.interrupt());
     events.on('match:over', () => this.playerControl.interrupt());
-    for (const type of ['stung', 'knockdown', 'rider:fell']) events.on(type, ({ rider }) => interrupt(rider));
+    for (const type of ['missile:hit', 'knockdown', 'rider:fell']) events.on(type, ({ rider }) => interrupt(rider));
     events.on('knock', ({ victim }) => interrupt(victim));
     events.on('foul', ({ fouler }) => interrupt(fouler));
-    events.on('rider:role', ({ rider }) => this.views.has(rider) && this.buildView(rider));
-    events.on('goal:denied', ({ team, hoop }) => this.world?.hoops.flash(team, hoop.index));
-    // A penalty shot stops whatever you were typing (unless you are sealing the Glint).
-    events.on('penalty:start', () => ctx.glint.heldBy !== ctx.player && this.playerControl.interrupt());
+    events.on('goal:denied', ({ team }) => this.world?.goals.flash(team));
+    events.on('penalty:start', () => this.playerControl.interrupt()); // a penalty shot stops whatever you were typing
   }
 
   /** Sound, particles and camera shake. Purely cosmetic reactions to game events. */
@@ -388,22 +389,25 @@ export class Game {
       if (near(rider.pos, rider)) sfx.play(kind === 'pass' ? 'pass' : 'catch');
     });
     events.on('throw', ({ rider }) => near(rider.pos, rider) && sfx.play('throw'));
-    events.on('catch:start', ({ rider }) => mine(rider) && sfx.play('swing'));
-    events.on('catch:miss', ({ rider }) => mine(rider) && sfx.play('grabMiss'));
-    events.on('stinger:catch', ({ rider, stinger }) => {
-      effects.burst(stinger.pos, [P.paper, P.stingerGlow, P.accent], { count: 16, speed: 8, life: 0.5, gravity: 0 });
-      if (near(stinger.pos, rider)) sfx.play('catch');
-      shake(rider, 0.4);
+    events.on('beacon:spawn', ({ beacon }) => live() && ctx.player?.roleCfg.missiles && near(beacon.pos, ctx.player) && sfx.play('beacon'));
+    events.on('beacon:claim', ({ rider, beacon }) => {
+      effects.burst(beacon.pos, [P.beacon, P.beaconCore], { count: 14, speed: 5, life: 0.5, gravity: 0 });
+      if (mine(rider)) sfx.play('beacon');
     });
-    events.on('stinger:throw', ({ rider, stinger }) => {
-      effects.burst(stinger.pos, [P.paper, P.stingerGlow], { count: 12, speed: 7, life: 0.4, gravity: 0 });
-      if (near(stinger.pos, rider)) sfx.play('hurl');
-      shake(rider, 0.3);
+    events.on('missile:load', ({ rider, success }) => mine(rider) && sfx.play(success ? 'load' : 'typeBad'));
+    events.on('missile:fire', ({ rider, missile }) => {
+      if (missile) effects.burst(missile.pos, [P.missileFlame, P.smoke], { count: 10, speed: 4, life: 0.35, gravity: 0 });
+      if (near(rider.pos, rider)) sfx.play('launch');
+      shake(rider, 0.25);
     });
-    events.on('stung', ({ rider }) => {
-      effects.burst(rider.pos, [P.stinger, P.paper, P.inkSoft], { count: 20, speed: 8, life: 0.6, gravity: -3 });
-      if (near(rider.pos, rider)) sfx.play('stung');
+    events.on('missile:hit', ({ rider, pos }) => {
+      effects.burst(pos, [P.missileFlame, P.danger, P.paper, P.inkSoft], { count: 26, speed: 9, life: 0.6, gravity: -3 });
+      if (near(rider.pos, rider)) sfx.play('blast');
       shake(rider, 1);
+    });
+    events.on('missile:blast', ({ pos }) => {
+      effects.burst(pos, [P.smoke, P.missileFlame], { count: 12, speed: 5, life: 0.5, gravity: 0 });
+      if (near(pos, null)) sfx.play('fizzle');
     });
     events.on('bump', ({ a, b, strength, pos }) => {
       effects.burst(pos, [P.paper, P.paperShade], { count: Math.min(24, 4 + strength * 1.2), speed: 3 + strength * 0.4, life: 0.4, gravity: 0 });
@@ -422,7 +426,7 @@ export class Game {
       shake(rider, 1.2);
     });
     events.on('solid:bump', ({ rider, strength, pos }) => {
-      effects.burst(pos, [P.hoop, P.paper], { count: Math.min(24, 4 + strength), speed: 3 + strength * 0.3, life: 0.4, gravity: 0 });
+      effects.burst(pos, [P.goal, P.paper], { count: Math.min(24, 4 + strength), speed: 3 + strength * 0.3, life: 0.4, gravity: 0 });
       if (near(pos, rider)) sfx.play(strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
       shake(rider, strength / 12);
     });
@@ -437,9 +441,9 @@ export class Game {
       if (mine(rider)) sfx.play('go');
     });
     events.on('notice', () => sfx.play('notice'));
-    events.on('goal:denied', ({ hoop }) => {
-      effects.burst(hoop.pos, [P.hoopBlocked, P.paper], { count: 20, speed: 6, life: 0.5, gravity: 0 });
-      if (near(hoop.pos, null)) sfx.play('denied');
+    events.on('goal:denied', ({ goal }) => {
+      effects.burst(ctx.comet.pos, [P.goalBlocked, P.paper], { count: 20, speed: 6, life: 0.5, gravity: 0 });
+      if (near(goal.pos, null)) sfx.play('denied');
     });
     events.on('kickoff', ({ rider, kind }) => {
       if (!mine(rider)) return;
@@ -464,31 +468,11 @@ export class Game {
     events.on('typing:key', ({ correct }) => sfx.play(correct ? 'key' : 'keyError'));
     events.on('typing:end', ({ quality, reason }) => sfx.play(reason === 'done' && quality >= 0.7 ? 'typeGood' : 'typeBad'));
     events.on('aim:open', () => sfx.play('aim'));
-    events.on('goal', ({ team, hoop }) => {
+    events.on('goal', ({ team }) => {
       const T = CONFIG.teams[team];
-      effects.burst(hoop.pos, [T.color, T.light, P.paper, P.accent], { count: 120, speed: 16, life: 1.8, gravity: -7 });
+      effects.burst(ctx.comet.pos, [T.color, T.light, P.paper, P.accent], { count: 120, speed: 16, life: 1.8, gravity: -7 });
       this.world?.celebrate(team, M.goalCelebration + 1);
       if (live()) sfx.play('goal');
-    });
-    events.on('glint:spawn', () => live() && sfx.play('glint'));
-    const puff = ({ pos }) => effects.burst(pos, [P.glint, P.paper], { count: 24, speed: 6, life: 0.7, gravity: 0 });
-    events.on('glint:vanish', puff);
-    events.on('glint:appear', (e) => {
-      puff(e);
-      if (live() && ctx.player?.role === 'tracker') sfx.play('glint');
-    });
-    events.on('glint:grab', ({ rider }) => {
-      puff({ pos: ctx.glint.pos });
-      if (near(rider.pos, rider)) sfx.play('glint');
-    });
-    events.on('glint:escaped', ({ rider }) => {
-      puff({ pos: ctx.glint.pos });
-      if (near(rider.pos, rider)) sfx.play('codeFail');
-    });
-    events.on('glint:caught', ({ rider }) => {
-      effects.burst(rider.pos, [P.glint, P.paper, P.highlight], { count: 90, speed: 12, life: 1.6, gravity: -4 });
-      this.world?.celebrate(rider.team, M.goalCelebration + 1);
-      if (live()) sfx.play('glint');
     });
     events.on('match:over', ({ winner }) => {
       if (winner) this.world?.celebrate(winner, 6);
@@ -563,16 +547,29 @@ export class Game {
     }
 
     const flying = this.ui === 'playing' && !!p;
-    ctx.danger = flying ? this.stingerDanger(p) : 0;
+    ctx.danger = flying ? this.missileDanger(p) : 0;
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
-      this.updateHoopTints();
+      this.updateGoalTints();
       const own = this.ui === 'playing' || this.ui === 'paused' ? p : null;
-      this.world.update(realDt, ctx.camera, own?.hasComet ? p.team : null, own?.pos ?? null);
+      this.world.update(realDt, ctx.camera, {
+        dayTime: this.dayTime(realDt),
+        shooterTeam: own?.hasComet ? p.team : null,
+        focus: own?.pos ?? null,
+        detail: this.quality.update(realDt, this.settings.detail),
+      });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.renderer.render();
+  }
+
+  /** The time of day: our own clock, or on the LAN the server's (everyone sees the same sky). */
+  dayTime(realDt) {
+    if (this.inLan && this.mirror.dayTime !== null) return this.mirror.dayTime;
+    this.dayClock.set(this.settings.daytime);
+    this.dayClock.advance(realDt);
+    return this.dayClock.time;
   }
 
   countdownBanner(left) {
@@ -597,14 +594,14 @@ export class Game {
     const sparks = CONFIG.drift.sparkColors;
     for (const r of ctx.riders) {
       this.views.get(r)?.update(r, ctx, ctx.time, dt);
-      const tail = () => trailPos.copy(r.pos).addScaledVector(r.forward, -1.8);
+      const tail = () => this.exhaust(r, trailPos);
       if (r.drift.active) {
         if (r.drift.stage > 0) Math.random() < 0.6 && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);
         else if (Math.random() < 0.35) effects.spark(tail(), r.vel, P.paper, 0.18); // dust before the first spark stage
-      } else if ((r.boosting || r.turbo.time > 0) && r !== ctx.player && Math.random() < 0.6) {
+      } else if ((r.boosting || r.turbo.time > 0) && r !== ctx.player && Math.random() < SC.exhaust) {
         effects.trail(tail(), CONFIG.teams[r.team].light, 0.4);
       } else if (r.stall > 0 && Math.random() < 0.5) {
-        effects.trail(tail(), P.inkSoft, 0.5); // spluttering broom
+        effects.trail(tail(), P.inkSoft, 0.5); // spluttering jets
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
         effects.trail(r.pos, CONFIG.teams[r.team].light, 0.5, true); // sent off: on the way to the bench
       }
@@ -613,35 +610,40 @@ export class Game {
         effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], { count: 5, speed: 2.5, life: 0.4, gravity: -9 });
       }
     }
-    const { comet, glint, stingers, pitch } = ctx;
+    const { comet, beacons, missiles, pitch } = ctx;
     const V = this.ballViews;
     V.comet.update(comet, pitch, ctx.time, dt);
-    V.glint.update(glint, pitch, ctx.time, dt);
-    stingers.forEach((s, i) => {
-      V.stingers[i].update(s, pitch, ctx.time, dt);
-      if (s.launched) effects.trail(s.pos, s.homingTarget ? P.danger : P.stingerGlow, 0.3, true);
-    });
+    beacons.forEach((b, i) => V.beacons[i].update(b, ctx.time));
+    V.missiles.update(missiles, pitch);
+    for (const m of missiles) effects.trail(m.pos, m.target ? P.smoke : P.inkSoft, MS.trail, true);
     if (!comet.holder && comet.vel.lengthSq() > 100) effects.trail(comet.pos, P.comet, 0.35, true);
-    if (glint.visible && Math.random() < 0.5) effects.trail(glint.pos, P.glint, 0.6);
   }
 
-  /** Rival targets glow red while you carry the Comet inside their crease: no goal from there. */
-  updateHoopTints() {
+  /** Where the exhaust of a rider's rear jets comes out (between the two nozzles). */
+  exhaust(r, out) {
+    const [, y, z] = SC.jets.rear[0]; // the nozzles sit side by side: the puffs come from between them
+    const s = G.riderScale;
+    return out.copy(r.pos).addScaledVector(r.up, y * s).addScaledVector(r.forward, z * s);
+  }
+
+  /** The rival goal glows red while you carry the Comet inside its crease: no goal from there. */
+  updateGoalTints() {
     const { ctx } = this;
     const p = ctx.player;
     for (const team of ctx.pitch.teams) {
       const blocked = !!p && p.hasComet && p.team !== team && ctx.pitch.inCrease(p.pos, team);
-      this.world.hoops.setTint(team, blocked ? BLOCKED_TINT : 0);
+      this.world.goals.setTint(team, blocked ? CONFIG.pitch.goalLook.blockedTint : 0);
     }
   }
 
-  /** 0..1: how close a Stinger that is after the player has come. */
-  stingerDanger(player) {
+  /** 0..1: how close a rival missile chasing the player has come. */
+  missileDanger(player) {
     let danger = 0;
-    for (const s of this.ctx.stingers) {
-      const hunting = s.target === player || s.homingTarget === player || (s.launched && s.launchTeam !== player.team);
-      if (hunting) danger = Math.max(danger, clamp(1 - s.pos.distanceTo(player.pos) / 30, 0, 1));
+    for (const m of this.ctx.missiles) {
+      if (m.team === player.team) continue;
+      const after = m.target === player ? 1 : MS.alarm.stray;
+      danger = Math.max(danger, after * clamp(1 - m.pos.distanceTo(player.pos) / MS.alarm.range, 0, 1));
     }
-    return player.untouchable ? danger * 0.3 : danger;
+    return danger;
   }
 }

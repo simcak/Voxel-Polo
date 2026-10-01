@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { TAU } from '../core/math.js';
-import { createComet, createGlint, createShadow, createStinger, placeShadow } from './models.js';
+import { createBeacon, createComet, createMissile, createShadow, placeShadow } from './models.js';
 
-const GLINT = CONFIG.balls.glint.look;
-const TUMBLE_ACROSS = 0.7;       // the Glint's cube turns this much slower around its second axis (a tumble, not a spin)
-
+const C = CONFIG.balls.comet;
+const ML = CONFIG.missiles.look;
+const BL = CONFIG.beacons.look;
+const P = CONFIG.palette;
 const ahead = new THREE.Vector3();
-const STRUGGLE = { amount: 0.12, speed: [47, 53, 41] }; // a caught Stinger shakes in the hands
+const beaconColor = new THREE.Color(P.beacon);
+const claimedColor = new THREE.Color(P.highlight);
 
 /** What you see of a ball: its mesh, spin and blob shadow. Reads the ball entity, never changes it. */
 class BallView {
@@ -26,54 +28,65 @@ class BallView {
 
 export class CometView extends BallView {
   constructor() {
-    super(createComet(), 0.7);
+    super(createComet(), C.shadow);
   }
 
   update(comet, pitch, time, dt) {
     super.update(comet, pitch);
-    this.mesh.rotation.x += comet.vel.length() * dt * 0.6;
+    this.mesh.rotation.x += comet.vel.length() * dt * C.spin;
     this.mesh.rotation.y += dt;
   }
 }
 
-export class StingerView extends BallView {
-  constructor() {
-    super(createStinger(), 0.8);
+/**
+ * Every missile in the air: a pool of models per team (the fins are in its colour), each pointing where it flies.
+ * Missiles come and go, so the views are handed out afresh every frame.
+ */
+export class MissileViews {
+  constructor(scene) {
+    this.scene = scene;
+    this.pools = new Map(); // team → [{ mesh, shadow }]
   }
 
-  update(stinger, pitch, time, dt) {
-    super.update(stinger, pitch);
-    this.mesh.rotation.x += dt * 5;
-    this.mesh.rotation.y += dt * 3;
-    if (stinger.heldBy) {
-      const [a, b, c] = STRUGGLE.speed;
-      this.mesh.position.x += Math.sin(time * a) * STRUGGLE.amount;
-      this.mesh.position.y += Math.sin(time * b) * STRUGGLE.amount;
-      this.mesh.position.z += Math.sin(time * c) * STRUGGLE.amount;
+  update(missiles, pitch) {
+    const used = new Map();
+    for (const m of missiles) {
+      const pool = this.pools.get(m.team) ?? this.pools.set(m.team, []).get(m.team);
+      const k = used.get(m.team) ?? 0;
+      used.set(m.team, k + 1);
+      if (!pool[k]) {
+        const view = { mesh: createMissile(m.team), shadow: createShadow(ML.length) };
+        view.mesh.scale.setScalar(ML.flight);
+        this.scene.add(view.mesh, view.shadow);
+        pool.push(view);
+      }
+      const { mesh, shadow } = pool[k];
+      mesh.visible = shadow.visible = true;
+      mesh.position.copy(m.pos);
+      if (m.vel.lengthSq() > 0.01) mesh.lookAt(ahead.copy(m.pos).add(m.vel));
+      placeShadow(shadow, m.pos, pitch);
     }
+    for (const [team, pool] of this.pools) for (let k = used.get(team) ?? 0; k < pool.length; k++) pool[k].mesh.visible = pool[k].shadow.visible = false;
   }
 }
 
-export class GlintView extends BallView {
+/** A beacon: hidden while it waits, otherwise bobbing with a spinning ring; claimed, it glows in the highlight colour. */
+export class BeaconView {
   constructor() {
-    const model = createGlint();
-    super(model.group, 0.3);
-    this.cube = model.cube;
-    this.wings = model.wings;
-    this.sparkle = model.sparkle;
+    const model = createBeacon();
+    this.model = model;
+    this.objects = [model.group];
+    this.phase = Math.random() * TAU;
   }
 
-  /** Faces where it flies, tumbles, flutters up and down with its wing beats (only seen, the ball stays put). */
-  update(glint, pitch, time, dt) {
-    super.update(glint, pitch);
-    if (glint.vel.lengthSq() > 0.01) this.mesh.lookAt(ahead.copy(glint.pos).add(glint.vel));
-    const beat = time * GLINT.flap * TAU;
-    this.mesh.position.y += Math.sin(beat) * GLINT.flutter;
-    this.cube.rotation.x += GLINT.spin * TAU * dt;
-    this.cube.rotation.z += GLINT.spin * TAU * dt * TUMBLE_ACROSS;
-    const flap = Math.sin(beat) * 0.9;
-    this.wings[0].rotation.z = -flap;
-    this.wings[1].rotation.z = flap;
-    this.sparkle.scale.setScalar(0.04 + Math.abs(Math.sin(time * 6)) * 0.025);
+  update(beacon, time) {
+    const { group, ring, column } = this.model;
+    group.visible = beacon.state !== 'hidden';
+    if (!group.visible) return;
+    group.position.copy(beacon.pos);
+    group.position.y += Math.sin(time * BL.bobSpeed + this.phase) * BL.bob;
+    ring.rotation.set(Math.PI / 2, time * BL.spin * TAU, 0);
+    ring.material.color.copy(beacon.state === 'claimed' ? claimedColor : beaconColor);
+    column.material.opacity = BL.opacity * (beacon.state === 'claimed' ? 0.5 + Math.abs(Math.sin(time * BL.pulse)) : 1);
   }
 }

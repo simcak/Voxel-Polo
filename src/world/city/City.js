@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { CONFIG } from '../../config.js';
+import { flat, pixelTexture, toon } from '../../render/materials.js';
+import { archPanel, instanced } from '../geometry.js';
+import { ARCH } from './plan.js';
+import { hash, windowsOf } from './facades.js';
+import { CityDetail } from './CityDetail.js';
+
+const P = CONFIG.palette;
+const DL = CONFIG.daylight;
+const HD = CONFIG.detail.house;
+// Unit shapes of the city parts: 1 wide, 1 high, 1 deep, standing on y = 0 (see landmarks/index.js).
+const SHAPES = {
+  box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 12).translate(0, 0.5, 0),
+  octagon: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
+  cone: () => new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0),
+  spire: () => new THREE.ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0),
+  pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
+  prism: () => {
+    const shape = new THREE.Shape().moveTo(-0.5, 0).lineTo(0.5, 0).lineTo(0, 1).lineTo(-0.5, 0);
+    return new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+  },
+  dome: () => new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
+  arch: () => archPanel(1, 1, ARCH.open, 0, ARCH.top, 1),
+  vault: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 2, 1),
+};
+// Trees (metres, × the size of each tree): trunk [radius, height]; a crown and how high it sits.
+const TREES = {
+  round: { trunk: [0.45, 3], size: 3.2, crown: () => new THREE.IcosahedronGeometry(TREES.round.size, 0), lift: 4.2, squash: 0.85 },
+  umbrella: { trunk: [0.4, 7], crown: () => new THREE.CylinderGeometry(4.2, 3.2, 1.6, 8), lift: 7.6, squash: 1 },  // stone pine
+  cypress: { trunk: [0.3, 1.2], crown: () => new THREE.ConeGeometry(1.2, 11, 6).translate(0, 5.5, 0), lift: 0.8, squash: 1 },
+};
+const WATER = { texture: 16, repeat: 40, overlap: 1.02 };  // pixels of the water tile, metres per tile along a river
+const WINDOW_GLOW = { lift: 0.05, offset: [-1, -4] };      // lit windows float this far off the wall (+ polygon offset)
+
+/**
+ * Draws the city of a plan (plan.js): every part as an instance of its shape (one mesh per shape), the trees (one
+ * mesh per kind of tree), the rivers and moats as flowing water at their level, the windows that light up at night,
+ * and the details near the camera (CityDetail). cfg: CONFIG.arenas.* with the city.
+ */
+export class City {
+  constructor(world, plan, cfg) {
+    const water = cfg.terrain.water;
+    const byKind = {};
+    for (const part of plan.parts) (byKind[part.kind] ??= []).push(part);
+    const material = toon('#ffffff');
+    for (const [kind, items] of Object.entries(byKind)) world.add(instanced(SHAPES[kind](), material, items));
+    this.buildTrees(world, plan.trees);
+    this.water = this.buildWater(world, plan.waters, water.level);
+    this.flow = water.flow;
+    this.windows = this.buildWindows(world, plan.houses);
+    this.detail = new CityDetail(world, plan, TREES.round, cfg.colors.wall);
+  }
+
+  buildTrees(world, trees) {
+    const byShape = {};
+    for (const t of trees) (byShape[t.shape ?? 'round'] ??= []).push(t);
+    const material = toon('#ffffff');
+    for (const [shape, list] of Object.entries(byShape)) {
+      const T = TREES[shape];
+      const trunks = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y, t.z), s: [T.trunk[0] * t.s, T.trunk[1] * t.s, T.trunk[0] * t.s], c: P.trunk }));
+      const crowns = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y + T.lift * t.s, t.z), s: [t.s, t.s * T.squash, t.s], c: t.c }));
+      world.add(instanced(SHAPES.cylinder(), material, trunks), instanced(T.crown(), material, crowns));
+    }
+  }
+
+  /** A band of water along every river and moat, at the water level (the ground is cut away under it). */
+  buildWater(world, waters, level) {
+    const tex = pixelTexture(WATER.texture, WATER.texture, (ctx, w, h, rnd) => {
+      ctx.fillStyle = P.water;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = P.waterLight;
+      for (let i = 0; i < 7; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
+    }, { seed: 9 });
+    const material = flat('#ffffff', { map: tex });
+    for (const river of waters) world.add(new THREE.Mesh(ribbon(river, level), material));
+    return material;
+  }
+
+  /** Every house's windows as small glowing panes, `daylight.windows.share` of them lit, shown only at night. */
+  buildWindows(world, houses) {
+    const items = [];
+    houses.forEach((house, i) => {
+      for (const w of windowsOf(house)) {
+        if (hash(i, w.side, w.row, w.column) > DL.windows.share) continue;
+        const p = new THREE.Vector3(w.x + Math.sin(w.yaw) * WINDOW_GLOW.lift, w.y, w.z + Math.cos(w.yaw) * WINDOW_GLOW.lift);
+        items.push({ p, yaw: w.yaw, s: [HD.window[0], HD.window[1], 1] });
+      }
+    });
+    const material = new THREE.MeshBasicMaterial({
+      color: DL.windows.color, transparent: true, opacity: 0, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: WINDOW_GLOW.offset[0], polygonOffsetUnits: WINDOW_GLOW.offset[1],
+    });
+    const mesh = instanced(new THREE.PlaneGeometry(1, 1), material, items);
+    mesh.visible = false;
+    world.add(mesh);
+    return mesh;
+  }
+
+  /** `view`: { camera, detail } — the details are built within `detail` metres of the camera (0: none). */
+  update(time, night, view) {
+    this.water.map.offset.x = (time * this.flow) % 1;
+    this.windows.visible = night > 0;
+    this.windows.material.opacity = night;
+    if (!view) return;
+    if (view.detail > 0) this.detail.update(view.camera, view.detail);
+    else this.detail.clearAll();
+  }
+}
+
+/** A flat strip `width` wide along a polyline (closed: a loop), with the texture running along it. */
+function ribbon({ width, points, closed }, y) {
+  const n = points.length;
+  const pos = [];
+  const uv = [];
+  const index = [];
+  let along = 0;
+  for (let i = 0; i < n + (closed ? 1 : 0); i++) {
+    const k = i % n;
+    const prev = points[closed ? (k - 1 + n) % n : Math.max(0, k - 1)];
+    const next = points[closed ? (k + 1) % n : Math.min(n - 1, k + 1)];
+    const dx = next[0] - prev[0];
+    const dz = next[1] - prev[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const half = (width / 2) * WATER.overlap;
+    const [nx, nz] = [-dz / len, dx / len];
+    if (i > 0) along += Math.hypot(points[k][0] - points[(i - 1) % n][0], points[k][1] - points[(i - 1) % n][1]);
+    pos.push(points[k][0] + nx * half, y, points[k][1] + nz * half, points[k][0] - nx * half, y, points[k][1] - nz * half);
+    uv.push(along / WATER.repeat, 0, along / WATER.repeat, width / WATER.repeat);
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}

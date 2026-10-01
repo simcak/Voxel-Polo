@@ -71,7 +71,7 @@ export function solidReach(solid) {
 }
 
 /**
- * Pushes a point on the ground sideways out of a solid standing there (a walker, a dropped broom): only across,
+ * Pushes a point on the ground sideways out of a solid standing there (a walker, a dropped scooter): only across,
  * never up onto a roof or down into the ground. Returns true when it moved.
  */
 export function pushOutFlat(solid, pos, radius) {

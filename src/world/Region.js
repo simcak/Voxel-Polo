@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bounceOff, pushOutFlat, removeInto, solidOffset } from './solids.js';
-import { arenaShell, cityPlan } from './krakow/plan.js';
+import { cityPlan } from './city/plan.js';
+import { arenaShell } from './arenas/shells.js';
 
 const n = new THREE.Vector3();
 const inward = new THREE.Vector3();
@@ -12,7 +13,7 @@ const inward = new THREE.Vector3();
  */
 export class Region {
   constructor(pitch, cfg) {
-    const plan = cityPlan(cfg);
+    const plan = cityPlan(cfg, pitch.scale);
     const R = cfg.roam;
     this.cfg = cfg;
     this.plan = plan;
@@ -21,7 +22,7 @@ export class Region {
     this.bounds = R.bounds;
     this.ceiling = R.ceiling;
     this.waterLevel = cfg.terrain.water.level;
-    this.shell = arenaShell(pitch.bounds, pitch.scale, cfg.tauron);
+    this.shell = arenaShell(cfg, pitch.bounds, pitch.scale);
     this.labels = [...plan.labels, { name: cfg.name, x: 0, z: 0 }];
     this.clearRadius = R.clearRadius;
     const [sx, sz] = R.spawn.at;
@@ -121,7 +122,7 @@ export class Region {
     return -toOuter;
   }
 
-  /** Where the `i`-th person starts the free flight: over the Rynek, side by side. */
+  /** Where the `i`-th person starts the free flight: over the city's main square, side by side. */
   spawn(i, out = new THREE.Vector3()) {
     const R = this.cfg.roam;
     const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);

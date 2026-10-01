@@ -9,12 +9,14 @@ import { WebSocketServer } from 'ws';
 import { CONFIG } from '../src/config.js';
 import { arenaId, matchTeams, TEAM_IDS } from '../src/world/Pitch.js';
 import { NET, teamSlots } from '../src/net/protocol.js';
+import { DayClock } from '../src/core/DayClock.js';
 import { MatchHost } from './MatchHost.js';
 
 const PORT = Number(process.env.PORT) || 8080;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(ROOT, 'dist', 'skyhoop.html');
 const RETURN_TO_LOBBY = CONFIG.match.endCelebration + 8; // seconds after the end before the lobby opens again
+const DAY_DIGITS = 1e4;          // the time of day travels with this precision (a cycle of 20 min: 0.12 s steps)
 
 if (!existsSync(PAGE)) {
   console.error('dist/skyhoop.html is missing: run `npm run build` first (or use `npm run lan`).');
@@ -42,10 +44,12 @@ const lobby = {
     pitchSize: CONFIG.pitch.defaultSize,
     arena: CONFIG.world.defaultArena,
     difficulty: CONFIG.ai.difficulty,
+    daytime: CONFIG.daylight.default,
   },
   players: new Map(),   // id → { id, name, ws, slot: { team, role, index } | null }
   match: null,
   nextId: 1,
+  day: new DayClock(),  // the time of day everybody sees
 };
 
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
@@ -124,6 +128,10 @@ function onMessage(player, msg) {
       if (CONFIG.pitch.sizes.some((s) => s.id === msg.options?.pitchSize)) lobby.options.pitchSize = msg.options.pitchSize;
       if (CONFIG.arenas[msg.options?.arena]) lobby.options.arena = arenaId(msg.options.arena);
       if (CONFIG.ai.levels[msg.options?.difficulty]) lobby.options.difficulty = msg.options.difficulty;
+      if (CONFIG.daylight.modes[msg.options?.daytime]) {
+        lobby.options.daytime = msg.options.daytime;
+        lobby.day.set(msg.options.daytime);
+      }
       broadcastLobby();
       break;
     case 'start':
@@ -183,10 +191,11 @@ setInterval(() => {
   const now = performance.now();
   const elapsed = (now - last) / 1000;
   last = now;
+  lobby.day.advance(elapsed);
   const match = lobby.match;
   if (!match) return;
   if (match.tick(elapsed)) {
-    const base = match.snapshotBase();
+    const base = { ...match.snapshotBase(), dt: Math.round(lobby.day.time * DAY_DIGITS) / DAY_DIGITS };
     for (const p of lobby.players.values()) if (p.slot) send(p.ws, { ...match.snapshotFor(base, p.id), t: 'snap' });
     match.clearPending();
   }

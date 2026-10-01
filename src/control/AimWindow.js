@@ -8,7 +8,7 @@ const ZERO = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
 /**
- * After a typed pass/shot/swat: a short window to click the target under the crosshair.
+ * After a typed pass or shot: a short window to click the target under the crosshair.
  * Clicking late costs accuracy; not clicking at all falls back to the suggested target.
  */
 export class AimWindow {
@@ -19,9 +19,12 @@ export class AimWindow {
     this.t = 0;
   }
 
-  /** candidates: [{ pos, vel, name? }]; fallback: the target used when nobody clicks. */
-  open({ kind, candidates, fallback, power, onResolve }) {
-    Object.assign(this, { active: true, kind, candidates, fallback, power, onResolve, t: 0, highlight: null });
+  /**
+   * candidates: [{ pos, vel, name? }]; fallback: the target used when nobody clicks; aimPoint(): the target under the
+   * crosshair when no candidate is (the rival goal), or null.
+   */
+  open({ kind, candidates, fallback, aimPoint = null, power, onResolve }) {
+    Object.assign(this, { active: true, kind, candidates, fallback, aimPoint, power, onResolve, t: 0, highlight: null });
     this.ctx.events.emit('aim:open', { kind, power });
   }
 
@@ -37,15 +40,16 @@ export class AimWindow {
     if (this.t >= T.aimWindow) this.resolve(this.fallback, true);
   }
 
-  /** Click: the highlighted target, or the point in the sky under the crosshair. */
+  /** Click: the highlighted target, the goal under the crosshair, or the point in the sky under it. */
   click() {
     if (!this.active) return;
+    const aimed = this.highlight ?? this.aimPoint?.();
     this.ctx.aimRay(dir);
     const free = { pos: this.ctx.camera.position.clone().addScaledVector(dir, T.freeAimDistance), vel: ZERO };
-    this.resolve(this.highlight ?? free, false, !!this.highlight);
+    this.resolve(aimed ?? free, false, !!aimed);
   }
 
-  /** `clicked`: the player picked this target themselves (a typed swat then locks on harder). */
+  /** `clicked`: the player picked this target themselves. */
   resolve(target, timedOut, clicked = false) {
     const timing = timedOut ? T.timeoutPenalty : 1 - T.timingPenalty * clamp(this.t / T.aimWindow, 0, 1);
     const callback = this.onResolve;

@@ -11,6 +11,7 @@ const TREE = { size: [0.8, 1.6], pineChance: 0.55, pineTop: 5.2, roundTop: 4.2, 
 const MOUNTAIN = { width: [0.8, 1.1], sides: [5, 8], depth: [0.7, 1.2], jitter: 0.1 };
 const SCREEN = { leg: 0.7, legInset: 1.2, lift: 0.02 };
 const STAND = { wall: 0.4, roofThickness: 0.35, board: 0.12, seatForward: 0.4 };
+const MAST_LAMP = 0.85;                           // the glowing face of a mast's head, as a share of the head
 const forwardOf = (yaw, out = new THREE.Vector3()) => out.set(Math.sin(yaw), 0, Math.cos(yaw));
 
 /**
@@ -27,6 +28,7 @@ export class Meadow {
     const benchSide = Math.sign(world.pitch.benchSpot(world.pitch.teams[0]).z) || 1;
     this.stands = this.buildGrandstand(world, cfg.grandstand, benchSide);
     this.adSlots = this.buildScreens(world, cfg.screens, -benchSide);
+    this.lamps = this.buildMasts(world, cfg.masts);
   }
 
   update(dt, time) {
@@ -174,5 +176,29 @@ export class Meadow {
     }
     world.add(instanced(new THREE.BoxGeometry(1, 1, 1), toon('#ffffff'), boxes));
     return slots;
+  }
+
+  /** Floodlight masts at the four corners of the pitch, their heads facing the middle. Returns the lamp faces. */
+  buildMasts(world, M) {
+    const pitch = world.pitch;
+    const s = pitch.scale;
+    const A = pitch.bounds.a + M.gap * s;
+    const B = pitch.bounds.b + M.gap * s;
+    const [hw, hh, hd] = M.head.map((v) => v * s);
+    const height = M.height * pitch.heightScale;
+    const parts = [];
+    const lamps = [];
+    for (const t of [M.angle, 180 - M.angle, 180 + M.angle, -M.angle].map((deg) => (deg * Math.PI) / 180)) {
+      const base = ellipsePoint(A, B, t);
+      const yaw = inwardYaw(A, B, t);
+      const fwd = forwardOf(yaw);
+      parts.push(
+        { p: base.clone().setY(height / 2), yaw, s: [M.pole * s, height, M.pole * s], c: P.screen },
+        { p: base.clone().setY(height + hh / 2), yaw, s: [hw, hh, hd], c: P.screen },
+      );
+      lamps.push({ p: base.clone().addScaledVector(fwd, hd / 2 + SCREEN.lift).setY(height + hh / 2), yaw, s: [hw * MAST_LAMP, hh * MAST_LAMP, SCREEN.lift] });
+    }
+    world.add(instanced(new THREE.BoxGeometry(1, 1, 1), toon('#ffffff'), parts));
+    return lamps;
   }
 }

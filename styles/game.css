@@ -66,6 +66,10 @@ body {
 .rolecard__name { font-family: var(--font-display); font-size: 15px; text-transform: uppercase; }
 .rolecard__team { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
 .rolecard__team::before { content: ''; width: 10px; height: 10px; background: var(--team); }
+/* A gunner's missiles: one slot per rail, filled when loaded. */
+.rolecard__ammo { display: flex; gap: 4px; margin-left: auto; }
+.rolecard__missile { width: 8px; height: 20px; background: var(--paper-shade); box-shadow: 0 0 0 2px var(--ink); }
+.rolecard__missile.is-loaded { background: linear-gradient(var(--missile) 0 30%, var(--paper) 30%); }
 .hints { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 14px; line-height: 1.3; }
 .hints:empty { display: none; }
 .hints__line:first-child { font-weight: 600; }
@@ -123,8 +127,8 @@ body {
 }
 .reticle__label { top: calc(100% + 10px); }
 .reticle__label[data-kind='ram'] { background: var(--danger); }
-.reticle__label[data-kind='reach'],
-.reticle__label[data-kind='grab'] { background: var(--accent); color: var(--ink); }
+.reticle__label[data-kind='reach'] { background: var(--accent); color: var(--ink); }
+.reticle__label[data-kind='fire'] { background: var(--missile); }
 .reticle__label[data-kind='idle'] { opacity: 0.55; }
 .reticle__badge { bottom: calc(100% + 10px); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 .stage__canvas.is-joystick { cursor: none; }
@@ -144,10 +148,10 @@ body {
 }
 .indicator.is-edge::before { left: -9px; top: -9px; width: 18px; height: 18px; clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); }
 .indicator--comet { --c: var(--comet); }
-.indicator--glint { --c: var(--glint); }
 .indicator--goal { --c: var(--accent); }
-.indicator--stinger { --c: var(--stinger); }
-.indicator--broom { --c: var(--wood, #b98a5a); }
+.indicator--beacon { --c: var(--beacon); }
+.indicator--missile { --c: var(--missile); }
+.indicator--scooter { --c: var(--wood, #b98a5a); }
 .indicator--aim::before {
   left: -14px;
   top: -14px;
@@ -160,21 +164,19 @@ body {
   opacity: 0.7;
 }
 .indicator--aim.is-picked::before { box-shadow: inset 0 0 0 4px var(--highlight), 0 0 0 2px var(--ink); opacity: 1; }
-/* Catching a Stinger: the outer ring closes in as it comes; click as it meets the inner (ideal) ring. */
-.indicator--catch::before,
-.indicator--catch::after {
-  left: -18px;
-  top: -18px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+/* A rival locked on for a missile: a square bracket round him. */
+.indicator--lock::before {
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
   background: none;
   clip-path: none;
   filter: none;
+  box-shadow: inset 0 0 0 3px var(--missile), 0 0 0 2px var(--ink);
+  animation: lock 0.6s steps(3) infinite;
 }
-.indicator--catch::after { content: ''; position: absolute; box-shadow: inset 0 0 0 3px var(--highlight), 0 0 0 2px var(--ink); }
-.indicator--catch::before { box-shadow: inset 0 0 0 2px var(--paper), 0 0 0 2px var(--ink); transform: scale(var(--cue, 3)); }
-.indicator--catch.is-ready::after { box-shadow: inset 0 0 0 4px var(--danger), 0 0 0 2px var(--ink); }
+@keyframes lock { 50% { transform: scale(0.8); } }
 .indicator--ram::before {
   left: -13px;
   top: -13px;
@@ -249,9 +251,6 @@ body {
 .typing__word .is-next { background: var(--ink); color: var(--paper); }
 .typing__word.is-error { animation: shake 0.25s steps(4); }
 .typing__word.is-error .is-next { background: var(--danger); }
-.typing[data-kind='code'] .typing__word { font-family: var(--font-code); font-size: 40px; letter-spacing: 0; white-space: pre; }
-.typing[data-kind='code'] .typing__word span { padding: 0; }
-.typing[data-kind='code'] { max-width: calc(100vw - 32px); }
 .typing__timer { height: 8px; background: var(--paper-shade); box-shadow: 0 0 0 2px var(--ink); }
 .typing__fill { width: 100%; height: 100%; background: var(--accent); }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
@@ -303,9 +302,11 @@ body {
 }
 @keyframes blink { 50% { opacity: 0.4; } }
 
-/* Free flight: no score or map yet, a compass to the arena and the name of the place below you instead. */
+/* Free flight: no score or pitch map yet; the city map, a compass to the arena and the name of the place below you. */
 .hud.is-roam .scoreboard,
 .hud.is-roam .minimap { display: none; }
+.citymap { display: none; }
+.hud.is-roam .citymap { display: block; }
 .compass {
   position: absolute;
   top: calc(16px + env(safe-area-inset-top, 0px));
@@ -360,20 +361,6 @@ body {
 }
 .aim__label { margin-bottom: 8px; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; }
 .aim__label strong { color: var(--ink-soft); }
-/* After sealing the Glint: pick the role to play on as. */
-.rolechoice {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 48px);
-  transform: translateX(-50%);
-  min-width: 280px;
-  padding: 8px 16px 12px;
-  text-align: center;
-}
-.rolechoice__title { margin-bottom: 8px; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; }
-.rolechoice__options { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
-.rolechoice__option { padding: 4px 10px; font-family: var(--font-display); font-size: 14px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
-.rolechoice__option.is-current { background: var(--ink); color: var(--paper); }
 .gauge {
   position: absolute;
   right: calc(50% + 190px);

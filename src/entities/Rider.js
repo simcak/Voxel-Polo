@@ -6,8 +6,8 @@ import {
 
 const F = CONFIG.flight;
 const D = CONFIG.drift;
-const SC = CONFIG.stingerCatch;
 const G = CONFIG.ground;
+const CARRY = CONFIG.rules.carry;
 const SH = CONFIG.shove;
 const RE = CONFIG.reach;
 const RS = CONFIG.match.rocketStart;
@@ -22,14 +22,14 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  * A player or bot. Controllers fill `intent`; the rider turns it into motion.
  * The same rules run for everyone, so AI and player play the same game.
  *
- * mode: 'fly' on the broom · 'down' fell off, dazed · 'walk' on foot to the broom
+ * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot to the scooter
  *       'mount' climbing back on · 'bench' sitting out a foul
  * controller: 'ai' | 'local' (the player in this browser) | 'remote' (a LAN player, see Simulation)
  */
 export class Rider {
   constructor({ id, team, role, index, number, isPlayer = false, controller = 'ai', owner = null, name, homeSide, events }) {
     Object.assign(this, { id, team, number, isPlayer, controller, owner, name, homeSide, events });
-    this.slot = { role, index };      // the place in the line-up (a LAN seat); the role may change during the match
+    this.slot = { role, index };      // the place in the line-up (a LAN seat)
     this.setRole(role, index);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -49,7 +49,8 @@ export class Rider {
 
     this.mode = 'fly';
     this.modeTime = 0;
-    this.broomPos = new THREE.Vector3();
+    this.scooterPos = new THREE.Vector3();
+    this.scooterYaw = 0;
     this.benchSpot = new THREE.Vector3();
     this.benchTrip = { from: new THREE.Vector3(), time: 0, t: 0, yaw: 0 }; // flying to the bench after a foul
     this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
@@ -60,14 +61,15 @@ export class Rider {
     this.protectedTime = 0;           // a warden's protected throw-out
     this.frozen = false;              // standing still through a penalty shot: no control, no physics
     this.pinned = false;              // a penalty shooter: turns and throws, but hovers on the spot
-    this.stall = 0;                   // a botched rocket start: the broom splutters
+    this.stall = 0;                   // a botched rocket start: the jets splutter
+    this.slow = { time: 0, factor: 1 }; // hit by a missile: top speed × factor for a while
     this.kickoff = { pressedAt: null };
     this.hasComet = false;
     this.outbox = null;               // LAN server: effects to send to the player who owns this rider
 
-    this.cooldowns = { catch: 0, stinger: 0, trick: 0, shove: 0, reach: 0 };
-    this.catchTime = 0;               // a swatter's raised hands, ready to catch a Stinger
-    this.catchHit = false;
+    this.cooldowns = { catch: 0, fire: 0, trick: 0, shove: 0, reach: 0 };
+    this.ammo = [];                   // a gunner's loaded missiles: { quality, power }, at most missiles.max
+    this.claiming = null;             // the beacon a gunner is typing the word of
     this.shoveTime = 0;
     this.shoveDir = new THREE.Vector3();
     this.shoveHit = false;
@@ -83,10 +85,10 @@ export class Rider {
     this.charge01 = 0;                // aimed-throw wind-up, set by the player controller
     this.turnRate = 0;
     this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false };
-    this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, hits: 0, caught: 0, stung: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
+    this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, loaded: 0, fired: 0, hits: 0, hit: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
-  /** Plays on in another role (a tracker after sealing the Glint): its numbers, and `index` among that role's riders. */
+  /** The role's numbers, and `index` among that role's riders. */
   setRole(role, index) {
     this.role = role;
     this.index = index;
@@ -111,7 +113,7 @@ export class Rider {
     rightFromYaw(this.yaw, this.right); // the same for any pitch: a loop does not swap sides
   }
 
-  /** On the broom and not stunned: can be hit, can catch. */
+  /** On the scooter and not stunned: can be hit, can catch. */
   get ready() {
     return this.mode === 'fly' && this.stun <= 0;
   }
@@ -130,9 +132,9 @@ export class Rider {
     return this.reachTime > 0;
   }
 
-  /** A swatter's hands are up: a Stinger arriving now is caught. */
-  get catching() {
-    return this.catchTime > 0;
+  /** Share of the top speed left: hit by a missile (slowed down for a while). */
+  get slowFactor() {
+    return this.slow.time > 0 ? this.slow.factor : 1;
   }
 
   /** Catch radius multiplier from reaching or a dive trick. */
@@ -140,7 +142,7 @@ export class Rider {
     return Math.max(this.reaching ? RE.cometMultiplier : 1, this.trick?.def.reach ?? 1);
   }
 
-  /** Puts the rider on the broom at `pos`, facing `yaw`, with every action and knock cleared (kickoff, penalty shot). */
+  /** Puts the rider on the scooter at `pos`, facing `yaw`, with every action and knock cleared (kickoff, penalty shot). */
   placeAt(pos, yaw) {
     this.report('placeAt', pos, yaw);
     this.settle(pos, yaw);
@@ -171,7 +173,7 @@ export class Rider {
     if (g.t >= g.time) this.glide = null;
   }
 
-  /** On the broom at `pos`, facing `yaw`, standing still with every action and knock cleared. */
+  /** On the scooter at `pos`, facing `yaw`, standing still with every action and knock cleared. */
   settle(pos, yaw) {
     this.pos.copy(pos);
     this.vel.set(0, 0, 0);
@@ -180,7 +182,7 @@ export class Rider {
     this.speed = 0;
     this.mode = 'fly';
     this.stun = this.recover = this.invuln = this.protectedTime = this.stall = 0;
-    this.catchTime = this.reachTime = this.shoveTime = 0;
+    this.reachTime = this.shoveTime = this.slow.time = 0;
     this.turbo.time = 0;
     this.kickoff.pressedAt = null;
     this.shield = false;
@@ -192,7 +194,7 @@ export class Rider {
     this.orient();
   }
 
-  /** How much of the controller's turning gets through: none while stunned or off the broom, a little while coasting. */
+  /** How much of the controller's turning gets through: none while stunned or off the scooter, a little while coasting. */
   get turnAuthority() {
     if (this.mode === 'walk') return 1;
     if (this.mode !== 'fly' || this.stun > 0) return 0;
@@ -221,18 +223,12 @@ export class Rider {
     this.invuln = Math.max(0, this.invuln - dt);
     this.recover = Math.max(0, this.recover - dt);
     this.turbo.time = Math.max(0, this.turbo.time - dt);
+    this.slow.time = Math.max(0, this.slow.time - dt);
     if (this.reachTime > 0) {
       this.reachTime -= dt;
       if (this.reachTime <= 0 && !this.reachHit) {
         this.recover = RE.recover; // missed: coast for a moment
         this.events.emit('reach:miss', { rider: this });
-      }
-    }
-    if (this.catchTime > 0) {
-      this.catchTime -= dt;
-      if (this.catchTime <= 0 && !this.catchHit) {
-        this.recover = Math.max(this.recover, SC.missRecover); // the hands came down empty
-        this.events.emit('catch:miss', { rider: this });
       }
     }
     if (this.glide) {
@@ -249,12 +245,13 @@ export class Rider {
   updateFlight(dt, pitch) {
     const i = this.pinned ? { ...this.intent, ...PINNED } : this.intent;
     const R = this.roleCfg;
+    const slow = this.slowFactor;
     if (this.stun > 0) {
       this.stun -= dt;
       this.boosting = false;
       this.drift.active = false;
-      this.speed = approach(this.speed, 0, F.brake * 0.3 * dt);
-      this.vel.multiplyScalar(Math.max(0, 1 - 1.5 * dt));
+      this.speed = approach(this.speed, 0, F.brake * F.stunBrake * dt);
+      this.vel.multiplyScalar(Math.max(0, 1 - F.stunDrag * dt));
       this.vel.y -= F.stunSink * dt;
     } else if (this.shoveTime > 0) {
       this.shoveTime -= dt;
@@ -263,40 +260,45 @@ export class Rider {
     } else if (this.recover > 0) {
       this.boosting = false;
       this.endDrift(false); // a bump or a miss breaks the slide
-      this.vel.multiplyScalar(Math.max(0, 1 - 0.6 * dt)); // coast, no grip
+      this.vel.multiplyScalar(Math.max(0, 1 - F.coastDrag * dt)); // coast, no grip
       this.speed = this.vel.dot(this.forward);
     } else {
-      let target;
+      // Carrying the Comet costs top speed, boost and turbo (rules.carry); a missile hit slows everything down.
+      const carry = this.hasComet ? CARRY : null;
       const idle = R.idleSpeed ?? F.cruiseSpeed;
+      const sideBoost = R.boostAxes ?? 0; // roles that boost their sidestep and climb instead of flying at boost speed
       this.boosting = i.boost && this.boost > 0.01;
-      if (this.boosting) {
-        target = F.boostSpeed;
-        this.boost = Math.max(0, this.boost - F.boostDrain * dt);
+      let target;
+      if (this.boosting && !sideBoost) {
+        target = F.boostSpeed * (carry?.boost ?? 1);
       } else if (i.throttle >= 0) {
-        target = lerp(idle, F.maxSpeed, i.throttle);
-      } else if (R.reverseSpeed && i.reverse && this.speed <= 0.5) {
+        target = lerp(idle, R.forwardSpeed ?? F.maxSpeed, i.throttle) * (carry?.speed ?? 1);
+      } else if (R.reverseSpeed && i.reverse && this.speed <= F.reverseFrom) {
         target = R.reverseSpeed * i.throttle; // negative: flying backwards
       } else {
         target = lerp(idle, F.hoverSpeed, -i.throttle);
       }
-      target *= R.speed * this.speedFactor;
-      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed);
+      if (this.boosting) this.boost = Math.max(0, this.boost - F.boostDrain * dt);
+      target *= R.speed * this.speedFactor * slow;
+      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow);
       if (this.stall > 0) {
         this.stall -= dt;
-        target = Math.min(target, 0); // spluttering broom: no power yet
+        target = Math.min(target, 0); // spluttering jets: no power yet
       }
       this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel : F.brake) * dt);
       const grip = this.updateDrift(dt);
       const strafe = this.drift.active ? 0 : i.strafe; // while drifting, A/D is the drift key
+      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow;
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
-        .addScaledVector(this.right, strafe * F.strafeSpeed * (R.strafe ?? 1))
-        .addScaledVector(UP, i.lift * F.climbSpeed);
+        .addScaledVector(this.right, strafe * F.strafeSpeed * (R.strafe ?? 1) * side)
+        .addScaledVector(UP, i.lift * F.climbSpeed * (R.climb ?? 1) * side);
       this.vel.lerp(desired, dampFactor(grip, dt));
     }
     this.cushion(dt, pitch);
-    if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
+    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos)) this.boost = 1; // free flight over the land
+    else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
     this.pos.addScaledVector(this.vel, dt);
     this.constrain(pitch);
   }
@@ -309,6 +311,8 @@ export class Rider {
   updateDrift(dt) {
     const d = this.drift;
     const i = this.intent;
+    const grip = this.roleCfg.grip ?? F.grip;
+    if (this.roleCfg.drift === false) return grip;
     if (!d.active) {
       const turnRight = -this.turnRate / DEG; // deg/s, positive when turning right
       const into = i.strafe !== 0 && Math.sign(i.strafe) === Math.sign(turnRight);
@@ -316,7 +320,7 @@ export class Rider {
         Object.assign(d, { active: true, dir: Math.sign(i.strafe), time: 0, stage: 0 });
         this.events.emit('drift:start', { rider: this });
       }
-      return F.grip;
+      return grip;
     }
     d.time += dt;
     const stage = D.stages.filter((t) => d.time >= t).length;
@@ -326,7 +330,7 @@ export class Rider {
     }
     if (Math.sign(i.strafe) !== d.dir || this.speed < D.holdSpeed) {
       this.endDrift(true);
-      return F.grip;
+      return grip;
     }
     return D.grip;
   }
@@ -343,7 +347,7 @@ export class Rider {
     }
   }
 
-  /** Near the ground the broom flares by itself, so only a steep, fast dive throws you off. */
+  /** Near the ground the scooter flares by itself, so only a steep, fast dive throws you off. */
   cushion(dt, pitch) {
     if (this.stun > 0 || this.vel.y >= 0) return;
     const height = this.pos.y - pitch.groundAt(this.pos);
@@ -362,8 +366,8 @@ export class Rider {
     pitch.confine(this.pos, this.vel);
     pitch.clearFlat(this.pos, PH.riderRadius);
     this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
-    const dx = this.broomPos.x - this.pos.x;
-    const dz = this.broomPos.z - this.pos.z;
+    const dx = this.scooterPos.x - this.pos.x;
+    const dz = this.scooterPos.z - this.pos.z;
     if (dx * dx + dz * dz < G.pickupRadius ** 2) {
       this.mode = 'mount';
       this.modeTime = G.mountTime;
@@ -382,13 +386,13 @@ export class Rider {
         this.events.emit('rider:unbenched', { rider: this });
       }
     } else if (this.mode === 'down' && this.modeTime <= 0) {
-      // Get up facing the broom, so walking to it is just "hold W".
+      // Get up facing the scooter, so walking to it is just "hold W".
       this.mode = 'walk';
       this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
-      this.yaw = yawOf(flat.set(this.broomPos.x - this.pos.x, 0, this.broomPos.z - this.pos.z));
+      this.yaw = yawOf(flat.set(this.scooterPos.x - this.pos.x, 0, this.scooterPos.z - this.pos.z));
       this.pitch = 0;
     } else if (this.mode === 'mount' && this.modeTime <= 0) {
-      this.pos.set(this.broomPos.x, this.broomPos.y + G.standHeight + 0.3, this.broomPos.z);
+      this.pos.set(this.scooterPos.x, this.scooterPos.y + G.standHeight + G.mountLift, this.scooterPos.z);
       this.takeOff(G.takeoffSpeed);
       this.events.emit('rider:mounted', { rider: this });
     }
@@ -417,7 +421,7 @@ export class Rider {
   }
 
   /**
-   * The edge of the flight area, the target frames and benches, the ground, the ceiling and (for wardens, in a match)
+   * The edge of the flight area, the goal frames and benches, the ground, the ceiling and (for wardens, in a match)
    * the centre line. In free flight: the edge of the map and the buildings.
    */
   constrain(pitch) {
@@ -443,7 +447,7 @@ export class Rider {
     }
   }
 
-  /** Crashed into a target frame or a bench (`impact`: speed into it): a bump shakes you, a hard one leaves you coasting. */
+  /** Crashed into a goal frame or a bench (`impact`: speed into it): a bump shakes you, a hard one leaves you coasting. */
   hitSolid(impact) {
     const strength = impact * (1 + PH.restitution);
     if (strength < PH.bumpDv) return;
@@ -452,21 +456,21 @@ export class Rider {
     this.events.emit('solid:bump', { rider: this, strength, pos: this.pos.clone() });
   }
 
-  /** Thrown off the broom: dazed, then walks to where the broom landed. */
+  /** Thrown off the scooter: dazed, then walks to where the scooter landed. */
   fall(pitch) {
-    const slide = clamp(Math.hypot(this.vel.x, this.vel.z) * 0.35, G.broomSlide[0], G.broomSlide[1]);
+    const slide = clamp(Math.hypot(this.vel.x, this.vel.z) * G.slideShare, G.scooterSlide[0], G.scooterSlide[1]);
     flat.set(this.vel.x, 0, this.vel.z);
     if (flat.lengthSq() < 0.01) flat.set(this.forward.x, 0, this.forward.z);
     flat.normalize();
     const floor = pitch.groundAt(this.pos);
-    this.broomPos.set(this.pos.x, floor, this.pos.z).addScaledVector(flat, slide); // the broom slides on
-    pitch.confine(this.broomPos);
-    pitch.clearFlat(this.broomPos, G.pickupRadius); // never inside a house, so you can walk to it
-    this.broomPos.y = pitch.groundAt(this.broomPos);
-    this.broomYaw = rand(0, Math.PI * 2);
+    this.scooterPos.set(this.pos.x, floor, this.pos.z).addScaledVector(flat, slide); // the scooter slides on
+    pitch.confine(this.scooterPos);
+    pitch.clearFlat(this.scooterPos, G.pickupRadius); // never inside a house, so you can walk to it
+    this.scooterPos.y = pitch.groundAt(this.scooterPos);
+    this.scooterYaw = rand(0, Math.PI * 2);
     this.mode = 'down';
     this.modeTime = G.dazeTime;
-    this.stun = this.recover = this.shoveTime = this.reachTime = this.catchTime = 0;
+    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
     this.shield = false;
     this.trick = null;
     this.trickRotation.set(0, 0, 0);
@@ -492,7 +496,7 @@ export class Rider {
     this.pitch = 0;
     this.glide = null;
     this.rideToBench(0);
-    this.stun = this.recover = this.shoveTime = this.reachTime = this.catchTime = 0;
+    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
     this.shield = false;
     this.trick = null;
     this.trickRotation.set(0, 0, 0);
@@ -527,7 +531,7 @@ export class Rider {
     this.vel.addScaledVector(dir, amount);
   }
 
-  /** A hit changes the speed the broom keeps: pushed on or held back by `delta` (m/s), then only `keep` of it is left. */
+  /** A hit changes the speed the scooter keeps: pushed on or held back by `delta` (m/s), then only `keep` of it is left. */
   hitSpeed(delta, keep) {
     this.report('hitSpeed', delta, keep);
     this.speed = (this.speed + delta) * keep;
@@ -545,12 +549,11 @@ export class Rider {
     this.recover = Math.max(this.recover, seconds);
   }
 
-  /** Caught a Stinger: the hands close on it (no clumsy moment after the catch window). */
-  caughtStinger() {
-    this.report('caughtStinger');
-    this.catchHit = true;
-    this.catchTime = 0;
-    this.anim.catch = CONFIG.animation.catch;
+  /** Hit by a missile: top speed, boost and moves × `factor` for `seconds`. */
+  slowBy(factor, seconds) {
+    this.report('slowBy', factor, seconds);
+    this.slow.factor = factor;
+    this.slow.time = Math.max(this.slow.time, seconds);
   }
 
   /** Caught the Comet: reach done, no recovery after a dive, catch animation. */
@@ -571,7 +574,7 @@ export class Rider {
 
   /** Applies an effect recorded by the server to this (local) rider. */
   applyEffect([name, args]) {
-    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'endShove', 'addRecover', 'caught', 'caughtStinger', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
+    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'endShove', 'addRecover', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
     if (!allowed.includes(name)) return;
     this[name](...args.map((a) => (Array.isArray(a) ? new THREE.Vector3(...a) : a)));
   }
@@ -583,7 +586,7 @@ export class Rider {
     else if (this.kickoff.pressedAt === null) this.kickoff.pressedAt = timeToGo;
   }
 
-  /** At GO: a well-timed throttle gives a turbo, holding it too early makes the broom splutter. */
+  /** At GO: a well-timed throttle gives a turbo, holding it too early makes the jets splutter. */
   launchKickoff(kind = this.kickoffKind()) {
     this.kickoff.pressedAt = null;
     if (kind === 'perfect' || kind === 'good') {
@@ -616,6 +619,7 @@ export class Rider {
     this.stun = Math.max(0, this.stun - dt);
     this.recover = Math.max(0, this.recover - dt);
     this.invuln = Math.max(0, this.invuln - dt);
+    this.slow.time = Math.max(0, this.slow.time - dt);
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     for (const k in this.anim) this.anim[k] = Math.max(0, this.anim[k] - dt);
     if (this.mode === 'bench') {
@@ -649,22 +653,6 @@ export class Rider {
     this.report('reachSucceeded');
     this.reachHit = true;
     this.reachTime = 0;
-  }
-
-  /** Swatter: raise the hands for a moment to catch a Stinger (it has to arrive while they are up). */
-  startCatch() {
-    if (!this.controllable || this.cooldowns.stinger > 0 || this.catchTime > 0) return false;
-    this.catchTime = SC.window;
-    this.catchHit = false;
-    this.cooldowns.stinger = SC.cooldown;
-    this.events.emit('catch:start', { rider: this });
-    return true;
-  }
-
-  /** How well-timed a catch right now is (0..1): best when the hands went up `ideal` seconds ago. */
-  catchQuality() {
-    const since = SC.window - this.catchTime;
-    return clamp(1 - Math.abs(since - SC.ideal) / SC.tolerance, SC.floor, 1);
   }
 
   handPosition(out) {

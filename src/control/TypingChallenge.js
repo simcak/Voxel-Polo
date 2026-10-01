@@ -19,18 +19,20 @@ export function gradeFor(quality) {
   return T.grades.find((g) => quality >= g.min)?.label ?? '';
 }
 
-/** Chooses a word whose length matches how far the ball has to travel. */
-function wordFor(distance, previous) {
-  const tier = T.tiers.find((t) => distance <= t.maxDistance) ?? T.tiers[T.tiers.length - 1];
-  let pool = T.words.filter((w) => w.length >= tier.minLength && w.length <= tier.maxLength && w !== previous);
+/** A word of `minLength`..`maxLength` letters (not the last one). */
+function wordOf(minLength, maxLength, previous) {
+  let pool = T.words.filter((w) => w.length >= minLength && w.length <= maxLength && w !== previous);
   if (!pool.length) pool = T.words;
   return pick(pool);
 }
 
-/**
- * The typing mini game. Word mode: typos cost quality. Strict mode (code): exact characters,
- * the first typo ends it. Runs on real time, so any slow motion does not make it easier.
- */
+/** Chooses a word whose length matches how far the ball has to travel. */
+function wordFor(distance, previous) {
+  const tier = T.tiers.find((t) => distance <= t.maxDistance) ?? T.tiers[T.tiers.length - 1];
+  return wordOf(tier.minLength, tier.maxLength, previous);
+}
+
+/** The typing mini game: typos cost quality. Runs on real time, so any slow motion does not make it easier. */
 export class TypingChallenge {
   constructor(input, events) {
     this.input = input;
@@ -41,29 +43,26 @@ export class TypingChallenge {
   }
 
   /**
-   * kind: 'pass' | 'shot' | 'tame' | 'code'. Either `text` or a `distance` (picks a word).
-   * onDone(quality, { reason: 'done' | 'timeout' | 'error', speed01 }).
+   * kind: 'pass' | 'shot' | 'load'. The word comes from `length` ([min, max] letters) or else from a `distance`.
+   * onDone(quality, { reason: 'done' | 'timeout', speed01 }).
    */
-  start({ text, distance = 0, strict = false, limit, kind, label = '', onDone }) {
-    this.word = text ?? wordFor(distance, this.previous);
+  start({ distance = 0, length = null, kind, label = '', onDone }) {
+    this.word = length ? wordOf(length[0], length[1], this.previous) : wordFor(distance, this.previous);
     this.previous = this.word;
-    this.strict = strict;
     this.kind = kind;
     this.index = 0;
     this.errors = 0;
     this.elapsed = 0;
-    this.limit = limit ?? T.timeLimit + this.word.length * T.perLetter;
+    this.limit = T.timeLimit + this.word.length * T.perLetter;
     this.onDone = onDone;
     this.active = true;
     this.input.setTextHandler((ch) => this.type(ch));
-    this.events.emit('typing:start', { word: this.word, kind, label, strict });
+    this.events.emit('typing:start', { word: this.word, kind, label });
   }
 
   type(ch) {
     if (!this.active) return;
-    const expected = this.word[this.index];
-    const ok = this.strict ? ch === expected : ch.toLowerCase() === expected;
-    if (ok) {
+    if (ch.toLowerCase() === this.word[this.index]) {
       this.index++;
       this.events.emit('typing:key', { index: this.index, correct: true });
       if (this.index >= this.word.length) this.finish('done');
@@ -71,7 +70,6 @@ export class TypingChallenge {
     }
     this.errors++;
     this.events.emit('typing:key', { index: this.index, correct: false });
-    if (this.strict) this.finish('error');
   }
 
   update(realDt) {

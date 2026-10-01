@@ -4,6 +4,7 @@ import { TAU } from '../core/math.js';
 // Small geometry helpers shared by the scenery of every arena.
 
 const dummy = new THREE.Object3D();
+const ARCH_SEGMENTS = 8;        // corners of the round head of an arch
 const color = new THREE.Color();
 
 /**
@@ -192,4 +193,18 @@ export function ellipseCrowd(pitch, base, seatRows, W, cardHeight) {
     sections.push({ team, rows, card: [front, cardHeight] });
   }
   return sections;
+}
+
+/** One bay of an arcade facing +Z: a wall panel `width` × `height`, `depth` thick, with a round-headed arch. */
+export function archPanel(width, height, open, sill, top, depth) {
+  const r = open / 2;
+  const spring = top - r;
+  const shape = new THREE.Shape()
+    .moveTo(-width / 2, 0)
+    .lineTo(width / 2, 0)
+    .lineTo(width / 2, height)
+    .lineTo(-width / 2, height)
+    .lineTo(-width / 2, 0);
+  shape.holes.push(new THREE.Path().moveTo(-r, sill).lineTo(r, sill).lineTo(r, spring).absarc(0, spring, r, 0, Math.PI, false).lineTo(-r, sill));
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: ARCH_SEGMENTS }).translate(0, 0, -depth / 2);
 }

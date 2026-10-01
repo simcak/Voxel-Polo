@@ -8,13 +8,13 @@ const ICONS = {
     colors: { X: P.ink, o: P.comet, s: P.cometSeam },
     rows: ['..XXXX..', '.XoosoX.', 'XooosooX', 'XssssssX', 'XooosooX', 'XooosooX', '.XoosoX.', '..XXXX..'],
   },
-  hoop: {
-    colors: { X: P.ink, o: P.hoop },
-    rows: ['..oooo..', '.o....o.', 'o......o', 'o......o', '.o....o.', '..oooo..', '...XX...', '..XXXX..'],
+  goal: {
+    colors: { X: P.ink, o: P.goal, r: P.missileTip },
+    rows: ['........', '..oooo..', '.o....o.', 'o..rr..o', '.o....o.', '..oooo..', '...XX...', '..XXXX..'],
   },
-  glint: {
-    colors: { X: P.ink, o: P.glint, w: P.skyTop },
-    rows: ['ww....ww', 'www..www', '.wwXXww.', '..XooX..', '..XooX..', '.wwXXww.', 'www..www', 'ww....ww'],
+  missile: {
+    colors: { X: P.ink, o: P.missile, r: P.missileTip, f: P.missileFlame },
+    rows: ['......rr', '.....orr', '....ooo.', '.X.ooo..', '..ooo...', '.ooo.X..', 'ff......', 'f.......'],
   },
   // Team crests
   supernova: {
@@ -32,10 +32,6 @@ const ICONS = {
   bocal: {
     colors: { w: '#bfe9ff', b: '#3aa7e0', o: '#ff8a1e', X: '#2b2a3a' },
     rows: ['.wwwwww.', '.w....w.', 'wbbbbbbw', 'wbooXobw', 'wooooobw', 'wboobobw', 'wbbbbbbw', '.wwwwww.'],
-  },
-  stinger: {
-    colors: { X: P.stinger, r: P.stingerGlow },
-    rows: ['...XX...', '..XXXX..', '.XXXXXX.', 'XrrrrrrX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'],
   },
 };
 

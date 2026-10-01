@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { bounceOff, boxOffset, pushOutFlat, removeInto } from './solids.js';
 import { Region } from './Region.js';
+import { edgeDistance, gauge, goalOutline, nearestOnOutline, offsetPolygon, polygonEdges } from './polygon.js';
 
 const PC = CONFIG.pitch;
 const FLOOR = 0;                 // the pitch and everything around it is flat at this height
-const SQRT2 = Math.SQRT2;
 
 /** Every team of the league. A match picks two of them. */
 export const TEAM_IDS = Object.keys(CONFIG.teams);
@@ -26,55 +26,47 @@ export function matchTeams(team, rival) {
   return [a, b];
 }
 
-/** Half-diagonals of a target's frame: `inner` touches the face, `centre` is the middle of the bar, `outer` its outside. */
-export function frameSize(hoop) {
-  return { inner: hoop.radius, centre: hoop.radius + SQRT2 * hoop.rim, outer: hoop.radius + 2 * SQRT2 * hoop.rim };
-}
-
 /**
- * The playing field as data for one pitch size, pair of teams and arena: the flight area, the floating
- * targets, the shallow water of the creases, the penalty boxes and the kickoff spots. Nothing here renders;
+ * The playing field as data for one pitch size, pair of teams and arena: the flight area, the two floating
+ * goals, the shallow water of the creases, the penalty boxes and the kickoff spots. Nothing here renders;
  * physics, rules, AI and the world all read their numbers from this object (it also runs on the LAN server).
  * The field is the same in every arena: an arena only decides the scenery around it.
  *
- * A target is a diamond (a square turned by 45°) standing upright in an x = const plane; its frame is a bar
- * of half-thickness `rim` along the diamond, as solid as the boxes of the penalty benches.
+ * A goal is a long hexagon (<=>) standing upright in an x = const plane, its face spanning z (across) and y (up);
+ * its frame is a bar of half-thickness `rim` running round the face, as solid as the boxes of the penalty benches.
  */
 export class Pitch {
   constructor({ scale = 1, teams = TEAM_IDS.slice(0, 2), arena } = {}) {
-    const follow = (k) => 1 + (scale - 1) * PC[k];
+    const follow = (k) => 1 + (scale - 1) * PC.goalFollow[k];
     this.scale = scale;
     this.teams = teams;
     this.arena = arenaId(arena);
-    this.heightScale = follow('hoopHeightFollow');
+    this.heightScale = follow('height');
     this.surface = { a: PC.surface.a * scale, b: PC.surface.b * scale };
     this.bounds = { a: PC.bounds.a * scale, b: PC.bounds.b * scale, top: PC.bounds.top * this.heightScale };
-    this.hoopX = PC.hoopX * follow('hoopDistanceFollow');
-    this.creaseX = Math.max(0, this.hoopX - CONFIG.rules.creaseDepth); // |x| of the crease lines
-    const spacing = follow('hoopSpacingFollow');
+    this.goalX = PC.goal.x * follow('distance');
+    this.creaseX = Math.max(0, this.goalX - CONFIG.rules.creaseDepth); // |x| of the crease lines
 
-    this.hoops = {};
-    this.goalCenter = {};
-    for (const id of teams) {
-      const side = this.defendSide(id);
-      this.hoops[id] = PC.hoops.map((h, index) => ({
-        team: id,
-        index,
-        radius: h.radius,
-        rim: PC.hoopRim,
-        pos: new THREE.Vector3(side * this.hoopX, h.height * this.heightScale, h.z * spacing),
-      }));
-      const avgY = this.hoops[id].reduce((s, h) => s + h.pos.y, 0) / PC.hoops.length;
-      this.goalCenter[id] = new THREE.Vector3(side * this.hoopX, avgY, 0);
-    }
-    this.allHoops = teams.flatMap((id) => this.hoops[id]);
-    // The box the frames of one goal fill (the same for both goals): wardens guard inside it.
-    const own = this.hoops[teams[0]];
-    this.hoopSpan = {
-      minY: Math.min(...own.map((h) => h.pos.y)),
-      maxY: Math.max(...own.map((h) => h.pos.y)),
-      maxZ: Math.max(...own.map((h) => Math.abs(h.pos.z))),
+    const size = follow('size');
+    const G = PC.goal;
+    const face = goalOutline({ width: G.width * size, span: G.span * size, tip: G.tip * size });
+    const outer = offsetPolygon(face, 2 * G.rim);
+    this.goalShape = {
+      face,
+      centre: offsetPolygon(face, G.rim), // the middle line of the frame bar
+      outer,
+      faceEdges: polygonEdges(face),
+      outerEdges: polygonEdges(outer),
+      halfWidth: (G.width * size) / 2,
+      halfHeight: (G.span * size) / 2,
+      rim: G.rim,
+      reach: Math.max(...outer.map(([u, v]) => Math.hypot(u, v))), // the farthest corner of the frame
     };
+    this.goals = {};
+    for (const id of teams) {
+      this.goals[id] = { team: id, ...this.goalShape, pos: new THREE.Vector3(this.defendSide(id) * this.goalX, G.height * this.heightScale, 0) };
+    }
+    this.allGoals = teams.map((id) => this.goals[id]);
     this.solids = teams.flatMap((id) => this.benchSolids(id));
     this.solidReach = Math.max(...PC.bench.parts.map((p) => Math.hypot(Math.abs(p.at[0]) + p.size[0] / 2, Math.abs(p.at[2]) + p.size[2] / 2)));
     // An arena with free flight (CONFIG.arenas.*.roam): the land around it, open while `open` is set (before a match).
@@ -107,27 +99,31 @@ export class Pitch {
     return -this.attackSign(teamId);
   }
 
-  defendedHoops(teamId) {
-    return this.hoops[teamId];
+  /** The goal a team defends: { team, pos (middle of the face), face / centre / outer outlines, rim, … }. */
+  goalOf(teamId) {
+    return this.goals[teamId];
   }
 
-  attackedHoops(teamId) {
-    return this.hoops[this.otherTeam(teamId)];
+  /** The goal a team attacks. */
+  rivalGoalOf(teamId) {
+    return this.goals[this.otherTeam(teamId)];
   }
 
+  /** The middle of the goal a team attacks. */
   attackedGoal(teamId) {
-    return this.goalCenter[this.otherTeam(teamId)];
+    return this.rivalGoalOf(teamId).pos;
   }
 
+  /** The middle of a team's own goal. */
   ownGoal(teamId) {
-    return this.goalCenter[teamId];
+    return this.goals[teamId].pos;
   }
 
-  // ── Crease and targets ───────────────────────────────────────────────────
-  /** Distance of a point in front of (pitch side of) a team's target plane; negative = behind it. */
+  // ── Crease and goals ─────────────────────────────────────────────────────
+  /** Distance of a point in front of (pitch side of) a team's goal plane; negative = behind it. */
   frontDistance(pos, defendingTeam) {
     const side = this.defendSide(defendingTeam);
-    return (side * this.hoopX - pos.x) * side;
+    return (side * this.goalX - pos.x) * side;
   }
 
   /** Inside the crease in front of (or behind) the targets of `defendingTeam`. */
@@ -146,14 +142,37 @@ export class Pitch {
     return Math.abs(pos.x) >= this.creaseX && (pos.x / this.surface.a) ** 2 + (pos.z / this.surface.b) ** 2 <= 1;
   }
 
-  /** Where a point crosses a target face: 0 in the centre, 1 on the edge of the diamond, more outside it. */
-  faceOffset(hoop, y, z) {
-    return (Math.abs(y - hoop.pos.y) + Math.abs(z - hoop.pos.z)) / hoop.radius;
+  /** Where a point crosses a goal face: 0 in the middle, 1 on the edge of the <=>, more outside it. */
+  faceOffset(goal, y, z) {
+    return gauge(goal.faceEdges, z - goal.pos.z, y - goal.pos.y);
   }
 
-  /** The ring of a target face a shot went through, from its faceOffset (null outside the face). */
+  /** The ring of a goal face a shot went through, from its faceOffset (null outside the face). */
   zoneAt(offset) {
     return PC.zones.find((z) => offset <= z.within) ?? null;
+  }
+
+  /** A spot on a goal face: `across` and `up` are shares of its half width and half height. */
+  goalSpot(goal, across, up, out = new THREE.Vector3()) {
+    return out.set(goal.pos.x, goal.pos.y + up * goal.halfHeight, goal.pos.z + across * goal.halfWidth);
+  }
+
+  /**
+   * Where a ray from `origin` along `dir` crosses the plane of `goal`, pulled inside its face (to `inside` of the way
+   * from the middle to the edge), or null when it misses the face by more than `margin` (shares of the face) or
+   * points away from it.
+   */
+  goalAim(goal, origin, dir, margin, inside, out = new THREE.Vector3()) {
+    if (Math.abs(dir.x) < 1e-6) return null;
+    const t = (goal.pos.x - origin.x) / dir.x;
+    if (t <= 0) return null;
+    out.copy(origin).addScaledVector(dir, t);
+    const u = out.z - goal.pos.z;
+    const v = out.y - goal.pos.y;
+    const g = gauge(goal.faceEdges, u, v);
+    if (g > 1 + margin) return null;
+    const k = g > inside ? inside / g : 1;
+    return out.set(goal.pos.x, goal.pos.y + v * k, goal.pos.z + u * k);
   }
 
   inOwnHalf(pos, teamId) {
@@ -194,7 +213,7 @@ export class Pitch {
   }
 
   /**
-   * Keeps a body (rider, walker, broom or camera) inside the flight area: an invisible wall around the
+   * Keeps a body (rider, walker, scooter or camera) inside the flight area: an invisible wall around the
    * pitch and the ceiling. Moves `pos` and removes the part of `vel` pushing out.
    * Returns 'wall' when the edge was in the way, otherwise ''. In free flight: the edge of the map ('edge').
    */
@@ -213,26 +232,25 @@ export class Pitch {
     return hit;
   }
 
-  /**
-   * Distance from a point to the middle line of a target's frame bar; `out` becomes the unit direction
-   * from the bar to the point. The diamond is folded into its first quadrant, where the bar is one segment.
-   */
-  rimOffset(hoop, pos, out) {
-    const c = frameSize(hoop).centre;
-    const u = pos.z - hoop.pos.z;
-    const v = pos.y - hoop.pos.y;
-    const t = clamp01((Math.abs(v) - Math.abs(u) + c) / (2 * c)); // along the segment from (c, 0) to (0, c)
-    out.set(pos.x - hoop.pos.x, v - Math.sign(v || 1) * c * t, u - Math.sign(u || 1) * c * (1 - t));
+  /** Distance from a point to the middle line of a goal's frame bar; `out` becomes the unit direction from the bar to it. */
+  rimOffset(goal, pos, out) {
+    nearestOnOutline(goal.centre, pos.z - goal.pos.z, pos.y - goal.pos.y, near);
+    out.set(pos.x - goal.pos.x, pos.y - goal.pos.y - near[1], pos.z - goal.pos.z - near[0]);
     const d = out.length();
     if (d > 1e-6) out.divideScalar(d);
     return d;
   }
 
-  /** Gap between a point and the nearest solid (a target frame or a part of a bench); `out` points away from it. */
+  /** How far a point is from the outside of a goal's frame within its plane (negative: within the frame's outline). */
+  outsideFrame(goal, pos) {
+    return edgeDistance(goal.outerEdges, pos.z - goal.pos.z, pos.y - goal.pos.y);
+  }
+
+  /** Gap between a point and the nearest solid (a goal frame or a part of a bench); `out` points away from it. */
   solidGap(pos, out) {
     let best = Infinity;
-    for (const h of this.allHoops) {
-      const d = this.rimOffset(h, pos, n) - h.rim;
+    for (const g of this.allGoals) {
+      const d = this.rimOffset(g, pos, n) - g.rim;
       if (d < best) {
         best = d;
         out.copy(n);
@@ -249,16 +267,16 @@ export class Pitch {
   }
 
   /**
-   * Target frames and penalty benches (in free flight also the buildings) are solid: pushes a sphere (a rider,
+   * Goal frames and penalty benches (in free flight also the buildings) are solid: pushes a sphere (a rider,
    * a ball or the camera) out of every one it overlaps and bounces its velocity off with `restitution`.
    * Returns the speed it hit with (0 = no contact).
    */
   pushOffSolids(pos, vel, radius, restitution) {
     let impact = 0;
-    for (const h of this.allHoops) {
-      const reach = h.rim + radius;
-      if (Math.abs(pos.x - h.pos.x) >= reach) continue; // a frame stands upright in its x = const plane
-      const d = this.rimOffset(h, pos, n);
+    for (const g of this.allGoals) {
+      const reach = g.rim + radius;
+      if (Math.abs(pos.x - g.pos.x) >= reach || this.outsideFrame(g, pos) >= radius) continue; // a frame stands upright in its x = const plane
+      const d = this.rimOffset(g, pos, n);
       if (d < reach && d > 1e-6) impact = Math.max(impact, bounceOff(pos, vel, n, reach - d, restitution));
     }
     for (const box of this.nearSolids(pos, radius)) {
@@ -269,7 +287,7 @@ export class Pitch {
     return impact;
   }
 
-  /** Moves a point on the ground (a walker, a dropped broom) sideways out of anything solid standing there. */
+  /** Moves a point on the ground (a walker, a dropped scooter) sideways out of anything solid standing there. */
   clearFlat(pos, radius) {
     for (const box of this.nearSolids(pos, radius)) pushOutFlat(box, pos, radius);
     if (this.open) this.region.clearFlat(pos, radius);
@@ -326,11 +344,11 @@ export class Pitch {
   formation(teamId, role, index, count) {
     const f = PC.formation[role] ?? PC.formation.striker;
     const spread = count > 1 ? (index / (count - 1) - 0.5) * 2 : 0;
-    const x = f.fromHoops === undefined ? f.x * this.scale : this.hoopX - f.fromHoops;
+    const x = f.fromGoal === undefined ? f.x * this.scale : this.goalX - f.fromGoal;
     return new THREE.Vector3(this.defendSide(teamId) * x, f.y * this.heightScale, spread * f.spread * this.scale);
   }
 
-  /** Where the shooter of `teamId` takes a penalty shot: straight out from the rival targets, beyond their crease. */
+  /** Where the shooter of `teamId` takes a penalty shot: straight out from the rival goal, beyond its crease. */
   penaltySpot(teamId, out = new THREE.Vector3()) {
     const P = CONFIG.rules.penalty;
     const goal = this.attackedGoal(teamId);
@@ -339,4 +357,4 @@ export class Pitch {
 }
 
 const n = new THREE.Vector3();
-const clamp01 = (t) => Math.min(1, Math.max(0, t));
+const near = [0, 0];

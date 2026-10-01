@@ -15,6 +15,8 @@ const defaults = () => ({
   role: Object.keys(CONFIG.roles)[0],
   pitchSize: CONFIG.pitch.defaultSize,
   arena: CONFIG.world.defaultArena,
+  daytime: CONFIG.daylight.default,
+  detail: CONFIG.detail.default,
 });
 
 export function loadSettings() {
@@ -34,6 +36,8 @@ export function loadSettings() {
   if (!CONFIG.ai.levels[s.difficulty]) s.difficulty = base.difficulty;
   if (!CONFIG.pitch.sizes.some((p) => p.id === s.pitchSize)) s.pitchSize = base.pitchSize;
   if (!CONFIG.arenas[s.arena]) s.arena = base.arena;
+  if (!CONFIG.daylight.modes[s.daytime]) s.daytime = base.daytime;
+  if (s.detail !== 'auto' && !CONFIG.detail.levels.some((l) => l.id === s.detail)) s.detail = base.detail;
   return s;
 }
 

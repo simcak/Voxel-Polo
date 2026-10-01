@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
 const M = CONFIG.match;
+const R = CONFIG.rules;
 
 /** Score, clock, goal detection and the end of the match: the first team to `match.targetScore` wins. */
 export class Match {
   constructor(ctx) {
     this.ctx = ctx;
     this.prevBall = new THREE.Vector3();
-    ctx.events.on('glint:caught', ({ rider }) => this.ctx.match === this && this.glintCaught(rider));
     this.reset();
   }
 
@@ -16,7 +16,6 @@ export class Match {
     this.teams = [...(this.ctx.pitch?.teams ?? [])];
     this.score = Object.fromEntries(this.teams.map((id) => [id, 0]));
     this.clock = 0;
-    this.glintSpawned = false;
     this.over = false;
     this.winner = null;
     this.reason = null;         // why it ended: 'target' (a team reached the target score) or 'time' (maxMinutes)
@@ -26,13 +25,7 @@ export class Match {
   /** `clockRuns`: false while the clock is stopped (a penalty shot); goals still count. */
   update(dt, clockRuns = true) {
     if (this.over) return;
-    const { ctx } = this;
     if (clockRuns) this.clock += dt;
-    if (!this.glintSpawned && this.clock >= M.glintSpawnAfter) {
-      this.glintSpawned = true;
-      ctx.glint.spawn(ctx.pitch);
-      ctx.events.emit('glint:spawn', {});
-    }
     if (M.maxMinutes > 0 && this.clock >= M.maxMinutes * 60) {
       this.finish('time');
       return;
@@ -41,9 +34,9 @@ export class Match {
   }
 
   /**
-   * A goal is the Comet crossing a target's plane inside its face, moving away from the pitch; the ring of the
+   * A goal is the Comet crossing a goal's plane inside its face, moving away from the pitch; the ring of the
    * face it went through decides the points. It only counts when thrown from outside the crease: a shot from
-   * the water bounces off, and carrying the Comet through a target never counts.
+   * the water bounces off, and carrying the Comet through the goal never counts.
    */
   detectGoal() {
     const { comet, pitch } = this.ctx;
@@ -51,27 +44,24 @@ export class Match {
     const cur = comet.pos;
     if (!comet.dead && prev.distanceToSquared(cur) < 400) {
       for (const team of pitch.teams) {
-        const planeX = pitch.defendSide(team) * pitch.hoopX;
+        const goal = pitch.goalOf(team);
+        const planeX = goal.pos.x;
         const a = prev.x - planeX;
         const b = cur.x - planeX;
         if (a === 0 || Math.sign(a) === Math.sign(b) || Math.abs(cur.x) < Math.abs(prev.x)) continue;
         const t = a / (a - b);
-        const y = prev.y + (cur.y - prev.y) * t;
-        const z = prev.z + (cur.z - prev.z) * t;
-        const hoop = pitch.defendedHoops(team).find((h) => pitch.faceOffset(h, y, z) < 1);
-        if (!hoop) continue;
-        if (comet.holder) continue; // carried through: never a goal
+        const offset = pitch.faceOffset(goal, prev.y + (cur.y - prev.y) * t, prev.z + (cur.z - prev.z) * t);
+        if (offset >= 1 || comet.holder) continue; // missed, or carried through: never a goal
         const attackers = pitch.otherTeam(team);
-        const zone = pitch.zoneAt(pitch.faceOffset(hoop, y, z));
-        if (comet.shotValid && comet.lastThrower?.team === attackers) this.goal(attackers, hoop, zone);
-        else this.deny(team, hoop, planeX);
+        if (comet.shotValid && comet.lastThrower?.team === attackers) this.goal(attackers, goal, pitch.zoneAt(offset));
+        else this.deny(team, goal);
         break;
       }
     }
     prev.copy(cur);
   }
 
-  goal(team, hoop, zone) {
+  goal(team, goal, zone) {
     const { comet, events } = this.ctx;
     const { points, label = null } = zone;
     this.score[team] += points;
@@ -81,25 +71,19 @@ export class Match {
       credited.stats.points += points;
     }
     comet.dead = true;
-    events.emit('goal', { team, scorer: credited, hoop, points, label });
+    events.emit('goal', { team, scorer: credited, goal, points, label });
     this.checkTarget(team);
   }
 
-  /** Thrown from the crease (or not a shot at all): the target glows red and the Comet bounces back. */
-  deny(defendingTeam, hoop, planeX) {
+  /** Thrown from the crease (or not a shot at all): the goal glows red and the Comet bounces back. */
+  deny(defendingTeam, goal) {
     const { comet, events } = this.ctx;
-    const side = Math.sign(planeX);
+    const side = Math.sign(goal.pos.x);
     comet.vel.x = -Math.abs(comet.vel.x) * side;
-    comet.vel.multiplyScalar(CONFIG.rules.deniedBounce);
-    comet.pos.x = planeX - side * 0.6;
+    comet.vel.multiplyScalar(R.deniedBounce);
+    comet.pos.x = goal.pos.x - side * R.deniedPush;
     comet.shotValid = false;
-    events.emit('goal:denied', { team: defendingTeam, hoop });
-  }
-
-  glintCaught(rider) {
-    if (this.over) return;
-    this.score[rider.team] += M.glintPoints;
-    this.checkTarget(rider.team);
+    events.emit('goal:denied', { team: defendingTeam, goal });
   }
 
   checkTarget(team) {

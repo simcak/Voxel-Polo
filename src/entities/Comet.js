@@ -5,7 +5,6 @@ import { Ball } from './Ball.js';
 const C = CONFIG.balls.comet;
 const POSSESSION = CONFIG.rules.possession;
 const toward = new THREE.Vector3();
-const PASS_TIME = 3; // seconds a pass keeps bending towards its receiver
 
 /** The scoring ball. Either held by a rider or flying free under light gravity. */
 export class Comet extends Ball {
@@ -43,7 +42,7 @@ export class Comet extends Ball {
   /** A pass bends gently towards `receiver` once it gets close (makes receiving feel fair). */
   aimAt(receiver) {
     this.passTarget = receiver;
-    this.passTimer = receiver ? PASS_TIME : 0;
+    this.passTimer = receiver ? C.passTime : 0;
   }
 
   attach(rider) {
@@ -86,7 +85,7 @@ export class Comet extends Ball {
       this.vel.multiplyScalar(Math.max(0, 1 - (this.passTarget ? C.passDrag : C.drag) * dt));
       this.home(dt);
       this.pos.addScaledVector(this.vel, dt);
-      this.bounce(pitch, C.bounce);
+      this.bounce(pitch, C.bounce, C.roll);
     }
   }
 

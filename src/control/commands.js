@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { dropComet, releaseStinger, sealGlint, stingerHoming, throwAt, throwComet, throwStinger } from './actions.js';
+import { dropComet, fireMissile, loadMissile, throwAt, throwComet } from './actions.js';
 
 // What a human player can do with the balls, as small serializable commands.
 // The page runs them on its own Simulation in single-player; on the LAN the browser sends them
 // to the server, which runs exactly the same code for that player's rider.
-// Payloads hold plain numbers and arrays only: vectors are [x, y, z], riders and Stingers are ids.
+// Payloads hold plain numbers and arrays only: vectors are [x, y, z], riders are ids, beacons are indices.
 
 const T = CONFIG.typing;
 const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -30,28 +30,14 @@ export const COMMANDS = {
     dropComet(ctx, rider);
   },
 
-  /** Throw the tamed Stinger at `target` (a clicked rival gets a guided missile), homing as good as `quality`. */
-  stingerThrow(ctx, rider, { stinger, dir, speed, target, quality, clicked }) {
-    const s = ctx.stingers[stinger];
-    const rival = byId(ctx, target);
-    const homing = rival ? stingerHoming(clicked ? 'clicked' : 'picked', quality) : null;
-    return !!s && throwStinger(ctx, rider, s, v(dir).normalize(), speed, rival, homing);
+  /** The word of the claimed beacon was typed (`success`, with its typing `quality` and `power`) or missed. */
+  load(ctx, rider, { beacon, success, quality, power }) {
+    return loadMissile(ctx, rider, ctx.beacons[beacon], !!success, Number(quality) || 0, Number(power) || 0);
   },
 
-  /** Taming failed and the Stinger breaks free (`sting`), or the swatter was interrupted and it wriggles away. */
-  stingerBreak(ctx, rider, { stinger, sting }) {
-    const s = ctx.stingers[stinger];
-    if (s) releaseStinger(ctx, rider, s, !!sting);
-  },
-
-  /** The tracker typed the code line (or failed). */
-  code(ctx, rider, { success }) {
-    sealGlint(ctx, rider, !!success);
-  },
-
-  /** After sealing the Glint: play on as `role` (only within the choice time, see Simulation.pickRole). */
-  role(ctx, rider, { role }) {
-    ctx.sim?.pickRole?.(rider, role);
+  /** Fire the next loaded missile at the rival `target` (locked on under the crosshair). */
+  fire(ctx, rider, { target }) {
+    return !!fireMissile(ctx, rider, byId(ctx, target), 'player');
   },
 };
 

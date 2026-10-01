@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, lerp, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
-import { holdPoint } from '../entities/Stinger.js';
 import { Pitch, arenaId, pitchScale } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
-import { NET, packRider, unpackEvent, unpackRider } from './protocol.js';
+import { NET, beaconState, packRider, unpackEvent, unpackRider } from './protocol.js';
 
 const M = CONFIG.match;
 const FOUL = CONFIG.rules.foul;
@@ -14,7 +13,13 @@ const TRICKS = CONFIG.tricks.list;
 const STEP = 1 / 60;
 const LOCAL_STATS = ['tricks', 'falls', 'typed', 'typedQuality']; // counted in this page, the rest on the server
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-const hand = new THREE.Vector3();
+const AMMO = { quality: 0, power: 0 }; // stands for a missile on another rider's rails (only the server knows its numbers)
+
+/** Fills a rider's rails up (or empties them) to `count` missiles. */
+function syncAmmo(rider, count) {
+  while (rider.ammo.length < count) rider.ammo.push(AMMO);
+  rider.ammo.length = Math.min(rider.ammo.length, count);
+}
 
 /** Score and clock of a LAN match, as the server reports them (same fields the HUD reads from Match). */
 class MatchMirror {
@@ -54,6 +59,7 @@ export class Mirror {
     this.send = null;         // (packedRider) → sends the own rider to the server
     this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time, shot }
     this.arrived = new Set(); // free flight: ids of the people inside the arena
+    this.dayTime = null;      // the time of day as the server keeps it
   }
 
   activate() {
@@ -81,15 +87,14 @@ export class Mirror {
         id: d.id, team: d.team, role: d.slot.role, index: d.slot.index, number: d.number, name: mine ? CONFIG.ui.texts.playerName : d.name,
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
-      r.setRole(d.role, d.index); // a tracker may already play on in another role
       if (d.at) r.placeAt(new THREE.Vector3(d.at[0], d.at[1], d.at[2]), d.at[3]);
       else r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
       return r;
     });
     ctx.player = ctx.riders.find((r) => r.isPlayer) ?? null;
     ctx.comet.reset(new THREE.Vector3(0, M.kickoffHeight * pitch.heightScale, 0));
-    ctx.stingers.forEach((s) => s.reset(new THREE.Vector3(0, 10, 0)));
-    ctx.glint.reset();
+    ctx.beacons.forEach((b) => b.reset());
+    ctx.missiles = [];
     ctx.time = 0;
     this.match.reset(pitch.teams);
     this.snaps = [];
@@ -119,6 +124,11 @@ export class Mirror {
     return this.phase === 'countdown' ? Math.max(0, M.countdown - this.phaseTime) : 0;
   }
 
+  /** Missiles may be loaded and fired (as the server sees it): open play, no penalty shot. */
+  get armed() {
+    return this.phase === 'play' && !this.penalty;
+  }
+
   timeScale() {
     if (this.phase === 'goal') return M.goalSlowMo;
     if (this.phase === 'ending') return M.endSlowMo;
@@ -132,10 +142,6 @@ export class Mirror {
   applySnapshot(s) {
     const { ctx } = this;
     const riders = new Map(s.r.map((a) => [a[0], unpackRider(a)]));
-    for (const r of ctx.riders) {
-      const role = riders.get(r.id)?.role;
-      if (role && role !== r.role) this.changeRole(r, role);
-    }
     this.snaps.push({ at: this.clock, riders });
     while (this.snaps.length > 12) this.snaps.shift();
     this.latest = s;
@@ -149,6 +155,7 @@ export class Mirror {
     m.winner = s.ov?.winner ?? null;
     m.reason = s.ov?.reason ?? null;
     this.phaseTime = s.pt;
+    if (s.dt !== undefined) this.dayTime = s.dt;
     if (s.ph !== this.phase) this.setPhase(s.ph);
     this.arrived = new Set(s.ar ?? []);
 
@@ -158,7 +165,10 @@ export class Mirror {
     ctx.comet.holder = holder;
     ctx.comet.dead = !!s.c[7];
     const p = ctx.player;
-    if (p && s.you) p.protectedTime = s.you.protectedTime;
+    if (p && s.you) {
+      p.protectedTime = s.you.protectedTime;
+      syncAmmo(p, s.you.ammo);
+    }
     if (p && s.stats) for (const [k, v] of Object.entries(s.stats)) if (!LOCAL_STATS.includes(k)) p.stats[k] = v;
     this.applyBalls(s);
     this.applyPenalty(s.pen);
@@ -171,12 +181,6 @@ export class Mirror {
     }
   }
 
-  /** The server moved a rider to another role (a tracker after sealing the Glint): the same here. */
-  changeRole(rider, role) {
-    rider.setRole(role, this.ctx.riders.filter((r) => r.team === rider.team && r.role === role).length);
-    this.ctx.events.emit('rider:role', { rider, role });
-  }
-
   setPhase(phase) {
     const was = this.phase;
     this.phase = phase;
@@ -185,22 +189,25 @@ export class Mirror {
     this.ctx.events.emit('phase', { phase });
   }
 
+  /** Beacons as the server has them; missiles in the air as plain bodies (the server flies the real ones). */
   applyBalls(s) {
     const { ctx } = this;
-    const { stingers, glint } = ctx;
-    s.s.forEach((a, i) => {
-      const st = stingers[i];
-      if (!st) return;
-      st.launchTimer = a[6] >= 0 ? 1 : 0;
-      st.launchTeam = a[6] >= 0 ? ctx.pitch.teams[a[6]] : null;
-      st.heldBy = this.byId(a[7]);
-      st.homingTarget = this.byId(a[8]);
-      st.target = this.byId(a[9]);
+    s.b.forEach((a, i) => {
+      const b = ctx.beacons[i];
+      if (!b) return;
+      b.pos.set(a[0], a[1], a[2]);
+      b.state = beaconState(a[3]);
+      b.claimedBy = this.byId(a[4]);
     });
-    glint.active = !!s.g[6];
-    glint.visible = !!s.g[7];
-    glint.heldBy = this.byId(s.g[8]);
-    glint.fatigue = s.g[9];
+    const known = new Map(ctx.missiles.map((m) => [m.id, m]));
+    ctx.missiles = s.m.map((a) => {
+      const m = known.get(a[0]) ?? { id: a[0], pos: new THREE.Vector3(), vel: new THREE.Vector3(), alive: true };
+      m.from = [a[1], a[2], a[3]];
+      m.vel.set(a[4], a[5], a[6]);
+      m.team = ctx.pitch.teams[a[7]];
+      m.target = this.byId(a[8]);
+      return m;
+    });
   }
 
   /** A penalty shot: my rider stands still, or takes the shot pinned to the spot, or keeps goal. */
@@ -211,7 +218,7 @@ export class Mirror {
     const p = ctx.player;
     if (!p) return;
     const P = this.penalty;
-    const standing = !!P && p !== P.keeper && p.mode !== 'bench' && ctx.glint.heldBy !== p;
+    const standing = !!P && p !== P.keeper && p.mode !== 'bench';
     p.pinned = !!P && p === P.shooter;
     p.frozen = standing && !(p.pinned && P.setup <= 0);
   }
@@ -279,12 +286,14 @@ export class Mirror {
       r.modeTime = ob.modeTime;
       Object.assign(r, { boosting: ob.boosting, shield: ob.shield, atHalfLine: ob.atHalfLine });
       Object.assign(r, { stun: ob.stun, recover: ob.recover, protectedTime: ob.protectedTime, charge01: ob.charge01 });
-      Object.assign(r, { catchTime: ob.catchTime, shoveTime: ob.shoveTime, reachTime: ob.reachTime, invuln: ob.invuln, boost: ob.boost });
+      Object.assign(r, { shoveTime: ob.shoveTime, reachTime: ob.reachTime, invuln: ob.invuln, boost: ob.boost });
       Object.assign(r.anim, ob.anim);
       Object.assign(r.drift, ob.drift);
       r.turbo.time = ob.turbo;
-      r.broomPos.set(...ob.broomPos);
-      r.broomYaw = ob.broomYaw;
+      r.slow.time = ob.slow;
+      syncAmmo(r, ob.ammo);
+      r.scooterPos.set(...ob.scooterPos);
+      r.scooterYaw = ob.scooterYaw;
       const def = ob.trick && TRICKS[ob.trick];
       if (def) trickRotation(r.trickRotation, def, clamp(ob.trickT / def.duration, 0, 1));
       else r.trickRotation.set(0, 0, 0);
@@ -298,7 +307,7 @@ export class Mirror {
     const s = this.latest;
     if (!s) return;
     const age = Math.min(this.clock - this.latestAt, NET.maxExtrapolate);
-    const { comet, stingers, glint } = ctx;
+    const { comet } = ctx;
     if (comet.holder) {
       comet.holder.handPosition(comet.pos);
       comet.vel.copy(comet.holder.vel);
@@ -307,24 +316,6 @@ export class Mirror {
       comet.pos.set(s.c[0], s.c[1], s.c[2]).addScaledVector(comet.vel, age);
       comet.pos.y = Math.max(comet.radius, comet.pos.y - 0.5 * CONFIG.balls.comet.gravity * age * age);
     }
-    s.s.forEach((a, i) => {
-      const st = stingers[i];
-      if (!st) return;
-      const holder = st.heldBy;
-      if (holder && holder === ctx.player) {
-        holdPoint(holder, st.pos);
-        st.vel.copy(holder.vel);
-        return;
-      }
-      st.vel.set(a[3], a[4], a[5]);
-      st.pos.set(a[0], a[1], a[2]).addScaledVector(st.vel, age);
-    });
-    if (glint.heldBy) {
-      glint.heldBy.handPosition(hand);
-      glint.pos.copy(hand);
-    } else {
-      glint.vel.set(s.g[3], s.g[4], s.g[5]);
-      glint.pos.set(s.g[0], s.g[1], s.g[2]).addScaledVector(glint.vel, age);
-    }
+    for (const m of ctx.missiles) m.pos.set(...m.from).addScaledVector(m.vel, age);
   }
 }

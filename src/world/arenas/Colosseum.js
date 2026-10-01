@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
-import { TAU, rightFromYaw } from '../../core/math.js';
+import { rightFromYaw } from '../../core/math.js';
 import { toon } from '../../render/materials.js';
-import { Terrain } from '../Terrain.js';
-import { ellipseBand, ellipseCrowd, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';
+import { archPanel, ellipseBand, ellipseCrowd, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';
+import { cityPlan } from '../city/plan.js';
+import { City } from '../city/City.js';
+import { cityGround } from '../city/ground.js';
 
-// Model details of the building and of Rome around it (metres at pitch scale 1). The sizes that shape the
-// arena live in CONFIG.arenas.colosseum; these only draw it.
-const ARCH_SEGMENTS = 8;
+// Model details of the building (metres at pitch scale 1). The sizes that shape the arena live in
+// CONFIG.arenas.colosseum; these only draw it.
 const ARCH_MARGIN = 0.4;                          // stone between the top of an arch and the entablature
 const COLUMN = { radius: 0.055, base: 0.5 };      // half-columns: radius as a share of the bay, base height
 const CORNICE = 0.9;                              // how far a cornice ledge sticks out
@@ -16,40 +17,16 @@ const ATTIC = { window: [1.4, 2.2], shield: 1.1, pilaster: [0.9, 0.3], mast: 0.2
 const SEAT_BACK = 0.35;                           // fans sit this share of a row back from its front edge
 const VOMITORIUM = { width: 1.6, height: 0.9 };   // openings in a wall between two tiers, as shares of the wall height
 const PAINT_BAND = 0.55;                          // height of the painted band on the podium, as a share of it
-const TREE = { cypress: [1.6, [9, 15]], pine: { trunk: [0.5, [9, 13]], crown: [[8, 11], 2.4] } };
-const ROOF = 0.35;                                // roof height as a share of a house's width
-const COLOSSUS = [                                // [x, y, z, width, height, depth] as shares of its height, bronze
-  [0, 0.08, 0, 0.3, 0.16, 0.3],                   // pedestal (stone)
-  [-0.05, 0.3, 0, 0.07, 0.28, 0.08], [0.05, 0.3, 0, 0.07, 0.28, 0.08], // legs
-  [0, 0.56, 0, 0.18, 0.26, 0.1],                  // body
-  [-0.12, 0.6, 0, 0.05, 0.22, 0.06], [0.13, 0.78, 0, 0.05, 0.24, 0.06], // arms, the right one raised
-  [0, 0.74, 0, 0.09, 0.09, 0.09],                 // head
-];
-const RAYS = 7;                                   // the crown of rays over the Colossus' head
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYLINDER = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
 const forwardOf = (yaw, out = new THREE.Vector3()) => out.set(Math.sin(yaw), 0, Math.cos(yaw));
 const offset = (e, d) => ({ a: e.a + d, b: e.b + d });
 
-/** One bay of an arcade facing +Z: a wall panel `width` × `height`, `depth` thick, with a round-headed arch. */
-function archPanel(width, height, open, sill, top, depth) {
-  const r = open / 2;
-  const spring = top - r;
-  const shape = new THREE.Shape()
-    .moveTo(-width / 2, 0)
-    .lineTo(width / 2, 0)
-    .lineTo(width / 2, height)
-    .lineTo(-width / 2, height)
-    .lineTo(-width / 2, 0);
-  shape.holes.push(new THREE.Path().moveTo(-r, sill).lineTo(r, sill).lineTo(r, spring).absarc(0, spring, r, 0, Math.PI, false).lineTo(-r, sill));
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: ARCH_SEGMENTS }).translate(0, 0, -depth / 2);
-}
-
 /**
- * The Flavian Amphitheatre as it stood new: a marble podium around the arena floor, the stands rising in
- * tiers to a colonnade, three storeys of arches with half-columns and statues, the attic with its masts
- * and the velarium awning, and Rome around it (houses, cypresses and pines, an aqueduct, the Colossus).
- * Every ring grows out from the flight area, so any pitch size fits. Fans fill wedges of the lower tiers.
+ * The Flavian Amphitheatre as it stood new: a marble podium around the arena floor with fire bowls, the stands rising
+ * in tiers to a colonnade, three storeys of arches with half-columns and statues, the attic with its masts and the
+ * velarium awning. Every ring grows out from the flight area, so any pitch size fits. Fans fill wedges of the lower
+ * tiers. Around it the whole of ancient Rome from the city plan (see city/plan.js).
  */
 export class Colosseum {
   constructor(world, cfg) {
@@ -62,20 +39,25 @@ export class Colosseum {
     this.base = { a: a + cfg.podium.gap * s, b: b + cfg.podium.gap * s }; // the podium wall around the arena floor
     this.benchSide = Math.sign(world.pitch.benchSpot(world.pitch.teams[0]).z) || 1;
 
-    this.terrain = new Terrain(cfg.terrain, s);
-    this.terrain.build(world);
+    this.plan = cityPlan(cfg, s);
+    cityGround(world, cfg, this.plan);
+    this.lamps = [];
     this.buildPodium();
     this.stands = this.buildCavea();
     this.buildFacade();
     this.buildVelarium();
     this.buildPulvinar();
     this.adSlots = this.buildBanners();
-    this.buildBackdrop();
     world.add(
       new THREE.Mesh(mergeGeometries(this.bands), toon('#ffffff', { vertexColors: true, side: THREE.DoubleSide })),
       instanced(BOX, toon('#ffffff'), this.boxes),
       instanced(CYLINDER, toon('#ffffff'), this.columns),
     );
+    this.city = new City(world, this.plan, cfg);
+  }
+
+  update(dt, time, night, view) {
+    this.city.update(time, night, view);
   }
 
   /** The ellipse `d` metres (at pitch scale 1) out from the podium wall. */
@@ -108,6 +90,15 @@ export class Colosseum {
     const rail = P.balustrade * this.s;
     this.wall(this.base, 0, h + rail, C.marble);
     this.wall(this.ring(-0.05), h * PAINT_BAND, h * PAINT_BAND + P.band * this.s, C.paint); // painted band, facing the arena
+    // Fire bowls along the top of the wall: they burn at night.
+    const B = this.cfg.braziers;
+    const [r, bowl] = B.bowl.map((v) => v * this.s);
+    const fire = B.fire * this.s;
+    for (const it of this.along(this.base, ellipseStations(this.base.a, this.base.b, B.count))) {
+      const p = it.p.clone().setY(h + rail + bowl / 2);
+      this.columns.push({ p, s: [2 * r, bowl, 2 * r], c: C.bronze });
+      this.lamps.push({ p: p.clone().setY(h + rail + bowl + fire / 2), yaw: it.yaw, s: [fire, fire, fire] });
+    }
   }
 
   /**
@@ -283,86 +274,5 @@ export class Colosseum {
       this.boxes.push({ p: it.p.clone().addScaledVector(it.out, -0.2).setY(top), yaw: it.yaw, s: [w + 0.6 * s, 0.25 * s, 0.25 * s], c: this.colors.wood });
     }
     return slots;
-  }
-
-  /** Rome around it: houses, cypresses and umbrella pines on the hills, an aqueduct and the Colossus. */
-  buildBackdrop() {
-    const B = this.cfg.backdrop;
-    const C = this.colors;
-    const { world, terrain, s } = this;
-    const scatter = (cfg, place) => {
-      for (let n = 0, tries = 0; n < cfg.count && tries < cfg.count * 20; tries++) {
-        const angle = world.r(0, TAU);
-        const radius = world.r(cfg.minRadius, cfg.maxRadius) * s;
-        const x = Math.cos(angle) * radius;
-        const z = Math.sin(angle) * radius;
-        if (terrain.flatRatio(x, z) < 1) continue;
-        place(x, terrain.heightAt(x, z), z);
-        n++;
-      }
-    };
-    const roofs = [];
-    scatter(B.houses, (x, y, z) => {
-      const [w, d, h] = [world.r(...B.houses.size), world.r(...B.houses.size), world.r(...B.houses.height)];
-      const yaw = world.r(0, TAU);
-      this.boxes.push({ p: new THREE.Vector3(x, y + h / 2, z), yaw, s: [w, h, d], c: world.r() < 0.5 ? C.plaster : C.travertine });
-      roofs.push({ p: new THREE.Vector3(x, y + h + (ROOF * w) / 2, z), yaw: yaw + Math.PI / 4, s: [w * 0.72, ROOF * w, d * 0.72], c: C.roof });
-    });
-    const cones = [];
-    scatter(B.cypresses, (x, y, z) => {
-      const [width, height] = TREE.cypress;
-      const h = world.r(...height);
-      cones.push({ p: new THREE.Vector3(x, y + h / 2, z), s: [width, h, width], c: C.cypress });
-    });
-    scatter(B.pines, (x, y, z) => {
-      const { trunk, crown } = TREE.pine;
-      const h = world.r(...trunk[1]);
-      const w = world.r(...crown[0]);
-      this.columns.push({ p: new THREE.Vector3(x, y + h / 2, z), s: [trunk[0], h, trunk[0]], c: C.trunk });
-      this.columns.push({ p: new THREE.Vector3(x, y + h, z), s: [w, crown[1], w], c: C.pine });
-    });
-    world.add(
-      instanced(new THREE.ConeGeometry(0.5, 1, 4), toon('#ffffff'), roofs),
-      instanced(new THREE.ConeGeometry(0.5, 1, 6), toon('#ffffff'), cones),
-    );
-    this.buildAqueduct(B.aqueduct);
-    this.buildColossus(B.colossus);
-  }
-
-  /** A line of arches striding across the hills. */
-  buildAqueduct(A) {
-    const { world, terrain, s } = this;
-    const from = new THREE.Vector3(A.from[0] * s, 0, A.from[1] * s);
-    const to = new THREE.Vector3(A.to[0] * s, 0, A.to[1] * s);
-    const dir = to.clone().sub(from);
-    const step = dir.length() / A.arches;
-    dir.normalize();
-    const yaw = Math.atan2(-dir.z, dir.x); // the panels run along the line
-    const panel = archPanel(step, A.height, step * 0.62, 0.1, A.height * 0.72, A.width);
-    const items = [];
-    for (let k = 0; k < A.arches; k++) {
-      const p = from.clone().addScaledVector(dir, (k + 0.5) * step);
-      p.y = terrain.heightAt(p.x, p.z) - 1;
-      items.push({ p, yaw, c: this.colors.travertineShade });
-    }
-    world.add(instanced(panel, toon('#ffffff'), items));
-  }
-
-  /** Nero's bronze Colossus next to the amphitheatre, with its crown of rays. */
-  buildColossus(K) {
-    const { terrain, s } = this;
-    const x = K.x * s;
-    const z = K.z * s;
-    const h = K.height * s;
-    const y0 = terrain.heightAt(x, z);
-    COLOSSUS.forEach(([px, py, pz, w, hh, d], i) => {
-      this.boxes.push({ p: new THREE.Vector3(x + px * h, y0 + py * h, z + pz * h), s: [w * h, hh * h, d * h], c: i === 0 ? this.colors.travertine : this.colors.bronze });
-    });
-    const head = COLOSSUS[COLOSSUS.length - 1];
-    for (let k = 0; k < RAYS; k++) {
-      const a = Math.PI * (k / (RAYS - 1) - 0.5);
-      const p = new THREE.Vector3(x + Math.sin(a) * 0.07 * h, y0 + head[1] * h + Math.cos(a) * 0.07 * h, z);
-      this.boxes.push({ p, rz: -a, s: [0.012 * h, 0.07 * h, 0.012 * h], c: this.colors.bronze });
-    }
   }
 }

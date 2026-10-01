@@ -76,12 +76,11 @@ export class MatchHost {
   leave(owner) {
     const r = this.riderOf(owner);
     if (!r) return;
-    if (this.ctx.glint.heldBy === r) runCommand(this.ctx, r, 'code', { success: false });
     r.outbox = null;
     this.sim.releaseRider(r);
   }
 
-  /** A player's own rider, as flown in their browser. The server keeps what it owns (stun, bench, the Comet, the role). */
+  /** A player's own rider, as flown in their browser. The server keeps what it owns (stun, bench, the Comet, missiles). */
   applyState(owner, packed) {
     const r = this.riderOf(owner);
     if (!r || !Array.isArray(packed)) return;
@@ -108,11 +107,10 @@ export class MatchHost {
       r.trick = null;
     }
     Object.assign(r.drift, o.drift);
-    r.broomPos.set(...o.broomPos);
-    r.broomYaw = o.broomYaw;
+    r.scooterPos.set(...o.scooterPos);
+    r.scooterYaw = o.scooterYaw;
     r.charge01 = o.charge01;
     r.anim.throw = Math.max(r.anim.throw, o.anim.throw);
-    r.catchTime = o.catchTime;
     r.shoveTime = o.shoveTime;
     r.reachTime = o.reachTime;
     r.turnRate = o.turnRate;
@@ -168,7 +166,7 @@ export class MatchHost {
     const ev = this.pending.filter((p) => p.skip !== owner).map((p) => p.ev);
     const extra = { ev };
     if (fx) extra.fx = fx;
-    if (r) extra.you = { id: r.id, protectedTime: r.protectedTime };
+    if (r) extra.you = { id: r.id, protectedTime: r.protectedTime, ammo: r.ammo.length };
     if (r && (this.sim.phase === 'ending' || this.sim.phase === 'over')) extra.stats = r.stats; // for the end screen
     return { ...base, ...extra };
   }

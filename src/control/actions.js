@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { DEG, clamp, lerp, rand, scatterDirection } from '../core/math.js';
+import { Missile } from '../entities/Missile.js';
 
 // Ball actions shared by the player and the AI, so both play by the same rules.
 
 const C = CONFIG.balls.comet;
-const SC = CONFIG.stingerCatch;
+const MS = CONFIG.missiles;
 const T = CONFIG.typing;
 const AI = CONFIG.ai;
 const SH = CONFIG.shove;
+const S = CONFIG.graphics.riderScale;
 const hand = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const tmp = new THREE.Vector3();
@@ -16,7 +18,7 @@ const rel = new THREE.Vector3();
 const ZERO = new THREE.Vector3();
 
 /**
- * Direction that meets a moving target. `drag`: false for a straight shot (a batted Stinger),
+ * Direction that meets a moving target. `drag`: false for a straight shot (a missile),
  * or the Comet's air drag to also compensate for its drop and slowing down.
  */
 export function leadDirection(from, targetPos, targetVel, speed, drag, out = new THREE.Vector3()) {
@@ -118,20 +120,26 @@ export function bestPassTarget(ctx, rider) {
   return best;
 }
 
-/** The rival target to shoot at: the one their warden covers least (with a little randomness). */
-export function bestShotHoop(ctx, team) {
+/**
+ * Where on the rival goal to shoot: the spot of `ai.shotSpots` their warden covers least, worth the most points
+ * (with a little luck). Returns a point on the goal face.
+ */
+export function bestShotSpot(ctx, team, out = new THREE.Vector3()) {
+  const { pitch } = ctx;
+  const goal = pitch.rivalGoalOf(team);
   const wardens = ctx.riders.filter((r) => r.team !== team && r.role === 'warden' && r.ready);
-  let best = null;
   let bestScore = -Infinity;
-  for (const hoop of ctx.pitch.attackedHoops(team)) {
-    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(hoop.pos)), AI.coverRange);
-    const score = cover + rand(0, AI.shotPick);
+  for (const [across, up] of AI.shotSpots) {
+    pitch.goalSpot(goal, across, up, tmp);
+    const cover = wardens.reduce((m, w) => Math.min(m, w.pos.distanceTo(tmp)), AI.coverRange);
+    const points = pitch.zoneAt(pitch.faceOffset(goal, tmp.y, tmp.z))?.points ?? 0;
+    const score = cover + points * AI.shotZoneWeight + rand(0, AI.shotPick);
     if (score > bestScore) {
       bestScore = score;
-      best = hoop;
+      out.copy(tmp);
     }
   }
-  return best;
+  return out;
 }
 
 /** Picks the candidate closest to a ray, if it lies within `maxDeg` of it. */
@@ -170,15 +178,16 @@ export function shoveTarget(ctx, rider, origin, dir) {
   return assistTarget(origin, dir, rivals, SH.cone);
 }
 
-/** Who a swatter should throw a Stinger at: the ball carrier, then a hunting tracker, then anyone within `range`. */
-export function pickStingerTarget(ctx, rider, range = AI.stingerRange) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready && !r.untouchable);
-  const carrier = enemies.find((r) => r.hasComet);
+/** Rivals a missile from `rider` may be fired at: ready, not protected, within lock range. */
+export function missileTargets(ctx, rider) {
+  return ctx.riders.filter((r) => r.team !== rider.team && r.ready && r.protectedTime <= 0 && r.pos.distanceTo(rider.pos) < MS.lockRange);
+}
+
+/** Who a gunner should fire at: the ball carrier, then the nearest rival within `range`. */
+export function pickMissileTarget(ctx, rider, range = AI.gunner.missileRange) {
+  const enemies = missileTargets(ctx, rider);
+  const carrier = enemies.find((r) => r.hasComet && r.pos.distanceTo(rider.pos) < range);
   if (carrier) return carrier;
-  if (ctx.glint.active) {
-    const tracker = enemies.find((r) => r.role === 'tracker');
-    if (tracker) return tracker;
-  }
   let best = null;
   let bestD = range;
   for (const r of enemies) {
@@ -191,104 +200,84 @@ export function pickStingerTarget(ctx, rider, range = AI.stingerRange) {
   return best;
 }
 
-// ── Stingers: catch, tame, throw ────────────────────────────────────────────
+// ── Gunners: beacons and missiles ───────────────────────────────────────────
 
-/** The Stinger a rider holds (caught, being tamed), or null. */
-export function heldStinger(ctx, rider) {
-  return ctx.stingers.find((s) => s.heldBy === rider) ?? null;
+/** Missiles can be fired and loaded right now: in open play (not during a foul or a penalty shot). */
+export function armed(ctx) {
+  return ctx.sim?.armed ?? false;
 }
 
-/** A Stinger `rider` could catch: free, not thrown by their own team, and in front of them. */
-export function catchable(stinger, rider) {
-  if (stinger.heldBy || (stinger.launched && stinger.launchTeam === rider.team)) return false;
-  return rider.forward.angleTo(tmp.subVectors(stinger.pos, rider.pos)) <= SC.cone * DEG;
+/** A gunner flew into a free beacon: it is his while he types its word. */
+export function claimBeacon(ctx, rider, beacon) {
+  beacon.claim(rider);
+  rider.claiming = beacon;
+  rider.shield = T.bubble;
+  ctx.events.emit('beacon:claim', { rider, beacon });
 }
 
 /**
- * Seconds until `stinger` reaches the catching distance of `rider` at the speed they close in
- * (0 when it is already there, Infinity when it is not coming closer).
+ * The word of a claimed beacon was typed (`success`, with a typing `quality` and `power`, 0..1) or missed: a missile
+ * on the rails, or nothing. Either way the beacon is used up and comes back somewhere else later.
  */
-export function catchContactTime(stinger, rider) {
-  rel.subVectors(rider.pos, stinger.pos);
-  const d = rel.length();
-  if (d <= SC.radius) return 0;
-  const closing = tmp.subVectors(stinger.vel, rider.vel).dot(rel) / d;
-  return closing > 0 ? (d - SC.radius) / closing : Infinity;
-}
-
-/** The catchable Stinger arriving soonest within the cue time, as { stinger, time }, or null. */
-export function incomingStinger(ctx, rider) {
-  let best = null;
-  for (const s of ctx.stingers) {
-    if (!catchable(s, rider) || s.pos.distanceTo(rider.pos) > SC.cueRange) continue;
-    const time = catchContactTime(s, rider);
-    if (time <= SC.cue && (!best || time < best.time)) best = { stinger: s, time };
+export function loadMissile(ctx, rider, beacon, success, quality = 0, power = 0) {
+  if (!beacon || beacon.claimedBy !== rider) return false;
+  beacon.consume();
+  rider.claiming = null;
+  rider.shield = false;
+  const loaded = success && rider.ammo.length < MS.max;
+  if (loaded) {
+    rider.ammo.push({ quality: clamp(quality, 0, 1), power: clamp(power, 0, 1) });
+    rider.stats.loaded++;
   }
-  return best;
-}
-
-/** A swatter with raised hands caught a Stinger: it stays in their hands until tamed and thrown, or it breaks free. */
-export function catchStinger(ctx, rider, stinger) {
-  const quality = rider.catchQuality();
-  stinger.holdBy(rider);
-  rider.caughtStinger();
-  rider.stats.caught++;
-  ctx.events.emit('stinger:catch', { rider, stinger, quality });
+  ctx.events.emit('missile:load', { rider, beacon, success: loaded, quality });
+  return loaded;
 }
 
 /**
- * How a thrown Stinger chases its rival (`kind`: clicked | picked | bot, see stingerCatch.homing): its turning
- * radius and whether it keeps its lock through a barrel roll, both from the throw quality (0..1).
+ * How a missile chases its rival (`kind`: player | bot, see missiles.homing): its turning radius and whether it keeps
+ * its lock through a barrel roll, both from the loading quality (0..1).
  */
-export function stingerHoming(kind, quality) {
-  const H = SC.homing[kind];
+export function missileHoming(kind, quality) {
+  const H = MS.homing[kind];
   const q = clamp(quality, 0, 1);
   return { radius: lerp(H.radius[0], H.radius[1], q), grip: H.grip !== null && q >= H.grip };
 }
 
-/** Throws a held Stinger. With a `target` it chases that rival, turning at most `turn` degrees per second. */
-export function throwStinger(ctx, rider, stinger, dir, speed, target = null, homing = null) {
-  if (stinger.heldBy !== rider) return false;
-  stinger.launch(dir, rider, speed, target, homing);
-  rider.anim.throw = CONFIG.animation.throw;
-  ctx.events.emit('stinger:throw', { rider, stinger, target });
-  return true;
+/** Where the missile on rail `side` (0 left, 1 right) of `rider`'s scooter sits, in the world. */
+export function railPosition(rider, side, out) {
+  const [x, y, z] = CONFIG.scooter.rails[side];
+  return out.copy(rider.pos).addScaledVector(rider.right, -x * S).addScaledVector(rider.up, y * S).addScaledVector(rider.forward, z * S);
 }
 
-/** Taming failed: the Stinger breaks free and stings its holder. With `sting` false it just wriggles away. */
-export function releaseStinger(ctx, rider, stinger, sting) {
-  if (stinger.heldBy !== rider) return;
-  stinger.heldBy = null;
-  rider.shield = false;
-  if (!sting) {
-    stinger.vel.set(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize().multiplyScalar(SC.wriggle);
-    return;
-  }
-  tmp.subVectors(rider.pos, stinger.pos).normalize();
-  tmp.y = Math.max(tmp.y, CONFIG.balls.stinger.liftOnHit);
-  rider.stunBy(tmp.normalize());
-  rider.stats.stung++;
-  stinger.bounceOff(rider);
-  ctx.events.emit('stinger:break', { rider, stinger });
-  ctx.events.emit('stung', { rider, by: null, stinger });
+/** Fires the next loaded missile of `rider` at `target` (`kind`: player | bot). */
+export function fireMissile(ctx, rider, target, kind) {
+  if (!armed(ctx) || !rider.ammo.length || !rider.controllable || rider.cooldowns.fire > 0 || !target || target.team === rider.team) return null;
+  const { quality, power } = rider.ammo.pop();
+  const side = rider.ammo.length % CONFIG.scooter.rails.length;
+  railPosition(rider, side, hand);
+  const speed = lerp(MS.speed[0], MS.speed[1], power);
+  const dir = leadDirection(hand, target.pos, target.vel, speed, false);
+  ctx.missileId = (ctx.missileId ?? 0) + 1;
+  const missile = new Missile({ id: ctx.missileId, from: hand, dir, speed, shooter: rider, target, homing: missileHoming(kind, quality) });
+  ctx.missiles.push(missile);
+  rider.cooldowns.fire = MS.cooldown;
+  rider.stats.fired++;
+  ctx.events.emit('missile:fire', { rider, target, missile });
+  return missile;
 }
 
-/** The rival a thrown Stinger will chase: the one closest to where the swatter aims. */
-export function stingerTarget(ctx, rider, from, aimDir) {
-  const enemies = ctx.riders.filter((r) => r.team !== rider.team && r.ready);
-  return assistTarget(from, aimDir, enemies, SC.homing.cone);
-}
-
-/** The tracker holding the Glint typed the code (or failed): end the match or let it escape. */
-export function sealGlint(ctx, rider, success) {
-  const g = ctx.glint;
-  if (g.heldBy !== rider) return;
-  rider.shield = false;
-  if (success) {
-    g.seal();
-    ctx.events.emit('glint:caught', { rider });
-  } else {
-    g.escape();
-    ctx.events.emit('glint:escaped', { rider });
-  }
+/** A missile hit `rider`: the Comet flies out of his hands (a word he types is lost), he is pushed away and slowed down. */
+export function missileHit(ctx, rider, missile) {
+  const H = MS.hit;
+  tmp.subVectors(rider.pos, missile.pos).normalize();
+  tmp.y = Math.max(tmp.y, H.lift);
+  tmp.normalize();
+  dropComet(ctx, rider);
+  if (rider.claiming) loadMissile(ctx, rider, rider.claiming, false); // knocked out of the typing
+  rider.push(tmp, H.push);
+  rider.slowBy(H.slow, H.slowTime);
+  rider.addRecover(H.recover);
+  rider.stats.hit++;
+  missile.shooter.stats.hits++;
+  ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone() });
 }

@@ -13,9 +13,11 @@ const WEIGHT = WAVES.reduce((s, w) => s + w[4], DIAGONAL.weight);
  * lake?: { x, z, rx, rz, depth, shore: [inner, outer], level }, bumps?: [{ x, z, rx, rz, height, shape, rim? }],
  * water?: { level, bed, bank } }. Sizes follow the pitch `scale` unless `fixed`.
  * `origin` moves the bumps (they are given in city metres); `rivers` are polylines in world metres: { width, points, closed }.
+ * `clear` { a, b, fade } keeps the ground flat (at 0) inside that ellipse round (0, 0), easing back over `fade` metres:
+ * the square of an arena in a hilly city.
  */
 export class TerrainShape {
-  constructor(cfg, scale, { origin = [0, 0], rivers = [] } = {}) {
+  constructor(cfg, scale, { origin = [0, 0], rivers = [], clear = null } = {}) {
     const k = cfg.fixed ? 1 : scale;
     this.flat = { a: cfg.flat.a * k, b: cfg.flat.b * k, x: (cfg.flat.x ?? 0) * k, z: (cfg.flat.z ?? 0) * k };
     this.hills = cfg.hills;
@@ -23,6 +25,7 @@ export class TerrainShape {
     this.bumps = (cfg.bumps ?? []).map((b) => ({ ...b, x: b.x + origin[0], z: b.z + origin[1] }));
     this.water = cfg.water ?? null;
     this.rivers = this.water ? rivers.map((r) => riverData(r, r.width / 2 + this.water.bank)) : [];
+    this.clear = clear;
   }
 
   /** 0 in the middle of the flat valley, 1 on its edge, growing outwards. */
@@ -37,6 +40,11 @@ export class TerrainShape {
     for (const [fx, fz, px, pz, w] of WAVES) n += w * Math.sin(x * s * fx + px) * Math.sin(z * s * fz + pz);
     let h = ((n / WEIGHT) * 0.5 + 0.5) * H.amplitude * smoothstep(H.from, H.full, this.flatRatio(x, z));
     for (const b of this.bumps) h += bumpHeight(b, x, z);
+    const C = this.clear;
+    if (C && h !== 0) {
+      const r = Math.sqrt((x / C.a) ** 2 + (z / C.b) ** 2);
+      if (r < 1 + C.fade / Math.min(C.a, C.b)) h *= smoothstep(1, 1 + C.fade / Math.min(C.a, C.b), r);
+    }
     const L = this.lake;
     if (L) {
       const d = ((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2;

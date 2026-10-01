@@ -1,16 +1,15 @@
 import { CONFIG } from '../config.js';
-import { frameSize } from '../world/Pitch.js';
 
 const P = CONFIG.palette;
 const LINES = CONFIG.pitch.markings;
 const MARGIN = 2;                // pixels between the flight area and the edge of the map
-const DOT = 2;                   // pixels of a rider or a Stinger
-const BIG = 3;                   // …of the Comet and of a broom on the ground
+const DOT = 2;                   // pixels of a rider, a missile or a beacon
+const BIG = 3;                   // …of the Comet and of a scooter on the ground
 const ARROW = { length: 4, width: 2 }; // the player: an arrow pointing where they fly
 
 /**
  * Top-down pixel map of the pitch drawn to scale (one scale for both axes): the flight area, the grass
- * with its lines, the water of the creases, the targets, the penalty boxes, riders, Stingers and the
+ * with its lines, the water of the creases, the goals, the penalty boxes, riders, beacons, missiles and the
  * Comet (in its carrier's hands too). Turned so the player always attacks to the right.
  */
 export class Minimap {
@@ -78,10 +77,10 @@ export class Minimap {
     g.fillStyle = P.pitchLine;
     g.fillRect(Math.round(W / 2), Math.round(H / 2 - (b - LINES.edge) * k), 1, Math.round(2 * (b - LINES.edge) * k));
 
-    // Targets seen from above: a short bar each, as long as the frame is wide. Penalty boxes by the centre line.
-    for (const h of pitch.allHoops) {
-      const length = Math.max(1, Math.round(2 * frameSize(h).outer * k));
-      box(h.pos.x, h.pos.z, DOT, length, P.hoop);
+    // Goals seen from above: a bar each, as long as the frame is wide. Penalty boxes by the centre line.
+    for (const g of pitch.allGoals) {
+      const length = Math.max(1, Math.round(2 * Math.max(...g.outer.map(([u]) => Math.abs(u))) * k));
+      box(g.pos.x, g.pos.z, DOT, length, P.goal);
     }
     for (const team of pitch.teams) {
       const spot = pitch.benchSpot(team);
@@ -93,11 +92,9 @@ export class Minimap {
       const kit = r.role === 'warden' ? CONFIG.teams[r.team].wardenKit : CONFIG.teams[r.team];
       box(r.pos.x, r.pos.z, DOT, DOT, r.ready ? kit.color : P.inkSoft);
     }
-    for (const s of ctx.stingers) {
-      const hunting = p && s.launched && s.launchTeam !== p.team; // thrown at the player's team
-      box(s.pos.x, s.pos.z, DOT, DOT, hunting ? P.danger : P.ink);
-    }
-    if (p && p.mode !== 'fly') box(p.broomPos.x, p.broomPos.z, BIG, BIG, P.wood);
+    for (const b of ctx.beacons) if (b.state !== 'hidden') box(b.pos.x, b.pos.z, DOT, DOT, b.free ? P.beacon : P.highlight);
+    for (const m of ctx.missiles) box(m.pos.x, m.pos.z, DOT, DOT, p && m.team !== p.team ? P.danger : P.ink); // red: fired at the player's team
+    if (p && p.mode !== 'fly') box(p.scooterPos.x, p.scooterPos.z, BIG, BIG, CONFIG.teams[p.team].color);
     if (p) this.drawPlayer(X(p.pos.x), Y(p.pos.z), flip * p.forward.x, flip * p.forward.z, CONFIG.teams[p.team].color);
     if (!ctx.comet.dead) box(ctx.comet.pos.x, ctx.comet.pos.z, BIG, BIG, P.comet);
   }

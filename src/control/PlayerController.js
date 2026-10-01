@@ -1,20 +1,17 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { DEG, clamp, lerp, pick, scatterDirection } from '../core/math.js';
+import { DEG, clamp, lerp } from '../core/math.js';
 import { AimWindow } from './AimWindow.js';
 import {
-  assistTarget, bestPassTarget, bestShotHoop, hitSide, incomingStinger, isProtectedWarden, leadDirection, pickStingerTarget, shoveTarget,
+  armed, assistTarget, bestPassTarget, bestShotSpot, hitSide, isProtectedWarden, leadDirection, missileTargets, shoveTarget,
 } from './actions.js';
 
 const K = CONFIG.controls;
 const C = CONFIG.balls.comet;
-const SC = CONFIG.stingerCatch;
+const MS = CONFIG.missiles;
 const T = CONFIG.typing;
 const RE = CONFIG.reach;
 const D = CONFIG.drift;
-const GF = CONFIG.glintFinale;
-const AFTER_GLINT = CONFIG.rules.afterGlint;
-const PICK_KEYS = ['pickRole1', 'pickRole2'];
 const TX = CONFIG.ui.texts;
 const ZERO = new THREE.Vector3();
 const hand = new THREE.Vector3();
@@ -41,21 +38,18 @@ export class PlayerController {
     ctx.aimRay = (out) => this.aimRay(out);
     this.charge = 0;
     this.charging = false;
-    this.heldStinger = null;              // a caught Stinger being tamed
+    this.beacon = null;                  // the beacon whose word we type
     this.lookAnchor = null;
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
-    this.roleChoice = null;              // { time } while you may pick how to play on after sealing the Glint
-    ctx.events.on('glint:grab', ({ rider }) => rider === ctx.player && this.startCode());
-    ctx.events.on('glint:caught', ({ rider }) => rider === ctx.player && (this.roleChoice = { time: AFTER_GLINT.choiceTime }));
-    ctx.events.on('stinger:catch', ({ rider, stinger, quality }) => rider === ctx.player && this.startTaming(stinger, quality));
-    ctx.events.on('stinger:throw', ({ rider, stinger }) => rider === ctx.player && this.cam.track(stinger, SC.cameraFollow));
+    ctx.events.on('beacon:claim', ({ rider, beacon }) => rider === ctx.player && this.startLoading(beacon));
+    ctx.events.on('missile:fire', ({ rider, missile }) => rider === ctx.player && missile && this.cam.track(missile, MS.cameraFollow));
   }
 
   /** Runs a ball command for the player's rider (locally, or on the LAN server while we animate it here). */
   command(name, payload) {
     const r = this.ctx.player;
-    if (this.ctx.remote && r && (name === 'throw' || name === 'throwAt' || name === 'stingerThrow')) {
+    if (this.ctx.remote && r && (name === 'throw' || name === 'throwAt')) {
       r.anim.throw = CONFIG.animation.throw;
       r.charge01 = 0;
     }
@@ -69,17 +63,16 @@ export class PlayerController {
     this.primary = null;
     this.lookAnchor = null;
     this.power.time = 0;
-    this.roleChoice = null;
   }
 
-  /** Stops any typed action (pause, stun, fall, goal). A held Glint slips away. */
+  /** Stops any typed action (pause, stun, fall, goal). A beacon being loaded is lost. */
   interrupt() {
     const { ctx } = this;
     const r = ctx.player;
     ctx.typing.cancel();
     this.aim.cancel();
-    if (this.heldStinger && r && this.heldStinger.heldBy === r) this.command('stingerBreak', { stinger: this.heldStinger.index, sting: false });
-    this.heldStinger = null;
+    if (this.beacon && r) this.command('load', { beacon: this.beacon.index, success: false });
+    this.beacon = null;
     this.charging = false;
     this.charge = 0;
     if (r) {
@@ -112,17 +105,22 @@ export class PlayerController {
     this.primary = null;
   }
 
-  /** No controls, the broom braking to a hover (the match menu open in the arena while the LAN plays on). */
+  /** No controls, the scooter braking to a hover (the match menu open in the arena while the LAN plays on). */
   hover() {
     this.idle();
     this.ctx.player.intent.throttle = -1;
+  }
+
+  /** The keys that move the player's rider: [backwards, forwards] actions per axis (a warden has his own). */
+  get axes() {
+    return this.ctx.player.roleCfg.axes ?? K.axes;
   }
 
   /** Countdown: only the throttle counts (a well-timed W gives a rocket start). */
   updateCountdown() {
     const { input } = this.ctx;
     this.idle();
-    this.ctx.player.intent.throttle = input.isDown('forward') ? 1 : 0;
+    this.ctx.player.intent.throttle = input.isDown(this.axes.throttle[1]) ? 1 : 0;
   }
 
   update(realDt) {
@@ -132,7 +130,6 @@ export class PlayerController {
     this.aim.update(realDt);
     this.power.time = Math.max(0, this.power.time - realDt);
     this.primary = null;
-    this.updateRoleChoice(realDt);
 
     // Mouse: steer, or look around while the look key is held.
     const invert = settings.invertY ? -1 : 1;
@@ -194,10 +191,11 @@ export class PlayerController {
     }
     if (!r.controllable) return;
 
-    i.throttle = input.axis('back', 'forward');
+    const axes = this.axes;
+    i.throttle = input.axis(...axes.throttle);
     i.reverse = i.throttle < 0; // wardens fly backwards once stopped
-    i.strafe = input.axis('left', 'right');
-    i.lift = input.axis('down', 'up');
+    i.strafe = input.axis(...axes.strafe);
+    i.lift = input.axis(...axes.lift);
     i.boost = input.isDown('boost');
     for (const key of Object.keys(CONFIG.tricks.list)) {
       if (K.keys[key] && input.wasPressed(key)) this.ctx.tricks.start(r, key);
@@ -205,7 +203,6 @@ export class PlayerController {
 
     if (input.wasPressed('typePass') && !this.charging) {
       if (r.hasComet) this.startTypedThrow();
-      else if (r.role === 'swatter') this.notice(TX.catchFirst);
       else if (r.canCatch) this.notice(TX.needComet);
       if (typing.active) return;
     }
@@ -221,19 +218,6 @@ export class PlayerController {
 
   notice(text) {
     this.ctx.events.emit('notice', { text });
-  }
-
-  /** After sealing the Glint: the pick keys choose how you play on, until the time is up. */
-  updateRoleChoice(dt) {
-    const choice = this.roleChoice;
-    if (!choice) return;
-    if ((choice.time -= dt) <= 0) {
-      this.roleChoice = null;
-      return;
-    }
-    PICK_KEYS.forEach((key, i) => {
-      if (AFTER_GLINT.roles[i] && this.ctx.input.wasPressed(key)) this.command('role', { role: AFTER_GLINT.roles[i] });
-    });
   }
 
   // ── Left button without the Comet ────────────────────────────────────────
@@ -252,21 +236,24 @@ export class PlayerController {
     return rival ? { kind: 'ram', target: rival, side: hitSide(this.ctx.player.pos, rival) >= CONFIG.ai.ramSide } : null;
   }
 
+  /** A gunner with a loaded missile: the rival under the crosshair to fire it at (locked on). */
+  fireTarget() {
+    const { ctx } = this;
+    const r = ctx.player;
+    if (!r.ammo.length || r.cooldowns.fire > 0 || !armed(ctx)) return null;
+    return assistTarget(ctx.camera.position, this.aimRay(aimDir), missileTargets(ctx, r), MS.homing.cone);
+  }
+
   /**
-   * The ball comes first: a Stinger coming to be caught, the Glint or a loose Comet close enough to reach for.
+   * The ball comes first: a loose Comet close enough to reach for, or a missile for the rival under the crosshair.
    * Otherwise a rival under the crosshair is rammed. Returns null when a click would do nothing useful.
    */
   planPrimary() {
     const { ctx } = this;
     const r = ctx.player;
-    if (r.role === 'swatter') {
-      const incoming = this.heldStinger ? null : incomingStinger(ctx, r);
-      if (incoming) return { kind: 'catch', stinger: incoming.stinger, time: incoming.time };
-      return this.ramPlan();
-    }
-    if (r.role === 'tracker') {
-      const g = ctx.glint;
-      if (g.visible && !g.heldBy && g.pos.distanceTo(r.pos) < RE.glintRadius * RE.tryRange) return { kind: 'grab' };
+    if (r.roleCfg.missiles) {
+      const target = this.fireTarget();
+      if (target) return { kind: 'fire', target };
     } else if (r.canCatch) {
       const c = ctx.comet;
       const reach = r.roleCfg.catchRadius * RE.cometMultiplier * RE.tryRange;
@@ -279,18 +266,23 @@ export class PlayerController {
     const { ctx } = this;
     const r = ctx.player;
     if (!plan) return;
-    if (plan.kind === 'catch') {
-      r.startCatch();
+    if (plan.kind === 'fire') {
+      this.command('fire', { target: plan.target.id });
     } else if (plan.kind === 'ram') {
-      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, 0.15).sub(r.pos));
-    } else if (plan.kind === 'grab') {
-      r.startReach(ctx.glint.pos);
+      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, CONFIG.shove.lead).sub(r.pos));
     } else if (plan.kind === 'reach') {
       r.startReach(ctx.comet.pos);
     }
   }
 
   // ── Comet handling (striker, warden) ─────────────────────────────────────
+  /** Where the crosshair meets the rival goal (pulled into its face), or null when it does not point at it. */
+  goalAimPoint(out) {
+    const { ctx } = this;
+    const A = K.goalAim;
+    return ctx.pitch.goalAim(ctx.pitch.rivalGoalOf(ctx.player.team), ctx.camera.position, this.aimRay(aimDir), A.margin, A.inside, out);
+  }
+
   /** A teammate close to the crosshair: the left button passes to them (assisted and accurate). */
   passTarget() {
     const { ctx } = this;
@@ -326,30 +318,28 @@ export class PlayerController {
     this.charge = r.charge01 = 0;
   }
 
+  /** Teammates a typed pass may go to (the rival goal is aimed at with the crosshair, see goalAimPoint). */
   throwTargets() {
     const { ctx } = this;
     const r = ctx.player;
-    const mates = ctx.riders.filter((m) => m !== r && m.team === r.team && m.canCatch && m.ready);
-    const hoops = ctx.pitch.attackedHoops(r.team).map((h) => ({ pos: h.pos, vel: ZERO, name: TX.target, hoop: h }));
-    return [...mates, ...hoops];
+    return ctx.riders.filter((m) => m !== r && m.team === r.team && m.canCatch && m.ready);
   }
 
+  /** Aimed throw: at the rival goal where the crosshair meets it, otherwise freely down the crosshair. */
   aimedThrow() {
     const { ctx } = this;
     const r = ctx.player;
     const cam = ctx.camera;
-    this.aimRay(aimDir);
     const speed = lerp(C.throwMin, C.throwMax, this.charge);
-    const hoops = ctx.pitch.attackedHoops(r.team).map((h) => ({ pos: h.pos, vel: ZERO }));
-    const target = assistTarget(cam.position, aimDir, hoops, K.aimAssist);
     r.handPosition(hand);
     let dir;
-    if (target) {
-      dir = leadDirection(hand, target.pos, target.vel, speed, C.drag);
+    if (this.goalAimPoint(aimPoint)) {
+      dir = leadDirection(hand, aimPoint, ZERO, speed, C.drag);
     } else {
-      // Free aim: a point 35 m down the crosshair, lifted to cancel the Comet's drop.
-      const t = 35 / speed;
-      aimPoint.copy(cam.position).addScaledVector(aimDir, 35).y += 0.5 * C.gravity * t * t;
+      // Free aim: a point down the crosshair, lifted to cancel the Comet's drop.
+      this.aimRay(aimDir);
+      const t = K.freeAim / speed;
+      aimPoint.copy(cam.position).addScaledVector(aimDir, K.freeAim).y += 0.5 * C.gravity * t * t;
       dir = aimPoint.sub(hand).normalize();
     }
     this.command('throw', { dir: arr(dir), speed });
@@ -359,15 +349,12 @@ export class PlayerController {
   typedThrowPlan() {
     const { ctx } = this;
     const r = ctx.player;
-    const hoopTarget = () => {
-      const hoop = bestShotHoop(ctx, r.team);
-      return { pos: hoop.pos, vel: ZERO, name: TX.target, hoop };
-    };
+    const goalTarget = () => ({ pos: bestShotSpot(ctx, r.team), vel: ZERO, name: TX.target, team: ctx.pitch.otherTeam(r.team) });
     const range = ctx.pitch.frontDistance(r.pos, ctx.pitch.otherTeam(r.team));
-    if (r.pinned) return { kind: 'shot', target: hoopTarget() };
-    if (ctx.pitch.canScoreFrom(r.pos, r.team) && range < CONFIG.rules.creaseDepth + CONFIG.ai.shotRange) return { kind: 'shot', target: hoopTarget() };
+    if (r.pinned) return { kind: 'shot', target: goalTarget() };
+    if (ctx.pitch.canScoreFrom(r.pos, r.team) && range < CONFIG.rules.creaseDepth + CONFIG.ai.shotRange) return { kind: 'shot', target: goalTarget() };
     const mate = bestPassTarget(ctx, r);
-    return mate ? { kind: 'pass', target: mate } : { kind: 'shot', target: hoopTarget() };
+    return mate ? { kind: 'pass', target: mate } : { kind: 'shot', target: goalTarget() };
   }
 
   startTypedThrow() {
@@ -391,6 +378,7 @@ export class PlayerController {
           kind: plan.kind,
           candidates: this.throwTargets(),
           fallback: plan.target,
+          aimPoint: () => (this.goalAimPoint(aimPoint) ? { pos: aimPoint.clone(), vel: ZERO, name: TX.target } : null),
           power: speed01,
           onResolve: (target, timing) => {
             r.shield = false;
@@ -408,48 +396,25 @@ export class PlayerController {
     });
   }
 
-  // ── Stingers (swatter): tame a caught one by typing, then throw it ────────
-  /**
-   * A caught Stinger struggles in the hands: type the word to tame it (too slow and it breaks free and
-   * stings), then click the rival to throw it at. Typing speed = throw speed; catch timing × typing ×
-   * click timing = how true it flies; a clicked rival gets a guided missile.
-   */
-  startTaming(stinger, catchQuality) {
+  // ── Beacons (gunner): type the word to load a missile ─────────────────────
+  /** Claimed a beacon: type its word (in a typing bubble) to load a missile; too slow and it is lost. */
+  startLoading(beacon) {
     const { ctx } = this;
     const r = ctx.player;
-    this.heldStinger = stinger;
-    const fallback = pickStingerTarget(ctx, r, Infinity) ?? { pos: r.pos.clone().addScaledVector(r.forward, T.freeAimDistance), vel: ZERO, name: '' };
+    this.beacon = beacon;
     r.shield = T.bubble;
     ctx.typing.start({
-      distance: fallback.pos.distanceTo(r.pos),
-      kind: 'tame',
-      label: fallback.name,
+      length: CONFIG.beacons.word,
+      kind: 'load',
       onDone: (quality, { reason, speed01 }) => {
-        if (reason !== 'done' || !r.ready) {
-          this.command('stingerBreak', { stinger: stinger.index, sting: r.ready });
-          this.heldStinger = null;
-          return;
+        this.beacon = null;
+        r.shield = false;
+        const success = reason === 'done' && r.ready;
+        if (success) {
+          r.stats.typed++;
+          r.stats.typedQuality += quality;
         }
-        this.showPower(speed01);
-        this.aim.open({
-          kind: 'tame',
-          candidates: ctx.riders.filter((e) => e.team !== r.team && e.ready),
-          fallback,
-          power: speed01,
-          onResolve: (target, timing, { clicked }) => {
-            r.shield = false;
-            this.heldStinger = null;
-            const rival = target.team && target.team !== r.team ? target : null;
-            const speed = lerp(SC.powerMin, SC.powerMax, speed01);
-            const dir = leadDirection(stinger.pos, target.pos, target.vel ?? ZERO, speed, false);
-            const q = clamp(catchQuality * quality * timing * angleFactor(r.forward, dir), 0, 1);
-            scatterDirection(dir, (1 - q) * T.maxAimError * DEG);
-            this.command('stingerThrow', { stinger: stinger.index, dir: arr(dir), speed, target: rival?.id ?? null, quality: q, clicked });
-            ctx.events.emit('typed:resolve', { rider: r, quality: q });
-            r.stats.typed++;
-            r.stats.typedQuality += q;
-          },
-        });
+        this.command('load', { beacon: beacon.index, success, quality, power: speed01 });
       },
     });
   }
@@ -457,25 +422,6 @@ export class PlayerController {
   showPower(value) {
     this.power.value = value;
     this.power.time = T.gaugeTime + T.aimWindow;
-  }
-
-  // ── Tracker finale: type the code to seal the catch ──────────────────────
-  startCode() {
-    const { ctx } = this;
-    const r = ctx.player;
-    if (!r || ctx.glint.heldBy !== r) return;
-    const line = pick(GF.lines);
-    r.shield = T.bubble;
-    ctx.typing.start({
-      text: line,
-      strict: true,
-      limit: GF.baseTime + GF.perChar * line.length,
-      kind: 'code',
-      onDone: (quality, { reason }) => {
-        r.shield = false;
-        this.command('code', { success: reason === 'done' });
-      },
-    });
   }
 
   // ── Context hints for the HUD: keys into CONFIG.ui.hints plus template values ──
@@ -494,7 +440,6 @@ export class PlayerController {
     if (r.mode === 'mount') return [{ key: 'mount' }];
     if (r.mode === 'bench') return [{ key: 'bench', vars: { seconds: Math.ceil(r.modeTime) } }];
     if (r.stun > 0) return [{ key: 'stunned' }];
-    if (this.roleChoice) return [{ key: 'roleChoice', vars: { seconds: Math.ceil(this.roleChoice.time) } }];
     const plan = this.primary;
     const ram = plan?.kind === 'ram' ? { key: 'shove', vars: { name: plan.target.name } } : null;
     const lines = [];
@@ -512,17 +457,12 @@ export class PlayerController {
         const holder = ctx.comet.holder;
         lines.push({ key: holder && holder.team === r.team ? 'getOpen' : 'catch' });
       }
-      if (r.role === 'warden') lines.push({ key: 'dives' }, { key: 'warden' });
-    } else if (r.role === 'swatter') {
-      if (this.heldStinger) lines.push({ key: 'tame' });
-      else if (plan?.kind === 'catch') lines.push({ key: 'catchStinger' });
-      else lines.push(ram ?? { key: 'findStinger' });
-    } else if (r.role === 'tracker') {
-      const g = ctx.glint;
-      if (!g.active) lines.push({ key: 'glintWait' });
-      else if (!g.visible) lines.push({ key: 'glintHidden' });
-      else if (plan?.kind === 'grab') lines.push({ key: 'grab' });
-      else lines.push({ key: 'glintChase' });
+      if (r.role === 'warden') lines.push({ key: 'warden' }, { key: 'dives' });
+    } else if (r.roleCfg.missiles) {
+      if (this.beacon) lines.push({ key: 'loading' });
+      else if (plan?.kind === 'fire') lines.push({ key: 'fire', vars: { name: plan.target.name } });
+      else if (r.ammo.length) lines.push({ key: 'armed', vars: { ammo: r.ammo.length, max: MS.max } });
+      if (!this.beacon && r.ammo.length < MS.max) lines.push({ key: 'findBeacon' });
       if (ram) lines.push(ram);
     }
     const rivalWarden = ctx.riders.find((x) => x.team !== r.team && x.role === 'warden' && x.ready);

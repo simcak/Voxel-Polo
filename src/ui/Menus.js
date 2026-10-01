@@ -129,6 +129,19 @@ export class Menus {
       },
     );
 
+    this.choiceGroup(
+      $('[data-daytime-choices]'),
+      Object.entries(CONFIG.daylight.modes).map(([id, mode]) => ({ id, cls: 'choice--level', html: `<span>${mode.name}</span>` })),
+      (id) => s.daytime === id,
+      (id) => {
+        s.daytime = id;
+        saveSettings(s);
+        this.game.menuOptionsChanged();
+      },
+    );
+
+    this.detailChoices($('[data-detail-choices]'));
+
     $('[data-play]').addEventListener('click', () => this.game.startMatch());
     this.updatePlayLabel();
 
@@ -150,6 +163,17 @@ export class Menus {
       if (e.key === 'Escape' && this.mode !== 'home' && e.target.tagName !== 'INPUT') this.setMode('home');
     });
     this.updatePage();
+  }
+
+  /** Auto, or a fixed level of CONFIG.detail.levels (each computer picks its own). */
+  detailChoices(container) {
+    const s = this.settings;
+    const D = CONFIG.detail;
+    const items = [{ id: 'auto', name: D.auto.name }, ...D.levels].map((l) => ({ id: l.id, cls: 'choice--level', html: `<span>${l.name}</span>` }));
+    this.choiceGroup(container, items, (id) => s.detail === id, (id) => {
+      s.detail = id;
+      saveSettings(s);
+    });
   }
 
   roleItems() {
@@ -336,6 +360,7 @@ export class Menus {
         this.game.sfx.setVolume(v);
       }),
     ];
+    this.detailChoices($('[data-pause-detail]'));
     $('[data-resume]').addEventListener('click', () => this.game.resume());
     $('[data-quit]').addEventListener('click', () => this.game.quitToMenu());
   }
@@ -357,14 +382,17 @@ export class Menus {
     return box;
   }
 
-  /** The menu's How to play: the goal of the match and a guide for every role. */
+  /** The menu's How to play: the goal of the match, how it plays and a guide for every role. */
   buildGuides() {
-    this.$('[data-howto-intro]').textContent = fmt(TX.howtoIntro, guideVars());
+    const vars = guideVars();
+    this.$('[data-howto-intro]').textContent = fmt(TX.howtoIntro, vars);
+    this.$('[data-howto]').replaceChildren(...CONFIG.ui.howto.map((text) => el('p', {}, fmt(text, vars))));
     this.$('[data-guides]').replaceChildren(...Object.keys(CONFIG.roles).map((role) => this.guide(role)));
   }
 
   showPause() {
     this.syncers.forEach((sync) => sync());
+    this.refreshChoices();
     const role = this.game.ctx.player?.role ?? this.settings.role;
     this.$('[data-guide-title]').textContent = fmt(TX.guideTitle, { role: CONFIG.roles[role].name });
     this.$('[data-guide]').replaceChildren(this.guide(role, false));
@@ -394,11 +422,11 @@ export class Menus {
           ['Completed passes', st.passes],
           ['Comets knocked loose', st.steals],
           ['Saves', st.saves],
-          ['Stingers caught', st.caught],
-          ['Stinger hits dealt', st.hits],
-          ['Times stung', st.stung],
+          ['Missiles loaded', st.loaded],
+          ['Missile hits dealt', st.fired ? `${st.hits} of ${st.fired}` : 0],
+          ['Times hit', st.hit],
           ['Tricks', st.tricks],
-          ['Falls off the broom', st.falls],
+          ['Falls off the scooter', st.falls],
           ['Typing quality', st.typed ? `${Math.round((st.typedQuality / st.typed) * 100)}% avg · ${st.typed} typed` : '–'],
         ]
       : [];

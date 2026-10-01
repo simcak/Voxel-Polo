@@ -1,6 +1,8 @@
 import { CONFIG } from '../config.js';
 
 const A = CONFIG.audio;
+const ENGINE = { idle: 70, full: 190, filter: 900, base: 0.35 }; // jet hum: Hz at rest and at full speed, low-pass, quiet share at rest
+const ALARM = { low: 660, high: 1320, rate: [3, 12] };           // missile alarm: pitch (Hz) and beeps per second from far to close
 
 /**
  * Chiptune-style sound effects synthesised with WebAudio: no audio files to load.
@@ -17,8 +19,11 @@ const RECIPES = {
   whistle: (s) => { s.tone(1900, 0.14, 'sine', 0.2); s.tone(1900, 0.3, 'sine', 0.2, 0.18); },
   countdown: (s) => s.tone(440, 0.12, 'square', 0.18),
   go: (s) => s.tone(880, 0.35, 'square', 0.2),
-  stung: (s) => { s.tone(110, 0.3, 'triangle', 0.5, 0, 40); s.noise(0.18, 300, 200, 0.35); },
-  hurl: (s) => { s.noise(0.08, 3200, 1400, 0.45); s.tone(320, 0.08, 'square', 0.18, 0, 520); },
+  beacon: (s) => [880, 1320, 1760].forEach((f, i) => s.tone(f, 0.07, 'triangle', 0.12, i * 0.05)),
+  load: (s) => { s.tone(392, 0.06, 'square', 0.16); s.tone(587, 0.06, 'square', 0.16, 0.06); s.tone(784, 0.12, 'square', 0.16, 0.12); },
+  launch: (s) => { s.noise(0.45, 3200, 600, 0.4); s.tone(220, 0.3, 'sawtooth', 0.14, 0, 70); },
+  blast: (s) => { s.tone(80, 0.45, 'triangle', 0.55, 0, 30); s.noise(0.5, 1200, 120, 0.45); },
+  fizzle: (s) => s.noise(0.25, 900, 200, 0.18),
   swing: (s) => s.noise(0.16, 500, 1800, 0.18),
   steal: (s) => s.tone(330, 0.14, 'square', 0.2, 0, 180),
   trick: (s) => s.tone(520, 0.16, 'square', 0.12, 0, 900),
@@ -27,7 +32,6 @@ const RECIPES = {
   keyError: (s) => s.tone(140, 0.09, 'sawtooth', 0.14),
   typeGood: (s) => [784, 988, 1175].forEach((f, i) => s.tone(f, 0.07, 'square', 0.13, i * 0.05)),
   typeBad: (s) => s.tone(300, 0.25, 'triangle', 0.18, 0, 120),
-  glint: (s) => [1568, 2093, 2637, 3136].forEach((f, i) => s.tone(f, 0.08, 'triangle', 0.14, i * 0.06)),
   grabMiss: (s) => s.tone(240, 0.08, 'square', 0.1, 0, 160),
   victory: (s) => [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => s.tone(f, 0.18, 'square', 0.18, i * 0.12)),
   click: (s) => s.tone(900, 0.03, 'square', 0.08),
@@ -39,7 +43,6 @@ const RECIPES = {
   bubble: (s) => s.tone(600, 0.12, 'sine', 0.2, 0, 1200),
   pop: (s) => { s.tone(900, 0.08, 'square', 0.2, 0, 200); s.noise(0.1, 2500, 800, 0.25); },
   denied: (s) => { s.tone(220, 0.12, 'square', 0.22); s.tone(165, 0.2, 'square', 0.22, 0.1); },
-  codeFail: (s) => [523, 392, 262].forEach((f, i) => s.tone(f, 0.12, 'square', 0.18, i * 0.1)),
   aim: (s) => s.tone(1046, 0.06, 'triangle', 0.12),
   skid: (s) => s.noise(0.22, 1100, 500, 0.14),
   notice: (s) => s.tone(520, 0.07, 'triangle', 0.12),
@@ -70,7 +73,7 @@ export class Sfx {
     const data = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
 
-    // Continuous wind (scales with speed) and Stinger buzz (scales with danger).
+    // Continuous wind and the hum of the jets (both scale with speed), and the alarm of a missile closing in.
     const wind = this.ctx.createBufferSource();
     wind.buffer = this.noiseBuffer;
     wind.loop = true;
@@ -82,17 +85,26 @@ export class Sfx {
     wind.connect(this.windFilter).connect(this.windGain).connect(this.master);
     wind.start();
 
-    const buzz = this.ctx.createOscillator();
-    buzz.type = 'sawtooth';
-    buzz.frequency.value = 95;
-    const buzzFilter = this.ctx.createBiquadFilter();
-    buzzFilter.type = 'lowpass';
-    buzzFilter.frequency.value = 700;
-    this.buzzGain = this.ctx.createGain();
-    this.buzzGain.gain.value = 0;
-    this.buzzOsc = buzz;
-    buzz.connect(buzzFilter).connect(this.buzzGain).connect(this.master);
-    buzz.start();
+    const engine = this.ctx.createOscillator();
+    engine.type = 'sawtooth';
+    engine.frequency.value = ENGINE.idle;
+    const engineFilter = this.ctx.createBiquadFilter();
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = ENGINE.filter;
+    this.engineGain = this.ctx.createGain();
+    this.engineGain.gain.value = 0;
+    this.engineOsc = engine;
+    engine.connect(engineFilter).connect(this.engineGain).connect(this.master);
+    engine.start();
+
+    const alarm = this.ctx.createOscillator();
+    alarm.type = 'square';
+    alarm.frequency.value = ALARM.low;
+    this.alarmGain = this.ctx.createGain();
+    this.alarmGain.gain.value = 0;
+    this.alarmOsc = alarm;
+    alarm.connect(this.alarmGain).connect(this.master);
+    alarm.start();
   }
 
   setVolume(v) {
@@ -105,14 +117,19 @@ export class Sfx {
     RECIPES[name]?.(this);
   }
 
-  /** wind01: flight speed 0..1+, buzz01: how close a hunting Stinger is. */
-  ambience(wind01, buzz01) {
+  /** speed01: flight speed 0..1+ (wind and jets), alarm01: how close a missile chasing you is. */
+  ambience(speed01, alarm01) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.windGain.gain.setTargetAtTime(Math.min(1.2, wind01) * A.wind, t, 0.15);
-    this.windFilter.frequency.setTargetAtTime(300 + wind01 * 900, t, 0.2);
-    this.buzzGain.gain.setTargetAtTime(buzz01 * A.buzz, t, 0.08);
-    this.buzzOsc.frequency.setTargetAtTime(80 + buzz01 * 60, t, 0.1);
+    const speed = Math.min(1.2, speed01);
+    this.windGain.gain.setTargetAtTime(speed * A.wind, t, 0.15);
+    this.windFilter.frequency.setTargetAtTime(300 + speed01 * 900, t, 0.2);
+    this.engineGain.gain.setTargetAtTime(speed01 > 0 ? (ENGINE.base + speed * (1 - ENGINE.base)) * A.engine : 0, t, 0.2);
+    this.engineOsc.frequency.setTargetAtTime(ENGINE.idle + speed * (ENGINE.full - ENGINE.idle), t, 0.15);
+    // The alarm beeps faster and higher the closer the missile comes.
+    const beep = alarm01 > 0 && Math.sin(t * Math.PI * 2 * (ALARM.rate[0] + alarm01 * (ALARM.rate[1] - ALARM.rate[0]))) > 0;
+    this.alarmGain.gain.setTargetAtTime(beep ? alarm01 * A.alarm : 0, t, 0.01);
+    this.alarmOsc.frequency.setTargetAtTime(ALARM.low + alarm01 * (ALARM.high - ALARM.low), t, 0.05);
   }
 
   tone(freq, dur, type, vol, delay = 0, slideTo = null) {

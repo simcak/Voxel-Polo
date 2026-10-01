@@ -28,31 +28,32 @@ export function clock(seconds) {
 
 export const teamName = (id) => CONFIG.teams[id]?.name ?? id;
 
+/** The keys of the Warden's axes (roles.warden.axes): [backwards, forwards] of one axis. */
+const wardenKeys = (axis) => (CONFIG.roles.warden?.axes ?? CONFIG.controls.axes)[axis].map(keysFor);
+
 /** Values available to every hint template. */
 export const hintKeys = () => ({
   action: `LMB / ${keysFor('action')}`,
   typePass: keysFor('typePass'),
   look: [MOUSE_BUTTONS[CONFIG.controls.freeLookButtons[0]], keysFor('freeLook')].filter(Boolean).join(' / '),
   dives: ['rollLeft', 'rollRight', 'backflip', 'corkscrew'].map(keysFor).join(' '),
+  wardenUp: wardenKeys('lift')[1],
+  wardenDown: wardenKeys('lift')[0],
+  wardenLeft: wardenKeys('strafe')[0],
+  wardenRight: wardenKeys('strafe')[1],
+  wardenOut: wardenKeys('throttle')[1],
+  wardenIn: wardenKeys('throttle')[0],
 });
 
 /** Values for the role guides and the controls table: the hint keys, more keys and numbers from the config. */
-export const guideVars = () => {
-  const [role1, role2] = CONFIG.rules.afterGlint.roles.map((id) => CONFIG.roles[id]?.name ?? id);
-  return {
-    ...hintKeys(),
-    ...Object.fromEntries(['up', 'down', 'boost', 'pickRole1', 'pickRole2'].map((k) => [k, keysFor(k)])),
-    role1,
-    role2,
-    window: CONFIG.stingerCatch.window,
-    ideal: CONFIG.stingerCatch.ideal,
-    secure: CONFIG.rules.possession.secure,
-    hold: CONFIG.roles.warden.holdTime,
-    spawn: CONFIG.match.glintSpawnAfter,
-    glintPoints: CONFIG.match.glintPoints,
-    target: CONFIG.match.targetScore,
-  };
-};
+export const guideVars = () => ({
+  ...hintKeys(),
+  ...Object.fromEntries(['up', 'down', 'boost'].map((k) => [k, keysFor(k)])),
+  secure: CONFIG.rules.possession.secure,
+  hold: CONFIG.roles.warden.holdTime,
+  max: CONFIG.missiles.max,
+  target: CONFIG.match.targetScore,
+});
 
 /** Small DOM helper: el('div', { class: 'x' }, 'text', child). */
 export function el(tag, attrs = {}, ...children) {

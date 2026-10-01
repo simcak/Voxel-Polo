@@ -24,7 +24,7 @@ export function trickRotation(out, def, p) {
 const travel = (p) => 1 - (1 - p) ** 3;
 
 /**
- * Broom tricks and warden dives. A trick rotates the rider's body (not the flight path),
+ * Scooter tricks and warden dives. A trick rotates the rider's body (not the flight path),
  * may move the rider a set distance (shift sideways, rise up or down), stretch the catch radius,
  * fill the boost meter and chain into combos.
  */

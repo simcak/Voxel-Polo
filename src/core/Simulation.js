@@ -4,11 +4,10 @@ import { createEvents } from './events.js';
 import { Pitch, arenaId, matchTeams, pitchScale } from '../world/Pitch.js';
 import { Rider } from '../entities/Rider.js';
 import { Comet } from '../entities/Comet.js';
-import { Stinger } from '../entities/Stinger.js';
-import { Glint } from '../entities/Glint.js';
+import { Beacon } from '../entities/Beacon.js';
 import { Tricks } from '../control/Tricks.js';
 import { AIController } from '../control/AIController.js';
-import { bestPassTarget, dropComet, releaseStinger, sealGlint, throwAt, throwComet } from '../control/actions.js';
+import { bestPassTarget, dropComet, loadMissile, throwAt, throwComet } from '../control/actions.js';
 import { resolveContacts } from '../rules/Contacts.js';
 import { resolveCollisions } from '../rules/Collisions.js';
 import { Match } from '../rules/Match.js';
@@ -16,7 +15,6 @@ import { Match } from '../rules/Match.js';
 const M = CONFIG.match;
 const PEN = CONFIG.rules.penalty;
 const FOUL = CONFIG.rules.foul;
-const AFTER_GLINT = CONFIG.rules.afterGlint;
 const STEP = 1 / 60;                          // max physics sub-step
 const kickoffSpot = new THREE.Vector3();
 const toward = new THREE.Vector3();
@@ -41,8 +39,8 @@ export class Simulation {
     ctx.events ??= createEvents();
     ctx.settings ??= {};
     ctx.comet ??= new Comet();
-    ctx.stingers ??= Array.from({ length: CONFIG.balls.stinger.count }, (_, i) => new Stinger(i));
-    ctx.glint ??= new Glint();
+    ctx.beacons ??= Array.from({ length: CONFIG.beacons.count }, (_, i) => new Beacon(i));
+    ctx.missiles ??= [];
     ctx.riders ??= [];
     ctx.time ??= 0;
     this.tricks = new Tricks(ctx.events);
@@ -55,7 +53,6 @@ export class Simulation {
     this.active = false;
     this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
     this.penalty = null;                      // { team, shooter, keeper, setup, time, after } while a penalty shot is on
-    this.roleChoices = new Map();             // rider → seconds left to pick a new role after sealing the Glint
     this.arrived = new Set();                 // people inside the arena during free flight
     this.bindRules();
   }
@@ -91,7 +88,6 @@ export class Simulation {
     this.timers = [];
     this.hold = { rider: null, time: 0 };
     this.penalty = null;
-    this.roleChoices.clear();
     ctx.riders = [];
     ctx.player = null;
     ctx.time = 0;
@@ -119,8 +115,8 @@ export class Simulation {
     }
 
     ctx.comet.reset(kickoffSpot.set(0, M.kickoffHeight * pitch.heightScale, 0));
-    ctx.stingers.forEach((s, i) => s.reset(new THREE.Vector3(0, 8 + i * 4, i % 2 ? 24 : -24)));
-    ctx.glint.reset();
+    ctx.beacons.forEach((b) => b.reset());
+    ctx.missiles.length = 0;
     this.match.reset();
     this.ai.reset();
     this.arrived.clear();
@@ -202,6 +198,11 @@ export class Simulation {
     return this.phase === 'countdown' ? Math.max(0, M.countdown - this.phaseTime) : 0;
   }
 
+  /** Missiles may be loaded and fired: open play, no penalty shot. */
+  get armed() {
+    return this.phase === 'play' && !this.penalty;
+  }
+
   /** Shared slow motion after a goal, a foul, a penalty shot on its way and at the end (the same for every player). */
   timeScale() {
     if (this.phase === 'goal') return M.goalSlowMo;
@@ -232,7 +233,6 @@ export class Simulation {
   bindRules() {
     const { ctx } = this;
     const on = (type, fn) => ctx.events.on(type, (e) => this.active && fn(e));
-    const loseGlint = (rider) => ctx.glint.heldBy === rider && sealGlint(ctx, rider, false);
 
     on('goal', ({ team }) => {
       for (const r of ctx.riders) if (r.team === team) r.anim.cheer = CONFIG.animation.cheer;
@@ -249,14 +249,9 @@ export class Simulation {
       this.setPhase('ending');
       this.after(M.endCelebration, () => this.setPhase('over'));
     });
-    for (const type of ['stung', 'knockdown']) on(type, ({ rider }) => loseGlint(rider));
-    on('rider:fell', ({ rider }) => {
-      loseGlint(rider);
-      dropComet(ctx, rider);
-    });
+    on('rider:fell', ({ rider }) => dropComet(ctx, rider));
     // A foul: the whistle, a moment of slow motion while the fouler flies off to the bench, then the penalty shot.
     on('foul', ({ fouler, victim }) => {
-      loseGlint(fouler);
       dropComet(ctx, fouler);
       fouler.sendToBench(ctx.pitch.benchSpot(fouler.team), FOUL.benchTime, FOUL.benchTravel);
       if (this.phase === 'play' && !ctx.comet.dead && this.penaltyShooter(victim.team)) {
@@ -266,7 +261,6 @@ export class Simulation {
       }
       if (!ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
     });
-    on('glint:caught', ({ rider }) => this.afterGlint(rider));
   }
 
   /** The slow motion of a foul is over: the penalty shot, or (nobody can take it) the Comet for the fouled rider. */
@@ -274,35 +268,6 @@ export class Simulation {
     if (this.startPenalty(victim.team)) return;
     this.setPhase('play');
     if (!this.ctx.comet.dead && victim.mode === 'fly') this.giveComet(victim);
-  }
-
-  // ── Roles ────────────────────────────────────────────────────────────────
-
-  /** A tracker who sealed the Glint plays on in another role: bots take theirs, a person may still pick for a while. */
-  afterGlint(rider) {
-    const human = rider.controller !== 'ai';
-    this.changeRole(rider, human ? AFTER_GLINT.default : CONFIG.ai.afterGlintRole);
-    if (human) this.roleChoices.set(rider, AFTER_GLINT.choiceTime);
-  }
-
-  /** A person's pick (the command 'role'), only within the choice time after sealing the Glint. */
-  pickRole(rider, role) {
-    if (this.roleChoices.has(rider) && AFTER_GLINT.roles.includes(role)) this.changeRole(rider, role);
-  }
-
-  /** `rider` plays on as `role`, last in that role's line-up (so kickoff spots stay apart). */
-  changeRole(rider, role) {
-    if (!CONFIG.roles[role] || rider.role === role) return;
-    const index = this.ctx.riders.filter((r) => r.team === rider.team && r.role === role).length;
-    rider.setRole(role, index);
-    this.ctx.events.emit('rider:role', { rider, role });
-  }
-
-  updateRoleChoices(dt) {
-    for (const [rider, left] of this.roleChoices) {
-      if (left - dt <= 0) this.roleChoices.delete(rider);
-      else this.roleChoices.set(rider, left - dt);
-    }
   }
 
   restartAfterGoal(team) {
@@ -338,8 +303,8 @@ export class Simulation {
 
   /**
    * After a foul the fouled team shoots a penalty: their shooter glides to the penalty spot with the Comet,
-   * alone against the rival warden; everyone else glides to their kickoff spot and stands still, the Stingers rest.
-   * A tracker sealing the Glint may finish his code. Returns false when nobody can take the shot.
+   * alone against the rival warden; everyone else glides to their kickoff spot and stands still. Missiles in the air
+   * fizzle and the beacons go dark until play goes on. Returns false when nobody can take the shot.
    */
   startPenalty(team) {
     const { ctx } = this;
@@ -348,7 +313,7 @@ export class Simulation {
     if (!shooter) return false;
     const keeper = ctx.riders.find((r) => r.team !== team && r.role === 'warden' && r.mode !== 'bench') ?? null;
     for (const r of ctx.riders) {
-      if (r.mode === 'bench' || r === ctx.glint.heldBy) continue;
+      if (r.mode === 'bench') continue;
       if (r === shooter) {
         pitch.penaltySpot(team, spot);
         r.glideTo(spot, Math.atan2(pitch.attackedGoal(team).x - spot.x, pitch.attackedGoal(team).z - spot.z), PEN.setup);
@@ -359,10 +324,11 @@ export class Simulation {
       r.frozen = r !== keeper; // the shooter too, until the setup is over
       r.pinned = r === shooter;
     }
-    for (const s of ctx.stingers) {
-      if (s.heldBy) releaseStinger(ctx, s.heldBy, s, false);
-      s.rest(PEN.setup + PEN.time + PEN.after);
+    for (const b of ctx.beacons) {
+      if (b.claimedBy) loadMissile(ctx, b.claimedBy, b, false);
+      b.rest(PEN.setup + PEN.time + PEN.after);
     }
+    for (const m of ctx.missiles) m.alive = false;
     this.giveComet(shooter);
     this.penalty = { team, shooter, keeper, setup: PEN.setup, time: PEN.time, after: null };
     this.setPhase('penalty');
@@ -465,7 +431,6 @@ export class Simulation {
     }
     this.phaseTime += realDt;
     this.runTimers(realDt);
-    this.updateRoleChoices(realDt);
     if (this.phase === 'countdown') {
       ctx.time += realDt;
       const left = this.countdownLeft;
@@ -502,19 +467,29 @@ export class Simulation {
       }
       if (contacts) resolveCollisions(ctx);
       ctx.comet.update(h, ctx.pitch);
-      for (const st of ctx.stingers) st.update(h, ctx);
-      ctx.glint.update(h, ctx, ctx.time);
+      if (this.armed) for (const b of ctx.beacons) if (b.update(h, ctx)) ctx.events.emit('beacon:spawn', { beacon: b });
+      for (const m of ctx.missiles) m.update(h, ctx.pitch);
       if (contacts) {
         resolveContacts(ctx);
         this.updateWardenHold(h);
         if (this.penalty) this.updatePenalty(h);
       }
+      this.clearMissiles();
       this.match.update(h, !this.penalty && this.phase !== 'foul'); // the clock stops for fouls and penalty shots
     }
   }
 
+  /** Missiles that blew up (on a rival, on something solid, spent) leave the game with a bang. */
+  clearMissiles() {
+    const { ctx } = this;
+    if (ctx.missiles.every((m) => m.alive)) return;
+    for (const m of ctx.missiles) if (!m.alive) ctx.events.emit('missile:blast', { missile: m, pos: m.pos.clone() });
+    ctx.missiles = ctx.missiles.filter((m) => m.alive);
+  }
+
   /** A human rider (LAN) left: a bot takes over from where they are. */
   releaseRider(rider) {
+    if (rider.claiming) loadMissile(this.ctx, rider, rider.claiming, false);
     rider.controller = 'ai';
     rider.owner = null;
     rider.isPlayer = false;

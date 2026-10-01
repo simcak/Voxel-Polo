@@ -1,11 +1,6 @@
-// The landmarks of Renaissance Kraków as simple parts. Every model is drawn in its own frame: +z runs along the
-// building (for a church from the front to the apse), +x across it, y up from the ground; the city plan turns and
-// moves it into place. Placement and main sizes live in CONFIG.arenas.krakow.landmarks; the numbers here are only
-// the proportions of the models (shares of those sizes, or metres for small details).
-//
-// A model calls add(kind, [x, y, z], [width, height, depth], colour, { yaw, solid }) for each part, where y is the
-// bottom of the part and kind is one of box · cylinder · octagon · cone · spire · pyramid · prism (a gable roof,
-// ridge along z) · dome. It returns its footprint on the ground: [width, depth].
+// Landmarks of a Renaissance town (Kraków) as simple parts; see index.js for how a model works. Placement and main
+// sizes live in CONFIG.arenas.*.landmarks; the numbers here are only the proportions of the models (shares of those
+// sizes, or metres for small details).
 
 const NAVE_ROOF = 0.6;                 // church roof height as a share of the nave width
 const CHANCEL = [0.3, 0.65, 0.9];      // default chancel: share of the length, width and height of the nave
@@ -33,14 +28,9 @@ const CASTLE = { roof: 0.35, arcade: 0.08, towerSize: 11 };
 const DEN = { rocks: 7, opening: [4, 3] };
 const BRIDGE = { rail: [0.25, 1.1] };
 
-/** Builds one landmark with `add` (see above) from its config `L` and the city colours `C`; returns its footprint. */
-export function buildLandmark(L, C, add) {
-  return MODELS[L.kind](L, C, add);
-}
-
 const roofColor = (C) => C.roof[0];
 
-const MODELS = {
+export const RENAISSANCE = {
   /** A church: nave, chancel with a polygonal apse, buttresses and windows, towers, a ridge turret and domes. */
   church(L, C, add) {
     const { length, width, height } = L;

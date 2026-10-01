@@ -13,7 +13,7 @@ const dodged = (rider) => (rider.trick?.def.dodge ? PH.dodgeFactor : 1);
 /**
  * Rider-to-rider collisions as mass-weighted impulses. Each rider feels the change of speed the impulse gives
  * them, weighted by where it came from (see `hitFrom`): a wobble, the Comet knocked loose, or a stun. The speed
- * the broom keeps changes like in a real crash: head-on both riders brake (or bounce back), from behind you are
+ * the scooter keeps changes like in a real crash: head-on both riders brake (or bounce back), from behind you are
  * pushed on, from the side you lose speed and your line. Untouchable riders (typing bubble, a warden's throw-out)
  * are immovable and unaffected. Every change goes through rider methods, so the LAN server can forward it.
  */

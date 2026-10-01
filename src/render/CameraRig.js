@@ -18,7 +18,7 @@ const fullTurn = new THREE.Quaternion();
 const followPitch = (pitch) => pitch - (1 - C.pitchFollow) * Math.sin(pitch);
 
 /**
- * Chase camera behind the player (with free look and a short follow of thrown Stingers), turning upside down
+ * Chase camera behind the player (with free look and a short follow of fired missiles), turning upside down
  * with them through a loop, a lower camera on foot, and a slow orbit around the arena in menus.
  */
 export class CameraRig {

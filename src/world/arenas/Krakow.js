@@ -1,78 +1,49 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { TAU } from '../../core/math.js';
-import { flat, pixelTexture, toon, unlit } from '../../render/materials.js';
-import { DRAW_ORDER } from '../../render/Renderer.js';
-import { Terrain } from '../Terrain.js';
+import { pixelTexture, toon, unlit } from '../../render/materials.js';
 import { ellipseBand, ellipseCrowd, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';
-import { arenaShell, cityPlan } from '../krakow/plan.js';
-import { City } from '../krakow/City.js';
+import { cityPlan } from '../city/plan.js';
+import { City } from '../city/City.js';
+import { cityGround } from '../city/ground.js';
+import { arenaShell } from './shells.js';
 
 // Model details of the arena (metres at pitch scale 1); the sizes that shape it live in CONFIG.arenas.krakow.tauron.
 const SEAT_BACK = 0.35;                          // fans sit this share of a row back from its front edge
 const ENTRANCE = { count: 4, size: [16, 6, 4] }; // glass entrance halls round the foot of the facade
 const TRUSS = { every: 12, size: [0.5, 2.2, 0.5] }; // lighting trusses hanging under the inner edge of the roof
 const LED_DOTS = 0.08;                           // share of LED pixels that sparkle white
-const FIELD_HASH = [127.1, 311.7, 43758.5453];   // a fixed hash picks the colour of each field
-const PAVING = 0.5;                               // the arena square is painted over the ground, before the grass (DRAW_ORDER)
-const HILL = 2;                                  // metres over the valley floor where grassy slopes take over from the fields
 
 /**
  * Tauron Arena Kraków in the fields east of Renaissance Kraków: two tiers of seats with an LED ribbon between them,
  * the swelling facade of glass and scrolling LED bands in the team colours, and a roof ring left open over the
- * flight area (you fly in from above). Around it the whole city of the plan (see krakow/plan.js). Every ring of the
+ * flight area (you fly in from above). Around it the whole city of the plan (see city/plan.js). Every ring of the
  * arena grows out from the flight area, so any pitch size fits; the city stays the same.
  */
 export class Krakow {
   constructor(world, cfg) {
     const s = world.pitch.scale;
     Object.assign(this, { world, cfg, s, T: cfg.tauron, colors: cfg.colors, segments: cfg.segments });
-    this.plan = cityPlan(cfg);
-    this.shell = arenaShell(world.pitch.bounds, s, this.T);
+    this.plan = cityPlan(cfg, s);
+    this.shell = arenaShell(cfg, world.pitch.bounds, s);
     this.bands = [];
     this.boxes = [];
-    this.buildGround();
+    cityGround(world, cfg, this.plan);
     this.stands = this.buildStands();
     this.buildFacade();
+    this.lamps = [];
     this.buildRoof();
     this.adSlots = this.buildAdSlots();
     world.add(
       new THREE.Mesh(mergeGeometries(this.bands), toon('#ffffff', { vertexColors: true, side: THREE.DoubleSide })),
       instanced(new THREE.BoxGeometry(1, 1, 1), toon('#ffffff'), this.boxes),
     );
-    this.city = new City(world, this.plan, cfg.terrain.water);
+    this.city = new City(world, this.plan, cfg);
   }
 
-  update(dt, time) {
+  update(dt, time, night, view) {
     this.led.map.offset.x = (time * this.T.led.speed) % 1;
-    this.city.update(time);
-  }
-
-  /** The ground of the whole map: fields in a patchwork, the towns, the river beds, and the paved arena square. */
-  buildGround() {
-    const { cfg, plan } = this;
-    const terrain = new Terrain(cfg.terrain, 1, { origin: cfg.roam.origin, rivers: plan.waters });
-    const C = terrain.colors;
-    const plaza = this.shell.widest;
-    const k = this.T.plaza;
-    const [fx, fz] = cfg.terrain.fieldSize;
-    const water = cfg.terrain.water.level;
-    const fields = C.fields.map((c) => new THREE.Color(c));
-    const high = new THREE.Color(C.high);
-    terrain.build(this.world, (x, z, y, out, inside) => {
-      if (y < water) return out.set(C.bed);
-      if (plan.districts.some((d) => d.houses && ((x - d.x) / d.a) ** 2 + ((z - d.z) / d.b) ** 2 <= 1)) return out.set(C.town);
-      if (!inside || y > HILL) return out.set(C.low).lerp(high, Math.min(1, y / terrain.hills.amplitude));
-      const h = Math.sin(Math.floor(x / fx) * FIELD_HASH[0] + Math.floor(z / fz) * FIELD_HASH[1]) * FIELD_HASH[2];
-      return out.copy(fields[Math.floor((h - Math.floor(h)) * fields.length)]);
-    });
-    // The paved square round the arena, with a smooth edge (the ground mesh is too coarse for one).
-    const paving = new THREE.Mesh(
-      new THREE.CircleGeometry(1, this.segments).scale(plaza.a * k, plaza.b * k, 1).rotateX(-Math.PI / 2),
-      flat(C.plaza, { depthTest: false, depthWrite: false }),
-    );
-    paving.renderOrder = DRAW_ORDER.ground + PAVING;
-    this.world.add(paving);
+    this.city.update(time, night, view);
   }
 
   /** The ellipse `d` metres (at pitch scale 1) out from the edge of the flight area. */
@@ -166,9 +137,12 @@ export class Krakow {
     this.floor(inner, this.shell.outer, under, C.frame);
     this.wall(inner, under, top, C.roofMetal);
     const count = Math.round((TAU * Math.sqrt((inner.a ** 2 + inner.b ** 2) / 2)) / (TRUSS.every * s));
+    const lamp = T.lamp.map((v) => v * s);
     for (const t of ellipseStations(inner.a, inner.b, count)) {
       const [w, h, d] = TRUSS.size.map((v) => v * s);
-      this.boxes.push({ p: ellipsePoint(inner.a, inner.b, t).setY(under - h / 2), yaw: inwardYaw(inner.a, inner.b, t), s: [w, h, d], c: C.frame });
+      const yaw = inwardYaw(inner.a, inner.b, t);
+      this.boxes.push({ p: ellipsePoint(inner.a, inner.b, t).setY(under - h / 2), yaw, s: [w, h, d], c: C.frame });
+      this.lamps.push({ p: ellipsePoint(inner.a, inner.b, t).setY(under - h - lamp[1] / 2), yaw, s: lamp });
     }
   }
 

@@ -2,20 +2,17 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
+import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
-import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
+import { clock, el, fmt, hintKeys, teamName } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
 const ACT = UI.actions;
 const G = CONFIG.ground;
-const SC = CONFIG.stingerCatch;
-const AFTER_GLINT = CONFIG.rules.afterGlint;
-const PICK_KEYS = ['pickRole1', 'pickRole2'];
+const MS = CONFIG.missiles;
 const KM = 1000;                 // metres: the distance to the arena reads in kilometres from here on…
 const ROUND_M = 10;              // …and closer, in steps of this many metres
-const HUNT_MARK = 40;            // metres: a Stinger hunting you this close gets an arrow at the edge of the screen
-const CUE_MAX = 5;               // the timing ring starts at most this many times bigger than the ideal ring
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -58,10 +55,6 @@ export class Hud {
       reticle: $('[data-reticle]'),
       reticleLabel: $('[data-reticle-label]'),
       look: $('[data-look]'),
-      roleChoice: $('[data-role-choice]'),
-      roleChoiceTitle: $('[data-role-choice-title]'),
-      roleChoiceOptions: $('[data-role-choice-options]'),
-      roleChoiceTimer: $('[data-role-choice-timer]'),
       compass: $('[data-compass]'),
       compassArrow: $('[data-compass-arrow]'),
       compassText: $('[data-compass-text]'),
@@ -69,6 +62,7 @@ export class Hud {
     };
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
+    this.cityMap = new CityMap($('[data-citymap]'), ctx);
     this.markers = new Map();
     this.hintTimer = 0;
     this.lastHints = '';
@@ -90,7 +84,6 @@ export class Hud {
     this.ctx.input.surface.classList.remove('is-joystick');
     this.el.typing.hidden = true;
     this.el.aim.hidden = true;
-    this.el.roleChoice.hidden = true;
   }
 
   /** Called when a match is built: team names, colours and the player's role card. */
@@ -110,17 +103,16 @@ export class Hud {
     this.el.grade.className = 'grade';
     this.el.typing.hidden = true;
     this.el.aim.hidden = true;
-    this.el.roleChoice.hidden = true;
-    delete this.el.roleChoice.dataset.role;
     this.joystickNoteLeft = 8;
     this.markers.forEach((m) => m.remove());
     this.markers.clear();
     this.roleCard();
   }
 
-  /** The player's role card (again when a tracker plays on in another role). */
+  /** The player's role card; a gunner's shows the missiles on his rails. */
   roleCard() {
     const p = this.ctx.player;
+    this.ammo = null;
     if (!p) return;
     const role = CONFIG.roles[p.role];
     const kit = p.role === 'warden' ? CONFIG.teams[p.team].wardenKit : CONFIG.teams[p.team];
@@ -128,6 +120,9 @@ export class Hud {
     this.el.role.innerHTML = `${pixelIcon(role.icon, 28)}<div><div class="rolecard__name"></div><div class="rolecard__team"></div></div>`;
     this.el.role.querySelector('.rolecard__name').textContent = `${role.name} · #${p.number}`;
     this.el.role.querySelector('.rolecard__team').textContent = teamName(p.team);
+    if (!role.missiles) return;
+    this.ammo = Array.from({ length: MS.max }, () => el('span', { class: 'rolecard__missile' }));
+    this.el.role.append(el('div', { class: 'rolecard__ammo' }, ...this.ammo));
   }
 
   bindEvents() {
@@ -139,7 +134,7 @@ export class Hud {
       E.typing.hidden = false;
       E.typing.dataset.kind = kind;
       E.typingWord.classList.remove('is-error');
-      const template = { shot: TX.typeShot, tame: TX.typeTame, code: TX.codeTitle }[kind] ?? TX.typePass;
+      const template = { shot: TX.typeShot, load: TX.typeLoad }[kind] ?? TX.typePass;
       E.typingLabel.textContent = fmt(template, { name: label });
       E.typingWord.replaceChildren(...[...word].map((ch, i) => el('span', { class: i === 0 ? 'is-next' : '' }, ch)));
     });
@@ -154,7 +149,7 @@ export class Hud {
     });
     events.on('typing:end', ({ grade, quality, reason, kind }) => {
       E.typing.hidden = true;
-      if (kind === 'code') return; // the Glint banner tells the story
+      if (kind === 'load') return; // the loaded missile (or the lost beacon) tells the story
       this.grade(grade, reason !== 'done' ? 'bad' : quality >= 0.7 ? 'good' : quality >= 0.45 ? 'ok' : 'bad');
     });
     events.on('typing:cancel', () => (E.typing.hidden = true));
@@ -167,21 +162,15 @@ export class Hud {
     });
 
     events.on('trick', ({ rider, label, combo }) => mine(rider) && this.popup(combo > 1 ? `${label} ×${combo}` : label));
-    events.on('stinger:catch', ({ rider, quality }) => {
+    events.on('missile:load', ({ rider, success, quality }) => {
       if (!mine(rider)) return;
-      const grade = CONFIG.typing.grades.find((g) => quality >= g.min)?.label ?? '';
-      this.popup(fmt(TX.caught, { grade }));
+      if (!success) this.banner(TX.beaconLost, 'danger');
+      else this.popup(fmt(TX.loaded, { grade: CONFIG.typing.grades.find((g) => quality >= g.min)?.label ?? '' }));
     });
-    events.on('stinger:break', ({ rider }) => mine(rider) && this.banner(TX.brokeFree, 'danger'));
     events.on('notice', ({ text }) => {
       if (![...E.popups.children].some((n) => n.textContent === text)) this.popup(text, 'notice');
     });
     events.on('rider:unbenched', ({ rider }) => mine(rider) && this.popup(TX.benched));
-    events.on('rider:role', ({ rider, role }) => {
-      if (!mine(rider)) return;
-      this.roleCard();
-      this.popup(fmt(TX.newRole, { role: CONFIG.roles[role].name }));
-    });
     events.on('drift:turbo', ({ rider }) => mine(rider) && this.popup(TX.turbo));
     events.on('kickoff', ({ rider, kind }) => mine(rider) && this.popup({ perfect: TX.rocket, good: TX.goodStart, stall: TX.stall }[kind] ?? ''));
     events.on('warden:autopass', ({ rider }) => mine(rider) && this.popup(TX.autoPass));
@@ -204,26 +193,13 @@ export class Hud {
       if (kind === 'intercept') this.feed(fmt(TX.intercept, { name: rider.name }), rider.team);
     });
     events.on('knock', ({ rider }) => this.feed(fmt(TX.knock, { name: rider.name }), rider.team));
-    events.on('stung', ({ rider, by }) => {
-      if (mine(rider) || mine(by)) this.feed(fmt(TX.stingerHit, { name: rider.name }), by?.team ?? null);
+    events.on('missile:hit', ({ rider, by }) => {
+      if (mine(rider) || mine(by) || rider.hasComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
     });
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
       this.banner(TX.foul, 'danger');
       this.feed(fmt(TX.foulFeed, { name: fouler.name, team: teamName(victim.team) }), victim.team);
-    });
-    events.on('glint:spawn', () => {
-      this.banner(TX.glintSpawn, 'glint');
-      this.feed(TX.glintSpawn, null);
-    });
-    events.on('glint:escaped', ({ rider }) => {
-      if (mine(rider)) this.banner(TX.glintEscaped, 'danger');
-      this.feed(TX.glintEscaped, null);
-    });
-    events.on('glint:caught', ({ rider }) => {
-      const points = CONFIG.match.glintPoints;
-      this.banner(fmt(TX.glintCaught, { name: rider.name, points }), 'glint');
-      this.feed(fmt(TX.glintFeed, { name: rider.name, points, team: teamName(rider.team) }), rider.team);
     });
     events.on('match:over', ({ winner, reason }) => {
       const text = reason === 'target' ? fmt(TX.targetReached, { team: teamName(winner), points: CONFIG.match.targetScore }) : TX.timeUp;
@@ -237,9 +213,9 @@ export class Hud {
     node.classList.add(cls);
   }
 
-  /** Big centre text. `tone` is a team id, 'glint' or 'danger'. */
+  /** Big centre text. `tone` is a team id or 'danger'. */
   banner(text, tone = '') {
-    const color = CONFIG.teams[tone]?.color ?? { glint: CONFIG.palette.glint, danger: CONFIG.palette.danger }[tone] ?? null;
+    const color = CONFIG.teams[tone]?.color ?? (tone === 'danger' ? CONFIG.palette.danger : null);
     if (color) this.el.banner.style.setProperty('--tone', color);
     else this.el.banner.style.removeProperty('--tone');
     this.el.banner.textContent = text;
@@ -300,6 +276,7 @@ export class Hud {
 
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
     E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
+    this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;
     E.chargeFill.style.width = `${Math.round(charge * 100)}%`;
@@ -344,11 +321,10 @@ export class Hud {
     if (edge && E.outside.textContent !== edge) E.outside.textContent = edge;
     const height = p.pos.y - ctx.pitch.groundAt(p.pos) - CONFIG.flight.minAltitude;
     const secondsToGround = p.vel.y < 0 ? height / -p.vel.y : Infinity;
-    E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * 0.75 && secondsToGround < 1.2);
-    this.updateRoleChoice();
+    E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * G.warnShare && secondsToGround < G.warnTime);
     this.updateReticle(charge);
     this.updateIndicators();
-    if (this.frame % 2 === 0) this.minimap.draw();
+    if (this.frame % 2 === 0) (roam ? this.cityMap : this.minimap).draw();
   }
 
   /** Free flight: an arrow at the top points the way to the arena, and the name of the place you fly over. */
@@ -375,24 +351,6 @@ export class Hud {
     }
     E.place.hidden = !place;
     if (place && E.place.textContent !== place) E.place.textContent = place;
-  }
-
-  /** After sealing the Glint: the roles you can play on as, with their keys and the time left to pick. */
-  updateRoleChoice() {
-    const E = this.el;
-    const choice = this.pc.roleChoice;
-    E.roleChoice.hidden = !choice;
-    if (!choice) return;
-    E.roleChoiceTimer.style.width = `${Math.round((choice.time / AFTER_GLINT.choiceTime) * 100)}%`;
-    const role = this.ctx.player.role;
-    if (E.roleChoice.dataset.role === role) return;
-    E.roleChoice.dataset.role = role;
-    E.roleChoiceTitle.textContent = TX.roleChoice;
-    E.roleChoiceOptions.replaceChildren(...AFTER_GLINT.roles.map((id, i) => el(
-      'span',
-      { class: id === role ? 'rolechoice__option is-current' : 'rolechoice__option' },
-      fmt(TX.roleOption, { key: keysFor(PICK_KEYS[i]), role: CONFIG.roles[id].name }),
-    )));
   }
 
   /** Crosshair: follows the cursor when it steers like a joystick, says what the left button does. */
@@ -425,28 +383,21 @@ export class Hud {
     const p = ctx.player;
     const cam = ctx.camera;
     const items = [];
-    if (p.mode === 'walk' || p.mode === 'down') items.push({ id: 'broom', pos: v.copy(p.broomPos).setY(0.6).clone() });
+    if (p.mode === 'walk' || p.mode === 'down') items.push({ id: 'scooter', pos: v.copy(p.scooterPos).setY(p.scooterPos.y + G.standHeight).clone() });
     else {
       if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
       if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
-      // Stingers hunting you get an arrow at the edge; a swatter sees every free one around (on screen too).
-      for (const s of ctx.stingers) {
-        const d = s.pos.distanceTo(p.pos);
-        const hunting = s.target === p || s.homingTarget === p || (s.launched && s.launchTeam !== p.team);
-        const spotting = p.role === 'swatter' && !s.heldBy && d < SC.cueRange;
-        if (spotting || (hunting && d < HUNT_MARK)) items.push({ id: `stinger${s.index}`, pos: s.pos, edgeOnly: !spotting });
+      // A gunner sees every beacon; a rival missile closing in on you gets an arrow at the edge of the screen.
+      if (p.roleCfg.missiles) for (const b of ctx.beacons) if (b.free) items.push({ id: `beacon${b.index}`, pos: b.pos });
+      for (const m of ctx.missiles) {
+        if (m.team !== p.team && m.pos.distanceTo(p.pos) < UI.missileMark) items.push({ id: `missile${m.id}`, pos: m.pos, edgeOnly: true });
       }
       if (ctx.aim.active) {
         ctx.aim.candidates.forEach((c, i) => items.push({ id: `aim${i}`, pos: c.pos, onlyOnScreen: true, cls: c === ctx.aim.highlight ? 'is-picked' : '' }));
       }
       const plan = this.pc.primary;
       if (plan?.kind === 'ram') items.push({ id: 'ram', pos: plan.target.pos, onlyOnScreen: true });
-      // Catch timing: a ring closing in on the incoming Stinger; click as it meets the inner ring.
-      if (plan?.kind === 'catch') {
-        const cue = Math.min(CUE_MAX, plan.time / SC.ideal);
-        const ready = plan.time <= SC.window;
-        items.push({ id: 'catch', pos: plan.stinger.pos, onlyOnScreen: true, vars: { '--cue': cue.toFixed(2) }, cls: ready ? 'is-ready' : '' });
-      }
+      if (plan?.kind === 'fire') items.push({ id: 'lock', pos: plan.target.pos, onlyOnScreen: true });
     }
 
     const w = this.el.hud.clientWidth;
@@ -462,8 +413,6 @@ export class Hud {
         this.markers.set(item.id, node);
       }
       node.classList.toggle('is-picked', item.cls === 'is-picked');
-      node.classList.toggle('is-ready', item.cls === 'is-ready');
-      for (const [k, value] of Object.entries(item.vars ?? {})) node.style.setProperty(k, value);
       const behind = toItem.subVectors(item.pos, cam.position).dot(camDir) < 0;
       v.copy(item.pos).project(cam);
       let x = behind ? -v.x : v.x;
