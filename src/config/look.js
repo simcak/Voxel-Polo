@@ -274,7 +274,18 @@ export default {
     // The map of the city during free flight (bottom right, north up): `radius` metres round you on a canvas of `size`
     // pixels, drawn from a picture of the whole map at `metresPerPixel`. Hills are shaded darker by `hillShade` per
     // `hillStep` metres; colours of houses, landmarks, walls and the arena.
-    cityMap: { size: 132, radius: 650, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.6, sample: 6, house: '#b9805c', landmark: '#fffaf0', wall: '#7a6c57', arena: '#f2b33d' },
+    // The map of the city (the HUD in free flight, the full map M and the phone's): one picture of the whole map at
+    // `metresPerPixel`, its ground sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per
+    // `hillStep` metres, at most `hillShadeMax`). The HUD shows `radius` metres round you on `size` px, north up (`north`
+    // px for its letter). Its own high-contrast colours, the same in every city: ground and town darker than the
+    // scenery, houses and landmarks with an edge, water filled, the arena strong.
+    cityMap: {
+      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, north: 12,
+      colors: {
+        ground: '#8eab5c', town: '#c7ad7b', plaza: '#ddd6c6', house: '#a2603e', houseEdge: '#5c3523', wall: '#5b4e3f',
+        landmark: '#f6eedc', landmarkEdge: '#2b2a3a', water: '#4e9fd3', waterEdge: '#2b6593', arena: '#e9a21b', arenaEdge: '#2b2a3a',
+      },
+    },
     // Everything that is read rather than glanced at (phone, dialogues, outcomes, panels, hints) uses a highly legible
     // font; the pixel fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16, the phone 15),
     // scaled by the player's font size (settings.fontScale, one of `steps`, in the pause menu).

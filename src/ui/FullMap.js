@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { DISTRICT_TIERS } from '../../shared/src/constants.js';
+import { fitCanvas } from './CityMap.js';
 import { focusFirst, trapFocus } from './dom.js';
 import { pixelIcon } from './icons.js';
 import { drawMap } from './mapDrawing.js';
@@ -7,12 +8,16 @@ import { el, fmt, keysFor } from './text.js';
 
 const FM = CONFIG.fullMap;
 const PO = CONFIG.poi;
+const MC = CONFIG.ui.cityMap.colors;
+const P = CONFIG.palette;
+/** The colours of the map picture and its markers, explained under it (legend key → colour). */
+const LEGEND = { town: MC.town, house: MC.house, landmark: MC.landmark, water: MC.water, arena: MC.arena, you: P.highlight, players: P.marker };
 
 /**
  * The map of the city (key M, a panel of the open world): the whole plan fitted to the screen, zoom with the wheel or
- * + and −, drag or arrows to move. Places by kind with a legend that filters them, the price bands of DISTRICT_TIERS,
- * buildings up for auction, puzzles that move, the other players as dots and you as an arrow. A quest can open it on
- * its place (`open({ focus: { x, z } })`).
+ * + and −, drag or arrows to move. Places by kind with chips that filter them, a legend of the colours, the price bands
+ * of DISTRICT_TIERS (a chip, off at first), buildings up for auction, puzzles that move, the other players as dots and
+ * you as an arrow. A quest can open it on its place (`open({ focus: { x, z } })`).
  */
 export class FullMap {
   constructor(root, game) {
@@ -22,6 +27,7 @@ export class FullMap {
     this.zoom = FM.zoom.min;
     this.center = null;
     this.focus = null;
+    this.tiers = false;
     this.drawn = [];
     this.build();
     game.registerPanel('map', this);
@@ -59,14 +65,23 @@ export class FullMap {
       });
       this.filters.append(b);
     }
-    const tiers = el('div', { class: 'fullmap__tiers' }, el('strong', {}, T.tiers),
+    const tierChip = el('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', style: { '--chip': FM.tierColors[DISTRICT_TIERS[0].tier] } }, el('span', {}, T.tiers));
+    const tiers = el('div', { class: 'fullmap__tiers', hidden: '' },
       ...DISTRICT_TIERS.map((t) => el('span', { class: 'tier', style: { '--tier': FM.tierColors[t.tier] } }, fmt(T.tier, { tier: t.tier }))),
       el('small', {}, T.tierHint));
+    tierChip.addEventListener('click', () => {
+      this.tiers = !this.tiers;
+      tierChip.setAttribute('aria-pressed', String(this.tiers));
+      tiers.hidden = !this.tiers;
+    });
+    this.filters.append(tierChip);
+    const legend = el('div', { class: 'fullmap__tiers', role: 'list', 'aria-label': T.legendTitle },
+      ...Object.entries(LEGEND).map(([key, colour]) => el('span', { class: 'tier', role: 'listitem', style: { '--tier': colour } }, T.legend[key])));
     this.hint = el('p', { class: 'field__hint' });
     this.sheet = el('div', { class: 'sheet fullmap', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fullmap-title' },
       el('header', { class: 'fullmap__head' }, this.title, tools),
       el('div', { class: 'fullmap__body' }, this.canvas, this.tip),
-      el('footer', { class: 'fullmap__foot' }, this.filters, tiers, this.hint));
+      el('footer', { class: 'fullmap__foot' }, this.filters, legend, tiers, this.hint));
     this.node.append(this.sheet);
     this.bindPointer();
     this.sheet.addEventListener('keydown', (e) => this.onKey(e));
@@ -102,8 +117,9 @@ export class FullMap {
 
   onKey(e) {
     const s = this.scale();
-    const dx = (this.canvas.width / s) * FM.pan;
-    const dz = (this.canvas.height / s) * FM.pan;
+    const { width, height } = this.box;
+    const dx = (width / s) * FM.pan;
+    const dz = (height / s) * FM.pan;
     const moves = { ArrowLeft: [-dx, 0], ArrowRight: [dx, 0], ArrowUp: [0, -dz], ArrowDown: [0, dz] };
     if (moves[e.key]) {
       this.center = { x: this.center.x + moves[e.key][0], z: this.center.z + moves[e.key][1] };
@@ -112,10 +128,17 @@ export class FullMap {
     else if (e.key === '-') this.zoomBy(1 / FM.zoom.step);
   }
 
+  /** The size of the map on screen (CSS pixels): it follows the window. */
+  get box() {
+    const r = this.canvas.parentElement.getBoundingClientRect();
+    return { width: Math.max(1, Math.floor(r.width)), height: Math.max(1, Math.floor(r.height)) };
+  }
+
   /** Pixels per metre: zoom 1 fits the whole map. */
   scale() {
     const b = this.game.ctx.pitch.region.bounds;
-    return Math.min(this.canvas.width / (2 * b.a), this.canvas.height / (2 * b.b)) * this.zoom;
+    const { width, height } = this.box;
+    return Math.min(width / (2 * b.a), height / (2 * b.b)) * this.zoom;
   }
 
   zoomBy(factor) {
@@ -136,9 +159,6 @@ export class FullMap {
     this.focus = arg.focus ?? null;
     this.zoom = this.focus ? FM.landmarkZoom : FM.zoom.min;
     this.node.hidden = false;
-    const box = this.canvas.parentElement.getBoundingClientRect();
-    this.canvas.width = Math.max(1, Math.floor(box.width));
-    this.canvas.height = Math.max(1, Math.floor(box.height));
     this.center = this.focus ? { x: this.focus.x, z: this.focus.z } : null;
     if (!this.center) this.recentre();
     this.release = trapFocus(this.sheet);
@@ -160,19 +180,19 @@ export class FullMap {
     const p = ctx.player;
     const world = online.stores.world.get();
     const mine = world.worldId === ctx.pitch.arena;
-    const g = this.canvas.getContext('2d');
-    this.drawn = drawMap(g, { width: this.canvas.width, height: this.canvas.height, center: this.center, scale: this.scale(), zoom: this.zoom }, {
+    const { width, height } = this.box;
+    const g = fitCanvas(this.canvas, width, height);
+    this.drawn = drawMap(g, { width, height, center: this.center, scale: this.scale(), zoom: this.zoom }, {
       region,
       worldId: ctx.pitch.arena,
       pois: mine ? world.pois : [],
       kinds: this.kinds,
       auctions: mine ? world.auctions : [],
-      me: p && { pos: p.pos, forward: p.forward, color: CONFIG.teams[p.team].color },
-      others: worldPlayers.positions(),
+      me: p && { pos: p.pos, forward: p.forward },
+      others: mine ? worldPlayers.positions() : [],
       focus: this.focus,
-      tiers: true,
+      tiers: this.tiers,
       time,
-      font: `${CONFIG.ui.fontSize.small}px ${CONFIG.ui.fontRead}`,
     });
   }
 }

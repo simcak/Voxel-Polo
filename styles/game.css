@@ -313,7 +313,7 @@ body {
 /* Free flight: no score or pitch map yet; the city map, a compass to the arena and the name of the place below you. */
 .hud.is-roam .scoreboard,
 .hud.is-roam .minimap { display: none; }
-.citymap { display: none; }
+.citymap { display: none; image-rendering: auto; }
 .hud.is-roam .citymap { display: block; }
 .compass {
   position: absolute;
@@ -642,7 +642,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .fullmap__tools { display: flex; gap: 8px; }
 .fullmap__tools .ubtn { min-width: 44px; font-size: 20px; }
 .fullmap__body { position: relative; flex: 1; min-height: 200px; box-shadow: inset 0 0 0 2px var(--ui-border); }
-.fullmap__canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
+.fullmap__canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .fullmap__canvas:active { cursor: grabbing; }
 .fullmap__tip {
   position: absolute; left: 0; top: 0; padding: 4px 8px; pointer-events: none; white-space: nowrap;
@@ -728,7 +728,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .phone__navbtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
 .phone__navbtn:disabled { opacity: 0.35; cursor: default; }
 .phone__notice { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0; text-align: center; }
-.phone__map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; box-shadow: inset 0 0 0 2px var(--ui-border); }
+.phone__map { width: 100%; aspect-ratio: 1; box-shadow: inset 0 0 0 2px var(--ui-border); }
 .apptiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .apptile {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; cursor: pointer;

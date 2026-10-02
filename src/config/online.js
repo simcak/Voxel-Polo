@@ -36,16 +36,21 @@ export default {
   },
   // The map of the city (M): the whole plan fitted in the screen, zoomable (wheel, + and -), places as icons, the
   // price bands of DISTRICT_TIERS as rings round the arena, players as dots.
+  // Names on the maps are placed by priority (the arena, districts, places, landmarks) and left out where they would
+  // cover one already placed or an icon (`labelPad` px apart): districts from zoom 1, landmarks from `landmarkZoom`.
   fullMap: {
     zoom: { min: 1, max: 4, step: 1.25 },
     icon: 20,                   // px of a place's icon
+    font: { district: 16, label: 14, weight: 700 }, // px of the names (the readable font, ui.fontRead)
+    labelPad: 3,                // px of free space round a name
+    halo: 3,                    // px of the paper outline round a name
     playerDot: 5,               // px
     arrow: { length: 9, width: 6 },
     tierColors: { 3: '#e5534b', 2: '#f2b33d', 1: '#5aa962' },
     tierAlpha: 0.12,
     focusPulse: [14, 3],        // px and rad/s of the ring round a place shown from a quest
     labelGap: 4,                // px between an icon and its name
-    landmarkZoom: 2,            // names of the landmarks and places show from this zoom on
+    landmarkZoom: 2,            // names of the landmarks show from this zoom on
     tierDash: [6, 4],           // px: the dashed rings of the price bands…
     line: 2,                    // …their width, and of a highlighted house
     highlightLine: 3,

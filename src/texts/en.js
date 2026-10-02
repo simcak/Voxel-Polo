@@ -448,6 +448,7 @@ export default {
     },
     map: {
       title: 'Map · {city}',
+      north: 'N', legendTitle: 'What the map shows', legend: { town: 'Town', house: 'Houses', landmark: 'Landmarks', water: 'Water', arena: 'Arena', you: 'You', players: 'Other players' },
       zoomIn: 'Zoom in', zoomOut: 'Zoom out', close: 'Close the map', centre: 'Back to me',
       filters: 'Show on the map',
       kinds: { SHOP: 'Shops', CRAFTING: 'Workshops', QUEST: 'Challenges', NPC: 'People', LOGIC: 'Puzzles', ARENA: 'Arena', AUCTION: 'Auctions', BANK: 'Banks' },

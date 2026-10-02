@@ -448,6 +448,7 @@ export default {
     },
     map: {
       title: 'Mapa · {city}',
+      north: 'S', legendTitle: 'Co je na mapě', legend: { town: 'Město', house: 'Domy', landmark: 'Památky', water: 'Voda', arena: 'Aréna', you: 'Ty', players: 'Ostatní hráči' },
       zoomIn: 'Přiblížit', zoomOut: 'Oddálit', close: 'Zavřít mapu', centre: 'Zpět na mě',
       filters: 'Co ukázat na mapě',
       kinds: { SHOP: 'Obchody', CRAFTING: 'Dílny', QUEST: 'Výzvy', NPC: 'Lidé', LOGIC: 'Hádanky', ARENA: 'Aréna', AUCTION: 'Aukce', BANK: 'Banky' },
