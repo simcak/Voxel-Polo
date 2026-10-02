@@ -197,6 +197,8 @@ export default {
     water: '#8fd4ea',
     waterLight: '#c6ecf7',
     wood: '#b98a5a',
+    // The phone's own screens, the same in both themes: text on its dark bars, a video, the LIVE badge, the game card.
+    device: { onDark: '#fff', screen: '#000', live: '#c4302b', cardFrom: '#3a6db2', cardTo: '#2b2a3a', cardChip: '#e8b830' },
     woodDark: '#8a6440',
     stand: '#fffaf0',
     standShade: '#eadfc9',

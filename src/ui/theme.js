@@ -36,6 +36,7 @@ export function applyTheme(settings, root = document.documentElement) {
   for (const [k, px] of Object.entries(UI.fontSize)) vars[`--fs-${kebab(k)}`] = `${px * settings.fontScale}px`;
   const theme = resolveTheme(settings.theme);
   for (const [k, v] of Object.entries(P[theme])) vars[`--ui-${kebab(k)}`] = v;
+  for (const [k, v] of Object.entries(P.device)) vars[`--device-${kebab(k)}`] = v;
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.theme = theme;
   if (!following) darkQuery()?.addEventListener('change', () => following.theme === 'auto' && applyTheme(following, root));
