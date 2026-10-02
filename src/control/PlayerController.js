@@ -269,7 +269,7 @@ export class PlayerController {
     if (plan.kind === 'fire') {
       this.command('fire', { target: plan.target.id });
     } else if (plan.kind === 'ram') {
-      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, CONFIG.shove.lead).sub(r.pos));
+      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, CONFIG.shove.lead).sub(r.pos), plan.target);
     } else if (plan.kind === 'reach') {
       r.startReach(ctx.comet.pos);
     }

@@ -272,6 +272,11 @@ body {
 .meter--boost .meter__fill { background: repeating-linear-gradient(90deg, var(--sky-top) 0 9px, var(--paper) 9px 11px); }
 .meter--boost.is-active .meter__fill { background: repeating-linear-gradient(90deg, var(--accent) 0 9px, var(--paper) 9px 11px); }
 .meter--charge .meter__fill { background: var(--comet); }
+/* Short states of the own rider under the meters (slowed by a missile, cruise held). */
+.hudtags { display: flex; gap: 8px; }
+.hudtags:not(:has(:not([hidden]))) { display: none; }
+.hudtag { padding: 2px 8px; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
+.hudtag--slowed { box-shadow: inset 4px 0 0 0 var(--danger); padding-left: 12px; }
 
 .minimap {
   position: absolute;

@@ -67,6 +67,9 @@ export default {
     bumpRecover: 0.12,          // …and after a light one
     cometKnockSpeed: 12,
     dodgeFactor: 0.35,          // bumps and rams hit this much softer during a barrel roll
+    // A deliberate ram (shove) is aimed: it counts with this weight from any direction (a chase from behind too) and
+    // knocks the Comet loose from `knockDv` (still never within rules.possession.secure of a catch).
+    ram: { weight: 1, knockDv: 5 },
   },
 
   // Ram a rival: the left mouse button when a rival is under the crosshair and close
@@ -75,7 +78,8 @@ export default {
     range: 10,
     cone: 22,                   // degrees around the crosshair
     speed: 34,
-    time: 0.3,
+    time: 0.3,                  // seconds a ram lasts at least…
+    maxTime: 0.8,               // …and at most: until it should reach its target (distance / closing speed)
     cooldown: 1.2,
     missRecover: 0.25,          // clumsy moment when the ram hits nothing
     lead: 0.15,                 // seconds ahead of the rival a player's ram aims

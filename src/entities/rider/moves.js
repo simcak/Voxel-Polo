@@ -2,8 +2,10 @@
 // A part of Rider (entities/Rider.js adds these members to its prototype).
 
 import { CONFIG } from '../../config.js';
+import { clamp } from '../../core/math.js';
 
 const SH = CONFIG.shove;
+const CONTACT = 2 * CONFIG.physics.riderRadius;
 const RE = CONFIG.reach;
 const RS = CONFIG.match.rocketStart;
 
@@ -37,15 +39,23 @@ export const movesPart = {
     return 'none';
   },
 
-  startShove(dir) {
+  /** A ram along `dir`; aimed at `target` it lasts until it should reach him, even when he flies away. */
+  startShove(dir, target = null) {
     if (!this.controllable || this.cooldowns.shove > 0 || this.hasComet) return false;
     this.endDrift(false);
-    this.shoveTime = SH.time;
-    this.cooldowns.shove = SH.cooldown;
     this.shoveDir.copy(dir).normalize();
+    this.shoveTime = target ? this.shoveDuration(target) : SH.time;
+    this.cooldowns.shove = SH.cooldown;
     this.shoveHit = false;
     this.events.emit('shove', { rider: this });
     return true;
+  },
+
+  /** Seconds a ram needs to close the gap to `target` at ram speed, within shove.time … shove.maxTime. */
+  shoveDuration(target) {
+    const gap = Math.max(0, this.pos.distanceTo(target.pos) - CONTACT);
+    const closing = SH.speed - target.vel.dot(this.shoveDir);
+    return closing > 0 ? clamp(gap / closing, SH.time, SH.maxTime) : SH.maxTime;
   },
 
   startReach(target = null) {

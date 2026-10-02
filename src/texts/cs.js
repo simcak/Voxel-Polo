@@ -377,7 +377,7 @@ export default {
       yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', daytime: 'Denní doba', detail: 'Detail města',
       places: 'Místa', startLan: 'Spustit zápas v LAN', howto: 'Jak hrát', touchNote: 'Skyhoop je dělaný pro klávesnici a myš.',
     },
-    hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl' },
+    hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený' },
     pause: {
       title: 'Pauza', sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města',
       resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',

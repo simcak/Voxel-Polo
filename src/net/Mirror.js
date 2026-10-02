@@ -290,6 +290,7 @@ export class Mirror {
       Object.assign(r.drift, ob.drift);
       r.turbo.time = ob.turbo;
       r.slow.time = ob.slow;
+      r.slow.factor = ob.slowFactor;
       syncAmmo(r, ob.ammo);
       r.scooterPos.set(...ob.scooterPos);
       r.scooterYaw = ob.scooterYaw;

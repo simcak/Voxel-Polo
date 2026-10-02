@@ -37,6 +37,7 @@ export class Hud {
       chargeFill: $('[data-charge] .meter__fill'),
       boost: $('[data-boost]'),
       boostFill: $('[data-boost] .meter__fill'),
+      slowed: $('[data-slowed]'),
       power: $('[data-power]'),
       powerFill: $('[data-power] .gauge__fill'),
       powerValue: $('[data-power-value]'),
@@ -202,8 +203,8 @@ export class Hud {
       if (kind === 'intercept') this.feed(fmt(TX.intercept, { name: rider.name }), rider.team);
     });
     events.on('knock', ({ rider }) => this.feed(fmt(TX.knock, { name: rider.name }), rider.team));
-    events.on('missile:hit', ({ rider, by }) => {
-      if (mine(rider) || mine(by) || rider.hasComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
+    events.on('missile:hit', ({ rider, by, hadComet }) => {
+      if (mine(rider) || mine(by) || hadComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
     });
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
@@ -337,6 +338,7 @@ export class Hud {
 
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
     E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
+    E.slowed.hidden = p.slow.time <= 0;
     this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;

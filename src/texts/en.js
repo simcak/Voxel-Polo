@@ -377,7 +377,7 @@ export default {
       yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', daytime: 'Time of day', detail: 'City detail',
       places: 'Places', startLan: 'Start LAN match', howto: 'How to play', touchNote: 'Skyhoop is made for keyboard and mouse.',
     },
-    hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target' },
+    hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed' },
     pause: {
       title: 'Paused', sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail',
       resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',
