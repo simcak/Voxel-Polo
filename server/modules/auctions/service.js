@@ -88,12 +88,11 @@ export function createAuctionService(ctx) {
       if (amount < min) throw new AppError('VALIDATION', `at least ${min}`);
       db.transaction(() => {
         if (!repo.lead(id, amount, player.id, row.current_bid)) throw new AppError('CONFLICT', 'someone bid first');
-        ledger.apply(player.id, { amount: -amount, reasonCode: 'AUCTION_WON', description: ctx.describe('AUCTION_WON', player.locale, { buildingId: row.building_id }) });
+        ledger.apply(player.id, { amount: -amount, reasonCode: 'AUCTION_BID', description: ctx.describe('AUCTION_BID', player.locale, { buildingId: row.building_id }) });
         repo.addBid(newId('bid'), id, player.id, amount, clock.iso());
         if (row.leader_id) {
           const { locale } = players.get(row.leader_id);
-          // CONTRACT-REQUEST: docs/contract-requests/backend-auction-reasons.md (AUCTION_BID, AUCTION_REFUND)
-          ledger.apply(row.leader_id, { amount: row.current_bid, reasonCode: 'AUCTION_WON', description: ctx.describe('AUCTION_REFUND', locale, { buildingId: row.building_id }) });
+          ledger.apply(row.leader_id, { amount: row.current_bid, reasonCode: 'AUCTION_REFUND', description: ctx.describe('AUCTION_REFUND', locale, { buildingId: row.building_id }) });
           notifyNote(row.leader_id, 'AUCTION', 'outbid', { amount: row.current_bid, currentBid: amount }, row.id);
         }
       })();

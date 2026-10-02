@@ -1,10 +1,9 @@
 import { CONFIG } from '../config.js';
 import { ENDPOINTS } from '../../shared/src/api.js';
 import { ERROR_CODES } from '../../shared/src/constants.js';
-import { EXTRA_ENDPOINTS } from './contractRequests.js';
 
-/** The endpoints of the contract plus the ones still waiting in a contract request. */
-export const ALL_ENDPOINTS = { ...ENDPOINTS, ...EXTRA_ENDPOINTS };
+/** The endpoints of the contract (shared/src/api.js). */
+export const ALL_ENDPOINTS = ENDPOINTS;
 
 /** A failed call: `code` is an ErrorCode of the contract; `network` when the server did not answer at all. */
 export class ApiError extends Error {

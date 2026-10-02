@@ -483,6 +483,8 @@ export default {
         LATE_FEE: 'A fee for paying late. Paying on time costs less.',
         MARKET_FEE: 'A fee of the market for selling there.',
         RENT: 'Rent for a place. It is due whether you sell or not.',
+        AUCTION_BID: 'An auction bid. It is held until the auction ends: if someone outbids you, you get it back.',
+        AUCTION_REFUND: 'Your bid back: someone bid more.',
         AUCTION_WON: 'The price of a building won at auction (for its lease).',
         BUSINESS_FEES: 'Costs of your business: they come off the revenue.',
         BUSINESS_REVENUE: 'Revenue of your business. Profit = revenue − costs − tax.',

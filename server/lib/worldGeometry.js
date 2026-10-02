@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../../src/config.js';
 import { Pitch, pitchScale } from '../../src/world/Pitch.js';
 import { solidOffset } from '../../src/world/solids.js';
-import { DISTRICT_TIERS } from '../../shared/src/constants.js';
+import { DISTRICT_TIERS, RESTRICTION_EFFECTS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
 
 /** @typedef {import('../../shared/src/types.js').Vec3} Vec3 */
@@ -80,6 +80,6 @@ export function maxRoamSpeed(worldId, restrictions = []) {
   const top = restrictions.includes('NO_BOOST') ? F.maxSpeed : F.boostSpeed;
   const turbo = Math.max(...CONFIG.drift.turboSpeed, ...CONFIG.match.rocketStart.turboSpeed);
   const forward = Math.max(top * roleSpeed * roam, turbo);
-  const slow = restrictions.includes('SLOWED') ? SERVER_CONFIG.restrictions.slowedFactor : 1;
+  const slow = restrictions.includes('SLOWED') ? RESTRICTION_EFFECTS.SLOWED.speedFactor : 1;
   return Math.hypot(forward, F.strafeSpeed, F.climbSpeed) * slow;
 }

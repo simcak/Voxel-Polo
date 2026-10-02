@@ -54,14 +54,16 @@ test('the other messages arrive one by one; the deepfake video opens its dialogu
     server.ctx.clock.advance(hours(SERVER_CONFIG.inbox.dripEveryHours));
     inbox.dripAll();
     inbox.dripAll(); // one per interval, not two
-    video = (await api('GET', '/inbox')).body.data.find((m) => m.scenarioId === 'crypto-get-rich');
+    video = (await api('GET', '/inbox')).body.data.find((m) => m.kind === 'VIDEO_AD' && m.dialogueId);
   }
   assert.ok(video, 'the video arrived');
   assert.equal(video.kind, 'VIDEO_AD');
   const all = (await api('GET', '/inbox')).body.data;
   assert.ok(all.length > welcome);
   assert.equal(new Set(all.map((m) => m.subject)).size, all.length, 'no message twice');
-  const d = (await api('POST', '/dialogues', { scenarioId: video.scenarioId })).body.data;
+  const d = (await api('GET', `/dialogues/${video.dialogueId}`)).body.data;
+  assert.equal(d.scenarioId, 'crypto-get-rich', 'the video opened its dialogue when it arrived');
+  assert.deepEqual(video.availableActions, ['REPORT'], 'the scenario has an end for reporting, not for ignoring');
   const done = (await api('POST', `/dialogues/${d.id}/choice`, { choiceId: 'report' })).body.data;
   assert.equal(done.outcome.verdict, 'GOOD');
   assert.equal((await api('GET', '/inbox')).body.data.find((m) => m.id === video.id).resolved, true);

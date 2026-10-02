@@ -33,6 +33,8 @@ export const REASON_CODES = Object.freeze([
   'LATE_FEE',
   'MARKET_FEE',
   'RENT',
+  'AUCTION_BID',         // a bid held from the wallet until the auction ends (negative)
+  'AUCTION_REFUND',      // the bid given back to the outbid player (positive)
   'AUCTION_WON',
   'BUSINESS_FEES',
   'BUSINESS_REVENUE',
@@ -59,6 +61,15 @@ export const ERROR_CODES = Object.freeze([
 
 /** Restrictions for unpaid taxes. NO_BOOST and SLOWED apply in free flight only, NO_SKINS everywhere. */
 export const RESTRICTIONS = Object.freeze(['NO_BOOST', 'NO_SKINS', 'SLOWED']);
+
+/**
+ * What the restrictions do in free flight (the arena is the same for everybody): the game flies by them and the
+ * server checks player:move and challenge proofs by them. NO_SKINS: others see the DEFAULT skin.
+ */
+export const RESTRICTION_EFFECTS = Object.freeze({
+  NO_BOOST: Object.freeze({ boost: false }),         // no boost, the endless boost over the city included
+  SLOWED: Object.freeze({ speedFactor: 0.6 }),        // multiplies the speed of free flight
+});
 
 export const SHOP_SPECIALIZATIONS = Object.freeze(['SCOOTER', 'ENGINE', 'SKIN', 'CLOTHING', 'PARTS']);
 export const LENDER_TYPES = Object.freeze(['FAMILY', 'FRIEND', 'BANK', 'NON_BANK']);
@@ -112,6 +123,9 @@ export const NICKNAME = Object.freeze({ minLength: 2, maxLength: 16 });
 
 /** Free text of a player in a dialogue (open questions), checked by detectRealData on both sides. */
 export const DIALOGUE = Object.freeze({ maxMessageLength: 280 });
+
+/** Renting a scooter instead of buying it (POST /market/scooters/:itemId/rent): the longest rental in hours. */
+export const SCOOTER_RENTAL = Object.freeze({ maxHours: 24 });
 
 /** The flight samples a client records during a RINGS challenge for its ChallengeProof. */
 export const CHALLENGE_PROOF = Object.freeze({ sampleHz: 10 });

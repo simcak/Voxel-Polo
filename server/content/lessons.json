@@ -1,0 +1,22 @@
+{
+  "businessStart": {
+    "verdict": "NEUTRAL",
+    "lessonId": "business-start",
+    "reasonCode": "BUSINESS_FEES",
+    "title": { "cs": "Otevřeno: {idea}", "en": "Open: {idea}" },
+    "explanation": {
+      "cs": "Otevření stálo {startCost} coinů, poplatky {dailyFees} coinů denně se platí, ať se daří, nebo ne. Tržby jsou příjem: zisk po poplatcích patří do daňového přiznání.",
+      "en": "Opening cost {startCost} coins, fees of {dailyFees} coins a day are due whether it goes well or not. Revenue is income: the profit after fees goes into your tax return."
+    }
+  },
+  "scooterRent": {
+    "verdict": "NEUTRAL",
+    "lessonId": "rent-vs-buy",
+    "reasonCode": "PURCHASE",
+    "title": { "cs": "Půjčeno: {item} na {hours} h", "en": "Rented: {item} for {hours} h" },
+    "explanation": {
+      "cs": "Pronájem stojí {total} coinů včetně DPH. Koupě stojí {buy} coinů: vyplatí se zhruba po {breakEven} hodinách jízdy. Co potřebuješ zřídka, půjč si. Co používáš denně, kup.",
+      "en": "Renting it costs {total} coins with VAT. Buying costs {buy} coins: buying pays off after about {breakEven} hours of riding. Rent what you need rarely, buy what you use every day."
+    }
+  }
+}

@@ -57,12 +57,12 @@ export function createChallengeService(ctx) {
   const positionOf = (ch) => (ch.kind === 'LOGIC' ? ch.rotation[stateOf(ch).rotation_index] : ch.position);
 
   /** @returns {Challenge} */
-  function view(ch) {
+  function view(ch, locale) {
     /** @type {Challenge} */
-    const out = { id: ch.id, worldId: ch.worldId, kind: ch.kind, position: positionOf(ch), reward: ch.reward };
+    const out = { id: ch.id, worldId: ch.worldId, kind: ch.kind, label: localize(ch.label, locale), position: positionOf(ch), reward: ch.reward };
     if (ch.rings) out.rings = ch.rings;
     if (ch.timeLimitSec) out.timeLimitSec = ch.timeLimitSec;
-    if (ch.kind === 'LOGIC') out.activeUntil = stateOf(ch).active_until;
+    if (ch.kind === 'LOGIC') Object.assign(out, { activeUntil: stateOf(ch).active_until, npcId: content.scenarios[ch.scenarioId].npcId });
     return out;
   }
 
@@ -114,8 +114,8 @@ export function createChallengeService(ctx) {
   });
 
   return {
-    list(worldId) {
-      return content.challenges.filter((c) => !worldId || c.worldId === worldId).map(view);
+    list(worldId, locale) {
+      return content.challenges.filter((c) => !worldId || c.worldId === worldId).map((c) => view(c, locale));
     },
 
     /** challenge:start (realtime): a token for a RINGS flight, or null. */

@@ -16,13 +16,14 @@ import { createBusinessRepository } from './repository.js';
 /** @typedef {import('../../../shared/src/types.js').BusinessIdea} BusinessIdea */
 
 const B = SERVER_CONFIG.businesses;
-const NO_IDEA = ''; // CONTRACT-REQUEST: docs/contract-requests/backend-business-idea.md (ideaId before the pick)
 
 /** @returns {Business} */
-const toBusiness = (row) => ({
-  id: row.id, buildingId: row.building_id, ownerId: row.owner_id, ideaId: row.idea_id ?? NO_IDEA, leaseEndsAt: row.lease_ends_at,
-  dailyFees: row.daily_fees, revenueToday: row.revenue_today,
-});
+function toBusiness(row) {
+  /** @type {Business} */
+  const b = { id: row.id, buildingId: row.building_id, ownerId: row.owner_id, leaseEndsAt: row.lease_ends_at, dailyFees: row.daily_fees, revenueToday: row.revenue_today };
+  if (row.idea_id) b.ideaId = row.idea_id; // left out until the owner picks one
+  return b;
+}
 
 export function createBusinessService(ctx) {
   const { db, clock, content, ledger, players, outcomes, texts, bus } = ctx;
@@ -65,18 +66,19 @@ export function createBusinessService(ctx) {
       startCost: i.startCost, dailyFees: i.dailyFees, risk: i.risk,
     })),
 
-    /** The owner picks an idea for the building and pays its start cost. */
+    /** The owner picks an idea for the building and pays its start cost. @returns {{ business: Business, outcome: object }} */
     chooseIdea(player, id, ideaId) {
       const row = repo.get(id, player.id);
       if (!row || row.status !== 'ACTIVE') throw new AppError('NOT_FOUND', `business ${id}`);
       const idea = content.index.idea.get(ideaId);
       if (!idea) throw new AppError('NOT_FOUND', `idea ${ideaId}`);
+      const name = localize(idea.title, player.locale);
       db.transaction(() => {
         if (!repo.setIdea(id, ideaId, idea.dailyFees)) throw new AppError('CONFLICT', 'idea already chosen');
-        ledger.apply(player.id, { amount: -idea.startCost, reasonCode: 'BUSINESS_FEES',
-          description: ctx.describe('BUSINESS_START', player.locale, { idea: localize(idea.title, player.locale) }) });
+        ledger.apply(player.id, { amount: -idea.startCost, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_START', player.locale, { idea: name }) });
       })();
-      return toBusiness(repo.get(id, player.id));
+      const outcome = outcomes.lesson('businessStart', player.locale, { coinsDelta: -idea.startCost }, { idea: name, startCost: idea.startCost, dailyFees: idea.dailyFees });
+      return { business: toBusiness(repo.get(id, player.id)), outcome };
     },
 
     /** Cron: business days that are over are settled; ended leases close the business. */

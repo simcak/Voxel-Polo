@@ -864,8 +864,7 @@ export class Game {
     if (poi.kind === 'NPC') this.openPanel('dialogue', { npcId: poi.refId, title: poi.label });
     else if (poi.kind === 'LOGIC') {
       const challenge = world.challenges.find((c) => c.id === poi.refId);
-      // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md (Challenge.scenarioId)
-      if (challenge?.scenarioId) this.openPanel('dialogue', { scenarioId: challenge.scenarioId, title: poi.label });
+      if (challenge?.npcId) this.openPanel('dialogue', { npcId: challenge.npcId, title: poi.label }); // today's puzzle
     } else if (['SHOP', 'CRAFTING', 'BANK', 'AUCTION', 'QUEST'].includes(poi.kind)) this.openPanel('shop', { poi });
     else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
   }

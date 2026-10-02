@@ -112,11 +112,6 @@ export const SERVER_CONFIG = {
     },
   },
 
-  restrictions: {
-    // CONTRACT-REQUEST: docs/contract-requests/backend-restriction-effects.md (the game must fly SLOWED the same way)
-    slowedFactor: 0.6,                // SLOWED multiplies the free-flight speed by this
-  },
-
   taxes: {
     // Income that is taxed later through a tax liability (instead of withheld at once): the business path.
     liableReasons: ['BUSINESS_REVENUE', 'SALE'],
@@ -145,7 +140,8 @@ export const SERVER_CONFIG = {
     groundTolerance: 0.5,             // a place may lie this far below the terrain (rounding of the data)
     probeHeight: 1,                   // the solid check looks this high above a place
     houseMarkerTolerance: 1,          // metres: a place this close to a house centre marks that building (auctions)
-    vat: 'VAT',                       // the VAT rate (a key of TAX_RATES) of a player's offer
+    vat: 'VAT',                       // the VAT rate (a key of TAX_RATES) of a player's offer and of a scooter rental
+    scooterHourShare: 0.02,           // one hour of a rented scooter costs this share of its price (before VAT)
     restockCron: '0 4 * * *',         // the game's own offers get their stock back daily
   },
 
@@ -216,6 +212,8 @@ export const SERVER_CONFIG = {
     // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
     welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement'],
     welcomeScenarios: ['bank-scam'],
+    // A chat (or video) that opened a dialogue: these actions end it at these nodes (offered when the scenario has them).
+    chatEndings: { REPORT: 'endReported', IGNORE: 'endIgnored' },
     // …the rest of the inbox templates and phone scenarios arrive one by one this often.
     dripEveryHours: 6,
     cron: '0 * * * *',

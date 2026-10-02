@@ -5,6 +5,7 @@
 import { SERVER_CONFIG } from '../../config.js';
 import { AppError } from '../../plugins/errors.js';
 import { localize } from '../../lib/text.js';
+import { DEFAULT_SKIN } from '../../realtime/WorldHost.js';
 
 /** @typedef {import('../../../shared/src/types.js').Recipe} Recipe */
 /** @typedef {import('../../../shared/src/types.js').InventoryItem} InventoryItem */
@@ -58,12 +59,13 @@ export function createCraftingService(ctx) {
 
     inventory: (player) => inventory.list(player.id).map((row) => item(row.item_id, row.qty, player.locale)),
 
+    /** A skin item of the inventory, or null for the DEFAULT look. */
     equip(player, itemId) {
-      const it = content.index.item.get(itemId);
-      if (!it?.skinId) throw new AppError('VALIDATION', 'not a skin');
-      if (inventory.qty(player.id, itemId) < 1) throw new AppError('NOT_FOUND', `no ${itemId} in the inventory`);
+      const it = itemId === null ? null : content.index.item.get(itemId);
+      if (itemId !== null && !it?.skinId) throw new AppError('VALIDATION', 'not a skin');
+      if (itemId !== null && inventory.qty(player.id, itemId) < 1) throw new AppError('NOT_FOUND', `no ${itemId} in the inventory`);
       if (players.restrictions(players.get(player.id)).includes('NO_SKINS')) throw new AppError('RESTRICTED');
-      players.setSkin(player.id, it.skinId);
+      players.setSkin(player.id, it?.skinId ?? DEFAULT_SKIN);
       bus.emit('skin:changed', { playerId: player.id });
       return players.toPlayer(players.get(player.id));
     },

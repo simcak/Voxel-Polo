@@ -160,6 +160,10 @@
       "cs": "Nájem: {place}",
       "en": "Rent: {place}"
     },
+    "SCOOTER_RENT": {
+      "cs": "Pronájem skútru: {item}, {hours} h",
+      "en": "Scooter rental: {item}, {hours} h"
+    },
     "TAX_PAYMENT": {
       "cs": "Zaplacená daň",
       "en": "Tax paid"
@@ -176,9 +180,13 @@
       "cs": "Splátka půjčky: {lender}",
       "en": "Loan repayment: {lender}"
     },
-    "AUCTION_WON": {
+    "AUCTION_BID": {
       "cs": "Příhoz v aukci: {buildingId}",
       "en": "Auction bid: {buildingId}"
+    },
+    "AUCTION_WON": {
+      "cs": "Vydražená budova: {buildingId}",
+      "en": "Building won at auction: {buildingId}"
     },
     "AUCTION_REFUND": {
       "cs": "Vrácený příhoz: {buildingId}",

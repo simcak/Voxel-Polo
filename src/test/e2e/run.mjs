@@ -1,12 +1,32 @@
-// The scenarios of the frontend in Chromium against the mocks: npm run test:e2e
+// The scenarios of the frontend in Chromium: npm run test:e2e (against the mocks),
+// npm run test:e2e:server (the production build against the real server).
 import { join } from 'node:path';
-import { OUT, check, intoWorld, keys, launch, openGame, startServer, wait } from './harness.mjs';
+import { TAX_RATES } from '../../../shared/src/constants.js';
+import { SERVER_CONFIG } from '../../../server/config.js';
+import { OUT, check, intoWorld, keys, launch, openGame, startGameServer, startServer, wait } from './harness.mjs';
 
-const SETTLE = 900;              // ms for a REST answer of the mocks and a redraw
+const SETTLE = 900;              // ms for a REST answer and a redraw
 const TYPING = 2500;             // ms for an NPC line to be "typed"
+const ON_SERVER = process.argv.includes('--server');
+const HOUR_MS = 3600e3;
 
 const outcomeOpen = (page) => page.evaluate(() => !document.querySelector('#outcome').hidden);
 const ui = (page) => page.evaluate(() => window.skyhoop.ui);
+
+/** Hooks the scenarios need from the backend: the DevPanel of the mocks, or the services of the real server. */
+const backend = (server) => ({
+  /** An overdue tax debt of `amount` coins: the restrictions come over the realtime connection. */
+  async overdueTax(page, amount) {
+    if (!ON_SERVER) return page.evaluate((a) => window.skyhoop.online.dev.setTaxDebt(a, true), amount);
+    const { ctx } = server;
+    const playerId = await page.evaluate(() => window.skyhoop.online.profile.id);
+    const T = SERVER_CONFIG.taxes;
+    // Business income is taxed later, through a liability; past its due date come the late fee and the restrictions.
+    ctx.payIncome(playerId, { gross: Math.round(amount / TAX_RATES.INCOME), reasonCode: T.liableReasons[0], description: 'e2e' });
+    ctx.clock.advance((T.dueHours + 1) * HOUR_MS);
+    ctx.services.taxes.checkOverdue();
+  },
+});
 
 const scenarios = {
   /** First start: welcome, login, phone, Bob in the chat, the outcome with before/after tax. */
@@ -84,7 +104,7 @@ const scenarios = {
       return v;
     };
     const free = await fly();
-    await page.evaluate(() => window.skyhoop.online.dev.setTaxDebt(300, true));
+    await hooks.overdueTax(page, 300);
     await wait(SETTLE);
     const taxed = await fly();
     check(await page.evaluate(() => document.querySelector('[data-boost]').classList.contains('is-locked')), 'the boost meter is locked');
@@ -94,6 +114,42 @@ const scenarios = {
     await page.evaluate(() => window.skyhoop.online.api.payTaxes().then(() => window.skyhoop.online.refreshWallet()));
     await wait(SETTLE);
     check((await page.evaluate(() => window.skyhoop.online.restrictions.length)) === 0, 'paying lifts the restrictions');
+  },
+
+  /**
+   * W held (with the key repeat of the system) while the mouse moves: the rider speeds up and turns at once, with the
+   * mouse locked (movementX) and without the lock (the cursor steers like a joystick).
+   */
+  async steerWhileFlying(page) {
+    await intoWorld(page);
+    for (const mode of ['locked', 'joystick']) {
+      const r = await page.evaluate(async (m) => {
+        const { input, ctx } = window.skyhoop;
+        const p = ctx.player;
+        p.pos.set(-1900, 60, -450);
+        p.vel.set(0, 0, 0);
+        p.yaw = Math.PI / 2;
+        p.pitch = 0;
+        p.orient();
+        Object.assign(input, m === 'locked' ? { locked: true, lockedAt: 0 } : { locked: false, lockErrors: 2 });
+        const yaw0 = p.yaw;
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+        for (let t = 0; t < 30; t++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', repeat: true }));
+          window.dispatchEvent(new MouseEvent('mousemove', m === 'locked'
+            ? { movementX: 10 }
+            : { clientX: innerWidth * 0.9, clientY: innerHeight / 2 }));
+        }
+        const d = p.yaw - yaw0;
+        const out = { turned: Math.atan2(Math.sin(d), Math.cos(d)), speed: p.vel.length() };
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+        Object.assign(input, { locked: false, lockErrors: 0 });
+        return out;
+      }, mode);
+      check(r.speed > 5, `${mode}: W speeds up while the mouse moves (${r.speed.toFixed(1)} m/s)`);
+      check(r.turned < -0.1, `${mode}: the mouse turns right while W is held (${r.turned.toFixed(2)} rad)`);
+    }
   },
 
   /** M opens the map of the city, Esc closes it. */
@@ -145,7 +201,8 @@ const scenarios = {
   },
 };
 
-const server = await startServer();
+const server = ON_SERVER ? await startGameServer() : await startServer();
+const hooks = backend(server);
 const browser = await launch();
 let failed = 0;
 for (const [name, run] of Object.entries(scenarios)) {
@@ -163,5 +220,5 @@ for (const [name, run] of Object.entries(scenarios)) {
 }
 await browser.close();
 await server.stop();
-console.log(`${Object.keys(scenarios).length - failed} passed, ${failed} failed · screenshots in ${OUT}`);
+console.log(`${ON_SERVER ? 'server' : 'mocks'}: ${Object.keys(scenarios).length - failed} passed, ${failed} failed · screenshots in ${OUT}`);
 process.exit(failed ? 1 : 0);

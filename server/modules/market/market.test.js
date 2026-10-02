@@ -50,6 +50,25 @@ test('a purchase pays price, VAT and fee, explains the receipt; a bogus product 
   await server.close();
 });
 
+test('renting a scooter: hours × a share of its price, with VAT, compared with buying', async () => {
+  const { server, A, a } = await setup();
+  const item = server.ctx.content.index.item.get('scooter-city');
+  const hours = 3;
+  const r = (await A('POST', `/market/scooters/${item.itemId}/rent`, { hours })).body.data;
+  expectShape(r.rental, 'ScooterRental');
+  expectShape(r.outcome, 'DecisionOutcome');
+  const base = Math.round(item.basePrice * SERVER_CONFIG.market.scooterHourShare) * hours;
+  const total = base + Math.round(base * TAX_RATES.VAT);
+  assert.equal(r.outcome.coinsDelta, -total);
+  assert.equal(server.ctx.players.get(a.player.id).coins, START - total);
+  assert.equal(r.outcome.lessonId, 'rent-vs-buy');
+  const reasons = (await A('GET', '/wallet/transactions')).body.data.slice(0, 2).map((t) => t.reasonCode).sort();
+  assert.deepEqual(reasons, ['PURCHASE', 'VAT']);
+  assert.equal((await A('POST', '/market/scooters/skin-mint/rent', { hours })).body.error.code, 'NOT_FOUND', 'only scooters');
+  assert.equal((await A('POST', `/market/scooters/${item.itemId}/rent`, { hours: 0 })).body.error.code, 'VALIDATION');
+  await server.close();
+});
+
 test('a player sells at a rented place; the buyer never learns who; the sale is taxed later', async () => {
   const { server, A, B, a } = await setup();
   const offer = { locationId: 'krk-sukiennice', itemId: 'part-paint', qty: 2, basePrice: PRICE };

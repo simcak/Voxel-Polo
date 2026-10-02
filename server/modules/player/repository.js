@@ -30,6 +30,7 @@ export function createPlayerRepository(db) {
       return {
         id: row.id,
         nickname: row.nickname,
+        publicNickname: row.public_nickname,
         locale: row.locale,
         level: row.level,
         coins: row.coins,

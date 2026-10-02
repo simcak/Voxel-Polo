@@ -8,6 +8,7 @@
     "lan": "node build.mjs && node server/lan.mjs",
     "test": "node --test \"src/**/*.test.js\"",
     "test:e2e": "node src/test/e2e/run.mjs",
+    "test:e2e:server": "node src/test/e2e/run.mjs --server",
     "shots": "node src/test/e2e/screenshots.mjs"
   },
   "dependencies": {

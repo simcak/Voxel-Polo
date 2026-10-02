@@ -9,7 +9,7 @@
 /**
  * @import {
  *   Player, Locale, Wallet, Transaction, Quest, DialogueSession, InboxMessage, InboxAction, DecisionOutcome,
- *   LoanOffer, Loan, TaxState, ShopLocation, MarketOffer, Rental, Auction, Business, BusinessIdea, CryptoAsset,
+ *   LoanOffer, Loan, TaxState, ShopLocation, MarketOffer, Rental, ScooterRental, Auction, Business, BusinessIdea, CryptoAsset,
  *   CryptoHolding, CryptoSide, Recipe, InventoryItem, Challenge, ChallengeProof, LeaderboardEntry, MapPoi,
  *   MatchSettings
  * } from './types.js'
@@ -27,7 +27,10 @@
 /** Free text of the player; checked by detectRealData (REAL_DATA_BLOCKED). */
 /** @typedef {{ text: string }} DialogueMessageRequest */
 
-/** payload: e.g. the text of a reply or the card number given to a scammer (checked by detectRealData). */
+/**
+ * payload: e.g. the text of a reply or the card number given to a scammer (checked by detectRealData).
+ * On a message with a dialogueId, REPORT and IGNORE end that dialogue: the answer is its outcome.
+ */
 /** @typedef {{ action: InboxAction, payload?: string }} InboxActionRequest */
 
 /** @typedef {{ offerId: string }} TakeLoanRequest */
@@ -41,8 +44,14 @@
 /** @typedef {{ qty?: number }} BuyOfferRequest */
 /** @typedef {{ offer: MarketOffer, transaction: Transaction, outcome: DecisionOutcome }} BuyResult */
 /** @typedef {{ rental: Rental, outcome: DecisionOutcome }} RentResult */
+/** hours: 1 … SCOOTER_RENTAL.maxHours. The price is a service with VAT (PriceBreakdown on the server). */
+/** @typedef {{ hours: number }} RentScooterRequest */
+/** @typedef {{ rental: ScooterRental, outcome: DecisionOutcome }} ScooterRentalResult */
 
 /** @typedef {{ amount: number }} BidRequest */
+/** The owner picks the idea of a business once and pays its startCost (BUSINESS_FEES). */
+/** @typedef {{ ideaId: string }} ChooseIdeaRequest */
+/** @typedef {{ business: Business, outcome: DecisionOutcome }} BusinessIdeaResult */
 
 /** @typedef {{ assets: CryptoAsset[], holdings: CryptoHolding[] }} CryptoMarket */
 /** @typedef {{ assetId: string, side: CryptoSide, qty: number }} CryptoTradeRequest */
@@ -50,7 +59,8 @@
 
 /** @typedef {{ recipeId: string }} CraftRequest */
 /** @typedef {{ item: InventoryItem, transaction: Transaction, outcome: DecisionOutcome }} CraftResult */
-/** @typedef {{ itemId: string }} EquipRequest */
+/** itemId: a SKIN item of the inventory, or null for the DEFAULT look. RESTRICTED while NO_SKINS. */
+/** @typedef {{ itemId: string | null }} EquipRequest */
 
 /** @typedef {{ timeMs: number, proof: ChallengeProof }} AttemptRequest */
 /**
@@ -81,8 +91,9 @@
  *   taxes: → TaxState · payTaxes: → TaxResult · taxReturn: → TaxResult
  *   marketLocations (?worldId): → ShopLocation[] · locationOffers: → MarketOffer[]
  *   createOffer: CreateOfferRequest → MarketOffer · buyOffer: BuyOfferRequest → BuyResult
+ *   rentScooter: RentScooterRequest → ScooterRentalResult
  *   rentLocation: → RentResult · auctions (?worldId): → Auction[] · bid: BidRequest → Auction
- *   businesses: → Business[] · businessIdeas: → BusinessIdea[]
+ *   businesses: → Business[] · businessIdeas: → BusinessIdea[] · chooseIdea: ChooseIdeaRequest → BusinessIdeaResult
  *   cryptoAssets: → CryptoMarket · cryptoTrade: CryptoTradeRequest → CryptoTradeResult
  *   recipes (?locationId): → Recipe[] · craft: CraftRequest → CraftResult · inventory: → InventoryItem[]
  *   equip: EquipRequest → Player
@@ -123,12 +134,14 @@ export const ENDPOINTS = Object.freeze({
   locationOffers: { method: 'GET', path: '/market/locations/:id/offers' },
   createOffer: { method: 'POST', path: '/market/offers' },
   buyOffer: { method: 'POST', path: '/market/offers/:id/buy' },
+  rentScooter: { method: 'POST', path: '/market/scooters/:itemId/rent' },
 
   rentLocation: { method: 'POST', path: '/market/locations/:id/rent' },
   auctions: { method: 'GET', path: '/auctions', query: ['worldId'] },
   bid: { method: 'POST', path: '/auctions/:id/bids' },
   businesses: { method: 'GET', path: '/businesses' },
   businessIdeas: { method: 'GET', path: '/businesses/ideas' },
+  chooseIdea: { method: 'POST', path: '/businesses/:id/idea' },
 
   cryptoAssets: { method: 'GET', path: '/crypto/assets' },
   cryptoTrade: { method: 'POST', path: '/crypto/trade' },

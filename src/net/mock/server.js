@@ -221,7 +221,7 @@ export class MockServer {
 
   playerOut() {
     const { publicName, ...player } = this.state.player;
-    return { ...player, taxDebt: this.taxDebt(), restrictions: this.restrictions() };
+    return { ...player, publicNickname: publicName, taxDebt: this.taxDebt(), restrictions: this.restrictions() };
   }
 
   walletOut() {

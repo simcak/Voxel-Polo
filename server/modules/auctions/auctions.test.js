@@ -34,6 +34,7 @@ test('bids: the minimum, the held amount, the refund of the outbid, the winner r
   const top = (await B('POST', `/auctions/${auction.id}/bids`, { amount: auction.currentBid + auction.minStep })).body.data;
   expectShape(top, 'Auction');
   assert.equal(ctx.players.get(a.player.id).coins, START, 'the outbid got the bid back');
+  assert.deepEqual((await A('GET', '/wallet/transactions')).body.data.slice(0, 2).map((t) => t.reasonCode), ['AUCTION_REFUND', 'AUCTION_BID']);
   assert.equal(updates.length, 2);
 
   ctx.clock.advance(hours(AC.durationHours));
@@ -72,11 +73,15 @@ test('a business: pick an idea, a day of revenue (taxed later) and fees, the lea
   ctx.clock.advance(hours(AC.durationHours));
   ctx.services.auctions.settle();
   const [business] = (await B('GET', '/businesses')).body.data;
-  assert.equal(business.ideaId, '');
+  assert.ok(!('ideaId' in business), 'no idea picked yet');
   const ideas = (await B('GET', '/businesses/ideas')).body.data;
   expectShapes(ideas, 'BusinessIdea');
   const idea = ideas.find((i) => i.risk === 'LOW');
-  const chosen = (await B('POST', `/businesses/${business.id}/idea`, { ideaId: idea.id })).body.data;
+  const picked = (await B('POST', `/businesses/${business.id}/idea`, { ideaId: idea.id })).body.data;
+  expectShape(picked.outcome, 'DecisionOutcome');
+  assert.equal(picked.outcome.coinsDelta, -idea.startCost, 'the start cost is explained');
+  const chosen = picked.business;
+  expectShape(chosen, 'Business');
   assert.deepEqual([chosen.ideaId, chosen.dailyFees], [idea.id, idea.dailyFees]);
   assert.equal((await B('POST', `/businesses/${business.id}/idea`, { ideaId: idea.id })).body.error.code, 'CONFLICT');
 

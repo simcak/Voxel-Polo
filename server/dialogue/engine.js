@@ -62,6 +62,9 @@ export function createEngine({ provider, clock }) {
       return enter(state, scenario, next, env);
     },
 
+    /** Goes straight to a node: something outside the dialogue ended it (an inbox action on its chat). */
+    jump: (state, scenario, nodeId, env) => enter(state, scenario, nodeId, env),
+
     /** What the player may do now. */
     pending(state, scenario, locale) {
       const node = scenario.nodes[state.nodeId];

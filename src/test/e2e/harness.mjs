@@ -1,10 +1,15 @@
-// Browser tests of the game against the mocks: an esbuild development server with __MOCKS__ on, Chromium with WebGL.
+// Browser tests of the game in Chromium with WebGL: against the mocks (an esbuild development server with __MOCKS__ on),
+// or with --server against the real server (server/app.js serving the production build, on a fresh database).
 //   E2E_PORT (default 5199) · E2E_OUT: where screenshots go (default a temp folder) · E2E_HEADED=1 shows the browser.
 import { context } from 'esbuild';
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const PORT = Number(process.env.E2E_PORT) || 5199;
 export const OUT = process.env.E2E_OUT || join(tmpdir(), 'skyhoop-e2e');
@@ -21,7 +26,27 @@ export async function startServer() {
   });
   await ctx.rebuild();
   await ctx.serve({ servedir: '.', port: PORT });
-  return { url: `http://localhost:${PORT}/`, stop: () => ctx.dispose() };
+  return { url: `http://localhost:${PORT}/?mocks`, stop: () => ctx.dispose() };
+}
+
+/**
+ * Builds dist/ like `npm run build` and starts the real server on a database of its own (deleted afterwards).
+ * `ctx` is the server's (services, clock) for the hooks of the scenarios.
+ */
+export async function startGameServer() {
+  execFileSync(process.execPath, ['build.mjs'], { cwd: ROOT, stdio: 'ignore' });
+  const { createServer } = await import('../../../server/app.js');
+  const dir = mkdtempSync(join(tmpdir(), 'skyhoop-e2e-db-'));
+  const server = await createServer({ dbPath: join(dir, 'e2e.db'), env: { JWT_SECRET: 'e2e' }, logger: { level: 'error' } });
+  await server.listen(PORT, '127.0.0.1');
+  return {
+    url: `http://127.0.0.1:${PORT}/`,
+    ctx: server.ctx,
+    stop: async () => {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }
 
 export async function launch() {

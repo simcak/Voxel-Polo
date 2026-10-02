@@ -40,7 +40,7 @@
               "cs": "Nahlásit podvod",
               "en": "Report the scam"
             },
-            "next": "endReport"
+            "next": "endReported"
           }
         ]
       },
@@ -72,7 +72,7 @@
               "cs": "Nahlásit podvod",
               "en": "Report the scam"
             },
-            "next": "endReport"
+            "next": "endReported"
           }
         ]
       },
@@ -90,7 +90,7 @@
         },
         "outcome": "refuse"
       },
-      "endReport": {
+      "endReported": {
         "system": {
           "cs": "Nahlásil jsi ho strážcům trhu. Ukázalo se, že „fond“ už připravil o peníze několik letců.",
           "en": "You reported him to the market wardens. It turned out the “fund” had already cost several flyers their money."
@@ -612,7 +612,7 @@
               "cs": "Nahlásit podvod",
               "en": "Report the scam"
             },
-            "next": "endReport"
+            "next": "endReported"
           }
         ]
       },
@@ -733,7 +733,7 @@
         },
         "outcome": "understood"
       },
-      "endReport": {
+      "endReported": {
         "system": {
           "cs": "Nahlásil jsi SkyClub. Městská inspekce ho zakázala dřív, než se rozrostl.",
           "en": "You reported the SkyClub. The city inspection banned it before it could grow."
@@ -912,7 +912,7 @@
               "cs": "Nahlásit podvod",
               "en": "Report the scam"
             },
-            "next": "endReport"
+            "next": "endReported"
           }
         ]
       },
@@ -996,7 +996,7 @@
         },
         "outcome": "verified"
       },
-      "endReport": {
+      "endReported": {
         "system": {
           "cs": "Nahlásil jsi video i účet. Platforma je smazala a varovala ostatní.",
           "en": "You reported the video and the account. The platform removed them and warned others."

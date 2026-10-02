@@ -31,7 +31,8 @@ export {};
 /**
  * @typedef {object} Player
  * @property {string} id
- * @property {string} nickname
+ * @property {string} nickname        the player's own name (LAN, the phone)
+ * @property {string} publicNickname  generated; the only name others see ONLINE (roster, leaderboards, matches)
  * @property {Locale} locale
  * @property {number} level
  * @property {number} coins
@@ -119,6 +120,8 @@ export {};
  * @property {string} body
  * @property {string} [mediaUrl]
  * @property {InboxAction[]} availableActions
+ * @property {string} [dialogueId]  a chat (or video) that opened a DialogueSession: answer it there (GET /dialogues/:id);
+ *   REPORT / IGNORE in availableActions end that dialogue
  * @property {boolean} resolved
  * @property {string} createdAt
  */
@@ -176,7 +179,8 @@ export {};
 /** @typedef {{ basePrice: number, vatRate: number, vatAmount: number, fees: number, total: number }} PriceBreakdown */
 
 /** @typedef {'SCOOTER' | 'PART' | 'SKIN' | 'CLOTHING'} ItemKind */
-/** @typedef {{ itemId: string, kind: ItemKind, name: string }} ItemRef */
+/** skinId: the look a SKIN item gives (POST /inventory/equip). */
+/** @typedef {{ itemId: string, kind: ItemKind, name: string, skinId?: SkinId }} ItemRef */
 /** @typedef {{ item: ItemRef, qty: number }} InventoryItem */
 /** @typedef {'SCOOTER' | 'ENGINE' | 'SKIN' | 'CLOTHING' | 'PARTS'} ShopSpecialization */
 /** @typedef {1 | 2 | 3} DistrictTier  3 the dearest, nearest the arena (DISTRICT_TIERS) */
@@ -204,6 +208,11 @@ export {};
  */
 
 /**
+ * A scooter rented for some hours instead of bought: its look only, no effect on the physics.
+ * @typedef {{ itemId: string, endsAt: string }} ScooterRental
+ */
+
+/**
  * A building up for auction. buildingId = '<worldId>:<index>' where index points into
  * cityPlan(CONFIG.arenas[worldId], pitchScale(CONFIG.pitch.defaultSize)).houses (src/world/city/plan.js,
  * src/world/Pitch.js): the open world is always built at the default pitch size, so every client and the server
@@ -227,7 +236,7 @@ export {};
  * @property {string} id
  * @property {string} buildingId
  * @property {string} ownerId
- * @property {string} ideaId
+ * @property {string} [ideaId]    left out until the owner picks one (POST /businesses/:id/idea)
  * @property {string} leaseEndsAt
  * @property {number} dailyFees
  * @property {number} revenueToday
@@ -258,11 +267,13 @@ export {};
  * @property {string} id
  * @property {WorldId} worldId
  * @property {'RINGS' | 'DISCOVERY' | 'LOGIC'} kind
+ * @property {string} label       in the player's locale
  * @property {Vec3} position
  * @property {Ring[]} [rings]
  * @property {number} [timeLimitSec]
  * @property {number} reward
  * @property {string} [activeUntil]
+ * @property {string} [npcId]     LOGIC: the puzzle is a dialogue with this NPC (POST /dialogues { npcId }) at `position`
  */
 
 /**

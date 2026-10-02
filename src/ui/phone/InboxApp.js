@@ -63,7 +63,7 @@ export const inboxApp = () => {
       el('h3', { class: 'sheet__subtitle' }, m.subject)];
     if (m.kind === 'VIDEO_AD') out.push(deepfakeVideo(T().video.caption));
     out.push(el('p', { class: 'inbox__body' }, m.body));
-    if (m.dialogueId) { // CONTRACT-REQUEST: docs/contract-requests/frontend-chat-thread.md
+    if (m.dialogueId) { // a chat that opened a dialogue: answer it there
       const chat = el('button', { type: 'button', class: 'ubtn' }, icon('chat', 16), T().openChat);
       chat.addEventListener('click', () => phone.openApp('chat', { dialogueId: m.dialogueId }));
       out.push(chat);

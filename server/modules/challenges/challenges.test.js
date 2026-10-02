@@ -105,6 +105,8 @@ test('logic: the puzzle moves and changes with time; its NPC asks today\'s puzzl
   const ch = server.ctx.content.index.challenge.get('krk-logic-barbican');
   const before = (await api('GET', '/challenges?worldId=krakow')).body.data.find((x) => x.id === ch.id);
   assert.ok(before.activeUntil);
+  assert.equal(before.label, ch.label.cs, 'named in the player\'s language');
+  assert.equal(before.npcId, 'barbican-guard', 'the puzzle is a dialogue with this NPC');
   const first = (await api('POST', '/dialogues', { npcId: 'barbican-guard' })).body.data;
   server.ctx.clock.advance(hours(ch.activeHours));
   server.ctx.services.challenges.rotate();

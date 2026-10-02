@@ -121,6 +121,25 @@ export function createMarketService(ctx) {
       return { offer: view(first, player.locale), transaction, outcome };
     },
 
+    /**
+     * Rents a scooter for some hours instead of buying it: a service with VAT, its look only (no effect on the physics).
+     * The outcome compares it with buying.
+     */
+    rentScooter(player, itemId, rentHours) {
+      const item = content.index.item.get(itemId);
+      if (item?.kind !== 'SCOOTER') throw new AppError('NOT_FOUND', `scooter ${itemId}`);
+      const perHour = Math.max(SERVER_CONFIG.pricing.coinStep, roundCoins(item.basePrice * M.scooterHourShare));
+      const price = priceBreakdown(perHour * rentHours, /** @type {keyof typeof import('../../../shared/src/constants.js').TAX_RATES} */ (M.vat));
+      const name = localize(item.name, player.locale);
+      db.transaction(() => ledger.applyMany([
+        { playerId: player.id, amount: -price.basePrice, reasonCode: 'PURCHASE', description: ctx.describe('SCOOTER_RENT', player.locale, { item: name, hours: rentHours }) },
+        { playerId: player.id, amount: -price.vatAmount, reasonCode: 'VAT', description: ctx.describe('VAT', player.locale) },
+      ]))();
+      const values = { item: name, hours: rentHours, total: price.total, buy: item.basePrice, breakEven: Math.ceil(item.basePrice / perHour) };
+      const outcome = outcomes.lesson('scooterRent', player.locale, { coinsDelta: -price.total }, values);
+      return { rental: { itemId, endsAt: clock.iso(clock.now() + hours(rentHours)) }, outcome };
+    },
+
     /** Rents a place for config.market.rentDays (from now, or after the current rental). */
     rent(player, locationId) {
       const shop = shopOf(locationId);

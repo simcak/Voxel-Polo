@@ -2,6 +2,7 @@
 // building auctions every 24 game hours, businesses in won buildings, crafting and scooter rental.
 import { CONFIG } from '../../../config.js';
 import { EVENTS } from '../../../../shared/src/events.js';
+import { SCOOTER_RENTAL } from '../../../../shared/src/constants.js';
 import { formatNumber } from '../../../core/format.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F, itemById, shopById } from '../fixtures.js';
@@ -25,7 +26,7 @@ const auctionOut = (server, a) => ({
 });
 
 const businessOut = (server, b) => ({
-  id: b.id, buildingId: b.buildingId, ownerId: server.state.player.id, ideaId: b.ideaId ?? '', leaseEndsAt: server.iso(b.leaseEndsAt),
+  id: b.id, buildingId: b.buildingId, ownerId: server.state.player.id, ...(b.ideaId ? { ideaId: b.ideaId } : {}), leaseEndsAt: server.iso(b.leaseEndsAt),
   dailyFees: b.dailyFees, revenueToday: b.revenueToday,
 });
 
@@ -126,7 +127,6 @@ export function install(server) {
     id: i.id, title: server.loc(i.title), summary: server.loc(i.summary), specialization: i.specialization, startCost: i.startCost, dailyFees: i.dailyFees, risk: i.risk,
   })));
 
-  // CONTRACT-REQUEST: docs/contract-requests/frontend-business-idea.md
   server.route('chooseIdea', ({ params, body }) => {
     const b = server.state.businesses.find((x) => x.id === params.id);
     const idea = ideaOf(body.ideaId);
@@ -138,12 +138,11 @@ export function install(server) {
     return { business: businessOut(server, b), outcome: textOutcome(server, 'NEUTRAL', 'business-start', 'outBusiness', vars, -idea.startCost) };
   });
 
-  // CONTRACT-REQUEST: docs/contract-requests/frontend-scooter-rental.md
   server.route('rentScooter', ({ params, body }) => {
     const item = itemById(params.itemId);
     if (!item || item.kind !== 'SCOOTER') throw new MockError('NOT_FOUND', params.itemId);
     const hours = Math.round(Number(body.hours));
-    if (!(hours >= 1 && hours <= M.scooterRental.maxHours)) throw new MockError('VALIDATION', 'hours');
+    if (!(hours >= 1 && hours <= SCOOTER_RENTAL.maxHours)) throw new MockError('VALIDATION', 'hours');
     const perHour = Math.max(1, Math.round(item.basePrice * M.scooterRental.hourShare));
     const price = server.price(perHour * hours, 0, 'VAT');
     server.afford(price.total);

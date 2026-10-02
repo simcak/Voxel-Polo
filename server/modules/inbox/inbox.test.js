@@ -18,8 +18,11 @@ test('a new player finds the welcome messages; whether they are scams never leav
   expectShapes(inbox, 'InboxMessage');
   assert.equal(inbox.length, I.welcome.length + I.welcomeScenarios.length);
   const chat = inbox.find((m) => m.kind === 'CHAT');
-  assert.equal(chat.scenarioId, 'bank-scam', 'the chat that opens the bank scam points to its dialogue');
-  assert.deepEqual(chat.availableActions, []);
+  const dialogue = (await api('GET', `/dialogues/${chat.dialogueId}`)).body.data;
+  assert.equal(dialogue.scenarioId, 'bank-scam', 'the chat that opens the bank scam points to its dialogue');
+  assert.equal(dialogue.status, 'ACTIVE');
+  assert.ok(dialogue.messages.some((m) => m.from === 'NPC'), 'the fake adviser has written');
+  assert.deepEqual(chat.availableActions, Object.keys(I.chatEndings));
   const times = inbox.map((m) => m.createdAt);
   assert.deepEqual(times, [...times].sort().reverse(), 'newest first');
   await server.close();
@@ -51,11 +54,27 @@ test('reporting the bank scam: a message from the real bank, the chat resolved, 
   assert.equal(end.outcome.verdict, 'GOOD');
   const inbox = (await api('GET', '/inbox')).body.data;
   assert.equal(inbox[0].sender, 'Banka Wawel', 'the follow-up of the real bank is the newest message');
-  assert.equal(inbox.find((m) => m.scenarioId === 'bank-scam').resolved, true);
+  assert.equal(inbox.find((m) => m.dialogueId === s.id).resolved, true);
   const quests = (await api('GET', '/quests')).body.data;
   expectShapes(quests, 'Quest');
   assert.equal(quests.find((q) => q.id === 'quest-bank-safety').status, 'DONE');
   await server.close();
+});
+
+test('reporting or ignoring the chat in the inbox ends its dialogue there, once', async () => {
+  for (const [action, nodeId] of Object.entries(I.chatEndings)) {
+    const { server, api } = await setup();
+    const chat = (await api('GET', '/inbox')).body.data.find((m) => m.dialogueId);
+    const outcome = (await api('POST', `/inbox/${chat.id}/action`, { action })).body.data;
+    expectShape(outcome, 'DecisionOutcome');
+    const dialogue = (await api('GET', `/dialogues/${chat.dialogueId}`)).body.data;
+    assert.equal(dialogue.status, 'FINISHED');
+    assert.deepEqual(dialogue.outcome, outcome, `${action}: the outcome of ${nodeId}`);
+    const after = (await api('GET', '/inbox')).body.data.find((m) => m.id === chat.id);
+    assert.equal(after.resolved, true);
+    assert.equal((await api('POST', `/inbox/${chat.id}/action`, { action })).body.error.code, 'CONFLICT');
+    await server.close();
+  }
 });
 
 test('quests: accept an available one; unknown is NOT_FOUND', async () => {

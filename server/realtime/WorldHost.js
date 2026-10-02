@@ -13,7 +13,8 @@ import { inBounds, maxRoamSpeed, regionOf } from '../lib/worldGeometry.js';
 /** @typedef {import('../../shared/src/types.js').SkinId} SkinId */
 
 const MV = SERVER_CONFIG.realtime.move;
-const DEFAULT_SKIN = 'DEFAULT';
+/** The look without a skin item (SKIN_IDS). */
+export const DEFAULT_SKIN = 'DEFAULT';
 const MS = 1000;
 
 const isVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);

@@ -6,6 +6,9 @@ import { CONFIG } from '../config.js';
  */
 export const mocksBuilt = () => typeof __MOCKS__ !== 'undefined' && __MOCKS__;
 
+/** A development page asked for the mocks (`?mocks`): the frontend without the backend, whatever CONFIG says. */
+const mocksAsked = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('mocks');
+
 /** The page came from a SKYHOOP server: it adds this meta tag (the LAN server does it today). */
 export const servedByServer = () => typeof document !== 'undefined' && !!document.querySelector('meta[name="skyhoop-lan"]');
 
@@ -15,7 +18,7 @@ export const servedByServer = () => typeof document !== 'undefined' && !!documen
  */
 export function pickSource() {
   if (servedByServer()) return { kind: 'server', origin: location.origin };
-  if (typeof __MOCKS__ !== 'undefined' && __MOCKS__ && CONFIG.server.mocks) return { kind: 'mock', origin: null };
+  if (typeof __MOCKS__ !== 'undefined' && __MOCKS__ && (CONFIG.server.mocks || mocksAsked())) return { kind: 'mock', origin: null };
   if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) return { kind: 'dev', origin: CONFIG.server.devOrigin };
   return { kind: 'offline', origin: null };
 }

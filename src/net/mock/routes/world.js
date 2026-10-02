@@ -19,14 +19,14 @@ function waypoints(worldId) {
 }
 
 function challengeOut(server, c) {
-  const out = { id: c.id, worldId: c.worldId, kind: c.kind, position: c.position, reward: c.reward };
+  const out = { id: c.id, worldId: c.worldId, kind: c.kind, label: server.loc(c.label), position: c.position, reward: c.reward };
   if (c.rings) out.rings = c.rings;
   if (c.timeLimitSec) out.timeLimitSec = c.timeLimitSec;
   if (c.kind === 'LOGIC') {
     const st = server.state.challenges;
     out.position = c.rotation[st.logicIndex % c.rotation.length];
     out.activeUntil = server.iso(st.logicUntil);
-    out.scenarioId = c.scenarioId; // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md
+    out.npcId = F.scenarios[c.scenarioId].npcId; // the puzzle is a dialogue with this NPC
   }
   return out;
 }

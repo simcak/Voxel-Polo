@@ -62,16 +62,36 @@ export function createDialogueService(ctx) {
     return { row, scenario, state: { nodeId: row.node_id, messages: JSON.parse(row.messages) }, env: { locale: player.locale, npc: content.index.npc.get(row.npc_id) } };
   }
 
+  /** Starts (or goes on with) the dialogue of an NPC or a scenario. */
+  async function start(player, request) {
+    const { scenario, npc } = resolve(player, request);
+    const active = repo.active(player.id, scenario.id);
+    if (active) return view(active);
+    const { state, end } = await engine.start(scenario, { locale: player.locale, npc });
+    const now = clock.iso();
+    const row = { id: newId('dialogue'), player_id: player.id, npc_id: npc.id, scenario_id: scenario.id, node_id: state.nodeId,
+      status: 'ACTIVE', messages: '[]', outcome: null, created_at: now, updated_at: now };
+    return store(player, row, state, end, null);
+  }
+
   return {
-    async start(player, request) {
-      const { scenario, npc } = resolve(player, request);
-      const active = repo.active(player.id, scenario.id);
-      if (active) return view(active);
-      const { state, end } = await engine.start(scenario, { locale: player.locale, npc });
-      const now = clock.iso();
-      const row = { id: newId('dialogue'), player_id: player.id, npc_id: npc.id, scenario_id: scenario.id, node_id: state.nodeId,
-        status: 'ACTIVE', messages: '[]', outcome: null, created_at: now, updated_at: now };
-      return store(player, row, state, end, null);
+    start,
+
+    /** The newest session of a scenario (the chat a phone message opened), or null. */
+    latestId: (playerId, scenarioId) => repo.latest(playerId, scenarioId),
+
+    /**
+     * Ends the player's dialogue of a scenario at `nodeId` (reporting or ignoring the chat in the inbox), starting it
+     * first when there was none yet. @returns {Promise<DialogueSession>} finished, with its outcome
+     */
+    async endAt(player, scenarioId, nodeId) {
+      let active = repo.active(player.id, scenarioId);
+      if (!active && repo.latest(player.id, scenarioId)) throw new AppError('CONFLICT', 'the dialogue is over');
+      active ??= await start(player, { scenarioId });
+      const { row, scenario, state, env } = load(player, active.id);
+      const from = state.nodeId;
+      const end = await engine.jump(state, scenario, nodeId, env);
+      return store(player, row, state, end, from);
     },
 
     get(player, id) {

@@ -141,7 +141,7 @@ function workshopTab(body, { game, location }) {
   load();
 }
 
-/** Renting a scooter instead of buying one (CONTRACT-REQUEST: docs/contract-requests/frontend-scooter-rental.md). */
+/** Renting a scooter instead of buying one. */
 function rentalTab(body, { game, location }) {
   const T = CONFIG.ui.market;
   const online = game.online;

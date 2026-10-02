@@ -19,12 +19,15 @@ test('crafting at a rented place, the inventory, equipping a skin (not with NO_S
   assert.equal(made.outcome.lessonId, server.ctx.content.lessons.craft.lessonId);
   const inventory = (await api('GET', '/inventory')).body.data;
   expectShapes(inventory, 'InventoryItem');
+  for (const { item } of inventory) expectShape(item, 'ItemRef');
+  assert.equal(inventory.find((i) => i.item.itemId === 'skin-mint').item.skinId, 'MINT', 'a skin item says which look it gives');
   assert.equal(inventory.find((i) => i.item.itemId === 'part-paint').qty, 2, 'two of four paints used');
 
   assert.equal((await api('POST', '/inventory/equip', { itemId: 'part-paint' })).body.error.code, 'VALIDATION');
   const me = (await api('POST', '/inventory/equip', { itemId: 'skin-mint' })).body.data;
   expectShape(me, 'Player');
   assert.equal(me.skinId, 'MINT');
+  assert.equal((await api('POST', '/inventory/equip', { itemId: null })).body.data.skinId, 'DEFAULT', 'null takes the skin off');
   server.ctx.players.setRestrictions(g.player.id, ['NO_SKINS']);
   assert.equal((await api('POST', '/inventory/equip', { itemId: 'skin-mint' })).body.error.code, 'RESTRICTED');
   await server.close();

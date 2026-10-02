@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RESTRICTION_EFFECTS } from '../../shared/src/constants.js';
 import { CONFIG } from '../config.js';
 import { NO_LIMITS, flightLimits, skinOf } from '../rules/restrictions.js';
 import { Simulation } from '../core/Simulation.js';
@@ -7,7 +8,7 @@ import { Simulation } from '../core/Simulation.js';
 test('restrictions map onto the free flight', () => {
   assert.deepEqual(flightLimits([]), NO_LIMITS);
   assert.deepEqual(flightLimits(['NO_BOOST']), { noBoost: true, speed: 1 });
-  assert.deepEqual(flightLimits(['SLOWED', 'NO_BOOST', 'NO_SKINS']), { noBoost: true, speed: CONFIG.restrictions.slowed });
+  assert.deepEqual(flightLimits(['SLOWED', 'NO_BOOST', 'NO_SKINS']), { noBoost: true, speed: RESTRICTION_EFFECTS.SLOWED.speedFactor });
 });
 
 test('NO_SKINS puts the team colours back', () => {
@@ -35,5 +36,5 @@ test('in free flight NO_BOOST and SLOWED take effect, without them the flight is
   const taxed = fly(flightLimits(['NO_BOOST', 'SLOWED']));
   assert.equal(free.boosting, true);
   assert.equal(taxed.boosting, false);
-  assert.ok(taxed.speed < free.speed * CONFIG.restrictions.slowed + 1, `${taxed.speed} vs ${free.speed}`);
+  assert.ok(taxed.speed < free.speed * RESTRICTION_EFFECTS.SLOWED.speedFactor + 1, `${taxed.speed} vs ${free.speed}`);
 });

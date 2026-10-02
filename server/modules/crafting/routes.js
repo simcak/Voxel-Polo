@@ -6,7 +6,7 @@ import { parse } from '../../lib/validate.js';
 
 const recipesQuery = z.object({ locationId: z.string().optional() });
 const craft = z.object({ recipeId: z.string() });
-const equip = z.object({ itemId: z.string() });
+const equip = z.object({ itemId: z.string().nullable() }); // null: back to the DEFAULT look
 
 export default function craftingRoutes(app, ctx) {
   const auth = { preHandler: app.authenticate };

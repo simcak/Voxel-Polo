@@ -28,6 +28,7 @@ test('roster and snapshot show both players with generated nicknames only', asyn
   expectShapes(roster.players, 'WorldPlayer');
   const names = roster.players.map((p) => p.nickname);
   assert.ok(!names.includes('Anna') && !names.includes('Bara'), 'own names never go to others');
+  assert.ok(names.includes(a.player.publicNickname), 'the player knows the name others see (Player.publicNickname)');
   const region = server.ctx.hub.worlds.get('krakow').region;
   const p = [region.spawnAt.x, region.spawnAt.y, region.spawnAt.z];
   cb.send({ t: EVENTS.PLAYER_MOVE, p, r: [1, 0], v: [0, 0, 0] });

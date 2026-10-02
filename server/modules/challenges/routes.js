@@ -26,7 +26,7 @@ export default function challengeRoutes(app, ctx) {
   app.get(ENDPOINTS.challenges.path, auth, async (r) => {
     const { worldId } = parse(worldQuery, r.query);
     if (worldId && !isWorld(worldId)) throw new AppError('VALIDATION', `world ${worldId}`);
-    return ok(svc().list(worldId));
+    return ok(svc().list(worldId, r.player.locale));
   });
   app.post(ENDPOINTS.attempt.path, auth, async (r) => ok(svc().attempt(r.player, parse(params, r.params).id, parse(attempt, r.body))));
   app.get(ENDPOINTS.leaderboard.path, auth, async (r) => ok(svc().leaderboard(parse(boardParams, r.params).challengeId)));

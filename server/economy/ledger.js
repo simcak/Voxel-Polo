@@ -32,6 +32,8 @@ export const REASON_TYPES = Object.freeze({
   LATE_FEE: 'PENALTY',
   MARKET_FEE: 'FEE',
   RENT: 'FEE',
+  AUCTION_BID: 'PURCHASE',
+  AUCTION_REFUND: 'PURCHASE',   // the held bid given back
   AUCTION_WON: 'PURCHASE',
   BUSINESS_FEES: 'FEE',
   BUSINESS_REVENUE: 'INCOME',

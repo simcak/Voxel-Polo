@@ -22,7 +22,6 @@ export function inventoryList(game, items, after) {
   const rows = items.map(({ item, qty }) => {
     const row = el('li', { class: 'inv__row' }, icon(KIND_ICON[item.kind] ?? 'star', 20), el('span', { class: 'inv__name' }, item.name), el('span', { class: 'chip-label' }, `× ${qty}`));
     if (item.kind === 'SKIN') {
-      // CONTRACT-REQUEST: docs/contract-requests/frontend-skins.md (ItemRef.skinId)
       const on = !!item.skinId && item.skinId === profile?.skinId;
       const b = el('button', { type: 'button', class: 'ubtn ubtn--small' }, on ? T.unequip : T.equip);
       b.addEventListener('click', () => equip(on ? null : item.itemId));

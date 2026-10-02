@@ -1332,9 +1332,6 @@ export const CONFIG = {
       BANK: { icon: 'bank', color: '#4f9d6b' },
     },
   },
-  // Unpaid taxes (shared RESTRICTIONS): SLOWED multiplies the speed of free flight; NO_BOOST takes the boost (and the
-  // endless boost over the city). Neither counts in a match in the arena.
-  restrictions: { slowed: 0.6 },
   // The map of the city (M): the whole plan fitted in the screen, zoomable (wheel, + and -), places as icons, the
   // price bands of DISTRICT_TIERS as rings round the arena, players as dots.
   fullMap: {
@@ -1386,7 +1383,7 @@ export const CONFIG = {
   // talks to its own origin; otherwise the mocks (development builds only, src/net/mock/); otherwise `devOrigin` when
   // the page runs on http(s). With none of them answering the game is offline: Solo, free flight and bot matches.
   server: {
-    mocks: true,
+    mocks: false,               // the development build talks to devOrigin; true (or ?mocks in the address) uses the mocks
     devOrigin: 'http://localhost:8080',
     apiPath: API_PREFIX,        // from the shared contract
     wsPath: '/ws',
@@ -1422,7 +1419,7 @@ export const CONFIG = {
     market: { minPrice: 1, maxPrice: 100000, sellChance: 0.02, priceElasticity: 3, cheapBoost: 3 },
     auctions: { botDelay: [4, 12], botChance: 0.7, botLimit: 1.6 }, // a bot outbids after this many s, up to this × the start
     business: { settleHours: 6 },                          // game hours between two settlements of a business
-    scooterRental: { hourShare: 0.02, maxHours: 24 },      // one hour costs this share of the scooter's price
+    scooterRental: { hourShare: 0.02 },                    // one hour costs this share of the scooter's price (the longest: SCOOTER_RENTAL)
     bots: {
       count: 4, speed: [16, 28], height: [95, 130], emoteEvery: [10, 25], answerRadius: 150, answerDelay: 1.2,
       skins: ['SUNSET', 'MINT', 'NIGHT', 'GOLD', 'DRAGON', 'DEFAULT'], answers: { to: 'WAVE', with: 'WAVE' },

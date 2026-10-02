@@ -20,7 +20,7 @@ export function questOut(server, q) {
 export function itemRef(server, itemId) {
   const item = itemById(itemId);
   const ref = { itemId, kind: item.kind, name: server.loc(item.name) };
-  if (item.skinId) ref.skinId = item.skinId; // CONTRACT-REQUEST: docs/contract-requests/frontend-skins.md
+  if (item.skinId) ref.skinId = item.skinId;
   return ref;
 }
 
@@ -62,7 +62,7 @@ export function install(server) {
     .filter(([, qty]) => qty > 0)
     .map(([itemId, qty]) => ({ item: itemRef(server, itemId), qty })));
 
-  // itemId null puts the default look back (CONTRACT-REQUEST: docs/contract-requests/frontend-skins.md).
+  // itemId null puts the default look back.
   server.route('equip', ({ body }) => {
     if (body.itemId === null) {
       server.state.player.skinId = 'DEFAULT';

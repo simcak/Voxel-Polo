@@ -43,7 +43,10 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   /** @returns {import('../shared/src/types.js').ItemRef} */
   ctx.itemRef = (itemId, locale) => {
     const item = ctx.content.index.item.get(itemId);
-    return { itemId, kind: item.kind, name: localize(item.name, locale) };
+    /** @type {import('../shared/src/types.js').ItemRef} */
+    const ref = { itemId, kind: item.kind, name: localize(item.name, locale) };
+    if (item.skinId) ref.skinId = item.skinId;
+    return ref;
   };
   ctx.services.player = createPlayerService(ctx, rnd);
 

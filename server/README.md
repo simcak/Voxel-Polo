@@ -80,9 +80,15 @@ Dnešní klient funguje beze změny. Po připojení přijde `welcome`, zpráva l
 `claim`, …) udělá ze spojení člena LAN místnosti a kdo je první, je hostitel. Pak běží `start`, roam,
 shromáždění v aréně, `begin` a zápas. Přihlášení hosté (`hello {token}`) dostanou po zápase LAN i ONLINE prémii.
 
-### Lokální rozšíření kontraktu
-Kde kontrakt něco nemá, server to dočasně přidává se značkou `CONTRACT-REQUEST`
-(`grep -rn CONTRACT-REQUEST server`). Návrhy jsou v `docs/contract-requests/backend-*.md`.
+### Zpráva v telefonu, která otevírá dialog
+Bankovní podvod (chat) a krypto deepfake (video) přichází telefonem. Když zpráva dorazí, server založí dialog
+jejího scénáře a zpráva nese `dialogueId`. Hráč odpovídá v chatu (`/dialogues/:id`), nebo zprávu v inboxu
+nahlásí či ignoruje: `REPORT` / `IGNORE` ukončí dialog v uzlu `endReported` / `endIgnored`
+(`config.inbox.chatEndings`, nabízí se jen akce, jejíž uzel scénář má).
+
+### Rozšíření kontraktu
+Kde kontrakt něco nemá, navrhne se změna v `docs/contract-requests/backend-*.md` a do schválení ji server přidává
+se značkou `CONTRACT-REQUEST` (`grep -rn CONTRACT-REQUEST server`). Dnes žádná taková není.
 
 ## 3. Mapa configu (`server/config.js`)
 
@@ -100,10 +106,9 @@ v `shared/src/constants.js`.
 | `nicknames` | slova vygenerovaných přezdívek (`cs` podle rodu, `en`), blocklist vlastních jmen |
 | `lan`, `match` | hodiny zápasu, návrat do lobby po konci, krok simulace, frekvence snapshotů |
 | `realtime` | tolerance rate limitu, kolik zahozených zpráv zavře spojení, kontrola pohybu (`move`: rychlost, hranice, strop, terén) |
-| `restrictions` | zpomalení `SLOWED` (`slowedFactor`, CONTRACT-REQUEST) |
 | `taxes` | co se daní později (`liableReasons`), splatnost, interval penále, cron |
 | `loans` | rozsah částek, délka „dne“ půjčky ve skutečných hodinách, rok 360 dní, sankce podle věřitele, max. půjček |
-| `market` | poplatek trhu, limity nabídek a cen, délka pronájmu, tolerance míst, DPH nabídek hráčů, doplnění zboží |
+| `market` | poplatek trhu, limity nabídek a cen, délka pronájmu, tolerance míst, DPH nabídek hráčů a pronájmu skútru, cena hodiny skútru (`scooterHourShare`), doplnění zboží |
 | `auctions` | interval kol (24 h), počet domů na město, délka aukce a pronájmu, minimální příhoz, vyvolávací ceny podle tieru, minimální půdorys |
 | `businesses` | délka podnikatelského dne, cron |
 | `crypto` | poplatek, krok ceny, délka historie, propady (`crash`), přesnost |
@@ -111,7 +116,7 @@ v `shared/src/constants.js`.
 | `challenges` | tolerance ověření průletu (rychlost, kruh, latence, vzorky), délka žebříčku, poloměr přítomnosti u logické úlohy |
 | `matchmaking` | čekání na lidi, než přijdou boti (`maxWaitSec`), prémie (`prize`: výhra, remíza, prohra, gól) |
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
-| `inbox` | uvítací zprávy a scénáře, interval dalších zpráv |
+| `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`) |
 
 **Nejčastější úpravy**
 - **Rychlejší aukce na zkoušku:** `auctions.intervalHours` a `auctions.durationHours`.

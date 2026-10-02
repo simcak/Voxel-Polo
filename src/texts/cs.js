@@ -483,6 +483,8 @@ export default {
         LATE_FEE: 'Penále za pozdní platbu. Platit včas vyjde levněji.',
         MARKET_FEE: 'Poplatek trhu za prodej.',
         RENT: 'Nájem místa. Platí se, ať prodáváš, nebo ne.',
+        AUCTION_BID: 'Příhoz v aukci. Drží se, dokud aukce neskončí: když tě někdo přehodí, vrátí se ti.',
+        AUCTION_REFUND: 'Vrácený příhoz: někdo nabídl víc.',
         AUCTION_WON: 'Cena budovy vydražené v aukci (za její pronájem).',
         BUSINESS_FEES: 'Náklady podniku: odečítají se od tržeb.',
         BUSINESS_REVENUE: 'Tržby podniku. Zisk = tržby − náklady − daň.',

@@ -2,7 +2,8 @@
 // The phone's inbox: e-mails, SMS, ads, videos and chats, scams and genuine ones mixed. Whether a message is a scam
 // stays on the server (the template); the player decides with an action and gets a DecisionOutcome.
 // Templates: content inbox, the follow-ups of scenarios (`<scenarioId>:<key>`) and the chat messages that open a
-// scenario by phone (`<scenarioId>:opening`, they carry the scenarioId so the phone can start the dialogue).
+// scenario by phone (`<scenarioId>:opening`): their dialogue starts when they arrive, the message carries its
+// dialogueId, and REPORT / IGNORE end it (config.inbox.chatEndings).
 import { EVENTS } from '../../../shared/src/events.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { AppError } from '../../plugins/errors.js';
@@ -12,8 +13,7 @@ import { hours, minutes } from '../../lib/clock.js';
 import { localize } from '../../lib/text.js';
 import { createInboxRepository } from './repository.js';
 
-// CONTRACT-REQUEST: docs/contract-requests/backend-inbox-dialogue.md (scenarioId of a message that opens a dialogue)
-/** @typedef {import('../../../shared/src/types.js').InboxMessage & { scenarioId?: string }} InboxMessage */
+/** @typedef {import('../../../shared/src/types.js').InboxMessage} InboxMessage */
 
 const I = SERVER_CONFIG.inbox;
 const OPENING = 'opening';
@@ -26,7 +26,9 @@ export function createInboxService(ctx) {
   const templates = new Map(content.inbox.map((m) => [m.id, m]));
   for (const s of Object.values(content.scenarios)) {
     for (const [key, m] of Object.entries(s.followUps ?? {})) templates.set(`${s.id}:${key}`, m);
-    if (s.opening) templates.set(`${s.id}:${OPENING}`, { ...s.opening, isScam: false, availableActions: [], actions: {}, scenarioId: s.id });
+    if (!s.opening) continue;
+    const endings = Object.keys(I.chatEndings).filter((action) => s.nodes[I.chatEndings[action]]);
+    templates.set(`${s.id}:${OPENING}`, { ...s.opening, isScam: false, availableActions: endings, actions: {}, scenarioId: s.id });
   }
   /** What arrives later, one by one (content order). */
   const welcome = new Set([...I.welcome, ...I.welcomeScenarios.map((id) => `${id}:${OPENING}`)]);
@@ -50,17 +52,29 @@ export function createInboxService(ctx) {
       createdAt: row.created_at,
     };
     if (t.mediaUrl) m.mediaUrl = t.mediaUrl;
-    if (t.scenarioId) m.scenarioId = t.scenarioId;
+    const dialogueId = t.scenarioId && ctx.services.dialogues.latestId(row.player_id, t.scenarioId);
+    if (dialogueId) m.dialogueId = dialogueId;
     return m;
   }
 
-  /** Puts a message into a player's phone (inbox:new when online). */
+  /**
+   * Puts a message into a player's phone (inbox:new when online). A chat that opens a scenario starts its dialogue
+   * first, so the message carries the dialogueId and the NPC has written its first line.
+   */
   function deliver(playerId, templateId, createdAt = clock.iso()) {
-    if (!templates.has(templateId)) throw new Error(`no inbox template ${templateId}`);
+    const t = templates.get(templateId);
+    if (!t) throw new Error(`no inbox template ${templateId}`);
     const id = newId('inbox');
     repo.insert(id, playerId, templateId, createdAt);
-    const { locale } = ctx.players.get(playerId);
-    ctx.notify(playerId, EVENTS.INBOX_NEW, { message: view(repo.get(id, playerId), locale) });
+    const announce = () => {
+      const row = repo.get(id, playerId);
+      if (row) ctx.notify(playerId, EVENTS.INBOX_NEW, { message: view(row, ctx.players.get(playerId).locale) });
+    };
+    if (!t.scenarioId) return announce();
+    ctx.services.dialogues.start(ctx.players.get(playerId), { scenarioId: t.scenarioId }).then(announce, (err) => {
+      ctx.log.error({ err, templateId }, 'the dialogue of a phone message did not start');
+      announce();
+    });
   }
 
   bus.on('player:created', (playerId) => {
@@ -80,14 +94,23 @@ export function createInboxService(ctx) {
 
     list: (player) => repo.list(player.id).map((row) => view(row, player.locale)),
 
-    /** An action on a message: the outcome of the template, paid once. */
-    act(player, id, { action, payload }) {
+    /**
+     * An action on a message: the outcome of the template, paid once. On a chat that opened a dialogue, REPORT and
+     * IGNORE end that dialogue and its outcome is the answer.
+     */
+    async act(player, id, { action, payload }) {
       const row = repo.get(id, player.id);
       if (!row) throw new AppError('NOT_FOUND', `inbox ${id}`);
       const t = templates.get(row.template_id);
       if (row.resolved) throw new AppError('CONFLICT', 'already resolved');
-      if (!(t.availableActions ?? []).includes(action) || !t.actions?.[action]) throw new AppError('VALIDATION', `action ${action}`);
+      if (!(t.availableActions ?? []).includes(action)) throw new AppError('VALIDATION', `action ${action}`);
       if (payload) assertNoRealData(payload);
+      if (t.scenarioId) {
+        const session = await ctx.services.dialogues.endAt(player, t.scenarioId, I.chatEndings[action]);
+        repo.setAction(row.id, action); // the end of the scenario resolved the message
+        return session.outcome;
+      }
+      if (!t.actions?.[action]) throw new AppError('VALIDATION', `action ${action}`);
       return db.transaction(() => {
         if (!repo.resolve(row.id, action)) throw new AppError('CONFLICT', 'already resolved');
         return outcomes.settle(player, t.actions[action]);

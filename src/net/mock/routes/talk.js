@@ -81,7 +81,7 @@ export function messageOut(server, m) {
     availableActions: m.availableActions, resolved: m.resolved, createdAt: m.createdAt,
   };
   if (m.mediaUrl) out.mediaUrl = m.mediaUrl;
-  if (m.dialogueId) out.dialogueId = m.dialogueId; // CONTRACT-REQUEST: docs/contract-requests/frontend-chat-thread.md
+  if (m.dialogueId) out.dialogueId = m.dialogueId;
   return out;
 }
 

@@ -19,7 +19,6 @@ function businessCard(game, b, ideas, after) {
     card.append(el('ul', { class: 'cards' }, ...ideas.map((i) => {
       const open = el('button', { type: 'button', class: 'ubtn ubtn--primary' }, T.open);
       open.addEventListener('click', async () => {
-        // CONTRACT-REQUEST: docs/contract-requests/frontend-business-idea.md
         const result = await online.attempt(online.api.chooseIdea({ id: b.id, ideaId: i.id }));
         if (result) await online.showOutcome(result.outcome);
         after();
