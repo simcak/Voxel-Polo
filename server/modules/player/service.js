@@ -25,7 +25,7 @@ export function createPlayerService(ctx, rnd = Math.random) {
           id, nickname: own, public_nickname: publicNickname, locale, level: P.startingLevel, skin_id: 'DEFAULT',
           card_number: card.number, card_holder: card.holder, card_expires: card.expires, created_at: clock.iso(),
         });
-        ctx.onPlayerCreated?.forEach((fn) => fn(id));
+        ctx.bus.emit('player:created', id);
       })();
       return players.get(id);
     },

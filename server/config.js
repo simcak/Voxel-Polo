@@ -141,6 +141,7 @@ export const SERVER_CONFIG = {
     rentDays: 1,                      // one rental lasts this many days
     groundTolerance: 0.5,             // a place may lie this far below the terrain (rounding of the data)
     probeHeight: 1,                   // the solid check looks this high above a place
+    houseMarkerTolerance: 1,          // metres: a place this close to a house centre marks that building (auctions)
   },
 
   auctions: {

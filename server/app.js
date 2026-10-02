@@ -4,6 +4,7 @@
 import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
 import { randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,9 +21,10 @@ import { createPlayerRepository } from './modules/player/repository.js';
 import { wireServices } from './services.js';
 import playerRoutes from './modules/player/routes.js';
 import walletRoutes from './modules/wallet/routes.js';
+import dialogueRoutes from './modules/dialogues/routes.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
-const ROUTES = [playerRoutes, walletRoutes];
+const ROUTES = [playerRoutes, walletRoutes, dialogueRoutes];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C = SERVER_CONFIG;
@@ -55,11 +57,12 @@ export async function createServer(options = {}) {
     log: app.log,
     players: createPlayerRepository(db),
     services: /** @type {Record<string, any>} */ ({}),
-    /** Hooks of the services: a new player, a finished match. */
-    onPlayerCreated: /** @type {((playerId: string) => void)[]} */ ([]),
+    /** Events between the modules (synchronous): player:created, scenario:finished, … */
+    bus: new EventEmitter(),
     onMatchOver: /** @type {null | ((host: any, owners: Map<number, any>) => void)} */ (null),
     hub: /** @type {any} */ (null),
-    notify: (playerId, t, payload) => ctx.hub?.sendToPlayer(playerId, t, payload),
+    /** A realtime message to one player, sent once the current database transaction is over. */
+    notify: (playerId, t, payload) => queueMicrotask(() => ctx.hub?.sendToPlayer(playerId, t, payload)),
   };
   wireServices(ctx, { rnd: options.rnd });
 
