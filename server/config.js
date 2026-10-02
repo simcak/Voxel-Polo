@@ -203,6 +203,12 @@ export const SERVER_CONFIG = {
     temperature: 0.4,
   },
 
+  content: {
+    // Words that give away a scam before the decision (lower case, without diacritics, matched inside words): never in
+    // what the player sees first (senders, NPC names, places on the map, choices, quests). The lesson comes after.
+    giveawayWords: ['fake', 'scam', 'fraud', 'phishing', 'podvod', 'falesn'],
+  },
+
   inbox: {
     // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
     welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement'],

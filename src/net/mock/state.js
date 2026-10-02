@@ -22,7 +22,7 @@ export function seedState(now) {
     ledger: P.transactions.map((t) => ({ ...t, createdAt: new Date(now).toISOString() })),
     inbox: F.inbox.map((m) => ({
       id: m.id, fixtureId: m.id, kind: m.kind, sender: m.sender, subject: m.subject, body: m.body, mediaUrl: m.mediaUrl ?? null,
-      availableActions: m.availableActions, resolved: false, createdAt: new Date(now - m.minutesAgo * 60e3).toISOString(),
+      resolved: false, createdAt: new Date(now - m.minutesAgo * 60e3).toISOString(),
     })),
     quests: Object.fromEntries(F.quests.map((q) => [q.id, q.status])),
     dialogues: {},

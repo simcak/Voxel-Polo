@@ -75,6 +75,18 @@ export const SHOP_SPECIALIZATIONS = Object.freeze(['SCOOTER', 'ENGINE', 'SKIN', 
 export const LENDER_TYPES = Object.freeze(['FAMILY', 'FRIEND', 'BANK', 'NON_BANK']);
 export const INBOX_ACTIONS = Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK', 'SHARE_DATA', 'INVEST']);
 export const INBOX_KINDS = Object.freeze(['EMAIL', 'SMS', 'AD', 'VIDEO_AD', 'CHAT']);
+/**
+ * What a message offers, by its kind and in the order of INBOX_ACTIONS: the same for a scam and a genuine one, so the
+ * buttons never give it away. A message that opened a dialogue offers DIALOGUE_INBOX_ACTIONS (the rest is the chat).
+ */
+export const INBOX_KIND_ACTIONS = Object.freeze({
+  EMAIL: Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK', 'SHARE_DATA', 'INVEST']),
+  SMS: Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK']),
+  AD: Object.freeze(['IGNORE', 'REPORT', 'CLICK_LINK']),
+  VIDEO_AD: Object.freeze(['IGNORE', 'REPORT', 'CLICK_LINK', 'INVEST']),
+  CHAT: Object.freeze(['IGNORE', 'REPORT']),
+});
+export const DIALOGUE_INBOX_ACTIONS = Object.freeze(['IGNORE', 'REPORT']);
 export const POI_KINDS = Object.freeze(['SHOP', 'CRAFTING', 'QUEST', 'NPC', 'LOGIC', 'ARENA', 'AUCTION', 'BANK']);
 export const ITEM_KINDS = Object.freeze(['SCOOTER', 'PART', 'SKIN', 'CLOTHING']);
 export const TRANSACTION_TYPES = Object.freeze(['INCOME', 'PURCHASE', 'TAX', 'FEE', 'LOAN', 'INVESTMENT', 'REWARD', 'PENALTY']);

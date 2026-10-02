@@ -13,7 +13,7 @@
     "id": "quest-bank-safety",
     "kind": "STORY",
     "title": { "cs": "Kdo ti to vlastně píše?", "en": "Who is actually writing to you?" },
-    "summary": { "cs": "Do telefonu ti chodí zprávy od bank, pošty i slavných lidí. Rozpoznej podvody a nahlas je.", "en": "Messages from banks, the post and famous people reach your phone. Spot the scams and report them." },
+    "summary": { "cs": "Do telefonu ti chodí zprávy od bank, pošty i slavných lidí. U každé se rozhodni, co s ní uděláš.", "en": "Messages from banks, the post and famous people reach your phone. Decide what to do with each one." },
     "status": "ACTIVE",
     "worldId": "krakow"
   },

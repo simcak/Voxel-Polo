@@ -1,5 +1,5 @@
 import { CONFIG } from '../../config.js';
-import { focusFirst, focusables, trapFocus } from '../dom.js';
+import { arrowNav, focusFirst, focusables, trapFocus } from '../dom.js';
 import { coins, icon } from '../money.js';
 import { el, fmt } from '../text.js';
 
@@ -44,6 +44,7 @@ export class Phone {
       this.view,
       el('nav', { class: 'phone__nav' }, this.backButton, nav(T.home, () => this.home(), '○'), nav(T.close, () => this.game.closePanel(), '×')));
     this.node.append(this.sheet);
+    arrowNav(this.sheet);
   }
 
   /** Opens the phone, on an app when `arg.app` is given (with `arg.data` for it). */
@@ -77,7 +78,8 @@ export class Phone {
     return this.game.online.status === 'online';
   }
 
-  home() {
+  /** The home screen; `focus`: the first tile takes the keyboard (not when it is only redrawn). */
+  home({ focus = true } = {}) {
     const T = this.T;
     this.current?.unmount?.();
     this.current = null;
@@ -93,13 +95,13 @@ export class Phone {
     const tiles = CONFIG.phone.apps.map((id) => this.apps.get(id)).filter(Boolean).map((app) => {
       const badge = app.badge?.(this.game) ?? 0;
       const label = T.apps[app.id];
-      const b = el('button', { type: 'button', class: 'apptile', 'aria-label': badge ? `${label}, ${fmt(T.unread, { n: badge })}` : label },
+      const b = el('button', { type: 'button', class: 'apptile', 'data-focus-key': app.id, 'aria-label': badge ? `${label}, ${fmt(T.unread, { n: badge })}` : label },
         icon(app.icon, 32), el('span', {}, label), badge ? el('span', { class: 'badge', 'aria-hidden': 'true' }, String(badge)) : null);
       b.addEventListener('click', () => this.openApp(app.id));
       return b;
     });
     this.view.replaceChildren(el('div', { class: 'apptiles' }, ...tiles));
-    focusFirst(this.view);
+    if (focus) focusFirst(this.view);
   }
 
   openApp(id, data) {
@@ -115,17 +117,23 @@ export class Phone {
     focusFirst(this.view);
   }
 
-  /** A store changed: the bar, the badges of the home screen, the open app. Keyboard focus stays where it was. */
+  /**
+   * A store changed: the bar, the badges of the home screen, the open app. Keyboard focus stays on the same element
+   * (found again by its data-focus-key, else by its place).
+   */
   changed() {
     if (this.node.hidden) return;
-    const before = focusables(this.view);
-    const at = before.indexOf(document.activeElement);
+    const active = document.activeElement;
+    const key = this.view.contains(active) ? active.dataset.focusKey : undefined;
+    const at = focusables(this.view).indexOf(active);
     this.renderBar();
-    if (!this.current) this.home();
+    if (!this.current) this.home({ focus: false });
     else this.current.update?.();
-    const lost = !document.activeElement || document.activeElement === document.body;
-    if (at >= 0 && !this.view.contains(document.activeElement)) focusables(this.view)[Math.min(at, focusables(this.view).length - 1)]?.focus({ preventScroll: true });
-    else if (lost) focusFirst(this.view); // the app had nothing to focus until its data came
+    if (this.view.contains(document.activeElement)) return;
+    const after = focusables(this.view);
+    const again = (key && this.view.querySelector(`[data-focus-key="${CSS.escape(key)}"]`)) || (at >= 0 ? after[Math.min(at, after.length - 1)] : null);
+    if (again) again.focus({ preventScroll: true });
+    else if (!document.activeElement || document.activeElement === document.body) focusFirst(this.view); // nothing to focus until its data came
   }
 
   renderBar() {

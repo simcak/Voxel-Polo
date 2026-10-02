@@ -109,5 +109,79 @@
     "verdict": "GOOD", "lessonId": "reward-income", "reasonCode": "CHALLENGE_REWARD",
     "title": { "cs": "Výzva splněna", "en": "Challenge complete" },
     "explanation": { "cs": "Odměna {gross} je příjem: daň {tax}, čistě {net}.", "en": "The {gross} reward is income: {tax} tax, {net} net." }
+  },
+  "inboxFallback": {
+    "IGNORE": {
+      "scam": {
+        "verdict": "GOOD", "lessonId": "inbox-ignore", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Bez reakce, bez škody", "en": "No reply, no harm" },
+        "explanation": { "cs": "Tahle zpráva byla podvod. Nereagoval jsi, takže nic neztratíš. Ještě lepší je ji nahlásit: ochráníš tím i ostatní.", "en": "This message was a scam. You did not react, so you lose nothing. Reporting it is even better: it protects others too." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-ignore", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Zpráva zůstala bez odpovědi", "en": "Left unanswered" },
+        "explanation": { "cs": "Tahle zpráva byla pravá. Nic se nestalo, ale ověř si u odesílatele (v jeho aplikaci nebo na pobočce), jestli po tobě něco nechtěl.", "en": "This message was genuine. Nothing happened, but check with the sender (in their app or at a branch) whether they needed something from you." }
+      }
+    },
+    "REPORT": {
+      "scam": {
+        "verdict": "GOOD", "lessonId": "inbox-report", "reasonCode": "SCAM_REPORTED", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Nahlášeno", "en": "Reported" },
+        "explanation": { "cs": "Tahle zpráva byla podvod. Nahlášením jsi pomohl zablokovat odesílatele dřív, než napálí další.", "en": "This message was a scam. Reporting it helps block the sender before they fool others." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-report", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Tahle byla pravá", "en": "This one was genuine" },
+        "explanation": { "cs": "Nahlásit pravou zprávu nevadí, ale příště hledej varovné znaky: spěch, odkaz, žádost o údaje nebo peníze.", "en": "Reporting a genuine message does no harm, but next time look for the warning signs: hurry, a link, a request for details or money." }
+      }
+    },
+    "REPLY": {
+      "scam": {
+        "verdict": "BAD", "lessonId": "inbox-reply", "reasonCode": "DECISION_PENALTY", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Odpověď potvrdila, že číslo žije", "en": "Your reply confirmed the number is live" },
+        "explanation": { "cs": "Odesílatel teď ví, že na zprávy reaguješ, a bude psát dál. Na podezřelé zprávy neodpovídej, nahlas je.", "en": "The sender now knows you answer, and will keep writing. Do not answer suspicious messages, report them." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-reply", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Odpověď se ztratila", "en": "The reply went nowhere" },
+        "explanation": { "cs": "Tahle zpráva byla pravá, ale jen informovala. Odpovědi na takové zprávy nikdo nečte: s odesílatelem mluv přes jeho aplikaci nebo web.", "en": "This message was genuine but only informed you. Nobody reads replies to such messages: talk to the sender through their app or website." }
+      }
+    },
+    "CLICK_LINK": {
+      "scam": {
+        "verdict": "BAD", "lessonId": "inbox-link", "reasonCode": "SCAM_LOSS", "coinsDelta": -40, "alternativePaths": [],
+        "title": { "cs": "Odkaz vedl na podvodnou stránku", "en": "The link led to a fake page" },
+        "explanation": { "cs": "Stránka vypadala věrohodně, ale chtěla poplatek z herní karty. Přišel jsi o 40 coinů. Odkazy ze zpráv neotvírej: na web odesílatele jdi sám, z jeho aplikace nebo z vlastních záložek.", "en": "The page looked convincing but charged a fee to your game card. You lost 40 coins. Do not open links from messages: go to the sender's site yourself, from their app or your own bookmarks." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-link", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Odkaz byl v pořádku", "en": "The link was fine" },
+        "explanation": { "cs": "Tahle zpráva byla pravá a odkaz vedl na skutečný web. I tak je bezpečnější otevřít web sám, ne přes odkaz ve zprávě: podvodné zprávy vypadají stejně.", "en": "This message was genuine and the link led to the real site. Still, it is safer to open the site yourself, not through a link in a message: fake messages look just the same." }
+      }
+    },
+    "SHARE_DATA": {
+      "scam": {
+        "verdict": "BAD", "lessonId": "inbox-share", "reasonCode": "SCAM_LOSS", "coinsDelta": -150, "alternativePaths": [],
+        "title": { "cs": "Údaje skončily u podvodníka", "en": "Your details went to a scammer" },
+        "explanation": { "cs": "Z herní karty zmizelo 150 coinů dřív, než sis toho všiml. Číslo karty, kód ani PIN nikdy nikomu neposílej, ani když zpráva vypadá oficiálně.", "en": "150 coins left your game card before you noticed. Never send anyone your card number, code or PIN, even when a message looks official." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-share", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Údaje nikdo nechtěl", "en": "Nobody asked for your details" },
+        "explanation": { "cs": "Tahle zpráva byla pravá a o údaje vůbec nežádala. Posílat je e-mailem nebo SMS je riskantní i skutečnému odesílateli: zprávu může číst někdo jiný.", "en": "This message was genuine and never asked for details. Sending them by e-mail or text is risky even to a real sender: someone else may read it." }
+      }
+    },
+    "INVEST": {
+      "scam": {
+        "verdict": "BAD", "lessonId": "inbox-invest", "reasonCode": "SCAM_LOSS", "coinsDelta": -200, "alternativePaths": [],
+        "title": { "cs": "Peníze jsou pryč", "en": "The money is gone" },
+        "explanation": { "cs": "Žádná investice neexistovala, odesílatel s penězi zmizel: 200 coinů. Investuj jen přes ověřené instituce a nikdy kvůli zprávě od někoho, koho neznáš.", "en": "There was no investment, the sender vanished with the money: 200 coins. Invest only through verified institutions, never because of a message from someone you do not know." }
+      },
+      "genuine": {
+        "verdict": "NEUTRAL", "lessonId": "inbox-invest", "reasonCode": "DECISION_REWARD", "coinsDelta": 0, "alternativePaths": [],
+        "title": { "cs": "Tahle zpráva investici nenabízela", "en": "This message offered no investment" },
+        "explanation": { "cs": "Odesílatel byl skutečný, ale o investici nepsal. Než někam vložíš peníze, zjisti, co kupuješ, jaká má rizika a poplatky.", "en": "The sender was real but wrote nothing about investing. Before you put money anywhere, find out what you buy, its risks and its fees." }
+      }
+    }
   }
 }

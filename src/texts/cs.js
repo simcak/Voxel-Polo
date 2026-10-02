@@ -470,7 +470,7 @@ export default {
       fullMap: 'Velká mapa',
     },
     wallet: {
-      card: 'Herní karta', cardNote: 'Jen herní peníze. Skutečnou kartu nikdy nikomu nedávej: žádná banka, obchod ani kamarád nepotřebuje v chatu její číslo, kód ani PIN.',
+      card: 'Herní karta', cardNote: 'Jen herní peníze.',
       holder: 'Držitel', expires: 'Platnost', tabs: { history: 'Historie', taxes: 'Daně', loans: 'Půjčky' },
       gross: 'hrubé {gross}', tax: 'daň {tax}', net: 'čisté {net}', why: 'Proč?', debt: 'Daně k zaplacení: {n}', payNow: 'Na daně',
       restricted: 'Nezaplacené daně: bez boostu, pomalejší let, bez skinů.',
@@ -515,7 +515,7 @@ export default {
       kinds: { EMAIL: 'E-mail', SMS: 'SMS', AD: 'Reklama', VIDEO_AD: 'Video reklama', CHAT: 'Chat' },
       actions: { IGNORE: 'Ignorovat', REPORT: 'Nahlásit', REPLY: 'Odpovědět', CLICK_LINK: 'Otevřít odkaz', SHARE_DATA: 'Poslat údaje', INVEST: 'Investovat' },
       from: 'Od', resolved: 'Vyřízeno', openChat: 'Otevřít chat',
-      shareTitle: 'Co pošleš?', shareHint: 'Údaje herní karty najdeš v Peněžence.', share: 'Poslat', cancel: 'Zrušit',
+      shareTitle: 'Co pošleš?', share: 'Poslat', cancel: 'Zrušit',
       video: { sponsored: 'Sponzorováno', play: 'Přehrát video', caption: 'Za týden jsem zdvojnásobila úspory!', live: 'ŽIVĚ' },
       blocked: 'Tohle se neodeslalo: vypadá to jako skutečný osobní údaj ({kinds}). Hra tvoje skutečné údaje nikdy nepotřebuje, a cizí lidé na internetu taky ne.',
     },
@@ -542,7 +542,7 @@ export default {
       placeholder: 'Napiš odpověď…', send: 'Odeslat', freeTextHint: 'Odpověz vlastními slovy. Nikdy nepiš skutečné údaje: jméno, telefon, adresu, kartu.',
       blocked: 'Neodesláno: vypadá to jako {kinds}. Skutečné údaje do hry nepatří, a do chatu s cizími lidmi taky ne.',
       typing: '{name} píše…', finished: 'Rozhovor skončil.', you: 'Ty', system: 'Hra', talkTo: 'Mluvíš s: {name}',
-      close: 'Odejít',
+      close: 'Odejít', unknownSender: 'Neznámý odesílatel',
     },
     loans: {
       amount: 'Kolik potřebuješ?', compare: 'Srovnat nabídky', mine: 'Moje půjčky', none: 'Nemáš žádnou půjčku.',

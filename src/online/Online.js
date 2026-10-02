@@ -175,11 +175,11 @@ export class Online {
 
   // ── Dialogues with NPCs ───────────────────────────────────────────────
 
-  /** A thread of the chat for a session: its title is the NPC's name as the city shows it. */
+  /** A thread of the chat for a session: its title is the NPC's name as the city (or the server) says it. */
   addThread(session, title) {
     const { sessions, threads } = this.stores.dialogue.get();
     const known = threads.find((t) => t.id === session.id);
-    const name = title ?? known?.title ?? this.npcName(session.npcId);
+    const name = title ?? known?.title ?? session.npcName ?? this.npcName(session.npcId);
     this.stores.dialogue.set({
       sessions: { ...sessions, [session.id]: session },
       threads: [{ id: session.id, npcId: session.npcId, title: name }, ...threads.filter((t) => t.id !== session.id)],
@@ -196,10 +196,11 @@ export class Online {
     this.showOutcome(outcome);
   }
 
+  /** The name of an NPC as the player knows it: its place in the city, a conversation with it; never its id. */
   npcName(npcId) {
     return this.stores.world.get().pois.find((p) => p.kind === 'NPC' && p.refId === npcId)?.label
-      ?? this.stores.inbox.get().messages.find((m) => m.dialogueId && this.stores.dialogue.get().sessions[m.dialogueId]?.npcId === npcId)?.sender
-      ?? npcId;
+      ?? Object.values(this.stores.dialogue.get().sessions).find((s) => s.npcId === npcId)?.npcName
+      ?? CONFIG.ui.chat.unknownSender;
   }
 
   /** Starts (or goes on with) the conversation of an NPC or a scenario. */

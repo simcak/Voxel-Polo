@@ -1,4 +1,5 @@
 import { CONFIG } from '../../config.js';
+import { INBOX_ACTIONS } from '../../../shared/src/constants.js';
 import { realDataKinds, realDataWarning } from '../LoginForm.js';
 import { icon, when } from '../money.js';
 import { el, fmt } from '../text.js';
@@ -23,7 +24,7 @@ export const inboxApp = () => {
     const items = messages();
     if (!items.length) return [el('p', {}, CONFIG.ui.phone.empty)];
     return [el('ul', { class: 'inbox' }, ...items.map((m) => {
-      const b = el('button', { type: 'button', class: `inbox__item ${m.resolved ? 'is-resolved' : 'is-new'}` },
+      const b = el('button', { type: 'button', class: `inbox__item ${m.resolved ? 'is-resolved' : 'is-new'}`, 'data-focus-key': m.id },
         icon(KIND_ICON[m.kind], 24),
         el('span', { class: 'inbox__text' }, el('strong', {}, m.sender), el('span', {}, m.subject)),
         el('span', { class: 'inbox__meta' }, el('time', { datetime: m.createdAt }, when(m.createdAt)), m.resolved ? el('small', {}, T().resolved) : el('span', { class: 'dot', 'aria-label': T().kinds[m.kind] })));
@@ -36,7 +37,7 @@ export const inboxApp = () => {
   }
 
   function shareForm(m, done) {
-    const input = el('input', { type: 'text', class: 'field__input', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'share-hint share-warn' });
+    const input = el('input', { type: 'text', class: 'field__input', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'share-warn' });
     const warn = el('p', { class: 'note note--warning', id: 'share-warn', hidden: '', role: 'status' });
     input.addEventListener('input', () => {
       const text = realDataWarning(input.value);
@@ -47,7 +48,7 @@ export const inboxApp = () => {
     const cancel = el('button', { type: 'button', class: 'ubtn ubtn--ghost' }, T().cancel);
     cancel.addEventListener('click', () => done(null));
     const form = el('form', { class: 'share' },
-      el('label', { class: 'field' }, el('span', { class: 'field__label' }, T().shareTitle), input, el('span', { class: 'field__hint', id: 'share-hint' }, T().shareHint)),
+      el('label', { class: 'field' }, el('span', { class: 'field__label' }, T().shareTitle), input),
       warn, el('div', { class: 'sheet__actions' }, send, cancel));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -80,8 +81,9 @@ export const inboxApp = () => {
         warn.textContent = fmt(T().blocked, { kinds: realDataKinds(payload) || CONFIG.ui.errors.REAL_DATA_BLOCKED });
       }
     };
-    for (const action of m.availableActions) {
-      const b = el('button', { type: 'button', class: `ubtn ${action === 'REPORT' ? 'ubtn--primary' : ''}` }, T().actions[action]);
+    // Every action looks the same and comes in one order: nothing hints at what the right answer is.
+    for (const action of INBOX_ACTIONS.filter((a) => m.availableActions.includes(a))) {
+      const b = el('button', { type: 'button', class: 'ubtn' }, T().actions[action]);
       b.addEventListener('click', () => {
         if (action !== 'SHARE_DATA') return act(action);
         actions.replaceChildren(shareForm(m, (payload, warn) => (payload === null ? render() : act(action, payload, warn))));

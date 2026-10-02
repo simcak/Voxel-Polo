@@ -25,7 +25,7 @@
   },
   {
     "id": "crypto-max",
-    "name": { "cs": "„SkyStar Max“", "en": "“SkyStar Max”" },
+    "name": { "cs": "SkyStar Max", "en": "SkyStar Max" },
     "role": { "cs": "Píše do telefonu jako slavný závodník, posílá video s krypto tipem", "en": "Writes to your phone as a famous racer, sends a video with a crypto tip" },
     "scenarioId": "crypto-get-rich"
   }

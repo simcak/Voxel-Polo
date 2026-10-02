@@ -99,6 +99,7 @@ export {};
  * @typedef {object} DialogueSession
  * @property {string} id
  * @property {string} npcId
+ * @property {string} npcName       the NPC's name in the player's language (never the id)
  * @property {string} scenarioId
  * @property {DialogueMessage[]} messages
  * @property {DialogueChoice[]} [pendingChoices]
@@ -119,7 +120,7 @@ export {};
  * @property {string} subject
  * @property {string} body
  * @property {string} [mediaUrl]
- * @property {InboxAction[]} availableActions
+ * @property {InboxAction[]} availableActions  by kind (INBOX_KIND_ACTIONS), never by whether it is a scam
  * @property {string} [dialogueId]  a chat (or video) that opened a DialogueSession: answer it there (GET /dialogues/:id);
  *   REPORT / IGNORE in availableActions end that dialogue
  * @property {boolean} resolved

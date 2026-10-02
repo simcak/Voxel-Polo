@@ -4,6 +4,7 @@
 import { AppError } from '../../plugins/errors.js';
 import { assertNoRealData } from '../../dialogue/realDataGuard.js';
 import { newId } from '../../lib/ids.js';
+import { localize } from '../../lib/text.js';
 import { createDialogueRepository } from './repository.js';
 
 /** @typedef {import('../../../shared/src/types.js').DialogueSession} DialogueSession */
@@ -31,7 +32,8 @@ export function createDialogueService(ctx) {
     const state = { nodeId: row.node_id, messages: JSON.parse(row.messages) };
     const messages = state.messages.map((m) => engine.worded(m, scenario, locale));
     /** @type {DialogueSession} */
-    const session = { id: row.id, npcId: row.npc_id, scenarioId: row.scenario_id, messages, allowsFreeText: false, status: row.status };
+    const npcName = localize(content.index.npc.get(row.npc_id).name, locale);
+    const session = { id: row.id, npcId: row.npc_id, npcName, scenarioId: row.scenario_id, messages, allowsFreeText: false, status: row.status };
     if (row.status === 'ACTIVE') Object.assign(session, engine.pending(state, scenario, locale));
     if (row.outcome) session.outcome = JSON.parse(row.outcome);
     return session;

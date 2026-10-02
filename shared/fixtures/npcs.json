@@ -9,7 +9,7 @@
   },
   {
     "id": "fake-advisor",
-    "name": { "cs": "„Martin“ · bezpečnostní oddělení", "en": "“Martin” · security department" },
+    "name": { "cs": "Martin · bezpečnostní oddělení", "en": "Martin · security department" },
     "role": { "cs": "Píše do telefonu, tvrdí, že je z tvé banky", "en": "Writes to your phone, claims to be from your bank" },
     "scenarioId": "bank-scam"
   },

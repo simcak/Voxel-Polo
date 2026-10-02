@@ -470,7 +470,7 @@ export default {
       fullMap: 'Big map',
     },
     wallet: {
-      card: 'Game card', cardNote: 'Play money only. Never give anyone your real card: no bank, shop or friend needs its number, code or PIN in a chat.',
+      card: 'Game card', cardNote: 'Play money only.',
       holder: 'Holder', expires: 'Valid', tabs: { history: 'History', taxes: 'Taxes', loans: 'Loans' },
       gross: 'gross {gross}', tax: 'tax {tax}', net: 'net {net}', why: 'Why?', debt: 'Taxes to pay: {n}', payNow: 'Go to taxes',
       restricted: 'Unpaid taxes: no boost, slower flight, no skins.',
@@ -515,7 +515,7 @@ export default {
       kinds: { EMAIL: 'E-mail', SMS: 'Text', AD: 'Ad', VIDEO_AD: 'Video ad', CHAT: 'Chat' },
       actions: { IGNORE: 'Ignore', REPORT: 'Report', REPLY: 'Reply', CLICK_LINK: 'Open the link', SHARE_DATA: 'Send details', INVEST: 'Invest' },
       from: 'From', resolved: 'Handled', openChat: 'Open the chat',
-      shareTitle: 'What do you send?', shareHint: 'The details of your game card are in the Wallet.', share: 'Send', cancel: 'Cancel',
+      shareTitle: 'What do you send?', share: 'Send', cancel: 'Cancel',
       video: { sponsored: 'Sponsored', play: 'Play the video', caption: 'I doubled my savings in a week!', live: 'LIVE' },
       blocked: 'This was not sent: it looks like real personal data ({kinds}). A game never needs your real details, and nor do people you do not know online.',
     },
@@ -542,7 +542,7 @@ export default {
       placeholder: 'Write your answer…', send: 'Send', freeTextHint: 'Answer in your own words. Never write real details: name, phone, address, card.',
       blocked: 'Not sent: it looks like {kinds}. Real details never belong in a game, nor in a chat with strangers.',
       typing: '{name} is typing…', finished: 'The conversation is over.', you: 'You', system: 'Game', talkTo: 'Talk to {name}',
-      close: 'Leave',
+      close: 'Leave', unknownSender: 'Unknown sender',
     },
     loans: {
       amount: 'How much do you need?', compare: 'Compare offers', mine: 'My loans', none: 'You have no loans.',

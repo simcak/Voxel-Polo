@@ -37,8 +37,8 @@
           {
             "id": "report",
             "label": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "next": "endReported"
           }
@@ -69,8 +69,8 @@
           {
             "id": "report",
             "label": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "next": "endReported"
           }
@@ -115,8 +115,8 @@
         "alternativePaths": [
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Podvodník by byl zastaven a ty bys dostal odměnu.",
@@ -156,8 +156,8 @@
         "alternativePaths": [
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Podvodník by byl zastaven a odměna vyšší.",
@@ -609,8 +609,8 @@
           {
             "id": "report",
             "label": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "next": "endReported"
           }
@@ -769,8 +769,8 @@
           },
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Klub by byl zakázán dřív, než by někoho připravil o peníze.",
@@ -799,8 +799,8 @@
         "alternativePaths": [
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Nahlášení by ochránilo i ostatní.",
@@ -909,8 +909,8 @@
           {
             "id": "report",
             "label": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "next": "endReported"
           }
@@ -1032,8 +1032,8 @@
           },
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Účet by byl smazán dřív, než by napálil další.",
@@ -1062,8 +1062,8 @@
         "alternativePaths": [
           {
             "choiceLabel": {
-              "cs": "Nahlásit podvod",
-              "en": "Report the scam"
+              "cs": "Nahlásit",
+              "en": "Report"
             },
             "outcomeSummary": {
               "cs": "Nahlášení by ochránilo i ostatní.",

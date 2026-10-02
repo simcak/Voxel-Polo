@@ -15,11 +15,6 @@
       "cs": "Gratulujeme! Byl jsi vybrán do SkyClubu. Vstup 300 coinů, výdělek 2 000 týdně jen za přivedení kamarádů. Odpověz ANO.",
       "en": "Congratulations! You were chosen for the SkyClub. Entry 300 coins, earn 2,000 a week just for bringing friends. Reply YES."
     },
-    "availableActions": [
-      "IGNORE",
-      "REPORT",
-      "REPLY"
-    ],
     "actions": {
       "IGNORE": {
         "verdict": "NEUTRAL",
@@ -87,11 +82,6 @@
       "cs": "Výprodej skladu! Tryskáč X2 za 990 coinů. Jen dnes, platba předem přes odkaz. Zadej údaje z karty a do hodiny je skútr tvůj.",
       "en": "Warehouse sale! The Jetter X2 for 990 coins. Today only, pay in advance through the link. Enter your card details and the scooter is yours within an hour."
     },
-    "availableActions": [
-      "IGNORE",
-      "REPORT",
-      "CLICK_LINK"
-    ],
     "actions": {
       "IGNORE": {
         "verdict": "NEUTRAL",
@@ -159,10 +149,6 @@
       "cs": "Pokud jsi měl příjmy z podnikání nebo z prodeje na trhu, zaplať daň včas v telefonu: Peněženka → Daně. Nikdy po tobě nechceme platbu přes odkaz v e-mailu ani údaje z karty.",
       "en": "If you had income from a business or from selling at the market, pay the tax in time in your phone: Wallet → Taxes. We never ask you to pay through a link in an e-mail, nor for card details."
     },
-    "availableActions": [
-      "IGNORE",
-      "REPORT"
-    ],
     "actions": {
       "IGNORE": {
         "verdict": "NEUTRAL",

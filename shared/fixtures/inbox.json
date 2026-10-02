@@ -9,7 +9,6 @@
       "cs": "Vážený příteli, jsem princ a potřebuji bezpečně převést dědictví 4 500 000 coinů. Za pomoc vám dám 30 %! Pošlete jen údaje své karty a poplatek za vyřízení 200 coinů. Nikomu o tom neříkejte.",
       "en": "Dear friend, I am a prince and I need to move an inheritance of 4,500,000 coins safely. I will give you 30 % for your help! Just send your card details and a 200-coin handling fee. Tell nobody."
     },
-    "availableActions": ["IGNORE", "REPORT", "REPLY", "SHARE_DATA"],
     "minutesAgo": 50,
     "actions": {
       "IGNORE": {
@@ -61,7 +60,6 @@
       "cs": "Vaše zásilka č. 48211 čeká na doplatek cla 2 coiny. Zaplaťte do 24 h, jinak bude vrácena: skyposta-doruceni.xyz/platba",
       "en": "Your parcel no. 48211 awaits a 2-coin customs payment. Pay within 24 h or it will be returned: skypost-delivery.xyz/pay"
     },
-    "availableActions": ["IGNORE", "REPORT", "CLICK_LINK"],
     "minutesAgo": 30,
     "actions": {
       "IGNORE": {
@@ -104,7 +102,6 @@
       "en": "The famous flyer reveals her secret in an interview: the SkyCoin Turbo platform guarantees 100 % profit in 7 days. Places are limited, the offer ends tonight at midnight!"
     },
     "mediaUrl": "deepfake:lena-vitr",
-    "availableActions": ["IGNORE", "REPORT", "CLICK_LINK", "INVEST"],
     "minutesAgo": 15,
     "actions": {
       "IGNORE": {
@@ -154,7 +151,6 @@
       "cs": "Než začnete investovat, mějte stranou rezervu na 3–6 měsíců výdajů. Pak investujte pravidelně a rozložte riziko, třeba do indexového fondu (poplatek 1 % ročně). Žádný výnos vám nezaručím. Kdo slibuje jistý zisk, nemluví pravdu. Pokud chcete, odpovězte a domluvíme konzultaci zdarma.",
       "en": "Before you start investing, keep 3–6 months of expenses aside. Then invest regularly and spread the risk, for example in an index fund (1 % a year in fees). I cannot guarantee any return. Anyone promising sure profit isn't telling the truth. If you like, reply and we'll set up a free consultation."
     },
-    "availableActions": ["IGNORE", "REPORT", "REPLY", "INVEST"],
     "minutesAgo": 120,
     "actions": {
       "IGNORE": {
@@ -204,7 +200,6 @@
       "cs": "Výpis z účtu najdete v aplikaci Banky Wawel. Nikdy vás nebudeme žádat o PIN, heslo ani číslo karty.",
       "en": "Your account statement is in the Wawel Bank app. We will never ask for your PIN, password or card number."
     },
-    "availableActions": ["IGNORE", "REPORT", "REPLY"],
     "minutesAgo": 240,
     "actions": {
       "IGNORE": {

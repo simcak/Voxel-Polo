@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SHOP_SPECIALIZATIONS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
 import { hours } from '../lib/clock.js';
+import { normalize } from '../lib/text.js';
 import { apiAs, createTestServer, guest } from '../test/helpers.js';
 import { loadContent } from './loader.js';
 
@@ -68,4 +69,22 @@ test('the other messages arrive one by one; the deepfake video opens its dialogu
   assert.equal(done.outcome.verdict, 'GOOD');
   assert.equal((await api('GET', '/inbox')).body.data.find((m) => m.id === video.id).resolved, true);
   await server.close();
+});
+
+test('nothing the player sees before deciding gives a scam away', () => {
+  const words = SERVER_CONFIG.content.giveawayWords;
+  const seen = [
+    ...content.inbox.map((m) => ['inbox sender', m.id, m.sender]),
+    ...Object.values(content.scenarios).flatMap((s) => [
+      ...(s.opening ? [['opening sender', s.id, s.opening.sender]] : []),
+      ...Object.values(s.followUps ?? {}).map((m) => ['follow-up sender', s.id, m.sender]),
+      ...Object.entries(s.nodes).flatMap(([id, n]) => (n.choices ?? []).map((c) => ['choice', `${s.id}.${id}.${c.id}`, c.label])),
+    ]),
+    ...content.npcs.map((n) => ['npc name', n.id, n.name]),
+    ...content.pois.map((p) => ['place', p.id, p.label]),
+    ...content.quests.flatMap((q) => [['quest title', q.id, q.title], ['quest summary', q.id, q.summary]]),
+  ];
+  const found = seen.flatMap(([what, id, text]) => Object.values(typeof text === 'object' ? text : { text })
+    .filter((t) => words.some((w) => normalize(t).includes(w))).map((t) => `${what} ${id}: ${t}`));
+  assert.deepEqual(found, []);
 });

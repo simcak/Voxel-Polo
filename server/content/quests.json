@@ -3,7 +3,7 @@
     "id": "quest-advisors",
     "kind": "STORY",
     "title": { "cs": "Komu svěřit peníze?", "en": "Who to trust with your money?" },
-    "summary": { "cs": "Na Rynku nabízí „poradce“ jisté zisky, v Bance Wawel radí Eva. Promluv s oběma a poznej rozdíl.", "en": "On the Rynek an “advisor” offers sure profits, at Wawel Bank Eva gives advice. Talk to both and tell the difference." },
+    "summary": { "cs": "Na Rynku nabízí investiční poradce své služby, v Bance Wawel radí Eva. Promluv s oběma a porovnej je.", "en": "On the Rynek an investment advisor offers his services, at Wawel Bank Eva gives advice. Talk to both and compare them." },
     "status": "AVAILABLE",
     "npcId": "advisor-good",
     "worldId": "krakow",
@@ -12,7 +12,7 @@
   {
     "id": "quest-skyclub",
     "kind": "STORY",
-    "title": { "cs": "Klub, který nic neprodává", "en": "The club that sells nothing" },
+    "title": { "cs": "Pozvánka do SkyClubu", "en": "An invitation to the SkyClub" },
     "summary": { "cs": "V Kazimierzi nabírá Kuba lidi do SkyClubu. Zjisti, odkud se v klubu berou peníze.", "en": "In Kazimierz Kuba recruits people for the SkyClub. Find out where the club's money comes from." },
     "status": "AVAILABLE",
     "npcId": "skyclub-recruiter",

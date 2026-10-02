@@ -1,7 +1,7 @@
 // NPC dialogues (a state machine over shared/fixtures/scenarios.json, the stand-in for the SLM: free text is sorted
 // into the scenario's categories by keywords) and the inbox of scams, ads and genuine messages.
 import { CONFIG } from '../../../config.js';
-import { DIALOGUE } from '../../../../shared/src/constants.js';
+import { DIALOGUE, DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS } from '../../../../shared/src/constants.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { detectRealData } from '../../../../shared/src/realData.js';
 import { MockError } from '../server.js';
@@ -9,6 +9,8 @@ import { FIXTURES as F } from '../fixtures.js';
 
 const scenarioOf = (id) => F.scenarios[id];
 const npcOf = (id) => F.npcs.find((n) => n.id === id);
+/** What a message offers: the actions of its kind (scam or not), or the endings of the dialogue it opened. */
+const actionsFor = (m) => (m.dialogueId ? DIALOGUE_INBOX_ACTIONS : INBOX_KIND_ACTIONS[m.kind]);
 
 /** Lower case without diacritics: how keywords of a scenario are matched. */
 export const normalize = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -25,6 +27,7 @@ function sessionOut(server, s) {
   const out = {
     id: s.id,
     npcId: s.npcId,
+    npcName: server.loc(npcOf(s.npcId)?.name),
     scenarioId: s.scenarioId,
     messages: s.messages.map((m) => ({ id: m.id, from: m.from, text: server.loc(m.text), createdAt: m.createdAt })),
     allowsFreeText: active && !!node.freeText,
@@ -67,8 +70,7 @@ export function startSession(server, scenarioId, npcId) {
 export function sendMessage(server, template, extra = {}) {
   const m = {
     id: server.id('inbox'), kind: template.kind, sender: template.sender, subject: template.subject, body: template.body,
-    mediaUrl: template.mediaUrl ?? null, availableActions: template.availableActions ?? Object.keys(template.actions ?? {}),
-    resolved: false, createdAt: server.iso(), ...extra,
+    mediaUrl: template.mediaUrl ?? null, resolved: false, createdAt: server.iso(), ...extra,
   };
   server.state.inbox.unshift(m);
   server.emit(EVENTS.INBOX_NEW, { message: messageOut(server, m) });
@@ -78,28 +80,34 @@ export function sendMessage(server, template, extra = {}) {
 export function messageOut(server, m) {
   const out = {
     id: m.id, kind: m.kind, sender: server.loc(m.sender), subject: server.loc(m.subject), body: server.loc(m.body),
-    availableActions: m.availableActions, resolved: m.resolved, createdAt: m.createdAt,
+    availableActions: m.resolved ? [] : [...actionsFor(m)], resolved: m.resolved, createdAt: m.createdAt,
   };
   if (m.mediaUrl) out.mediaUrl = m.mediaUrl;
   if (m.dialogueId) out.dialogueId = m.dialogueId;
   return out;
 }
 
-/** The outcome templates of a message's actions: its fixture, or the follow-up it came from. */
-function actionsOf(m) {
-  if (m.fixtureId) return F.inbox.find((x) => x.id === m.fixtureId)?.actions ?? {};
+/** The template of a message: its fixture, or the follow-up it came from. */
+function templateOf(m) {
+  if (m.fixtureId) return F.inbox.find((x) => x.id === m.fixtureId) ?? null;
   if (m.followUp) {
     const [scenarioId, key] = m.followUp.split(':');
-    return scenarioOf(scenarioId).followUps[key].actions;
+    return scenarioOf(scenarioId).followUps[key];
   }
-  return {};
+  return null;
+}
+
+/** The outcome of an action: the template's own, or the lesson for any scam / genuine message (as the server). */
+function outcomeOf(m, action) {
+  const t = templateOf(m);
+  return t?.actions?.[action] ?? (t ? F.lessons.inboxFallback[action]?.[t.isScam ? 'scam' : 'genuine'] : null);
 }
 
 /** The fake bank adviser writes: a dialogue of the bank scam, announced by a chat message in the inbox. */
 export function startScam(server) {
   const scenario = scenarioOf(CONFIG.mock.scam.scenarioId);
   const s = startSession(server, scenario.id);
-  sendMessage(server, { ...scenario.opening, availableActions: ['REPORT', 'IGNORE'] }, { dialogueId: s.id });
+  sendMessage(server, scenario.opening, { dialogueId: s.id });
   server.state.scamSent = true;
   return s;
 }
@@ -151,7 +159,7 @@ export function install(server) {
     const m = server.state.inbox.find((x) => x.id === params.id);
     if (!m) throw new MockError('NOT_FOUND', params.id);
     if (m.resolved) throw new MockError('CONFLICT', 'resolved');
-    if (!m.availableActions.includes(body.action)) throw new MockError('VALIDATION', body.action);
+    if (!actionsFor(m).includes(body.action)) throw new MockError('VALIDATION', body.action);
     if (body.payload && detectRealData(body.payload).blocked) throw new MockError('REAL_DATA_BLOCKED', 'payload');
     let outcome;
     if (m.dialogueId) {
@@ -160,7 +168,7 @@ export function install(server) {
       if (s.status === 'ACTIVE') enter(server, s, CONFIG.mock.scam.endings[body.action]);
       outcome = s.outcome;
     } else {
-      const template = actionsOf(m)[body.action];
+      const template = outcomeOf(m, body.action);
       if (!template) throw new MockError('VALIDATION', body.action);
       outcome = server.settle(template);
     }
