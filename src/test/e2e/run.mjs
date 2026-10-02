@@ -9,6 +9,9 @@ const SETTLE = 900;              // ms for a REST answer and a redraw
 const TYPING = 2500;             // ms for an NPC line to be "typed"
 const ON_SERVER = process.argv.includes('--server');
 const HOUR_MS = 3600e3;
+const FLY_SIM_SEC = 6;           // game seconds of full throttle: long enough to reach top speed
+const STEER_SIM_SEC = 1.5;       // game seconds of steering with the mouse
+const SIM_WAIT_MS = 120e3;       // a slow (software WebGL) page may need this long for those game seconds
 
 const outcomeOpen = (page) => page.evaluate(() => !document.querySelector('#outcome').hidden);
 const ui = (page) => page.evaluate(() => window.skyhoop.ui);
@@ -98,7 +101,9 @@ const scenarios = {
         p.orient();
       });
       await keys(page, 'keydown', 'KeyW', 'Space');
-      await wait(TYPING);
+      // Game time, not real time: a slow page runs the game slower (CONFIG.graphics.maxFrameStep).
+      const t0 = await page.evaluate(() => window.skyhoop.ctx.time);
+      await page.waitForFunction(([t, d]) => window.skyhoop.ctx.time - t >= d, [t0, FLY_SIM_SEC], { timeout: SIM_WAIT_MS });
       const v = await page.evaluate(() => window.skyhoop.ctx.player.vel.length());
       await keys(page, 'keyup', 'KeyW', 'Space');
       return v;
@@ -123,7 +128,7 @@ const scenarios = {
   async steerWhileFlying(page) {
     await intoWorld(page);
     for (const mode of ['locked', 'joystick']) {
-      const r = await page.evaluate(async (m) => {
+      const r = await page.evaluate(async ([m, steerFor]) => {
         const { input, ctx } = window.skyhoop;
         const p = ctx.player;
         p.pos.set(-1900, 60, -450);
@@ -134,7 +139,8 @@ const scenarios = {
         Object.assign(input, m === 'locked' ? { locked: true, lockedAt: 0 } : { locked: false, lockErrors: 2 });
         const yaw0 = p.yaw;
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
-        for (let t = 0; t < 30; t++) {
+        const t0 = ctx.time; // game time: a slow page runs the game slower
+        while (ctx.time - t0 < steerFor) {
           await new Promise((resolve) => setTimeout(resolve, 50));
           window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', repeat: true }));
           window.dispatchEvent(new MouseEvent('mousemove', m === 'locked'
@@ -146,7 +152,7 @@ const scenarios = {
         window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
         Object.assign(input, { locked: false, lockErrors: 0 });
         return out;
-      }, mode);
+      }, [mode, STEER_SIM_SEC]);
       check(r.speed > 5, `${mode}: W speeds up while the mouse moves (${r.speed.toFixed(1)} m/s)`);
       check(r.turned < -0.1, `${mode}: the mouse turns right while W is held (${r.turned.toFixed(2)} rad)`);
     }

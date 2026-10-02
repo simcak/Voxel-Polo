@@ -467,7 +467,7 @@ npm run shots             # WebGL screenshoty Krakova a Říma ve dne i v noci (
 
 Typy kontraktu a serveru: `npm --prefix shared run check` a `npm --prefix server run check` (TypeScript je devDependency: jednou `npm --prefix shared install` a `npm --prefix server install`).
 
-Scénáře `taxDebtRestricts` a `steerWhileFlying` měří rychlost po pevném reálném čase. Na pomalém počítači (headless WebGL pod ~30 FPS) proto selhávají, i když hra funguje.
+Scénáře, které měří let, čekají v čase hry (`ctx.time`), takže projdou i na pomalém počítači se softwarovým WebGL.
 
 ## 12. Jak přispívat
 

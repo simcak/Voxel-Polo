@@ -29,8 +29,8 @@ grep -rn "CONTRACT-REQUEST" src server                                          
 git diff --stat main -- dist/                                                             # dist/ odpovídá buildu
 ```
 
-Na pomalém počítači (headless WebGL pod ~30 FPS) selhávají E2E scénáře `taxDebtRestricts` a `steerWhileFlying`,
-protože měří po pevném reálném čase. Jinde to za chybu hry nepovažuj, ale zapiš to do historie.
+Scénáře, které měří let, čekají v čase hry (`ctx.time`), ne v reálném čase: pomalý počítač je jen zdrží. Nové scénáře
+piš stejně.
 
 ## 2. Co kontrolovat ručně
 
