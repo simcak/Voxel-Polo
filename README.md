@@ -392,11 +392,12 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | Soubor | Co dělá |
 | --- | --- |
 | `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, majáky a střely, pravidla, boti, fáze (i faul, trestné střílení a volný let `roam` před zápasem). Běží v prohlížeči i na LAN serveru |
-| `core/Game.js` | stránka kolem simulace: menu, zápas sám nebo v LAN, kamera, denní doba, detail měst, herní smyčka |
+| `core/Game.js` | stránka kolem simulace: menu, zápas, kamera, denní doba, detail měst, herní smyčka |
+| `core/game/` | další části `Game` podle odpovědnosti: online svět a místa (`world.js`), příjezd do arény a ONLINE zápas (`arrival.js`), LAN (`lan.js`), panely (`panels.js`) |
 | `core/feedback.js` | zvuky, částice a otřesy kamery jako reakce na události hry (čísla v `CONFIG.feedback`) |
 | `core/DayClock.js` | denní doba v režimu z menu (běží i na LAN serveru) |
 | `core/Input.js` | klávesnice a myš: zamčení myši, joystick, AltGr při psaní |
-| `entities/Rider.js` | let (i osy a rychlosti Wardena, zpomalení nosiče a po zásahu), drift, tlumení nad zemí, pád, chůze, lavička, výpad, raketový start (stejné pro hráče i boty) |
+| `entities/Rider.js`, `entities/rider/` | let (i osy a rychlosti Wardena, zpomalení nosiče a po zásahu), drift; v `rider/`: tlumení nad zemí, pád, chůze a lavička (`ground.js`), nárazy zvenku (`knocks.js`), výpad, natažení a raketový start (`moves.js`). Stejné pro hráče i boty |
 | `entities/Comet.js`, `Beacon.js`, `Missile.js` | míč (dotahování přihrávky), majáky (kde se objeví, kdo je zabral) a naváděné střely |
 | `rules/Collisions.js` | srážky jezdců podle směru nárazu a fauly |
 | `rules/Contacts.js` | chytání Cometu, zabrání majáku, zásahy střelami |

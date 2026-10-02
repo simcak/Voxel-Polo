@@ -87,6 +87,8 @@ piš stejně.
 - **Soubory:** `PascalCase.js` je třída nebo UI komponenta (funkce, která vrací DOM), `camelCase.js` pomocný nebo
   datový modul. Známé výjimky: `ui/phone/loansTab.js`, `taxesTab.js`, `deepfakeVideo.js` (komponenty
   v camelCase). Nové soubory už pravidlo dodržují.
+- **Velká třída** se dělí podle odpovědnosti na části v podsložce se jménem třídy malým písmenem (`core/game/`,
+  `entities/rider/`). Každá část exportuje `<název>Part` a třída je přidá do svého prototypu, takže se volání nemění.
 - **Testy:** `<modul>.test.js`. Hra je má ve `src/test/`, server vedle modulu.
 - **Konstanty:** `UPPER_SNAKE` pro sdílené konstanty a zkratky configu na začátku souboru (`const M = CONFIG.match`).
 - **Pořadí importů:** vestavěné moduly Node (`node:…`), externí balíčky (`three`, `fastify`), `shared/`, config
@@ -120,12 +122,24 @@ testovacím počítači, na `main` před auditem stejně.
 - Dokumentace: README přepsané (požadavky, ovládání, struktura, testy, přispívání), vyřízené contract requests
   v `done/`, prompty v1–v7 v `docs/history/`.
 
+**Otevřené (po prvním auditu):** viz záznam níže.
+
+### 2026-10-02: dokončení doporučení auditu
+
+**Výsledek:** build ✅, unit testy 42/42 a 59/59 ✅, lint ✅, review ✅ (jen `src/texts/*.js` nad 600 řádků: jsou to
+data), E2E 8/8 proti mockům i serveru ✅, integrační checklist 9/9 ✅.
+
+**Změny (chování beze změny):**
+- E2E scénáře letu čekají v čase hry. Na pomalém stroji už neselhávají.
+- `Game.js` 869 → 532 řádků: části `core/game/` (world, arrival, lan, panels) se přidávají do `Game.prototype`,
+  takže API zůstalo stejné.
+- `Rider.js` 671 → 413 řádků: části `entities/rider/` (ground, knocks, moves). `BENCH_TURN` je teď
+  `CONFIG.rules.foul.benchTurn`.
+- CSS: barvy z `CONFIG.palette` (nová skupina `device` pro telefon, video a herní kartu), styly fokusu sloučené.
+  Spočítané barvy jsou ověřené jako stejné. Ostatní shodná těla pravidel (`flex` + `gap`) jsou náhodné shody
+  nesouvisejících komponent a zůstávají.
+
 **Otevřené:**
-- `src/core/Game.js` (869 řádků) a `src/entities/Rider.js` (671) jsou pořád dlouhé. Kandidáti na rozdělení: LAN
-  (`connectLan` …), panely otevřeného světa a příjezd do arény.
-- E2E `taxDebtRestricts` a `steerWhileFlying` měří po reálném čase. Měřit by měly v čase simulace.
-- 18 opakovaných CSS pravidel (hlavně 4 varianty `:focus-visible`) ve `styles/game.css`.
-- 14 barev zapsaných přímo v CSS místo z `CONFIG.palette` / `theme.js`.
-- `docs/contract-requests/backend-lan-rooms.md` (víc LAN místností) zůstává otevřený, je jen pro případ potřeby.
-- Integrační test posouvá hodiny serveru (aukce, průlet kruhy, celý zápas). Skutečný průlet kruhy rukou
-  a zápas v reálném čase se dvěma lidmi je potřeba občas vyzkoušet ručně.
+- Ručně: průlet kruhy skutečným letem a ONLINE zápas dvou lidí v reálném čase (integrační test posouvá hodiny serveru).
+- `docs/contract-requests/backend-lan-rooms.md` (víc LAN místností) jen pro případ potřeby.
+- Drobná čísla v `Rider.remoteTick` (0.25 s) a `Rider.handPosition` (offset ruky), interní konstanty `Effects.js`.
