@@ -33,3 +33,27 @@ export class Cooldown {
     return true;
   }
 }
+
+/**
+ * The limit of realtime messages of one connection: player:move at REALTIME.moveHz, emote:send once per
+ * REALTIME.emoteCooldownSec, the match state at the game's NET.stateRate, anything else at realtime.otherHz
+ * (each rate times realtime.rateSlack for network jitter).
+ * @param {{ moveHz: number, emoteCooldownSec: number }} realtime  REALTIME of the contract
+ * @param {number} stateRate
+ * @param {{ rateSlack: number, burstSec: number, otherHz: number }} R
+ */
+export function messageLimiter(realtime, stateRate, R) {
+  const bucket = (hz) => new TokenBucket(hz * R.rateSlack, Math.max(1, hz * R.rateSlack * R.burstSec));
+  const limits = new WeakMap();
+  return (conn, msg, now = Date.now()) => {
+    let l = limits.get(conn);
+    if (!l) {
+      l = { move: bucket(realtime.moveHz), state: bucket(stateRate), other: bucket(R.otherHz), emote: new Cooldown(realtime.emoteCooldownSec) };
+      limits.set(conn, l);
+    }
+    if (msg.t === 'player:move') return l.move.take(now);
+    if (msg.t === 'state' || msg.t === 'cmd') return l.state.take(now);
+    if (msg.t === 'emote:send') return l.emote.take(now);
+    return l.other.take(now);
+  };
+}

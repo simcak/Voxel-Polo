@@ -127,6 +127,16 @@
         "cs": "Hrubě {gross}, daň {tax}, čistě {net}.",
         "en": "Gross {gross}, tax {tax}, net {net}."
       }
+    },
+    "sessionExpired": {
+      "title": {
+        "cs": "Přihlášení vypršelo",
+        "en": "Your sign-in expired"
+      },
+      "body": {
+        "cs": "Přihlas se znovu jako host.",
+        "en": "Sign in as a guest again."
+      }
     }
   },
   "transactions": {

@@ -10,6 +10,7 @@ import { DayClock } from '../../src/core/DayClock.js';
 import { MatchHost } from '../MatchHost.js';
 import { SERVER_CONFIG } from '../config.js';
 import { lanName } from '../modules/player/names.js';
+import { newId } from '../lib/ids.js';
 import { tickMatch } from './matchLoop.js';
 
 const RETURN_TO_LOBBY = CONFIG.match.endCelebration + SERVER_CONFIG.lan.returnToLobbySec;
@@ -18,7 +19,7 @@ const RETURN_TO_LOBBY = CONFIG.match.endCelebration + SERVER_CONFIG.lan.returnTo
 export const LAN_MESSAGES = new Set(['hello', 'name', 'claim', 'options', 'start', 'begin', 'leave']);
 
 export class LanRoom {
-  /** @param {{ onMatchOver?: (host: MatchHost, owners: Map<number, any>) => void }} hooks */
+  /** @param {{ onMatchOver?: (host: MatchHost, owners: Map<number, any>, matchId: string) => void }} hooks */
   constructor({ onMatchOver } = {}) {
     this.hostId = null;
     this.options = {
@@ -91,6 +92,7 @@ export class LanRoom {
   startMatch(roam = !!CONFIG.arenas[this.options.arena]?.roam) {
     if (this.match || !this.humans().length) return;
     this.match = new MatchHost({ ...this.options, humans: this.humans(), roam });
+    this.matchId = newId('lan');
     this.prized = false;
     const setup = this.match.setupMessage();
     for (const p of this.members.values()) if (p.slot) p.conn.send({ t: 'start', setup, you: p.id });
@@ -185,7 +187,7 @@ export class LanRoom {
     tickMatch(match, elapsed, recipients, this.day.time);
     if (match.phase === 'over' && !this.prized) {
       this.prized = true;
-      this.onMatchOver?.(match, new Map([...this.members.values()].map((p) => [p.id, p.conn])));
+      this.onMatchOver?.(match, new Map([...this.members.values()].map((p) => [p.id, p.conn])), this.matchId);
     }
     if (match.overFor > RETURN_TO_LOBBY) this.endMatch();
   }

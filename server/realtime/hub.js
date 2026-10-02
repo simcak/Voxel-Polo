@@ -39,7 +39,7 @@ export function createHub(app, ctx, extra = {}) {
   /** @type {Map<number, Connection>} */
   const conns = new Map();
   let nextId = 1;
-  const room = new LanRoom({ onMatchOver: (host, owners) => ctx.onMatchOver?.(host, owners) });
+  const room = new LanRoom({ onMatchOver: (host, owners, matchId) => ctx.onMatchOver?.(host, owners, matchId) });
   const handlers = { ...extra.handlers };
   const closers = extra.onClose ? [extra.onClose] : [];
 
@@ -69,6 +69,10 @@ export function createHub(app, ctx, extra = {}) {
       handlers.hello?.(conn, msg);
       return;
     }
+    if (conn.match && (msg.t === 'state' || msg.t === 'cmd' || msg.t === 'leave')) {
+      conn.match.handle(conn, msg);
+      return;
+    }
     if (LAN_MESSAGES.has(msg.t)) {
       if (msg.t === 'hello' || msg.t === 'name') conn.lanName = msg.name ?? conn.lanName;
       if (!room.has(conn) && !conn.match) room.join(conn);
@@ -76,8 +80,7 @@ export function createHub(app, ctx, extra = {}) {
       return;
     }
     if (msg.t === 'state' || msg.t === 'cmd') {
-      if (conn.match) conn.match.handle(conn, msg);
-      else if (room.has(conn)) room.handle(conn, msg);
+      room.handle(conn, msg);
       return;
     }
     const handler = handlers[msg.t];

@@ -102,11 +102,13 @@ export const SERVER_CONFIG = {
     violationWindowSec: 10,
     closeCode: 1008,                  // websocket close code: policy violation
     maxPayloadBytes: 65536,
+    otherHz: 10,                      // any other client message (world:join, challenge:start, lobby…)
     move: {
       speedTolerance: 0.25,           // player:move may be this much faster than the fastest possible flight
       slackMeters: 4,                 // plus this much (rounding, a knock)
       boundsTolerance: 0.02,          // share of the roam ellipse beyond its edge
       ceilingTolerance: 5,            // metres above roam.ceiling
+      groundTolerance: 3,             // metres below the terrain (water, a fall)
     },
   },
 

@@ -13,6 +13,7 @@ import { createLoanService } from './modules/loans/service.js';
 import { createMarketService } from './modules/market/service.js';
 import { createAuctionService } from './modules/auctions/service.js';
 import { createBusinessService } from './modules/businesses/service.js';
+import { createMatchmaking } from './modules/matchmaking/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { fill, localize } from './lib/text.js';
@@ -38,6 +39,7 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.services.market = createMarketService(ctx);
   ctx.services.auctions = createAuctionService(ctx);
   ctx.services.businesses = createBusinessService(ctx);
+  ctx.services.matchmaking = createMatchmaking(ctx);
   ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
   ctx.dialogueGates = [];
   ctx.services.dialogues = createDialogueService(ctx);

@@ -18,6 +18,7 @@ import { registerErrors, ok } from './plugins/errors.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerRateLimit } from './plugins/rateLimit.js';
 import { createHub } from './realtime/hub.js';
+import { registerWorld } from './realtime/world.js';
 import { startJobs } from './jobs/index.js';
 import { createPlayerRepository } from './modules/player/repository.js';
 import { wireServices } from './services.js';
@@ -31,15 +32,17 @@ import loanRoutes from './modules/loans/routes.js';
 import marketRoutes from './modules/market/routes.js';
 import auctionRoutes from './modules/auctions/routes.js';
 import businessRoutes from './modules/businesses/routes.js';
+import matchmakingRoutes from './modules/matchmaking/routes.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
 const ROUTES = [
   playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes, marketRoutes, auctionRoutes,
-  businessRoutes,
+  businessRoutes, matchmakingRoutes,
 ];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C = SERVER_CONFIG;
+const MS = 1000;
 
 /** A path of .env or config: absolute, or relative to the repository root. */
 const fromRoot = (path) => (isAbsolute(path) ? path : join(ROOT, path));
@@ -104,6 +107,18 @@ export async function createServer(options = {}) {
 
   await app.ready();
   ctx.hub = createHub(app, ctx);
+  registerWorld(ctx.hub, ctx, app);
+  const mm = ctx.services.matchmaking;
+  let sinceQueue = 0;
+  ctx.hub.onTick((elapsed) => {
+    mm.tickMatches(elapsed);
+    sinceQueue += elapsed;
+    if (sinceQueue * MS >= C.matchmaking.tickMs) {
+      sinceQueue = 0;
+      mm.tick();
+    }
+  });
+  ctx.hub.onClose((conn) => mm.closed(conn));
 
   let timer = null;
   let stopJobs = () => {};
@@ -117,9 +132,9 @@ export async function createServer(options = {}) {
       let last = performance.now();
       timer = setInterval(() => {
         const now = performance.now();
-        ctx.hub.tick((now - last) / 1000);
+        ctx.hub.tick((now - last) / MS);
         last = now;
-      }, 1000 / C.lan.tickHz);
+      }, MS / C.lan.tickHz);
       return app.server.address();
     },
     async close() {
