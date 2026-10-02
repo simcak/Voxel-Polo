@@ -17,8 +17,12 @@ import { registerAuth } from './plugins/auth.js';
 import { registerRateLimit } from './plugins/rateLimit.js';
 import { createHub } from './realtime/hub.js';
 import { createPlayerRepository } from './modules/player/repository.js';
-import { createPlayerService } from './modules/player/service.js';
+import { wireServices } from './services.js';
 import playerRoutes from './modules/player/routes.js';
+import walletRoutes from './modules/wallet/routes.js';
+
+/** Every REST module (each registers its routes from ENDPOINTS). */
+const ROUTES = [playerRoutes, walletRoutes];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C = SERVER_CONFIG;
@@ -57,7 +61,7 @@ export async function createServer(options = {}) {
     hub: /** @type {any} */ (null),
     notify: (playerId, t, payload) => ctx.hub?.sendToPlayer(playerId, t, payload),
   };
-  ctx.services.player = createPlayerService(ctx, options.rnd);
+  wireServices(ctx, { rnd: options.rnd });
 
   registerErrors(app, ctx);
   await app.register(cors, { origin: env.CORS_ORIGIN || C.env.corsOrigin });
@@ -79,7 +83,7 @@ export async function createServer(options = {}) {
   await app.register(async (api) => {
     registerRateLimit(api);
     api.get('/health', async () => ok({ status: 'ok', time: clock.iso() }));
-    for (const routes of [playerRoutes]) await routes(api, ctx);
+    for (const routes of ROUTES) await routes(api, ctx);
   }, { prefix: API_PREFIX });
 
   await app.ready();
