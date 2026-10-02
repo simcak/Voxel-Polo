@@ -4,7 +4,7 @@ import { DISTRICT_TIERS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { hours } from '../../lib/clock.js';
 import { housesOf, worldIds } from '../../lib/worldGeometry.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const AC = SERVER_CONFIG.auctions;
@@ -14,8 +14,7 @@ async function setup() {
   const server = await createTestServer();
   const a = await guest(server, 'Anna');
   const b = await guest(server, 'Bara');
-  const as = (g) => (method, url, body) => call(server, method, url, { token: g.token, body });
-  return { server, a, b, A: as(a), B: as(b) };
+  return { server, a, b, A: apiAs(server, a), B: apiAs(server, b) };
 }
 
 test('bids: the minimum, the held amount, the refund of the outbid, the winner runs a business', async () => {

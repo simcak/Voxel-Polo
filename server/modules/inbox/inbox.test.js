@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SERVER_CONFIG } from '../../config.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const I = SERVER_CONFIG.inbox;
@@ -9,7 +9,7 @@ const I = SERVER_CONFIG.inbox;
 async function setup() {
   const server = await createTestServer();
   const g = await guest(server);
-  return { server, ...g, api: (method, url, body) => call(server, method, url, { token: g.token, body }) };
+  return { server, ...g, api: apiAs(server, g) };
 }
 
 test('a new player finds the welcome messages; whether they are scams never leaves the server', async () => {

@@ -5,7 +5,7 @@ import { EVENTS } from '../../../shared/src/events.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { hours } from '../../lib/clock.js';
 import { maxRoamSpeed } from '../../lib/worldGeometry.js';
-import { createTestServer, guest, call, wsClient, waitUntil } from '../../test/helpers.js';
+import { apiAs, call, createTestServer, guest, waitUntil, wsClient } from '../../test/helpers.js';
 import { expectShapes } from '../../test/shapes.js';
 import { checkRun } from './verify.js';
 
@@ -58,7 +58,7 @@ test('verify: a possible flight holds; too fast, a missed ring, a foreign token 
 test('rings: challenge:start over realtime, an accepted attempt pays once and makes the leaderboard', async () => {
   const server = await createTestServer({ listen: true });
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const list = (await api('GET', '/challenges?worldId=krakow')).body.data;
   expectShapes(list, 'Challenge');
   const ch = server.ctx.content.index.challenge.get('krk-rings-wawel');
@@ -101,7 +101,7 @@ test('discovery: flying close to the Dragon\'s Den is enough', async () => {
 test('logic: the puzzle moves and changes with time; its NPC asks today\'s puzzle', async () => {
   const server = await createTestServer();
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const ch = server.ctx.content.index.challenge.get('krk-logic-barbican');
   const before = (await api('GET', '/challenges?worldId=krakow')).body.data.find((x) => x.id === ch.id);
   assert.ok(before.activeUntil);

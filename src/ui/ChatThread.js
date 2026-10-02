@@ -1,9 +1,8 @@
 import { CONFIG } from '../config.js';
 import { DIALOGUE } from '../../shared/src/constants.js';
+import { reducedMotion } from './dom.js';
 import { realDataKinds, realDataWarning } from './LoginForm.js';
 import { el, fmt } from './text.js';
-
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * One conversation with an NPC (a DialogueSession), in the phone's chat or face to face: the lines as bubbles (the NPC

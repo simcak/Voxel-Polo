@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SERVER_CONFIG } from '../../config.js';
 import { minutes } from '../../lib/clock.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 test('crypto: prices with history, buying and selling with fees, the market moves', async () => {
   const server = await createTestServer();
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const market = (await api('GET', '/crypto/assets')).body.data;
   expectShapes(market.assets, 'CryptoAsset');
   assert.deepEqual(market.holdings, []);

@@ -4,6 +4,9 @@ export const DEG = Math.PI / 180;
 export const TAU = Math.PI * 2;
 export const UP = new THREE.Vector3(0, 1, 0);
 
+/** A vector from its [x, y, z] (the form of network payloads). */
+export const vec3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smoothstep = (a, b, v) => {

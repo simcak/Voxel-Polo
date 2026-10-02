@@ -1,11 +1,10 @@
 import { CONFIG } from '../config.js';
 import { formatSigned } from '../core/format.js';
-import { focusFirst, trapFocus } from './dom.js';
+import { focusFirst, reducedMotion, trapFocus } from './dom.js';
 import { coins, delta, icon } from './money.js';
 import { el } from './text.js';
 
 const VERDICT_ICON = { GOOD: 'good', NEUTRAL: 'neutral', BAD: 'bad' };
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * After every educational decision (DecisionOutcome): the verdict (an icon and a word, not colour alone), the coins

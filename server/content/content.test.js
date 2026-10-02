@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SHOP_SPECIALIZATIONS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
 import { hours } from '../lib/clock.js';
-import { createTestServer, guest, call } from '../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../test/helpers.js';
 import { loadContent } from './loader.js';
 
 const content = loadContent();
@@ -33,7 +33,7 @@ test('Kraków has a market place of every specialization and its own stories', (
 test('the SkyClub: answering where the money comes from finishes the quest', async () => {
   const server = await createTestServer();
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const s = (await api('POST', '/dialogues', { npcId: 'skyclub-recruiter' })).body.data;
   await api('POST', `/dialogues/${s.id}/choice`, { choiceId: 'refuse' });
   const end = (await api('POST', `/dialogues/${s.id}/message`, { text: 'Ze vstupného nových členů, ne?' })).body.data;
@@ -46,7 +46,7 @@ test('the SkyClub: answering where the money comes from finishes the quest', asy
 test('the other messages arrive one by one; the deepfake video opens its dialogue', async () => {
   const server = await createTestServer();
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const welcome = (await api('GET', '/inbox')).body.data.length;
   const { inbox } = server.ctx.services;
   let video = null;

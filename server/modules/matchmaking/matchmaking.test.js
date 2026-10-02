@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../../../src/config.js';
 import { EVENTS } from '../../../shared/src/events.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { createTestServer, guest, call, wsClient, waitUntil } from '../../test/helpers.js';
+import { apiAs, call, createTestServer, guest, waitUntil, wsClient } from '../../test/helpers.js';
 import { expectShape } from '../../test/shapes.js';
 
 const MM = SERVER_CONFIG.matchmaking;
@@ -17,7 +17,7 @@ async function online(server, name) {
   const c = await wsClient(server);
   c.send({ t: EVENTS.HELLO, token: g.token });
   await waitUntil(() => server.ctx.hub.connectionsOf(g.player.id).length);
-  return { ...g, c, api: (method, url, body) => call(server, method, url, { token: g.token, body }) };
+  return { ...g, c, api: apiAs(server, g) };
 }
 
 test('validation: only ONLINE, known ids, an open connection', async () => {

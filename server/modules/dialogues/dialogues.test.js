@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SERVER_CONFIG } from '../../config.js';
 import { taxIncome } from '../../economy/pricing.js';
 import { loadContent } from '../../content/loader.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, call, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const START = SERVER_CONFIG.player.startingCoins;
@@ -11,7 +11,7 @@ const START = SERVER_CONFIG.player.startingCoins;
 async function setup(locale = 'cs') {
   const server = await createTestServer();
   const g = await guest(server, 'Tester', locale);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   return { server, ...g, api };
 }
 

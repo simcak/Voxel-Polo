@@ -32,6 +32,9 @@ export async function call(server, method, url, { token, body } = {}) {
   return { status: res.statusCode, body: res.json() };
 }
 
+/** `call` as `g` (a guest): (method, url, body) → { status, body }. */
+export const apiAs = (server, g) => (method, url, body) => call(server, method, url, { token: g.token, body });
+
 /** A guest: its token and player. */
 export async function guest(server, nickname = 'Tester', locale = 'cs') {
   const { body } = await call(server, 'POST', '/auth/guest', { body: { nickname, locale } });
