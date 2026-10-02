@@ -2,6 +2,7 @@
 // A part of Game (core/Game.js adds these members to its prototype).
 
 import { NetClient, lanAvailable } from '../../net/NetClient.js';
+import { arenaMatch } from '../../world/Pitch.js';
 
 export const lanPart = {
   get inLan() {
@@ -49,7 +50,7 @@ export const lanPart = {
     const net = this.net;
     if (!net?.isHost || net.lobby?.running) return;
     const s = this.settings;
-    net.setOptions({ teams: this.teams, pitchSize: s.pitchSize, arena: s.arena, difficulty: s.difficulty, daytime: s.daytime });
+    net.setOptions({ ...arenaMatch(s.arena), daytime: s.daytime });
   },
 
   /** The server started a match (or let this player join one): fly our rider, mirror the rest. */

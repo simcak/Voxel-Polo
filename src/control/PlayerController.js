@@ -433,7 +433,7 @@ export class PlayerController {
     const { ctx } = this;
     const r = ctx.player;
     if (phase === 'countdown') return [{ key: 'rocket' }];
-    if (phase === 'roam') return this.roamHints(r);
+    if (phase === 'roam') return this.roamHints();
     const pen = ctx.sim?.penalty;
     if (pen) {
       if (r === pen.shooter) return [{ key: pen.setup > 0 ? 'penaltyReady' : 'penaltyShoot', vars: { seconds: Math.ceil(pen.time) } }];
@@ -477,16 +477,10 @@ export class PlayerController {
     return lines.slice(0, 3);
   }
 
-  /** Free flight: the way to the arena; on the LAN also how many have gathered there. */
-  roamHints(r) {
-    const { ctx } = this;
-    const R = ctx.pitch.region.cfg.roam;
-    const vars = { city: R.city, arena: R.arenaLabel };
-    if (!ctx.remote) return [{ key: 'roam', vars }];
-    const people = ctx.riders.filter((x) => x.owner !== null && x.owner !== undefined);
-    const here = people.filter((x) => ctx.sim.arrived?.has(x.id)).length;
-    const key = !ctx.pitch.inArena(r.pos) ? 'roam' : ctx.sim.gathered ? 'roamReady' : 'roamWait';
-    return [{ key, vars }, { key: 'gathering', vars: { here, total: people.length } }];
+  /** Riding around the city: the way to the arena. */
+  roamHints() {
+    const R = this.ctx.pitch.region.cfg.roam;
+    return [{ key: 'roam', vars: { city: R.city, arena: R.arenaLabel } }];
   }
 
   get chargeLevel() {

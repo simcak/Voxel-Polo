@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { toon, unlit } from './materials.js';
 import { DRAW_ORDER } from './Renderer.js';
+import { teamKit } from '../rules/kits.js';
 
 // Mesh factories for balls, missiles, beacons and shadows (riders live in riderModel.js, goals in world/Goals.js).
 // Every model faces +Z; one unit is one metre.
@@ -35,7 +36,7 @@ export function createMissile(team, flame = true) {
   group.add(body, nose);
   const [size, reach] = L.fin;
   const fin = new THREE.BoxGeometry(FIN_THICKNESS, reach, size);
-  const finMaterial = toon(CONFIG.teams[team].color);
+  const finMaterial = toon(teamKit(team).color);
   for (let k = 0; k < 4; k++) {
     const f = new THREE.Mesh(fin, finMaterial);
     const a = (k * Math.PI) / 2;

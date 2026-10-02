@@ -66,7 +66,8 @@ export class WorldPlayers {
   }
 
   add(info) {
-    const rider = new Rider({ id: this.variant++, team: W.team, role: 'striker', index: 0, number: 0, name: info.nickname });
+    const R = CONFIG.roamer;
+    const rider = new Rider({ id: this.variant++, team: R.team, role: R.role, index: 0, number: 0, name: info.nickname });
     rider.skin = skinOf(info.skinId);
     const view = new RiderView(rider);
     const marker = farMarker();

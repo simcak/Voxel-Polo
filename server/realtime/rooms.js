@@ -16,7 +16,7 @@ import { tickMatch } from './matchLoop.js';
 const RETURN_TO_LOBBY = CONFIG.match.endCelebration + SERVER_CONFIG.lan.returnToLobbySec;
 
 /** Messages of the LAN lobby (the game's NetClient). Any of them makes a connection a member of the room. */
-export const LAN_MESSAGES = new Set(['hello', 'name', 'claim', 'options', 'start', 'begin', 'leave']);
+export const LAN_MESSAGES = new Set(['hello', 'name', 'claim', 'options', 'start', 'leave']);
 
 export class LanRoom {
   /** @param {{ onMatchOver?: (host: MatchHost, owners: Map<number, any>, matchId: string) => void }} hooks */
@@ -88,10 +88,10 @@ export class LanRoom {
     );
   }
 
-  /** Starts a match (in an arena with free flight: the flight there first, `roam`) for everybody with a place. */
-  startMatch(roam = !!CONFIG.arenas[this.options.arena]?.roam) {
+  /** Starts a match for everybody with a place. */
+  startMatch() {
     if (this.match || !this.humans().length) return;
-    this.match = new MatchHost({ ...this.options, humans: this.humans(), roam });
+    this.match = new MatchHost({ ...this.options, humans: this.humans() });
     this.matchId = newId('lan');
     this.prized = false;
     const setup = this.match.setupMessage();
@@ -137,13 +137,6 @@ export class LanRoom {
         break;
       case 'start':
         if (isHost) this.startMatch();
-        break;
-      case 'begin':
-        // Everybody has flown into the arena: the match itself.
-        if (isHost && match?.gathered) {
-          this.match = null;
-          this.startMatch(false);
-        }
         break;
       case 'leave':
         if (match && player.slot) match.leave(player.id);

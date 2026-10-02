@@ -4,6 +4,7 @@ import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
+import { isMatchRole, kitOf } from '../rules/kits.js';
 import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
 
 const UI = CONFIG.ui;
@@ -120,13 +121,14 @@ export class Hud {
     this.roleCard();
   }
 
-  /** The player's role card; a gunner's shows the missiles on his rails. */
+  /** The player's role card (a match only: the city has no roles); a gunner's shows the missiles on his rails. */
   roleCard() {
     const p = this.ctx.player;
     this.ammo = null;
-    if (!p) return;
+    this.el.role.hidden = !p || !isMatchRole(p.role);
+    if (this.el.role.hidden) return;
     const role = CONFIG.roles[p.role];
-    const kit = p.role === 'warden' ? CONFIG.teams[p.team].wardenKit : CONFIG.teams[p.team];
+    const kit = kitOf(p.team, p.role);
     this.el.role.style.setProperty('--team', kit.color);
     this.el.role.innerHTML = `${pixelIcon(role.icon, 28)}<div><div class="rolecard__name"></div><div class="rolecard__team"></div></div>`;
     this.el.role.querySelector('.rolecard__name').textContent = `${role.name} · #${p.number}`;

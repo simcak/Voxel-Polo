@@ -5,9 +5,9 @@ import { API_PREFIX } from '../../shared/src/api.js';
 export default {
   // ── The open world: other players, emotes, places, restrictions, the map ──
   // Other players of the shared world: shown NET.interpDelay late (like a LAN match) from the last `keep` snapshots.
-  // Within `nearRadius` metres a whole rider on a scooter (their skin, the jersey of `team`), further only a marker
+  // Within `nearRadius` metres a whole rider on a scooter (their skin, the clothes of the roamer), further only a marker
   // (screen size, metres above them), beyond `farRadius` nothing.
-  worldPlayers: { team: 'bocal', nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  worldPlayers: { nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
   // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s), within
   // `radius` metres of the camera.
   // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).

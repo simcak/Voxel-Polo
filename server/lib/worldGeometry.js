@@ -3,7 +3,7 @@
 // at the default pitch size like every client. Places of content are checked here, and so are flights.
 import * as THREE from 'three';
 import { CONFIG } from '../../src/config.js';
-import { Pitch, pitchScale } from '../../src/world/Pitch.js';
+import { Pitch, arenaMatch, pitchScale } from '../../src/world/Pitch.js';
 import { solidOffset } from '../../src/world/solids.js';
 import { DISTRICT_TIERS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
@@ -19,10 +19,11 @@ const away = new THREE.Vector3();
 export const worldIds = () => Object.keys(CONFIG.arenas).filter((id) => CONFIG.arenas[id].roam);
 export const isWorld = (id) => typeof id === 'string' && !!CONFIG.arenas[id]?.roam;
 
-/** The Region of a world (built once). */
+/** The Region of a world (built once), on the pitch of its arena's match like every page. */
 export function regionOf(worldId) {
   if (!regions.has(worldId)) {
-    const options = /** @type {any} */ ({ scale: pitchScale(CONFIG.pitch.defaultSize), arena: worldId }); // `arena` is untyped in Pitch's JSDoc
+    const m = arenaMatch(worldId);
+    const options = /** @type {any} */ ({ scale: pitchScale(m.pitchSize), teams: m.teams, arena: worldId }); // `arena` is untyped in Pitch's JSDoc
     regions.set(worldId, new Pitch(options).region);
   }
   return regions.get(worldId);

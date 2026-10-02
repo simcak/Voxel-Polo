@@ -19,7 +19,7 @@ import { Effects } from '../render/Effects.js';
 import { RiderView } from '../render/RiderView.js';
 import { BeaconView, CometView, MissileViews } from '../render/BallViews.js';
 import { World } from '../world/World.js';
-import { matchTeams } from '../world/Pitch.js';
+import { arenaMatch } from '../world/Pitch.js';
 import { TypingChallenge } from '../control/TypingChallenge.js';
 import { PlayerController } from '../control/PlayerController.js';
 import { runCommand } from '../control/commands.js';
@@ -54,6 +54,7 @@ import { Rings } from '../world/Rings.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { skinOf } from '../rules/restrictions.js';
+import { teamKit } from '../rules/kits.js';
 
 const F = CONFIG.flight;
 const G = CONFIG.graphics;
@@ -148,57 +149,39 @@ export class Game {
     requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** The two teams picked in the menu. */
-  get teams() {
-    return matchTeams(this.settings.team, this.settings.rival);
-  }
-
   // ── Match lifecycle ──────────────────────────────────────────────────────
 
-  /** Bots only, behind the menu. */
+  /** Bots only, behind the menu: the match of the arena picked in the menu. */
   startDemo() {
     this.useSim(this.localSim);
-    this.localSim.setup({ teams: this.teams, pitchSize: this.settings.pitchSize, arena: this.settings.arena, demo: true });
+    this.localSim.setup({ ...arenaMatch(this.settings.arena), demo: true });
   }
 
-  /** The menu's Play: the match, or in an arena with free flight first the flight there from the city. */
+  /** The menu's Play: riding around the city of the arena (an arena without a city plays its match at once). */
   startMatch() {
     this.mode = 'solo';
-    if (this.roams) this.startRoam('city');
+    if (CONFIG.arenas[this.settings.arena]?.roam) this.startRoam();
     else this.beginMatch();
   }
 
-  /** A local match in the arena, right away. */
+  /** A local match of the arena, right away, in the role picked. */
   beginMatch() {
-    this.setupLocal(false);
-  }
-
-  /** Free flight over the land around the arena: from the city, or from the arena after a match. */
-  startRoam(from) {
-    this.onlineMatch = null;
-    this.setupLocal(from);
-  }
-
-  setupLocal(roam) {
     this.sfx.unlock();
     saveSettings(this.settings);
     this.useSim(this.localSim);
-    const [team] = this.teams;
-    // The shared world is the same city for everybody (and the server): built at the default pitch size.
-    const pitchSize = roam && this.mode === 'online' ? CONFIG.pitch.defaultSize : this.settings.pitchSize;
-    this.localSim.setup({
-      teams: this.teams,
-      pitchSize,
-      arena: this.settings.arena,
-      humans: [{ team, role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }],
-      roam,
-    });
+    const match = arenaMatch(this.settings.arena);
+    this.localSim.setup({ ...match, humans: [{ team: match.teams[0], role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }] });
     this.enterPlay();
   }
 
-  /** The arena picked in the menu has land around it to fly over before the match. */
-  get roams() {
-    return !!CONFIG.arenas[this.settings.arena]?.roam;
+  /** Riding around the city: from its square, or on from `at` { pos, yaw, pitch, vel } (after a match). */
+  startRoam(at = null) {
+    this.onlineMatch = null;
+    this.sfx.unlock();
+    saveSettings(this.settings);
+    this.useSim(this.localSim);
+    this.localSim.setupRoam({ arena: this.settings.arena, at, name: TX.playerName });
+    this.enterPlay();
   }
 
   /** End screen "Play again": a new local match, or back to the lobby after a LAN match. */
@@ -489,11 +472,11 @@ export class Game {
         if (r.drift.stage > 0) Math.random() < T.sparkChance && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);
         else if (Math.random() < T.dust.chance) effects.spark(tail(), r.vel, P.paper, T.dust.life); // dust before the first spark stage
       } else if ((r.boosting || r.turbo.time > 0) && r !== ctx.player && Math.random() < SC.exhaust) {
-        effects.trail(tail(), CONFIG.teams[r.team].light, T.boost);
+        effects.trail(tail(), teamKit(r.team).light, T.boost);
       } else if (r.stall > 0 && Math.random() < T.stall.chance) {
         effects.trail(tail(), P.inkSoft, T.stall.life); // spluttering jets
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
-        effects.trail(r.pos, CONFIG.teams[r.team].light, T.bench, true); // sent off: on the way to the bench
+        effects.trail(r.pos, teamKit(r.team).light, T.bench, true); // sent off: on the way to the bench
       }
       if (r.mode === 'down' && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars over a fallen rider
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {

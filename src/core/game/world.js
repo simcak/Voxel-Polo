@@ -11,10 +11,10 @@ export const worldPart = {
   /** Takes off over the city of the shared world (signed in only): its square, then the phone, shops and the arena. */
   startWorld() {
     if (this.online.status !== 'online') return;
-    if (!this.roams) this.settings.arena = CONFIG.world.defaultArena;
+    if (!CONFIG.arenas[this.settings.arena]?.roam) this.settings.arena = CONFIG.world.defaultArena;
     this.welcome.open && this.welcome.done();
     this.mode = 'online';
-    this.startRoam('city');
+    this.startRoam();
   },
 
   /**

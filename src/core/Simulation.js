@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
-import { Pitch, arenaId, matchTeams, pitchScale } from '../world/Pitch.js';
+import { arenaMatch, pitchFor } from '../world/Pitch.js';
 import { Rider } from '../entities/Rider.js';
 import { Comet } from '../entities/Comet.js';
 import { Beacon } from '../entities/Beacon.js';
@@ -15,6 +15,7 @@ import { Match } from '../rules/Match.js';
 const M = CONFIG.match;
 const PEN = CONFIG.rules.penalty;
 const FOUL = CONFIG.rules.foul;
+const ROAMER = CONFIG.roamer;
 const STEP = 1 / 60;                          // max physics sub-step
 const kickoffSpot = new THREE.Vector3();
 const toward = new THREE.Vector3();
@@ -29,8 +30,8 @@ const spot = new THREE.Vector3();
  * state that player's browser sends and only simulates everything around them).
  *
  * Phases: countdown → play ⇄ goal → ending → over, and play → foul → penalty → play (or goal) after a foul.
- * In an arena with free flight a match is set up in the phase 'roam' first: the people fly over the land around
- * it (see Pitch.open) while the bots wait in the arena; the match itself is a new setup once everyone is there.
+ * Riding around a city is the phase 'roam' (setupRoam): one rider of this page over the land around the arena (see
+ * Pitch.open), on the very pitch its match is played on, so going into a match and back keeps the world as it is.
  */
 export class Simulation {
   /** `ctx` is the shared state object; the page adds its own fields (camera, input …) to the same object. */
@@ -53,7 +54,6 @@ export class Simulation {
     this.active = false;
     this.hold = { rider: null, time: 0 };     // a warden's protected throw-out
     this.penalty = null;                      // { team, shooter, keeper, setup, time, after } while a penalty shot is on
-    this.arrived = new Set();                 // people inside the arena during free flight
     this.bindRules();
   }
 
@@ -68,29 +68,36 @@ export class Simulation {
 
   // ── Setup ────────────────────────────────────────────────────────────────
 
-  /**
-   * Builds both teams and resets the balls.
-   * `teams`: [attacks +X, attacks -X]. `humans`: [{ team, role, index, controller, name, owner }]
-   * claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind the menu.
-   * `roam` (an arena with free flight only): 'city' starts the people over the land around the arena, 'arena' where
-   * they are in it (after a match); the bots wait on their kickoff spots.
-   */
-  setup({ teams, pitchSize, arena, humans = [], demo = false, roam = false }) {
+  /** A clean slate on the pitch of `match` (the pitch object is kept when it is that one already). */
+  reset(match) {
     this.activate();
     const { ctx } = this;
-    const pair = matchTeams(teams?.[0], teams?.[1]);
-    const scale = pitchScale(pitchSize);
-    const place = arenaId(arena);
-    const p = ctx.pitch;
-    if (!p || p.scale !== scale || p.teams.join() !== pair.join() || p.arena !== place) ctx.pitch = new Pitch({ scale, teams: pair, arena: place });
-    const { pitch } = ctx;
-    this.demo = demo;
+    ctx.pitch = pitchFor(ctx.pitch, match);
     this.timers = [];
     this.hold = { rider: null, time: 0 };
     this.penalty = null;
     ctx.riders = [];
     ctx.player = null;
     ctx.time = 0;
+    ctx.comet.reset(kickoffSpot.set(0, M.kickoffHeight * ctx.pitch.heightScale, 0));
+    ctx.beacons.forEach((b) => b.reset());
+    ctx.missiles.length = 0;
+    this.match.reset();
+    this.ai.reset();
+  }
+
+  /**
+   * Builds both teams and resets the balls.
+   * `teams`: [attacks +X, attacks -X]; `difficulty`: a level of ai.levels. `humans`: [{ team, role, index, controller,
+   * name, owner, skinId }] claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind
+   * the menu.
+   */
+  setup({ teams, pitchSize, arena, difficulty, humans = [], demo = false }) {
+    const { ctx } = this;
+    this.reset({ arena, pitchSize, teams });
+    ctx.difficulty = difficulty ?? arenaMatch(arena).difficulty;
+    const { pitch } = ctx;
+    this.demo = demo;
 
     for (const team of pitch.teams) {
       let number = 1;
@@ -107,6 +114,7 @@ export class Simulation {
             isPlayer: human?.controller === 'local', controller: human?.controller ?? 'ai', owner: human?.owner ?? null,
             homeSide: pitch.defendSide(team), events: ctx.events,
           });
+          rider.skinId = human?.skinId ?? null;
           rider.placeAt(pitch.formation(team, role, index, count), this.kickoffYaw(team));
           if (rider.isPlayer) ctx.player = rider;
           ctx.riders.push(rider);
@@ -114,76 +122,58 @@ export class Simulation {
       }
     }
 
-    ctx.comet.reset(kickoffSpot.set(0, M.kickoffHeight * pitch.heightScale, 0));
-    ctx.beacons.forEach((b) => b.reset());
-    ctx.missiles.length = 0;
-    this.match.reset();
-    this.ai.reset();
-    this.arrived.clear();
-    const roaming = !!roam && !demo && !!pitch.region;
-    pitch.setOpen(roaming);
-    if (roaming) this.startRoam(roam);
+    pitch.setOpen(false);
     ctx.events.emit('sim:setup', { riders: ctx.riders });
-    this.setPhase(roaming ? 'roam' : demo ? 'play' : 'countdown');
+    this.setPhase(demo ? 'play' : 'countdown');
     return ctx.riders;
   }
 
-  // ── Free flight ──────────────────────────────────────────────────────────
+  // ── Riding around the city ──────────────────────────────────────────────
 
-  /** The people fly faster over the land (from the city or from where they stand in the arena); the bots wait. */
-  startRoam(from) {
+  /**
+   * Riding around the city of `arena`: one rider of this page (the roamer: no team, no role), on the pitch of the
+   * arena's match. `at` { pos, yaw, pitch, vel } carries on from where the rider was (leaving a match); without it
+   * the ride starts over the city's main square. `name` is the rider's name.
+   */
+  setupRoam({ arena, at = null, name = '' }) {
     const { ctx } = this;
-    const region = ctx.pitch.region;
-    let n = 0;
-    for (const r of ctx.riders) {
-      if (r.controller === 'ai') {
-        r.frozen = true;
-        continue;
-      }
-      r.speedFactor = region.cfg.roam.speed;
-      if (from === 'city') r.placeAt(region.spawn(n++), region.spawnYaw);
-      else this.arrived.add(r); // already inside: the arena counts once they have flown out and back in
+    this.reset(arenaMatch(arena));
+    const { pitch } = ctx;
+    const region = pitch.region;
+    this.demo = false;
+    const rider = new Rider({
+      id: 0, team: ROAMER.team, role: ROAMER.role, index: 0, number: 0, name, isPlayer: true, controller: 'local', homeSide: 1, events: ctx.events,
+    });
+    rider.speedFactor = region.cfg.roam.speed;
+    if (at) {
+      rider.placeAt(at.pos, at.yaw);
+      rider.pitch = at.pitch ?? 0;
+      if (at.vel) rider.vel.copy(at.vel);
+      rider.orient();
+    } else {
+      rider.placeAt(region.spawn(0), region.spawnYaw);
     }
+    ctx.riders = [rider];
+    ctx.player = rider;
+    pitch.setOpen(true);
+    ctx.events.emit('sim:setup', { riders: ctx.riders });
+    this.setPhase('roam');
+    return rider;
   }
 
-  /** Who is inside the arena now; 'roam:arrived' / 'roam:left' when that changes. */
-  updateArrivals() {
-    const { ctx } = this;
-    for (const r of ctx.riders) {
-      if (r.controller === 'ai') continue;
-      const inside = ctx.pitch.inArena(r.pos);
-      if (inside === this.arrived.has(r)) continue;
-      if (inside) this.arrived.add(r);
-      else this.arrived.delete(r);
-      ctx.events.emit(inside ? 'roam:arrived' : 'roam:left', { rider: r });
-    }
-  }
-
-  /** Free flight, and every person is inside the arena: the match may start. */
-  get gathered() {
-    const people = this.ctx.riders.filter((r) => r.controller !== 'ai');
-    return this.phase === 'roam' && people.length > 0 && people.every((r) => this.arrived.has(r));
-  }
-
-  /** Free flight: only the people move (their tricks too); no bots, balls, contacts or clock. */
+  /** Riding around: the rider of this page moves (its tricks too); no bots, balls, contacts or clock. */
   roamPhysics(dt) {
     const { ctx } = this;
-    const people = ctx.riders.filter((r) => r.controller !== 'ai');
-    for (const r of people) if (r.controller !== 'remote') r.steer(dt);
+    for (const r of ctx.riders) r.steer(dt);
     const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
       ctx.time += h;
-      for (const r of people) {
-        if (r.controller === 'remote') {
-          r.remoteTick(h, ctx.pitch);
-          continue;
-        }
+      for (const r of ctx.riders) {
         this.tricks.update(r, h);
         r.update(h, ctx.pitch);
       }
     }
-    this.updateArrivals();
   }
 
   setPhase(phase) {
@@ -487,13 +477,14 @@ export class Simulation {
     ctx.missiles = ctx.missiles.filter((m) => m.alive);
   }
 
-  /** A human rider (LAN) left: a bot takes over from where they are. */
+  /** A human rider (a match of the arena) left: a bot takes over from where they are. */
   releaseRider(rider) {
     if (rider.claiming) loadMissile(this.ctx, rider, rider.claiming, false);
     rider.controller = 'ai';
     rider.owner = null;
     rider.isPlayer = false;
     rider.shield = false;
+    rider.skinId = null;
     const { role, index } = rider.slot;
     rider.name = CONFIG.roles[role].name + ((CONFIG.lineup[role] ?? 1) > 1 ? ` ${index + 1}` : '');
   }

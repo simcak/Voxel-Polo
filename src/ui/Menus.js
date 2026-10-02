@@ -33,7 +33,7 @@ export class Menus {
     this.buildArrival();
     this.buildOnline();
     $('[data-again]').addEventListener('click', () => game.playAgain());
-    $('[data-roam]').addEventListener('click', () => game.startRoam('arena'));
+    $('[data-roam]').addEventListener('click', () => game.startRoam());
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
   }
 
@@ -235,7 +235,7 @@ export class Menus {
 
   /** Play flies to the arena first when it has land around it. */
   updatePlayLabel() {
-    this.$('[data-play]').textContent = this.game.roams ? TX.playRoam : TX.playMatch;
+    this.$('[data-play]').textContent = CONFIG.arenas[this.settings.arena]?.roam ? TX.playRoam : TX.playMatch;
   }
 
   // ── Arriving in the arena (free flight) ──────────────────────────────────
@@ -574,7 +574,7 @@ export class Menus {
     this.showPrize(this.game.onlineMatch?.prize ?? null);
     $('[data-again]').textContent = this.game.inLan ? TX.backToLobby : TX.playAgain;
     const roam = $('[data-roam]');
-    roam.hidden = this.game.inLan || !this.game.roams;
+    roam.hidden = this.game.inLan || !CONFIG.arenas[this.settings.arena]?.roam;
     if (!roam.hidden) roam.textContent = fmt(TX.flyAround, { city: CONFIG.arenas[this.settings.arena].roam.city });
     this.show('end');
   }

@@ -6,6 +6,7 @@ import {
 import { groundPart } from './rider/ground.js';
 import { knocksPart } from './rider/knocks.js';
 import { movesPart } from './rider/moves.js';
+import { roleConfig } from '../rules/kits.js';
 
 const F = CONFIG.flight;
 const D = CONFIG.drift;
@@ -88,11 +89,11 @@ export class Rider {
     this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, loaded: 0, fired: 0, hits: 0, hit: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
-  /** The role's numbers, and `index` among that role's riders. */
+  /** The role's numbers (the roamer of the city has its profile), and `index` among that role's riders. */
   setRole(role, index) {
     this.role = role;
     this.index = index;
-    this.roleCfg = CONFIG.roles[role];
+    this.roleCfg = roleConfig(role);
     this.mass = this.roleCfg.mass ?? 1;
   }
 

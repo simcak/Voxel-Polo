@@ -17,12 +17,11 @@ test('NO_SKINS puts the team colours back', () => {
   assert.equal(skinOf('DEFAULT', []), null);
 });
 
-/** Flies the player straight ahead over Kraków for `seconds`, boost held; returns its speed and boost. */
+/** Flies the roamer straight ahead over Kraków for `seconds`, boost held; returns its speed and boost. */
 function fly(limits, seconds = 4) {
   const ctx = { events: { on: () => () => {}, emit() {} } };
   const sim = new Simulation(ctx);
-  sim.setup({ teams: ['supernova', 'eclipse'], pitchSize: CONFIG.pitch.defaultSize, arena: 'krakow', humans: [{ team: 'supernova', role: 'striker', index: 0, controller: 'local', name: 'p' }], roam: 'city' });
-  const p = ctx.player;
+  const p = sim.setupRoam({ arena: 'krakow' });
   p.limits = limits;
   for (let t = 0; t < seconds; t += 1 / 60) {
     Object.assign(p.intent, { throttle: 1, boost: true, yaw: 0, pitch: 0 });

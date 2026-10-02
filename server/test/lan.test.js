@@ -3,17 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../../src/config.js';
-import { teamSlots, packRider } from '../../src/net/protocol.js';
+import { teamSlots } from '../../src/net/protocol.js';
 import { TEAM_IDS, matchTeams } from '../../src/world/Pitch.js';
 import { MatchHost } from '../realtime/MatchHost.js';
-import { createTestServer, wsClient, waitUntil } from './helpers.js';
+import { createTestServer, wsClient } from './helpers.js';
 
 const QUICK_TARGET = 3;          // points: a short headless match
 const MAX_SIM_SECONDS = 1800;    // a match must end within this much simulated time
 const STEP = 1 / 60;
-const IN_ARENA_HEIGHT = 5;       // metres above the centre spot: inside the arena
 
-test('LAN flow with two pages: hello → claim → start → (roam) begin', async () => {
+test('LAN flow with two pages: hello → claim → start', async () => {
   const server = await createTestServer({ listen: true });
   try {
     const a = await wsClient(server);
@@ -34,22 +33,9 @@ test('LAN flow with two pages: hello → claim → start → (roam) begin', asyn
     b.send({ t: 'start' }); // not the host: nothing
     a.send({ t: 'start' });
     const start = await a.waitFor('start');
-    assert.equal(start.setup.phase, 'roam', 'Kraków has free flight: the match starts over the city');
+    assert.equal(start.setup.phase, 'countdown');
     await b.waitFor('start');
     await a.waitFor('snap');
-
-    // Everybody flies into the arena, then the host begins the match itself.
-    const room = server.ctx.hub.room;
-    for (const r of room.match.ctx.riders.filter((x) => x.controller === 'remote')) {
-      r.pos.set(0, IN_ARENA_HEIGHT, 0);
-      const client = r.owner === lobby.you ? a : b;
-      client.send({ t: 'state', r: packRider(r) });
-    }
-    await waitUntil(() => room.match?.gathered);
-    const since = a.messages.length;
-    a.send({ t: 'begin' });
-    const begun = await a.waitFor('start', (m) => m.setup.phase !== 'roam', since);
-    assert.equal(begun.setup.phase, 'countdown');
     a.close();
     b.close();
   } finally {

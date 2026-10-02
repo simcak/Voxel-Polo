@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { kitOf, teamKit } from '../rules/kits.js';
 
 const P = CONFIG.palette;
 const LINES = CONFIG.pitch.markings;
@@ -84,18 +85,17 @@ export class Minimap {
     }
     for (const team of pitch.teams) {
       const spot = pitch.benchSpot(team);
-      box(spot.x, spot.z, BIG, DOT, CONFIG.teams[team].color);
+      box(spot.x, spot.z, BIG, DOT, teamKit(team).color);
     }
 
     for (const r of ctx.riders) {
       if (r === p) continue;
-      const kit = r.role === 'warden' ? CONFIG.teams[r.team].wardenKit : CONFIG.teams[r.team];
-      box(r.pos.x, r.pos.z, DOT, DOT, r.ready ? kit.color : P.inkSoft);
+      box(r.pos.x, r.pos.z, DOT, DOT, r.ready ? kitOf(r.team, r.role).color : P.inkSoft);
     }
     for (const b of ctx.beacons) if (b.state !== 'hidden') box(b.pos.x, b.pos.z, DOT, DOT, b.free ? P.beacon : P.highlight);
     for (const m of ctx.missiles) box(m.pos.x, m.pos.z, DOT, DOT, p && m.team !== p.team ? P.danger : P.ink); // red: fired at the player's team
-    if (p && p.mode !== 'fly') box(p.scooterPos.x, p.scooterPos.z, BIG, BIG, CONFIG.teams[p.team].color);
-    if (p) this.drawPlayer(X(p.pos.x), Y(p.pos.z), flip * p.forward.x, flip * p.forward.z, CONFIG.teams[p.team].color);
+    if (p && p.mode !== 'fly') box(p.scooterPos.x, p.scooterPos.z, BIG, BIG, teamKit(p.team).color);
+    if (p) this.drawPlayer(X(p.pos.x), Y(p.pos.z), flip * p.forward.x, flip * p.forward.z, teamKit(p.team).color);
     if (!ctx.comet.dead) box(ctx.comet.pos.x, ctx.comet.pos.z, BIG, BIG, P.comet);
   }
 

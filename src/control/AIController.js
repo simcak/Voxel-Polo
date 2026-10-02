@@ -30,7 +30,7 @@ export class AIController {
   }
 
   level() {
-    return AI.levels[this.ctx.settings.difficulty] ?? AI.levels.normal;
+    return AI.levels[this.ctx.difficulty] ?? AI.levels[CONFIG.ai.difficulty];
   }
 
   mem(rider) {
