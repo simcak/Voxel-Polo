@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs",
-    "lan": "node build.mjs && node server/lan.mjs"
+    "lan": "node build.mjs && node server/lan.mjs",
+    "test": "node --test \"src/**/*.test.js\"",
+    "test:e2e": "node src/test/e2e/run.mjs",
+    "shots": "node src/test/e2e/screenshots.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
@@ -13,5 +16,8 @@
     "ws": "^8.21.3"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.60.0"
+  }
 }

@@ -22,6 +22,34 @@ import { Menus } from '../ui/Menus.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { NetClient, lanAvailable } from '../net/NetClient.js';
+import { Online } from '../online/Online.js';
+import { Welcome } from '../ui/Welcome.js';
+import { FullMap } from '../ui/FullMap.js';
+import { OutcomeModal } from '../ui/OutcomeModal.js';
+import { Toasts } from '../ui/Toasts.js';
+import { Phone } from '../ui/phone/Phone.js';
+import { walletApp } from '../ui/phone/WalletApp.js';
+import { taxesTab } from '../ui/phone/taxesTab.js';
+import { questsApp } from '../ui/phone/QuestsApp.js';
+import { inboxApp } from '../ui/phone/InboxApp.js';
+import { mapApp } from '../ui/phone/MapApp.js';
+import { chatApp } from '../ui/phone/ChatApp.js';
+import { DialoguePanel } from '../ui/DialoguePanel.js';
+import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
+import { loansTab } from '../ui/phone/loansTab.js';
+import { shopPlace } from '../ui/ShopPlace.js';
+import { auctionPlace } from '../ui/AuctionView.js';
+import { marketApp } from '../ui/phone/MarketApp.js';
+import { refreshCountdowns } from '../ui/money.js';
+import { cryptoApp } from '../ui/phone/CryptoApp.js';
+import { challengePlace } from '../ui/ChallengePlace.js';
+import { EmoteWheel } from '../ui/EmoteWheel.js';
+import { ChallengeRun } from '../online/ChallengeRun.js';
+import { Rings } from '../world/Rings.js';
+import { fmt, formatSeconds } from '../core/format.js';
+import { WorldPlayers } from '../render/WorldPlayers.js';
+import { Pois } from '../world/Pois.js';
+import { flightLimits, skinOf } from '../rules/restrictions.js';
 
 const M = CONFIG.match;
 const F = CONFIG.flight;
@@ -33,13 +61,17 @@ const SC = CONFIG.scooter;
 const MS = CONFIG.missiles;
 const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or the free flight before it) is on
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
+// UI states of a panel of the open world (phone, map, shop, dialogue): the mouse is free, but the shared world does not
+// stop: no pause, the rider hovers on the spot.
+const PANELS = ['phone', 'map', 'shop', 'dialogue', 'outcome'];
+const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
  * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'arrival' (flown into the arena during the
- * free flight: the match menu) · 'over' (end screen).
+ * free flight: the match menu) · 'over' (end screen) · a panel of the open world: 'phone', 'map', 'shop', 'dialogue'.
  * The Simulation (local play) or a LAN mirror (see net/) owns the game state in `ctx`.
  */
 export class Game {
@@ -56,6 +88,7 @@ export class Game {
     this.quality = new Quality();
     this.views = new Map();
     this.world = null;
+    this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
     // Shared state: the Simulation fills the game part, the page adds its own tools.
     const ctx = (this.ctx = { events: this.events, settings: this.settings, input: this.input, camera: this.renderer.camera });
@@ -72,20 +105,45 @@ export class Game {
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
     this.localCommand = ctx.command;
     this.mirror = new Mirror(ctx);        // a LAN match, when this page came from the LAN server
+    this.online = new Online(this);       // the economy and the shared world (a server, the mocks, or offline)
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
+    this.welcome = new Welcome(root, this);
+    // The open world: other players, the places of the city, the map (key M).
+    this.worldPlayers = new WorldPlayers(this.renderer.scene, ctx, this.online);
+    this.pois = new Pois(this.renderer.scene);
+    this.fullMap = new FullMap(root, this);
+    this.toasts = new Toasts(root, this);
+    this.outcome = new OutcomeModal(root, this);
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), cryptoApp(), mapApp()]);
+    this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace, challenge: challengePlace });
+    this.rings = new Rings(this.renderer.scene);
+    this.challenges = new ChallengeRun(this);
+    this.emoteWheel = new EmoteWheel(root, this);
+    this.dialogue = new DialoguePanel(root, this);
+    this.bindOnline();
+    this.hud.cityMap.others = () => this.worldPlayers.positions();
+    this.place = null;                // the place of the city the player could enter now (Enter)
+    this.online.stores.player.on(() => this.refreshPlayerSkin());
     this.ui = 'menu';
+    this.mode = 'solo';               // 'solo' (offline training) · 'online' (the shared world) · 'lan'
+    this.onlineMatch = null;          // an ONLINE match found by the server: { matchId, settings, prize }
     this.lastCount = null;
 
     this.events.on('sim:setup', () => this.onSetup());
     this.events.on('phase', ({ phase }) => this.onPhase(phase));
     this.events.on('demo:restart', () => this.ui === 'menu' && this.startDemo());
+    this.events.on('ui:key', ({ code }) => CONFIG.controls.keys.interact.includes(code) && this.enterPlace());
     this.bindPlayerEvents();
     this.bindFeedback();
     this.bindInput();
     this.startDemo();
     this.menus.show('menu');
+    this.welcome.showIfFirst();
+    this.online.ready.then(() => this.autostart());
+    // The DevPanel of the mocks: a development build only (dist/ drops it as dead code).
+    if (typeof __MOCKS__ !== 'undefined' && __MOCKS__) import('../ui/DevPanel.js').then(({ DevPanel }) => (this.devPanel = new DevPanel(root, this)));
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -105,6 +163,7 @@ export class Game {
 
   /** The menu's Play: the match, or in an arena with free flight first the flight there from the city. */
   startMatch() {
+    this.mode = 'solo';
     if (this.roams) this.startRoam('city');
     else this.beginMatch();
   }
@@ -116,6 +175,7 @@ export class Game {
 
   /** Free flight over the land around the arena: from the city, or from the arena after a match. */
   startRoam(from) {
+    this.onlineMatch = null;
     this.setupLocal(from);
   }
 
@@ -124,14 +184,77 @@ export class Game {
     saveSettings(this.settings);
     this.useSim(this.localSim);
     const [team] = this.teams;
+    // The shared world is the same city for everybody (and the server): built at the default pitch size.
+    const pitchSize = roam && this.mode === 'online' ? CONFIG.pitch.defaultSize : this.settings.pitchSize;
     this.localSim.setup({
       teams: this.teams,
-      pitchSize: this.settings.pitchSize,
+      pitchSize,
       arena: this.settings.arena,
       humans: [{ team, role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }],
       roam,
     });
     this.enterPlay();
+  }
+
+  // ── The online world ─────────────────────────────────────────────────────
+
+  /** Takes off over the city of the shared world (signed in only): its square, then the phone, shops and the arena. */
+  startWorld() {
+    if (this.online.status !== 'online') return;
+    if (!this.roams) this.settings.arena = CONFIG.world.defaultArena;
+    this.welcome.open && this.welcome.done();
+    this.mode = 'online';
+    this.startRoam('city');
+  }
+
+  /**
+   * Signed in. A new language needs the page again (every text of the page and the city is built in it): the
+   * world starts by itself after the reload.
+   */
+  afterLogin(locale) {
+    this.settings.welcomed = true;
+    if (locale !== this.settings.locale) {
+      this.settings.locale = locale;
+      saveSettings(this.settings);
+      try {
+        sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
+      } catch {
+        // without storage the player takes off from the menu
+      }
+      location.reload();
+      return;
+    }
+    saveSettings(this.settings);
+    this.startWorld();
+  }
+
+  /**
+   * A new language from the pause menu: the server learns it (PATCH /me, texts of content come in it), then the page
+   * loads again in it; from the shared world it takes off again by itself.
+   */
+  async switchLocale(locale) {
+    if (locale === this.settings.locale) return;
+    if (this.online.status === 'online') await this.online.attempt(this.online.api.patchMe({ locale }));
+    this.settings.locale = locale;
+    saveSettings(this.settings);
+    try {
+      if (this.mode === 'online') sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
+    } catch {
+      // without storage the player takes off from the menu
+    }
+    location.reload();
+  }
+
+  /** After a reload for a new language: straight back into the world. */
+  autostart() {
+    let flag = null;
+    try {
+      flag = sessionStorage.getItem(CONFIG.server.autostartKey);
+      sessionStorage.removeItem(CONFIG.server.autostartKey);
+    } catch {
+      return;
+    }
+    if (flag === 'world') this.startWorld();
   }
 
   /** The arena picked in the menu has land around it to fly over before the match. */
@@ -181,10 +304,51 @@ export class Game {
     this.input.requestLock();
   }
 
-  /** "Start match" in the arena: alone right away; on the LAN the host starts it once everybody is there. */
+  /**
+   * The start button of the menu in the arena: SOLO right away; LAN opens the room of the LAN server (the host starts
+   * it there); ONLINE asks for a match and the server finds the players (or stops searching). In a LAN match the host
+   * starts it once everybody is there.
+   */
   startFromArrival() {
-    if (this.inLan) this.net.begin();
-    else this.beginMatch();
+    if (this.inLan) return this.net.begin();
+    const mode = this.settings.matchMode;
+    if (mode === 'LAN') {
+      this.quitToMenu();
+      this.menus.setMode('lan');
+    } else if (mode === 'ONLINE') {
+      if (this.online.stores.world.get().matchmaking) this.online.leaveMatchmaking();
+      else this.online.joinMatchmaking(this.matchSettings());
+    } else {
+      this.onlineMatch = null;
+      this.beginMatch();
+    }
+  }
+
+  /** MatchSettings of an ONLINE match from the choices in the arena. */
+  matchSettings() {
+    const s = this.settings;
+    return { mode: 'ONLINE', arenaId: this.ctx.pitch.arena, pitchSize: s.pitchSize, difficulty: s.difficulty, humansPerTeam: s.humansPerTeam };
+  }
+
+  /**
+   * The server found an ONLINE match. A server then runs it over the realtime connection (net/protocol.js, as a LAN
+   * match); the mocks stand in by starting a local match and paying its prize afterwards.
+   */
+  onMatchFound({ matchId, settings }) {
+    this.onlineMatch = { matchId, settings, prize: null };
+    this.toasts.show({ kind: 'MATCH', title: CONFIG.ui.arrival.found });
+    if (this.online.source.kind === 'mock') {
+      Object.assign(this.settings, { pitchSize: settings.pitchSize, difficulty: settings.difficulty });
+      this.beginMatch();
+    } else if (!this.net) {
+      this.connectLan();
+    }
+  }
+
+  onMatchPrize({ matchId, transaction }) {
+    if (this.onlineMatch?.matchId !== matchId) return;
+    this.onlineMatch.prize = transaction;
+    if (this.ui === 'over') this.menus.showPrize(transaction);
   }
 
   // ── LAN ──────────────────────────────────────────────────────────────────
@@ -206,7 +370,8 @@ export class Game {
   }
 
   connectLan() {
-    const net = (this.net = new NetClient({ name: this.settings.name }));
+    const channel = this.online.realtime.available ? this.online.realtime : null; // one connection for the world and the lobby
+    const net = (this.net = new NetClient({ name: this.settings.name, channel }));
     this.menus.buildLan(net);
     net.onLobby = (lobby) => {
       if (!lobby) {
@@ -238,6 +403,7 @@ export class Game {
 
   /** The server started a match (or let this player join one): fly our rider, mirror the rest. */
   startLanMatch(setup, you) {
+    if (this.mode !== 'online') this.mode = 'lan';
     this.sfx.unlock();
     this.useSim(this.mirror);
     this.ctx.remote = true;
@@ -261,8 +427,59 @@ export class Game {
     sim.activate();
   }
 
+  // ── Panels of the open world ─────────────────────────────────────────────
+
+  get panelOpen() {
+    return PANELS.includes(this.ui);
+  }
+
+  /** Flying over a city with your rider (the phone, the map and the places of the city work only then). */
+  get roaming() {
+    return !!this.ctx.player && this.sim.phase === 'roam' && (this.ui === 'playing' || this.panelOpen);
+  }
+
+  /** Registers a panel (phone, map, shop, dialogue) by its kind. */
+  registerPanel(kind, panel) {
+    this.panels[kind] = panel;
+  }
+
+  /** Opens a panel while flying over the city: the mouse is freed, nothing pauses. Another open panel closes. */
+  openPanel(kind, arg) {
+    const panel = this.panels[kind];
+    if (!panel || !this.roaming) return false;
+    if (this.panelOpen && this.ui !== kind) this.panels[this.ui].close();
+    this.ui = kind;
+    this.playerControl.interrupt();
+    this.input.captureKeys = false;
+    this.input.releaseAll();
+    this.input.exitLock();
+    panel.open(arg);
+    return true;
+  }
+
+  /** Back to flying from a panel. */
+  closePanel() {
+    if (!this.panelOpen) return;
+    this.panels[this.ui].close();
+    this.ui = 'playing';
+    document.activeElement?.blur?.();
+    this.input.captureKeys = true;
+    this.input.requestLock();
+  }
+
+  togglePanel(kind) {
+    if (this.ui === kind) this.closePanel();
+    else this.openPanel(kind);
+  }
+
+  /** Closes whatever panel is up without touching the mouse (a match starts, the menu comes back). */
+  dropPanel() {
+    if (this.panelOpen) this.panels[this.ui].close();
+  }
+
   /** Common part of starting a local or LAN match: HUD on, menus off, mouse captured. */
   enterPlay() {
+    this.dropPanel();
     this.playerControl.reset();
     this.menus.hideAll();
     document.activeElement?.blur?.(); // Space must boost, not press the focused menu button again
@@ -298,9 +515,22 @@ export class Game {
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
   }
 
+  /** The skin of the player's scooter (none while unpaid taxes forbid it, or without a profile). */
+  playerSkin() {
+    const profile = this.online.profile;
+    return profile ? skinOf(profile.skinId, profile.restrictions) : null;
+  }
+
+  /** The profile changed (a new skin, restrictions): repaint the player's scooter. */
+  refreshPlayerSkin() {
+    const p = this.ctx.player;
+    if (p && this.views.has(p) && p.skin !== this.playerSkin()) this.buildView(p);
+  }
+
   /** The view of one rider. */
   buildView(rider) {
     const scene = this.renderer.scene;
+    if (rider === this.ctx.player) rider.skin = this.playerSkin();
     const old = this.views.get(rider);
     if (old) scene.remove(...old.objects);
     const view = new RiderView(rider);
@@ -340,6 +570,8 @@ export class Game {
 
   /** Back to the menu. From a LAN match this gives your place to a bot unless `keepSlot`. */
   quitToMenu(keepSlot = false) {
+    this.mode = 'solo';
+    this.dropPanel();
     this.input.exitLock();
     this.input.captureKeys = false;
     this.hud.hide();
@@ -352,6 +584,11 @@ export class Game {
   /** End screen; the player's rider joins the bots for the fly-around behind it. */
   finish() {
     const { ctx } = this;
+    this.dropPanel();
+    // The mocks ran an ONLINE match here in their place: they pay its prize like the server would.
+    if (this.onlineMatch && this.online.source.kind === 'mock' && ctx.player) {
+      this.online.dev?.reportMatch(this.onlineMatch.matchId, { won: ctx.match.winner === ctx.player.team, goals: ctx.player.stats.goals });
+    }
     this.ui = 'over';
     this.input.exitLock();
     this.input.captureKeys = false;
@@ -486,10 +723,18 @@ export class Game {
       if (!locked && this.ui === 'playing') this.pause();
     };
     input.onKey = (code) => {
-      if (!CONFIG.controls.keys.pause.includes(code)) return;
-      if (this.ui === 'playing') this.pause();
-      else if (this.ui === 'arrival') this.keepFlying();
-      else if (this.ui === 'paused' && performance.now() - this.pausedAt > 400) this.resume(); // the Esc that unlocked the mouse must not resume
+      const K = CONFIG.controls.keys;
+      if (K.pause.includes(code)) {
+        if (this.emoteWheel.open) this.emoteWheel.hide();
+        else if (this.panelOpen) {
+          if (!this.panels[this.ui].onEscape?.()) this.closePanel();
+        } else if (this.ui === 'playing') this.pause();
+        else if (this.ui === 'arrival') this.keepFlying();
+        else if (this.ui === 'paused' && performance.now() - this.pausedAt > RESUME_GUARD_MS) this.resume();
+        return;
+      }
+      for (const kind of ['phone', 'map']) if (K[kind].includes(code)) this.togglePanel(kind);
+      this.events.emit('ui:key', { code, roaming: this.roaming, ui: this.ui });
     };
     // Any click during a match (re)locks the mouse; the HUD never blocks it.
     window.addEventListener('mousedown', () => {
@@ -521,14 +766,17 @@ export class Game {
     const running = (this.ui !== 'paused' && this.ui !== 'arrival') || sim !== this.localSim;
     const steering = this.ui === 'playing' && !!p;
     if (running) {
+      this.emoteWheel.update(); // takes the mouse while picking, so the scooter does not turn
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
-      else if (p && this.ui === 'arrival') this.playerControl.hover();
+      else if (p && (this.ui === 'arrival' || this.panelOpen)) this.playerControl.hover();
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
     }
+    this.online.update(realDt);
+    this.updateWorld(realDt);
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
     this.watchArrival();
     if (this.ui === 'arrival') this.menus.updateArrival();
@@ -537,7 +785,7 @@ export class Game {
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
       const pen = sim.penalty;
-      if (['playing', 'paused', 'arrival'].includes(this.ui) && p && ACTIVE.includes(sim.phase)) {
+      if ((['playing', 'paused', 'arrival'].includes(this.ui) || this.panelOpen) && p && ACTIVE.includes(sim.phase)) {
         if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
         else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {
@@ -551,7 +799,7 @@ export class Game {
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
       this.updateGoalTints();
-      const own = this.ui === 'playing' || this.ui === 'paused' ? p : null;
+      const own = this.ui === 'playing' || this.ui === 'paused' || this.panelOpen ? p : null;
       this.world.update(realDt, ctx.camera, {
         dayTime: this.dayTime(realDt),
         shooterTeam: own?.hasComet ? p.team : null,
@@ -562,6 +810,81 @@ export class Game {
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.renderer.render();
+  }
+
+  /** The open world around the player: other players, the places, the one to enter, the map and the restrictions. */
+  updateWorld(dt) {
+    const { ctx } = this;
+    const p = ctx.player;
+    const shared = this.mode === 'online' && this.sim === this.localSim && this.sim.phase === 'roam' && !!ctx.pitch.region;
+    const world = this.online.stores.world.get();
+    const here = shared && world.worldId === ctx.pitch.arena;
+    const time = performance.now() / 1000;
+    this.worldPlayers.update(dt, time, here);
+    this.pois.set(here ? world.pois : [], here ? world.auctions : [], here ? ctx.pitch.region : null, ctx.pitch.arena);
+    this.pois.update(time, ctx.camera, here);
+    this.rings.set(here ? world.challenges : []);
+    this.challenges.update(dt, here && (this.ui === 'playing' || this.panelOpen));
+    const run = this.challenges.status();
+    this.rings.update(time, run && { challengeId: this.challenges.run.challengeId, next: run.rings }, here);
+    this.hud.challenge(run && {
+      label: run.label, countdown: run.countdown,
+      time: fmt(CONFIG.ui.challenge.time, { time: formatSeconds(run.clock, CONFIG.locale.current), limit: formatSeconds(run.limit, CONFIG.locale.current) }),
+      rings: fmt(CONFIG.ui.challenge.rings, { n: run.rings, of: run.of }),
+    });
+    if (p) p.limits = shared ? flightLimits(this.online.restrictions) : null; // the arena ignores them
+    this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, 0) : null; // any speed: the prompt says to slow down
+    this.hud.prompt(this.place, !!this.place && !this.placeReachable());
+    if (this.ui === 'map') this.fullMap.update(time);
+    if (this.ui === 'phone') this.phone.update();
+    if (this.ui === 'shop') refreshCountdowns(this.placePanel.node);
+    this.hud.phoneShown(this.roaming && this.online.status === 'online');
+  }
+
+  /** Messages, notifications and errors of the online part as toasts; a toast opens what it is about. */
+  bindOnline() {
+    const { events } = this;
+    const open = (app, data) => () => (this.roaming ? this.openPanel('phone', { app, data }) : null);
+    events.on('online:message', ({ message }) => this.toasts.show({ kind: 'INFO', title: message.sender, body: message.subject }, open('inbox', { messageId: message.id })));
+    events.on('online:notification', ({ notification }) => {
+      const target = { TAX: open('wallet', { tab: 'taxes' }), AUCTION: open('market', { tab: 'auctions' }), REWARD: open('wallet') }[notification.kind] ?? null;
+      this.toasts.show(notification, target);
+    });
+    events.on('world:interact', ({ poi }) => this.interact(poi));
+    events.on('online:matchFound', (found) => this.onMatchFound(found));
+    events.on('online:matchPrize', (prize) => this.onMatchPrize(prize));
+    events.on('online:error', ({ error }) => this.toasts.show({ kind: 'WARNING', title: CONFIG.ui.errors[error.code] ?? CONFIG.ui.errors.INTERNAL }));
+    this.online.stores.inbox.on(() => this.hud.phoneBadge(this.phoneBadge()));
+    this.online.stores.player.on(() => this.hud.phoneBadge(this.phoneBadge()));
+  }
+
+  /** Entering a place of the city: a person to talk to, a puzzle, a shop, a bank, an auction, a challenge. */
+  interact(poi) {
+    const world = this.online.stores.world.get();
+    if (poi.kind === 'NPC') this.openPanel('dialogue', { npcId: poi.refId, title: poi.label });
+    else if (poi.kind === 'LOGIC') {
+      const challenge = world.challenges.find((c) => c.id === poi.refId);
+      // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md (Challenge.scenarioId)
+      if (challenge?.scenarioId) this.openPanel('dialogue', { scenarioId: challenge.scenarioId, title: poi.label });
+    } else if (['SHOP', 'CRAFTING', 'BANK', 'AUCTION', 'QUEST'].includes(poi.kind)) this.openPanel('shop', { poi });
+    else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
+  }
+
+  /** New things in the phone (unresolved messages, unpaid taxes), shown on its HUD icon. */
+  phoneBadge() {
+    if (this.online.status !== 'online') return 0;
+    return this.online.stores.inbox.get().messages.filter((m) => !m.resolved).length + (this.online.restrictions.length ? 1 : 0);
+  }
+
+  /** Slow enough to go into the place in front of you. */
+  placeReachable() {
+    return !!this.place && this.ctx.player.vel.length() <= CONFIG.poi.interact.maxSpeed;
+  }
+
+  /** Enter: into the place in front of you (a shop, a person, a bank, a challenge…). */
+  enterPlace() {
+    if (this.ui !== 'playing' || !this.placeReachable()) return;
+    this.events.emit('world:interact', { poi: this.place });
   }
 
   /** The time of day: our own clock, or on the LAN the server's (everyone sees the same sky). */

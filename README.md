@@ -8,9 +8,12 @@ Potřebuješ Node.js 18 nebo novější.
 
 ```bash
 npm install        # jen poprvé
-npm run dev        # vývoj: http://localhost:5173, sám proti botům
-npm run build      # hotová hra do dist/skyhoop.html (hraje se dvojklikem, bez internetu)
+npm run dev        # vývoj: http://localhost:5173, s mocky serveru (online svět bez backendu, viz bod 7)
+npm run build      # hotová hra do dist/skyhoop.html (hraje se dvojklikem, bez internetu; mocky v ní nejsou)
 npm run lan        # hra po místní síti (viz bod 2)
+npm test           # testy čistých modulů (node --test, src/test/*.test.js)
+npm run test:e2e   # scénáře v Chromiu proti mockům (uvítání, Bob, inbox, DPH, daně, mapa, emoty, klávesnice)
+npm run shots      # WebGL screenshoty Krakova a Říma ve dne i v noci (složka z E2E_OUT)
 ```
 
 - Po uložení čehokoli v `src/` se hra v `npm run dev` sama přebuildí a stránka obnoví. U změn v `styles/game.css` nebo `index.html` dej F5.
@@ -69,7 +72,17 @@ Poznámky:
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
 | `graphics`, `scooter`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`), skútr (díly, plameny trysek, lišty na střely), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
-| `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty, texty, popisky pod zaměřovačem, nápovědy, návod (`howto`), návody k rolím (`guides`), mapa města (`cityMap`) a tabulka ovládání |
+| `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, mapa města (`cityMap`) |
+| `locale` | jazyky hry (`cs` výchozí, `en`) ze sdíleného kontraktu; texty samotné jsou v `src/texts/` (bod 4) |
+| `palette.light`, `palette.dark` | barvy čitelných panelů (telefon, dialogy, výsledky, obchody) ve světlém a tmavém motivu, kontrast WCAG AA |
+| `scooter.skins` | skiny skútrů (`SKIN_IDS` ze `shared/`): barvy trupu a plamenů, případně dalších dílů |
+| `worldPlayers`, `emotes` | ostatní hráči ve sdíleném světě (kdy celý jezdec, kdy jen značka), emoty nad hlavou a kolo emotů (klávesa G) |
+| `poi`, `restrictions` | místa ve městě (paprsky a ikony podle druhu, dosah, kdy jde vstoupit klávesou Enter, zvýraznění dražených domů); omezení za nezaplacené daně (`slowed`) |
+| `fullMap` | celá mapa města (klávesa M): přiblížení, ikony, pásma cen, značka místa z úkolu |
+| `phone`, `chat`, `toasts`, `economyUi`, `cryptoChart` | telefon (klávesa P: pořadí aplikací, mapa, deepfake video), psaní NPC, upozornění, peníze (animace coinů, půjčky, pronájem skútru), graf krypta |
+| `challenges` | výzvy ve městě: vzhled oblouků, odpočet, dosah objevování, délka žebříčku |
+| `server` | odkud jsou data: `mocks` (ve vývoji), `devOrigin`, `apiPath` (ze `shared/`), `wsPath`, časové limity, klíče úložiště |
+| `mock`, `devPanel` | jen vývoj: zpoždění, zrychlený čas, scénáře, boti, ceny a prémie mocku; DevPanel (klávesa F9) |
 
 ## 4. Nejčastější úpravy
 
@@ -307,15 +320,19 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 - Pózy jezdců (úhly kloubů) jsou v `src/render/riderPoses.js`, tvary postav v `src/render/riderModel.js`, skútr v `src/render/scooterModel.js`.
 - Minimapa v pravém dolním rohu je kreslená v měřítku: prostor letu, trávník, voda, brány, lavičky, jezdci, majáky, střely a Comet (i v rukou nosiče). Hráč je šipka a vždy útočí doprava. Při volném letu je místo ní mapa města (`ui.cityMap`: poloměr výřezu, měřítko, barvy), sever nahoře, šipka na okraji ukazuje k aréně.
 
-**Texty a zvuky**
+**Texty, jazyky a zvuky**
 
-Texty jsou v `ui.texts`, `ui.actions`, `ui.hints`, `ui.howto`, `ui.guides` a `ui.controlHelp`, texty cedulí v `crowd`, reklamy v `ads`, zvuky jako recepty v `RECIPES` v `src/audio/Sfx.js` (tam je i zvuk motoru a varování před střelou).
+- Všechny texty jsou v `src/texts/cs.js` (výchozí) a `src/texts/en.js`. Oba soubory mají stejný strom jako `CONFIG` (`roles.striker.name`, `arenas.krakow.roam.city`, `ui.texts.*`, `ui.phone.*`…) a `src/texts/apply.js` je položí přes config v jazyce hráče, takže kód dál čte `CONFIG.ui.texts` a server dostane config ve stejném tvaru. Klíče obou jazyků musí sedět (hlídá to `npm test`).
+- Texty z `index.html` mají atribut `data-text="menu.solo"` (cesta pod `CONFIG.ui`), vyplní je `src/ui/i18n.js`.
+- Nápisy davu a reklam kreslí pixelový font jen s A–Z, proto jsou česky bez háčků.
+- Nový jazyk: zkopíruj `en.js`, přelož, přidej ho do `TEXTS` v `config.js` a do `LOCALES` ve `shared/` (přes contract-request).
+- Jazyk se volí v uvítání a v pauze (pošle `PATCH /me` a stránku načte znovu). Zvuky jsou jako recepty v `RECIPES` v `src/audio/Sfx.js`.
 
 ## 5. Přidání nového triku
 
 1. Do `tricks.list` přidej záznam, třeba `spinOut: { label: 'SPIN OUT', axis: 'yaw', dir: 1, duration: 0.6, cooldown: 0.3, boost: 0.1, shift: 2 }`.
 2. Do `controls.keys` přidej klávesu se stejným jménem: `spinOut: ['KeyG']`.
-3. Do `ui.controlHelp` přidej řádek, aby byl trik v nápovědě.
+3. Do `ui.controlHelp` v `src/texts/cs.js` i `en.js` přidej řádek, aby byl trik v nápovědě.
 
 ## 6. Kde je logika (když config nestačí)
 
@@ -349,4 +366,33 @@ Texty jsou v `ui.texts`, `ui.actions`, `ui.hints`, `ui.howto`, `ui.guides` a `ui
 | `world/Region.js` | volný let jako fyzika: terén a voda města, okraj mapy, strop, pevné budovy, stěny arény, kdo je v aréně, start nad náměstím. Běží i na LAN serveru |
 | `world/city/` | města: plán ze configu (`plan.js`), modely dominant (`landmarks/renaissance.js`, `landmarks/roman.js`), zem (`ground.js`), vykreslení a okna v noci (`City.js`, `facades.js`), detaily podle vzdálenosti (`CityDetail.js`, `details.js`) |
 | `world/arenas/` | scenérie arén (`Meadow.js`, `Colosseum.js`, `Krakow.js`), jejich seznam (`index.js`) a tvary pro fyziku (`shells.js`) |
-| `ui/Hud.js`, `Menus.js`, `Minimap.js`, `CityMap.js`, `icons.js` | rozhraní (i munice, majáky a zaměření), menu a LAN lobby, minimapa hřiště a mapa města, znaky týmů a ikony rolí |
+| `ui/Hud.js`, `Menus.js`, `Minimap.js`, `CityMap.js`, `icons.js` | rozhraní (i munice, majáky, zaměření, výzva, omezení boostu, telefon v rohu), menu (Sólo, LAN, Online) a menu v aréně (SOLO / LAN / ONLINE), minimapa hřiště a mapa města, ikony (i místa, verdikty a emoty) |
+| `texts/`, `ui/i18n.js`, `ui/theme.js` | texty v češtině a angličtině a jejich položení přes config; texty stránky; barvy, fonty, velikost písma a světlý/tmavý motiv |
+| `net/source.js`, `api.js`, `realtime.js` | odkud jsou data (server, mocky, devOrigin, offline); REST podle `shared/src/api.js` s obálkou a tokenem; jedno websocket spojení pro svět i zápas |
+| `net/mock/` | mock server nad `shared/fixtures` (jen vývoj): stav, trasy všech endpointů, scénáře NPC, daně, půjčky, trh, aukce, krypto, výzvy, svět s boty, matchmaking |
+| `net/interp.js`, `render/WorldPlayers.js` | ostatní hráči ze snapshotů (interpolace jako v LAN), jezdci se skiny, značky, emoty |
+| `online/Online.js`, `ChallengeRun.js`, `store/` | přihlášení, svět, data telefonu a dialogů ve stores; let výzvy s důkazem pro server |
+| `world/Pois.js`, `Rings.js`, `ringMath.js`, `rules/restrictions.js` | místa ve městě, oblouky výzev, průlet obloukem (čistá funkce), omezení letu za daně |
+| `ui/phone/`, `ChatThread.js`, `DialoguePanel.js`, `OutcomeModal.js`, `PlacePanel.js`, `ShopPlace.js`, `AuctionView.js`, `LoanTable.js`, `PriceBreakdown.js`, `CryptoChart.js`, `FullMap.js`, `EmoteWheel.js`, `Welcome.js`, `Toasts.js`, `DevPanel.js` | telefon a jeho aplikace, rozhovory s NPC, výsledek rozhodnutí, obchody, aukce, půjčky, rozpis ceny, graf krypta, celá mapa, kolo emotů, uvítání a přihlášení, upozornění, vývojářský panel |
+
+## 7. Online svět, telefon a ekonomika
+
+Ve sdíleném městě (Online) se létá s ostatními hráči, nakupuje, podniká, plní úkoly a učí se pracovat s penězi. Zápas v aréně zůstává. Ekonomiku vždy počítá server: klient jen ukazuje, co přišlo (coiny, daně, ceny, výsledky).
+
+**Odkud jsou data** (`src/net/source.js`, sekce `server`):
+
+1. Stránku poslal server (meta tag, dnes `npm run lan`): REST `/api` a websocket `/ws` na stejné adrese.
+2. Jinak ve vývojovém buildu s `server.mocks: true`: mock server v prohlížeči (`src/net/mock/`).
+3. Jinak na http(s) stránce `server.devOrigin` (backend na `http://localhost:8080`).
+4. Když nic neodpoví (dvojklik na `dist/skyhoop.html`, dnešní LAN server bez `/api`), je hra offline: Sólo, volný let a zápasy s boty jako dřív, telefon vysvětlí proč.
+
+Po spojení s backendem stačí `server.mocks: false`, kód se nemění. `npm run build` mocky vynechá (`__MOCKS__` je false a esbuild je zahodí jako mrtvý kód).
+
+**Hraní:** uvítání při prvním spuštění (ovládání, telefon, aréna, bezpečnost) → přezdívka a jazyk → vzlet nad Rynkem. P je telefon (chat s NPC, zprávy, úkoly, peněženka, trh, krypto, mapa), M celá mapa, G kolo emotů, Enter vstup do obchodu, dílny, banky, aukce, k člověku s příběhem nebo na start výzvy. Esc je pauza (v panelu nejdřív zpět). Panely uvolní myš bez pauzy, svět běží dál a skútr se vznáší. V aréně se vybírá SOLO / LAN / ONLINE, pak hřiště, boti, lidé v týmu a role. Prémie za LAN a ONLINE zápas (hrubá, daň, čistá) je na koncové obrazovce.
+
+**Bezpečnost:** hráči si nepíšou, jen posílají emoty. Volný text (otevřené otázky NPC, přezdívka, údaje v podvodech) se před odesláním kontroluje funkcí `detectRealData` ze `shared/` a hráče varuje; rozhoduje server (`REAL_DATA_BLOCKED`) a hra vysvětlí proč. Karta v telefonu (`SKY-…`) je jen herní.
+
+**Mocky** pokrývají všechny endpointy a realtime zprávy kontraktu nad `shared/fixtures`: scénáře Boba a bankovního podvodu (stavový automat, volný text podle klíčových slov), inbox s výsledky akcí, DPH a daně s penále a omezeními (zrychlený čas `mock.timeScale`), půjčky se splátkovým kalendářem, trh, pronájmy, aukce s přihazujícími boty, podniky, crafting, krypto, výzvy s kontrolou důkazu, žebříčky, boty nad městem s emoty a matchmaking (místní zápas místo serveru a pak prémie). Stav si pamatují v localStorage (`skyhoop.mock.v1`). **DevPanel** (F9, jen ve vývoji): coiny, podvodný chat, daňový dluh (i po splatnosti), konec aukce, posun času, nová data.
+
+**Návrhy změn kontraktu** jsou v `docs/contract-requests/frontend-*.md`; místa v kódu, která na ně čekají, najde `grep -rn "CONTRACT-REQUEST" src`.
+

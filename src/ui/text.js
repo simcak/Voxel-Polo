@@ -1,25 +1,23 @@
 import { CONFIG } from '../config.js';
 
-const KEY_NAMES = {
-  Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
-  ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
-};
+const KEYS = CONFIG.ui.keys;
 
-export const keyLabel = (code) => KEY_NAMES[code] ?? code.replace(/^(Key|Digit)/, '');
+/** A text of CONFIG.ui by its dotted path ('menu.solo'), or '' when there is none. */
+export const uiText = (path) => path.split('.').reduce((o, k) => o?.[k], CONFIG.ui) ?? '';
 
-const MOUSE_BUTTONS = ['LMB', 'MMB', 'RMB'];
+export const keyLabel = (code) => (typeof KEYS[code] === 'string' ? KEYS[code] : code.replace(/^(Key|Digit)/, ''));
+
 const MOUSE_ROWS = {
-  'mouse:move': () => 'Mouse',
-  'mouse:left': () => 'LMB',
-  'mouse:right': () => CONFIG.controls.freeLookButtons.map((b) => MOUSE_BUTTONS[b]).filter(Boolean).join(' / '),
+  'mouse:move': () => KEYS.mouse,
+  'mouse:left': () => KEYS.buttons[0],
+  'mouse:right': () => CONFIG.controls.freeLookButtons.map((b) => KEYS.buttons[b]).filter(Boolean).join(' / '),
 };
 
 /** "Q" or "C / X" for an action name from CONFIG.controls.keys (or a 'mouse:*' row). */
 export const keysFor = (action) =>
   MOUSE_ROWS[action]?.() ?? [...new Set((CONFIG.controls.keys[action] ?? []).map(keyLabel))].join(' / ');
 
-/** Replaces {name} placeholders. */
-export const fmt = (template, vars = {}) => template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+export { fmt } from '../core/format.js';
 
 export function clock(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
@@ -33,9 +31,9 @@ const wardenKeys = (axis) => (CONFIG.roles.warden?.axes ?? CONFIG.controls.axes)
 
 /** Values available to every hint template. */
 export const hintKeys = () => ({
-  action: `LMB / ${keysFor('action')}`,
+  action: `${KEYS.buttons[0]} / ${keysFor('action')}`,
   typePass: keysFor('typePass'),
-  look: [MOUSE_BUTTONS[CONFIG.controls.freeLookButtons[0]], keysFor('freeLook')].filter(Boolean).join(' / '),
+  look: [KEYS.buttons[CONFIG.controls.freeLookButtons[0]], keysFor('freeLook')].filter(Boolean).join(' / '),
   dives: ['rollLeft', 'rollRight', 'backflip', 'corkscrew'].map(keysFor).join(' '),
   wardenUp: wardenKeys('lift')[1],
   wardenDown: wardenKeys('lift')[0],

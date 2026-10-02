@@ -2,13 +2,22 @@
 //  SKYHOOP · every tunable value of the game lives in this file.
 //  Units: metres, seconds, degrees (converted in code). Colours: CSS hex.
 //  After a change: `npm run dev` reloads by itself, or run `npm run build` again.
+//  Every text the player reads lives in src/texts/cs.js and src/texts/en.js (the same tree as this file):
+//  they are laid over CONFIG in the player's language (src/texts/apply.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { API_PREFIX } from '../shared/src/api.js';
+import { DEFAULT_LOCALE, LOCALES } from '../shared/src/constants.js';
+import { applyTexts } from './texts/apply.js';
+import cs from './texts/cs.js';
+import en from './texts/en.js';
+
+/** The texts of every language. */
+export const TEXTS = { cs, en };
+
 export const CONFIG = {
-  meta: {
-    title: 'SKYHOOP',
-    tagline: 'Jet league · 6 vs 6',
-  },
+  // Languages of the game (shared with the server). The player picks one at the start and in the pause menu.
+  locale: { default: DEFAULT_LOCALE, available: LOCALES },
 
   // ── Match flow ─────────────────────────────────────────────────────────────
   match: {
@@ -71,20 +80,16 @@ export const CONFIG = {
   // The league: a match picks two teams (in the menu: your team and the rival team).
   // crest: pixel badge from src/ui/icons.js. wardenKit: wardens wear their own colours, like goalies in football.
   teams: {
-    supernova: {
-      name: 'Supernova', crest: 'supernova', color: '#d22f2f', shade: '#9e1c21', light: '#ffd0c4',
+    supernova: { crest: 'supernova', color: '#d22f2f', shade: '#9e1c21', light: '#ffd0c4',
       wardenKit: { color: '#5d2d8c', shade: '#421e66', light: '#dccaf1' },
     },
-    eclipse: {
-      name: 'Eclipse', crest: 'eclipse', color: '#f5b12a', shade: '#c2841b', light: '#fff0c4',
+    eclipse: { crest: 'eclipse', color: '#f5b12a', shade: '#c2841b', light: '#fff0c4',
       wardenKit: { color: '#1f3f99', shade: '#152c6d', light: '#c9d6ff' },
     },
-    aurora: {
-      name: 'Aurora', crest: 'aurora', color: '#2f8f78', shade: '#1f6655', light: '#c4efe2',
+    aurora: { crest: 'aurora', color: '#2f8f78', shade: '#1f6655', light: '#c4efe2',
       wardenKit: { color: '#e070a8', shade: '#b24c83', light: '#ffd6ea' },
     },
-    bocal: {
-      name: 'Bocal', crest: 'bocal', color: '#3aa7e0', shade: '#2477ab', light: '#cdefff',
+    bocal: { crest: 'bocal', color: '#3aa7e0', shade: '#2477ab', light: '#cdefff',
       wardenKit: { color: '#ff8a1e', shade: '#cc6614', light: '#ffe0c2' },
     },
   },
@@ -102,16 +107,12 @@ export const CONFIG = {
   //   ownHalfOnly (soft wall at the centre line), tricks (trick key → entry in tricks.list),
   //   axes (which keys move the rider, see controls.axes), missiles (true: collects beacons and fires missiles).
   roles: {
-    striker: {
-      name: 'Striker', icon: 'comet',
-      blurb: 'Carry the Comet, pass and score from outside the shallow water.',
+    striker: { icon: 'comet',
       speed: 1.0, turn: 1.0, catchRadius: 2.8, mass: 1.0,
     },
     // The Warden moves in the plane of his goal: W and S lift and drop him, A and D slide him along it, Shift and C
     // bring him out and back (slower). The mouse turns the view and aims his throw-outs.
-    warden: {
-      name: 'Warden', icon: 'goal',
-      blurb: 'Guard the big goal: slide along it, up and down, and dive to save. Boost refills over time.',
+    warden: { icon: 'goal',
       speed: 0.95, turn: 1.1, catchRadius: 3, mass: 1.35,
       idleSpeed: 0, forwardSpeed: 14, strafe: 1.6, climb: 1.5, grip: 7, boostAxes: 1.4, drift: false,
       boostRegen: 0.12, reverseSpeed: 11, ownHalfOnly: true,
@@ -119,9 +120,7 @@ export const CONFIG = {
       holdTime: 7,              // seconds of protected throw-out after catching the Comet, then it is passed for him
       tricks: { rollLeft: 'diveLeft', rollRight: 'diveRight', backflip: 'diveUp', corkscrew: 'diveDown' },
     },
-    gunner: {
-      name: 'Gunner', icon: 'missile',
-      blurb: 'Race to the beacons, type to load a missile and fire it at rivals: it knocks the Comet loose.',
+    gunner: { icon: 'missile',
       speed: 0.97, turn: 1.08, catchRadius: 0, mass: 1.2, missiles: true,
     },
   },
@@ -278,7 +277,12 @@ export const CONFIG = {
       rollRight: ['KeyE'],
       backflip: ['KeyR'],
       corkscrew: ['KeyF'],
-      pause: ['KeyP', 'Escape'],
+      pause: ['Escape'],
+      // The open world (free flight over a city): the phone, the full map, the emote wheel and entering a place.
+      phone: ['KeyP'],
+      map: ['KeyM'],
+      emote: ['KeyG'],
+      interact: ['Enter'],
     },
   },
 
@@ -357,7 +361,7 @@ export const CONFIG = {
   },
 
   // ── Typed actions (pass, shot, loading a missile) ──────────────────────────
-  // Type the word, then (pass, shot) click a target within the aim window.
+  // Type the word (texts: typing.words), then (pass, shot) click a target within the aim window.
   typing: {
     timeLimit: 4.5,             // seconds
     perLetter: 0.18,            // extra seconds per letter
@@ -380,17 +384,10 @@ export const CONFIG = {
       { maxDistance: Infinity, minLength: 7, maxLength: 12 },
     ],
     grades: [
-      { min: 0.9, label: 'PERFECT' },
-      { min: 0.7, label: 'GREAT' },
-      { min: 0.45, label: 'GOOD' },
-      { min: 0, label: 'SLOPPY' },
-    ],
-    words: [
-      'sky', 'wind', 'dive', 'hoop', 'gust', 'soar', 'loop', 'zoom', 'wing', 'dash', 'fly', 'arc',
-      'swoop', 'jets', 'comet', 'glide', 'orbit', 'swift', 'drift', 'cloud', 'flare', 'spark', 'rally', 'score',
-      'falcon', 'breeze', 'meteor', 'sprint', 'zephyr', 'aerial', 'flight', 'glider', 'launch', 'rocket',
-      'updraft', 'skyward', 'thunder', 'cyclone', 'soaring', 'feather', 'horizon', 'sunbeam', 'tornado',
-      'tailwind', 'lightning', 'crosswind', 'hurricane', 'windswept', 'stargazer', 'afterburner', 'stratosphere',
+      { min: 0.9 },
+      { min: 0.7 },
+      { min: 0.45 },
+      { min: 0 },
     ],
   },
 
@@ -403,15 +400,15 @@ export const CONFIG = {
     comboWindow: 1.6,
     maxCombo: 5,
     list: {
-      rollLeft: { label: 'BARREL ROLL', axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
-      rollRight: { label: 'BARREL ROLL', axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
-      backflip: { label: 'BACKFLIP', axis: 'pitch', dir: 1, duration: 0.9, cooldown: 0.4, boost: 0.16, rise: 3 },
-      corkscrew: { label: 'CORKSCREW', axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.5, boost: 0.2 },
+      rollLeft: { axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
+      rollRight: { axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
+      backflip: { axis: 'pitch', dir: 1, duration: 0.9, cooldown: 0.4, boost: 0.16, rise: 3 },
+      corkscrew: { axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.5, boost: 0.2 },
       // Warden saves: a quick dive that stretches the catch radius, then a short recovery.
-      diveLeft: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
-      diveRight: { label: 'DIVE', axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
-      diveUp: { label: 'LEAP', axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, rise: 5.5, reach: 1.8, recover: 0.1 },
-      diveDown: { label: 'DROP', axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, rise: -5.5, reach: 1.8, recover: 0.1 },
+      diveLeft: { axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
+      diveRight: { axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
+      diveUp: { axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, rise: 5.5, reach: 1.8, recover: 0.1 },
+      diveDown: { axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, rise: -5.5, reach: 1.8, recover: 0.1 },
     },
   },
 
@@ -424,19 +421,16 @@ export const CONFIG = {
     // quality (0..1) of the missiles they load, fireChance = how likely they fire when a rival is in their sights.
     levels: {
       easy: {
-        name: 'Relaxed',
         reaction: 0.45, speed: 0.88, passQuality: [0.45, 0.8], shotQuality: [0.3, 0.7],
         dodgeChance: 0.15, wardenReach: 0.8, saveError: 6, shoveChance: 0.25, rocketStart: [0.1, 0.35, 0.15],
         loadTime: [2.8, 4.6], loadSuccess: 0.65, loadQuality: [0.3, 0.6], fireChance: 0.3,
       },
       normal: {
-        name: 'Pro',
         reaction: 0.28, speed: 0.95, passQuality: [0.6, 0.92], shotQuality: [0.45, 0.85],
         dodgeChance: 0.35, wardenReach: 1, saveError: 4.5, shoveChance: 0.45, rocketStart: [0.25, 0.4, 0.08],
         loadTime: [2.2, 3.6], loadSuccess: 0.78, loadQuality: [0.45, 0.8], fireChance: 0.45,
       },
       hard: {
-        name: 'Legend',
         reaction: 0.16, speed: 1.02, passQuality: [0.75, 1], shotQuality: [0.6, 0.95],
         dodgeChance: 0.6, wardenReach: 1.05, saveError: 4.2, shoveChance: 0.65, rocketStart: [0.45, 0.35, 0.05],
         loadTime: [1.6, 2.8], loadSuccess: 0.9, loadQuality: [0.6, 0.95], fireChance: 0.6,
@@ -553,7 +547,7 @@ export const CONFIG = {
     // Rings of the goal face (smaller copies of its shape), from the middle out: a shot through the inner `within`
     // share of it scores `points`. Only the rider holding the Comet sees the face (on the rival goal).
     zones: [
-      { within: 0.3, points: 10, label: 'BULLSEYE!', color: '#e5534b' },
+      { within: 0.3, points: 10, color: '#e5534b' },
       { within: 0.65, points: 7, color: '#fffaf0' },
       { within: 1, points: 4, color: '#6fb7e8' },
     ],
@@ -591,11 +585,11 @@ export const CONFIG = {
     },
     // Pitch sizes offered in the menu. scale multiplies the grass, the flight area and the arena around it.
     sizes: [
-      { id: 'small', name: 'Small', scale: 0.85 },
-      { id: 'standard', name: 'Standard', scale: 1 },
-      { id: 'large', name: 'Large', scale: 1.3 },
-      { id: 'huge', name: 'Huge', scale: 1.6 },
-      { id: 'giant', name: 'Giant', scale: 2 },
+      { id: 'small', scale: 0.85 },
+      { id: 'standard', scale: 1 },
+      { id: 'large', scale: 1.3 },
+      { id: 'huge', scale: 1.6 },
+      { id: 'giant', scale: 2 },
     ],
     defaultSize: 'standard',
   },
@@ -608,11 +602,11 @@ export const CONFIG = {
     cycle: 1200,
     default: 'cycle',
     modes: {
-      cycle: { name: 'Cycle', start: 0.32 },
-      morning: { name: 'Morning', at: 0.31 },
-      noon: { name: 'Noon', at: 0.5 },
-      evening: { name: 'Evening', at: 0.735 },
-      night: { name: 'Night', at: 0.98 },
+      cycle: { start: 0.32 },
+      morning: { at: 0.31 },
+      noon: { at: 0.5 },
+      evening: { at: 0.735 },
+      night: { at: 0.98 },
     },
     // The sun rises towards `azimuth` (degrees: 0 = +z, 90 = +x) and at noon stands `tilt` degrees short of straight
     // overhead. The moon runs the same path half a day behind it, and the stars turn with them.
@@ -647,12 +641,12 @@ export const CONFIG = {
   // steps up while the frame rate stays above `up` (frames per second, averaged over `sample` seconds), down below `down`.
   detail: {
     levels: [
-      { id: 'base', name: 'Base', radius: 0 },
-      { id: 'high', name: 'High', radius: 280 },
-      { id: 'ultra', name: 'Ultra', radius: 520 },
+      { id: 'base', radius: 0 },
+      { id: 'high', radius: 280 },
+      { id: 'ultra', radius: 520 },
     ],
     default: 'auto',
-    auto: { start: 1, up: 55, down: 40, sample: 2.5, name: 'Auto' },
+    auto: { start: 1, up: 55, down: 40, sample: 2.5 },
     chunk: 120,
     hysteresis: 1.25,
     budget: 3,
@@ -673,7 +667,7 @@ export const CONFIG = {
 
   // ── Scenery shared by every arena ──────────────────────────────────────────
   world: {
-    defaultArena: 'meadow',     // picked in the menu (and remembered by the browser)
+    defaultArena: 'krakow',     // picked in the menu (and remembered by the browser)
     seed: 7,
     groundSize: 2400,
     groundSegments: 120,
@@ -687,7 +681,6 @@ export const CONFIG = {
   // sky (optional) recolours the sky and the fog, orbit is the camera flying around behind the menu.
   arenas: {
     meadow: {
-      name: 'Meadow',
       orbit: { radius: 165, height: 62, look: 14, squash: 0.85 },
       // Ground: flat inside `flat` (half-axes), hills rising between hills.from and hills.full (× flat).
       // The lake: the ground dips `depth` metres between shore[1] and shore[0] (squared × its ellipse), water at `level`.
@@ -725,7 +718,6 @@ export const CONFIG = {
     // arches, the velarium awning over the top rows. Every ring grows out from the flight area. Around it ancient Rome
     // to fly over before the match (like Kraków, see roam): the seven hills, the Tiber, the Forum, the Circus Maximus.
     colosseum: {
-      name: 'Colosseum',
       sky: { top: '#5eaee8', horizon: '#fbe9c9', fog: '#f6e7c8', fogNear: 400, fogFar: 2700 },
       orbit: { radius: 330, height: 150, look: 18, squash: 0.8 },
       view: { far: 4600 },      // camera far plane: the city is a few kilometres wide
@@ -811,8 +803,6 @@ export const CONFIG = {
       pulvinar: { width: 18, depth: 5, height: 4.5 },            // the emperor's box, behind the penalty boxes
       // Free flight before the match: you set off over the Forum Romanum, the Colosseum lies to the east.
       roam: {
-        city: 'Roma',
-        arenaLabel: 'Colosseum',
         shell: 'colosseum',     // the shape of the arena (src/world/arenas/shells.js)
         infiniteBoost: true,    // the boost never runs out outside the arena
         origin: [0, 0],         // the city is laid out round the Colosseum
@@ -830,20 +820,20 @@ export const CONFIG = {
       city: {
         seed: 80,
         districts: [
-          { id: 'forum', name: 'Forum Romanum', center: [-855, -380], a: 200, b: 120, paved: true },
-          { id: 'palatium', name: 'Palatine Hill', center: [-640, 120], a: 260, b: 200, grid: { origin: [-640, 120], pitch: [70, 64], street: 9, yaw: 25 }, houses: 'domus', paved: true },
-          { id: 'carinae', name: 'Carinae', center: [-300, -640], a: 240, b: 170, grid: { origin: [-300, -640], pitch: [56, 50], street: 7, yaw: 12 }, houses: 'insula' },
-          { id: 'caputAfricae', name: 'Caput Africae', center: [380, 170], a: 210, b: 200, grid: { origin: [380, 170], pitch: [56, 52], street: 7, yaw: 25 }, houses: 'insula' },
-          { id: 'flaminius', name: 'Circus Flaminius', center: [-1750, -800], a: 260, b: 200, grid: { origin: [-1750, -800], pitch: [62, 56], street: 8, yaw: 30 }, houses: 'insula' },
-          { id: 'subura', name: 'Subura', center: [-200, -1050], a: 420, b: 330, grid: { origin: [-200, -1050], pitch: [58, 52], street: 7, yaw: 18 }, houses: 'insula' },
-          { id: 'esquiliae', name: 'Esquiline', center: [700, -900], a: 450, b: 380, grid: { origin: [700, -900], pitch: [72, 66], street: 8, yaw: -12 }, houses: 'domus' },
-          { id: 'caelius', name: 'Caelian Hill', center: [700, 800], a: 420, b: 300, grid: { origin: [700, 800], pitch: [74, 70], street: 8, yaw: 25 }, houses: 'domus' },
-          { id: 'velabrum', name: 'Velabrum', center: [-1350, 150], a: 260, b: 230, grid: { origin: [-1350, 150], pitch: [55, 50], street: 7, yaw: -20 }, houses: 'insula' },
-          { id: 'campus', name: 'Campus Martius', center: [-2050, -1450], a: 480, b: 600, grid: { origin: [-2050, -1450], pitch: [80, 74], street: 9, yaw: 35 }, houses: 'insula' },
-          { id: 'aventinus', name: 'Aventine Hill', center: [-1600, 1250], a: 400, b: 330, grid: { origin: [-1600, 1250], pitch: [70, 64], street: 8, yaw: 10 }, houses: 'domus' },
-          { id: 'transTiberim', name: 'Trans Tiberim', center: [-2780, 150], a: 320, b: 650, grid: { origin: [-2780, 150], pitch: [60, 55], street: 7, yaw: -8 }, houses: 'insula' },
-          { id: 'quirinalis', name: 'Quirinal Hill', center: [-700, -1750], a: 380, b: 280, grid: { origin: [-700, -1750], pitch: [72, 65], street: 8, yaw: 30 }, houses: 'domus' },
-          { id: 'viminalis', name: 'Viminal Hill', center: [350, -1650], a: 330, b: 250, grid: { origin: [350, -1650], pitch: [64, 58], street: 7, yaw: 5 }, houses: 'insula' },
+          { id: 'forum', center: [-855, -380], a: 200, b: 120, paved: true },
+          { id: 'palatium', center: [-640, 120], a: 260, b: 200, grid: { origin: [-640, 120], pitch: [70, 64], street: 9, yaw: 25 }, houses: 'domus', paved: true },
+          { id: 'carinae', center: [-300, -640], a: 240, b: 170, grid: { origin: [-300, -640], pitch: [56, 50], street: 7, yaw: 12 }, houses: 'insula' },
+          { id: 'caputAfricae', center: [380, 170], a: 210, b: 200, grid: { origin: [380, 170], pitch: [56, 52], street: 7, yaw: 25 }, houses: 'insula' },
+          { id: 'flaminius', center: [-1750, -800], a: 260, b: 200, grid: { origin: [-1750, -800], pitch: [62, 56], street: 8, yaw: 30 }, houses: 'insula' },
+          { id: 'subura', center: [-200, -1050], a: 420, b: 330, grid: { origin: [-200, -1050], pitch: [58, 52], street: 7, yaw: 18 }, houses: 'insula' },
+          { id: 'esquiliae', center: [700, -900], a: 450, b: 380, grid: { origin: [700, -900], pitch: [72, 66], street: 8, yaw: -12 }, houses: 'domus' },
+          { id: 'caelius', center: [700, 800], a: 420, b: 300, grid: { origin: [700, 800], pitch: [74, 70], street: 8, yaw: 25 }, houses: 'domus' },
+          { id: 'velabrum', center: [-1350, 150], a: 260, b: 230, grid: { origin: [-1350, 150], pitch: [55, 50], street: 7, yaw: -20 }, houses: 'insula' },
+          { id: 'campus', center: [-2050, -1450], a: 480, b: 600, grid: { origin: [-2050, -1450], pitch: [80, 74], street: 9, yaw: 35 }, houses: 'insula' },
+          { id: 'aventinus', center: [-1600, 1250], a: 400, b: 330, grid: { origin: [-1600, 1250], pitch: [70, 64], street: 8, yaw: 10 }, houses: 'domus' },
+          { id: 'transTiberim', center: [-2780, 150], a: 320, b: 650, grid: { origin: [-2780, 150], pitch: [60, 55], street: 7, yaw: -8 }, houses: 'insula' },
+          { id: 'quirinalis', center: [-700, -1750], a: 380, b: 280, grid: { origin: [-700, -1750], pitch: [72, 65], street: 8, yaw: 30 }, houses: 'domus' },
+          { id: 'viminalis', center: [350, -1650], a: 330, b: 250, grid: { origin: [350, -1650], pitch: [64, 58], street: 7, yaw: 5 }, houses: 'insula' },
         ],
         // Houses: frontage, depth and height ranges (m), roof height as a share of the depth, a low hip roof, and the
         // share of plots that are built at all.
@@ -874,42 +864,42 @@ export const CONFIG = {
       ],
       // Aqueducts (city metres): arches `height` metres over the ground every `span` metres, `width` thick.
       aqueducts: [
-        { name: 'Aqua Claudia', label: [1300, 350], points: [[2700, -150], [1700, 220], [1000, 500], [420, 560], [120, 640], [-250, 520]], height: 24, width: 4, span: 9, color: 'travertineShade', channel: 'travertine' },
+        { label: [1300, 350], points: [[2700, -150], [1700, 220], [1000, 500], [420, 560], [120, 640], [-250, 520]], height: 24, width: 4, span: 9, color: 'travertineShade', channel: 'travertine' },
       ],
       // Landmarks (city metres, yaw in degrees: 0 = the long axis runs north–south with the front to the north). kind
       // picks the model (src/world/city/landmarks/roman.js); the numbers are its main sizes.
       landmarks: {
-        colossus: { name: 'Colossus of Nero', kind: 'colossus', at: [-225, -30], height: 34 },
-        metaSudans: { name: 'Meta Sudans', kind: 'fountain', at: [-180, 40], height: 17, radius: 8 },
-        archTitus: { name: 'Arch of Titus', kind: 'arch', at: [-460, -82], yaw: 90, size: [13.5, 4.8], height: 15.4 },
-        templePeace: { name: 'Temple of Peace', kind: 'portico', at: [-583, -382], size: [130, 100], height: 9, temple: { size: [30, 36], height: 14, podium: 3, columns: 6 } },
-        basilicaAemilia: { name: 'Basilica Aemilia', kind: 'basilica', at: [-720, -440], yaw: 90, size: [30, 100], height: 22 },
-        basilicaJulia: { name: 'Basilica Julia', kind: 'basilica', at: [-918, -268], yaw: 90, size: [49, 101], height: 22 },
-        templeSaturn: { name: 'Temple of Saturn', kind: 'temple', at: [-968, -400], yaw: -90, size: [22, 40], height: 11, podium: 9, columns: 6 },
-        templeCastor: { name: 'Temple of Castor and Pollux', kind: 'temple', at: [-780, -268], size: [30, 40], height: 12.5, podium: 7, columns: 8, peripteral: true },
-        templeVesta: { name: 'Temple of Vesta', kind: 'temple', round: true, at: [-695, -232], size: [15, 15], height: 9, podium: 3 },
-        templeCaesar: { name: 'Temple of Divus Julius', kind: 'temple', at: [-732, -310], yaw: 90, size: [26, 30], height: 11, podium: 5.5, columns: 6 },
-        tabularium: { name: 'Tabularium', kind: 'basilica', at: [-1066, -466], yaw: 70, size: [40, 74], height: 20 },
-        templeJupiter: { name: 'Temple of Jupiter', kind: 'temple', at: [-1290, -382], yaw: 180, size: [53, 63], height: 18, podium: 6, columns: 6, peripteral: true },
-        domusTiberiana: { name: 'Domus Tiberiana', kind: 'palace', at: [-760, -40], yaw: 25, size: [140, 110], height: 24 },
-        domusAugusti: { name: 'House of Augustus', kind: 'palace', at: [-856, 232], yaw: 25, size: [90, 80], height: 14 },
-        templeApollo: { name: 'Temple of Apollo', kind: 'temple', at: [-690, 330], yaw: -60, size: [24, 44], height: 13, podium: 5, columns: 6 },
-        circusMaximus: { name: 'Circus Maximus', kind: 'circus', at: [-862, 690], yaw: 60, size: [118, 600], height: 24, obelisk: 24 },
-        templeClaudius: { name: 'Temple of Divus Claudius', kind: 'portico', at: [174, 470], size: [140, 160], height: 8, temple: { size: [24, 36], height: 13, podium: 4, columns: 6 } },
-        bathsTitus: { name: 'Baths of Titus', kind: 'baths', at: [410, -382], size: [110, 90], height: 22 },
-        theatreMarcellus: { name: 'Theatre of Marcellus', kind: 'theatre', at: [-1526, -284], yaw: 135, radius: 65, height: 32 },
-        theatrePompey: { name: 'Theatre of Pompey', kind: 'theatre', at: [-2382, -849], yaw: 100, radius: 75, height: 30 },
-        pantheon: { name: 'Pantheon of Agrippa', kind: 'temple', at: [-1898, -1398], yaw: 180, size: [44, 46], height: 14, podium: 2, columns: 8 },
-        mausoleum: { name: 'Mausoleum of Augustus', kind: 'mausoleum', at: [-1973, -2631], radius: 45, height: 40 },
-        horologium: { name: 'Sundial of Augustus', kind: 'obelisk', at: [-1900, -2250], height: 30 },
-        pyramid: { name: 'Pyramid of Cestius', kind: 'pyramid', at: [-1414, 2282], size: 30, height: 37 },
-        tiberIsland: { name: 'Tiber Island', kind: 'island', at: [-1786, -50], size: [60, 260], onWater: true, temple: { size: [14, 22], height: 8, podium: 2, columns: 4 } },
-        ponsFabricius: { name: 'Pons Fabricius', kind: 'stoneBridge', at: [-1730, -80], yaw: 90, width: 8, length: 46, height: 8, bed: 5, onWater: true },
-        ponsCestius: { name: 'Pons Cestius', kind: 'stoneBridge', at: [-1842, -20], yaw: 90, width: 8, length: 46, height: 8, bed: 5, onWater: true },
-        ponsAemilius: { name: 'Pons Aemilius', kind: 'stoneBridge', at: [-1838, 240], yaw: 90, width: 10, length: 150, height: 10, bed: 5, onWater: true },
-        capitoline: { name: 'Capitoline Hill', kind: 'marker', at: [-1200, -440] },
-        aventine: { name: 'Aventine Hill', kind: 'marker', at: [-1638, 1198] },
-        janiculum: { name: 'Janiculum', kind: 'marker', at: [-3300, 300] },
+        colossus: { kind: 'colossus', at: [-225, -30], height: 34 },
+        metaSudans: { kind: 'fountain', at: [-180, 40], height: 17, radius: 8 },
+        archTitus: { kind: 'arch', at: [-460, -82], yaw: 90, size: [13.5, 4.8], height: 15.4 },
+        templePeace: { kind: 'portico', at: [-583, -382], size: [130, 100], height: 9, temple: { size: [30, 36], height: 14, podium: 3, columns: 6 } },
+        basilicaAemilia: { kind: 'basilica', at: [-720, -440], yaw: 90, size: [30, 100], height: 22 },
+        basilicaJulia: { kind: 'basilica', at: [-918, -268], yaw: 90, size: [49, 101], height: 22 },
+        templeSaturn: { kind: 'temple', at: [-968, -400], yaw: -90, size: [22, 40], height: 11, podium: 9, columns: 6 },
+        templeCastor: { kind: 'temple', at: [-780, -268], size: [30, 40], height: 12.5, podium: 7, columns: 8, peripteral: true },
+        templeVesta: { kind: 'temple', round: true, at: [-695, -232], size: [15, 15], height: 9, podium: 3 },
+        templeCaesar: { kind: 'temple', at: [-732, -310], yaw: 90, size: [26, 30], height: 11, podium: 5.5, columns: 6 },
+        tabularium: { kind: 'basilica', at: [-1066, -466], yaw: 70, size: [40, 74], height: 20 },
+        templeJupiter: { kind: 'temple', at: [-1290, -382], yaw: 180, size: [53, 63], height: 18, podium: 6, columns: 6, peripteral: true },
+        domusTiberiana: { kind: 'palace', at: [-760, -40], yaw: 25, size: [140, 110], height: 24 },
+        domusAugusti: { kind: 'palace', at: [-856, 232], yaw: 25, size: [90, 80], height: 14 },
+        templeApollo: { kind: 'temple', at: [-690, 330], yaw: -60, size: [24, 44], height: 13, podium: 5, columns: 6 },
+        circusMaximus: { kind: 'circus', at: [-862, 690], yaw: 60, size: [118, 600], height: 24, obelisk: 24 },
+        templeClaudius: { kind: 'portico', at: [174, 470], size: [140, 160], height: 8, temple: { size: [24, 36], height: 13, podium: 4, columns: 6 } },
+        bathsTitus: { kind: 'baths', at: [410, -382], size: [110, 90], height: 22 },
+        theatreMarcellus: { kind: 'theatre', at: [-1526, -284], yaw: 135, radius: 65, height: 32 },
+        theatrePompey: { kind: 'theatre', at: [-2382, -849], yaw: 100, radius: 75, height: 30 },
+        pantheon: { kind: 'temple', at: [-1898, -1398], yaw: 180, size: [44, 46], height: 14, podium: 2, columns: 8 },
+        mausoleum: { kind: 'mausoleum', at: [-1973, -2631], radius: 45, height: 40 },
+        horologium: { kind: 'obelisk', at: [-1900, -2250], height: 30 },
+        pyramid: { kind: 'pyramid', at: [-1414, 2282], size: 30, height: 37 },
+        tiberIsland: { kind: 'island', at: [-1786, -50], size: [60, 260], onWater: true, temple: { size: [14, 22], height: 8, podium: 2, columns: 4 } },
+        ponsFabricius: { kind: 'stoneBridge', at: [-1730, -80], yaw: 90, width: 8, length: 46, height: 8, bed: 5, onWater: true },
+        ponsCestius: { kind: 'stoneBridge', at: [-1842, -20], yaw: 90, width: 8, length: 46, height: 8, bed: 5, onWater: true },
+        ponsAemilius: { kind: 'stoneBridge', at: [-1838, 240], yaw: 90, width: 10, length: 150, height: 10, bed: 5, onWater: true },
+        capitoline: { kind: 'marker', at: [-1200, -440] },
+        aventine: { kind: 'marker', at: [-1638, 1198] },
+        janiculum: { kind: 'marker', at: [-3300, 300] },
       },
     },
 
@@ -918,7 +908,6 @@ export const CONFIG = {
     // match menu opens once you fly into the arena (on the LAN once everybody has gathered there). The arena grows
     // with the pitch like every arena; the city does not (city sizes and places are real metres, see roam and city).
     krakow: {
-      name: 'Tauron Arena Kraków',
       sky: { top: '#6fb4e6', horizon: '#fdf0d8', fog: '#f1e9d7', fogNear: 400, fogFar: 2700 },
       orbit: { radius: 360, height: 170, look: 20, squash: 0.85 },
       view: { far: 4600 },      // camera far plane: the city is a few kilometres wide
@@ -980,8 +969,6 @@ export const CONFIG = {
       // Free flight before the match. World metres: the arena is at (0, 0); `origin` is where the middle of the
       // Rynek lies, and the city (city, landmarks) is laid out in metres from there (+x east, +z south).
       roam: {
-        city: 'Kraków',
-        arenaLabel: 'Tauron Arena',
         shell: 'tauron',        // the shape of the arena (src/world/arenas/shells.js)
         infiniteBoost: true,    // the boost never runs out outside the arena
         origin: [-1850, -450],
@@ -998,13 +985,13 @@ export const CONFIG = {
       city: {
         seed: 1257,
         districts: [
-          { id: 'oldTown', name: 'Old Town', center: [-20, 60], a: 330, b: 470, grid: { origin: [-110.5, -110.5], pitch: [110.5, 110.5], street: 11 }, houses: 'town', walls: 'oldTown' },
-          { id: 'wawel', name: 'Wawel Hill', center: [-60, 800], a: 150, b: 200, walls: 'wawel' },
-          { id: 'kazimierz', name: 'Kazimierz', center: [650, 1270], a: 300, b: 190, grid: { origin: [560, 1330], pitch: [80, 75], street: 10 }, houses: 'town', walls: 'kazimierz' },
-          { id: 'stradom', name: 'Stradom', center: [240, 930], a: 170, b: 85, grid: { origin: [240, 930], pitch: [65, 60], street: 9 }, houses: 'suburb' },
-          { id: 'kleparz', name: 'Kleparz', center: [140, -770], a: 210, b: 150, grid: { origin: [140, -770], pitch: [75, 65], street: 10 }, houses: 'suburb' },
-          { id: 'garbary', name: 'Garbary', center: [-540, -200], a: 150, b: 230, grid: { origin: [-540, -200], pitch: [70, 70], street: 9 }, houses: 'suburb' },
-          { id: 'podgorze', name: 'Podgórze', center: [800, 1800], a: 280, b: 130, grid: { origin: [800, 1800], pitch: [75, 65], street: 9 }, houses: 'suburb' },
+          { id: 'oldTown', center: [-20, 60], a: 330, b: 470, grid: { origin: [-110.5, -110.5], pitch: [110.5, 110.5], street: 11 }, houses: 'town', walls: 'oldTown' },
+          { id: 'wawel', center: [-60, 800], a: 150, b: 200, walls: 'wawel' },
+          { id: 'kazimierz', center: [650, 1270], a: 300, b: 190, grid: { origin: [560, 1330], pitch: [80, 75], street: 10 }, houses: 'town', walls: 'kazimierz' },
+          { id: 'stradom', center: [240, 930], a: 170, b: 85, grid: { origin: [240, 930], pitch: [65, 60], street: 9 }, houses: 'suburb' },
+          { id: 'kleparz', center: [140, -770], a: 210, b: 150, grid: { origin: [140, -770], pitch: [75, 65], street: 10 }, houses: 'suburb' },
+          { id: 'garbary', center: [-540, -200], a: 150, b: 230, grid: { origin: [-540, -200], pitch: [70, 70], street: 9 }, houses: 'suburb' },
+          { id: 'podgorze', center: [800, 1800], a: 280, b: 130, grid: { origin: [800, 1800], pitch: [75, 65], street: 9 }, houses: 'suburb' },
         ],
         // Houses: frontage, depth and height ranges (m), roof height as a share of the depth, the share of houses with a
         // Renaissance attic (a parapet hiding the roof), and the share of plots that are built at all.
@@ -1042,33 +1029,33 @@ export const CONFIG = {
       // Landmarks (city metres, yaw in degrees: 0 = the long axis runs north–south, 90 = east–west with the front
       // to the west). kind picks the model (see src/world/krakow/landmarks.js); the numbers are its main sizes.
       landmarks: {
-        clothHall: { name: 'Rynek · Sukiennice', kind: 'hall', at: [0, 0], yaw: 0, size: [22, 100], height: 11, attic: 4 },
-        townHall: { name: 'Town Hall Tower', kind: 'townHall', at: [-50, 55], tower: [11, 68], hall: [28, 15, 24] },
-        stAdalbert: { name: "St Adalbert's Church", kind: 'church', at: [42, 72], yaw: 90, length: 20, width: 12, height: 10, domes: [[0, 0, 5]] },
+        clothHall: { kind: 'hall', at: [0, 0], yaw: 0, size: [22, 100], height: 11, attic: 4 },
+        townHall: { kind: 'townHall', at: [-50, 55], tower: [11, 68], hall: [28, 15, 24] },
+        stAdalbert: { kind: 'church', at: [42, 72], yaw: 90, length: 20, width: 12, height: 10, domes: [[0, 0, 5]] },
         stMary: {
-          name: "St Mary's Basilica", kind: 'church', at: [158, -82], yaw: 90, length: 80, width: 26, height: 28, chancel: [30, 16, 25],
+          kind: 'church', at: [158, -82], yaw: 90, length: 80, width: 26, height: 28, chancel: [30, 16, 25],
           towers: [{ side: 1, size: 10, height: 81, top: 'gothic' }, { side: -1, size: 9, height: 69, top: 'dome' }],
         },
-        collegium: { name: 'Collegium Maius', kind: 'court', at: [-205, -35], size: [45, 50], height: 16, court: [22, 26] },
-        franciscan: { name: 'Franciscan Church', kind: 'church', at: [-150, 265], yaw: 90, length: 70, width: 22, height: 22, towers: [{ side: -1, size: 8, height: 45, top: 'pyramid', at: 0.55 }] },
-        dominican: { name: 'Dominican Church', kind: 'church', at: [80, 250], yaw: 90, length: 80, width: 26, height: 25, turret: true },
-        peterPaul: { name: 'Sts Peter and Paul · being built', kind: 'church', at: [-5, 415], yaw: 90, length: 60, width: 26, height: 24, domes: [[0, 8, 9]], scaffold: true },
-        stAndrew: { name: "St Andrew's Church", kind: 'church', at: [-30, 475], yaw: 90, length: 32, width: 14, height: 16, towers: [{ side: 1, size: 6, height: 32, top: 'helm' }, { side: -1, size: 6, height: 32, top: 'helm' }] },
-        florianGate: { name: 'Florian Gate', kind: 'gate', at: [110.5, -372], size: 12, height: 34 },
-        barbican: { name: 'Barbican', kind: 'barbican', at: [110.5, -442], radius: 24, height: 12, turrets: 7, neck: 40 },
-        wawelCastle: { name: 'Wawel Royal Castle', kind: 'castle', at: [-10, 855], size: [95, 80], height: 20, court: [60, 46], towers: 26 },
+        collegium: { kind: 'court', at: [-205, -35], size: [45, 50], height: 16, court: [22, 26] },
+        franciscan: { kind: 'church', at: [-150, 265], yaw: 90, length: 70, width: 22, height: 22, towers: [{ side: -1, size: 8, height: 45, top: 'pyramid', at: 0.55 }] },
+        dominican: { kind: 'church', at: [80, 250], yaw: 90, length: 80, width: 26, height: 25, turret: true },
+        peterPaul: { kind: 'church', at: [-5, 415], yaw: 90, length: 60, width: 26, height: 24, domes: [[0, 8, 9]], scaffold: true },
+        stAndrew: { kind: 'church', at: [-30, 475], yaw: 90, length: 32, width: 14, height: 16, towers: [{ side: 1, size: 6, height: 32, top: 'helm' }, { side: -1, size: 6, height: 32, top: 'helm' }] },
+        florianGate: { kind: 'gate', at: [110.5, -372], size: 12, height: 34 },
+        barbican: { kind: 'barbican', at: [110.5, -442], radius: 24, height: 12, turrets: 7, neck: 40 },
+        wawelCastle: { kind: 'castle', at: [-10, 855], size: [95, 80], height: 20, court: [60, 46], towers: 26 },
         wawelCathedral: {
-          name: 'Wawel Cathedral', kind: 'church', at: [-95, 770], yaw: 90, length: 85, width: 24, height: 26,
+          kind: 'church', at: [-95, 770], yaw: 90, length: 85, width: 24, height: 26,
           towers: [{ side: 1, size: 10, height: 58, top: 'helm' }, { side: -1, size: 9, height: 52, top: 'helm' }], domes: [[-18, 10, 7, 'gold']],
         },
-        dragonDen: { name: "Dragon's Den", kind: 'den', at: [-215, 880], size: 14 },
-        stFlorian: { name: "St Florian's Church", kind: 'church', at: [150, -790], yaw: 90, length: 45, width: 18, height: 20, towers: [{ side: 0, size: 8, height: 40, top: 'helm' }] },
-        corpusChristi: { name: 'Corpus Christi Church', kind: 'church', at: [710, 1200], yaw: 90, length: 75, width: 26, height: 28, towers: [{ side: 0, size: 10, height: 62, top: 'spire', at: 0 }] },
-        stCatherine: { name: "St Catherine's Church", kind: 'church', at: [470, 1290], yaw: 90, length: 75, width: 24, height: 30, turret: true },
-        oldSynagogue: { name: 'Old Synagogue', kind: 'hall', at: [930, 1175], yaw: 0, size: [18, 30], height: 10, attic: 3 },
-        kazimierzHall: { name: 'Kazimierz Town Hall', kind: 'townHall', at: [560, 1330], tower: [8, 34], hall: [24, 12, 18] },
-        krakusMound: { name: 'Krakus Mound', kind: 'marker', at: [1350, 2150] },
-        bridge: { name: 'Vistula Bridge', kind: 'bridge', at: [640, 1560], yaw: 0, length: 170 },
+        dragonDen: { kind: 'den', at: [-215, 880], size: 14 },
+        stFlorian: { kind: 'church', at: [150, -790], yaw: 90, length: 45, width: 18, height: 20, towers: [{ side: 0, size: 8, height: 40, top: 'helm' }] },
+        corpusChristi: { kind: 'church', at: [710, 1200], yaw: 90, length: 75, width: 26, height: 28, towers: [{ side: 0, size: 10, height: 62, top: 'spire', at: 0 }] },
+        stCatherine: { kind: 'church', at: [470, 1290], yaw: 90, length: 75, width: 24, height: 30, turret: true },
+        oldSynagogue: { kind: 'hall', at: [930, 1175], yaw: 0, size: [18, 30], height: 10, attic: 3 },
+        kazimierzHall: { kind: 'townHall', at: [560, 1330], tower: [8, 34], hall: [24, 12, 18] },
+        krakusMound: { kind: 'marker', at: [1350, 2150] },
+        bridge: { kind: 'bridge', at: [640, 1560], yaw: 0, length: 170 },
       },
     },
   },
@@ -1088,10 +1075,6 @@ export const CONFIG = {
     raise: 0.35,                // seconds to lift or lower them
     mosaicChance: 0.55,         // a wave is a section-wide mosaic (otherwise single signs)
     singleShare: 0.12,          // share of one team's fans that raise single signs
-    mosaics: ['GO {team}!', '{team}', 'DEFENCE!', 'SCORE!', 'WE ♥ {team}'],
-    signs: ['GO!', '{team}', '♥', 'YES!', '42', 'WOW!'],
-    goalMosaic: 'GOAL!',        // every section of the scoring team
-    penaltyMosaics: { shooter: 'SCORE!', keeper: 'SAVE IT!' },
     cheer: { jump: 0.9, speed: 11 }, // fans of the scoring team jump this high, this fast
   },
 
@@ -1101,7 +1084,7 @@ export const CONFIG = {
     rotate: 8,                  // seconds per ad
     pixels: 48,                 // pixel height of an ad picture (the width follows the screen)
     list: [
-      { logo: 'fortyTwo', text: 'PRAGUE', color: '#ffffff', background: '#15131f' },
+      { logo: 'fortyTwo', color: '#ffffff', background: '#15131f' },
     ],
   },
 
@@ -1167,6 +1150,15 @@ export const CONFIG = {
     },
     rails: [[0.58, -0.43, 0], [-0.58, -0.43, 0]], // where the loaded missiles sit (left and right)
     exhaust: 0.6,               // chance per frame of an exhaust puff behind a boosting rival
+    // Skins from crafting and the shops (ids: SKIN_IDS in shared/src/constants.js; DEFAULT = the team kit). They paint
+    // the scooter only, in the city and in matches, and change nothing else. `colors` repaints parts of `colors` above.
+    skins: {
+      SUNSET: { color: '#ff7a3d', shade: '#c4492a', light: '#ffd8a8' },
+      MINT: { color: '#3fc8a0', shade: '#24997a', light: '#c8fbe9' },
+      NIGHT: { color: '#2c3466', shade: '#1b2147', light: '#9fb4ff', colors: { seat: '#141729', glass: '#7fa6ff' } },
+      GOLD: { color: '#e8b830', shade: '#b4861a', light: '#fff1b0', colors: { metal: '#fff6cf' } },
+      DRAGON: { color: '#2f8a3b', shade: '#1d5c27', light: '#ffb347', colors: { seat: '#7a1e1e', nozzle: '#c43c2a' } },
+    },
   },
 
   // Rider animation timing (poses themselves live in src/render/riderPoses.js).
@@ -1267,6 +1259,18 @@ export const CONFIG = {
     paperShade: '#efe3cc',
     accent: '#f2b33d',
     danger: '#e5534b',
+    // Reading panels (phone, dialogues, outcomes, shops), WCAG AA contrast against `surface`. good / neutral / bad
+    // colour the verdicts (always together with an icon and a word).
+    light: {
+      surface: '#fffaf0', surfaceAlt: '#f3e9d6', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a',
+      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#1f5fbf', focus: '#1f5fbf',
+      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
+    },
+    dark: {
+      surface: '#1f1d2b', surfaceAlt: '#2b2a3a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14',
+      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#8fc1ff', focus: '#8fc1ff',
+      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
+    },
   },
 
   audio: {
@@ -1287,177 +1291,155 @@ export const CONFIG = {
     // pixels, drawn from a picture of the whole map at `metresPerPixel`. Hills are shaded darker by `hillShade` per
     // `hillStep` metres; colours of houses, landmarks, walls and the arena.
     cityMap: { size: 132, radius: 650, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.6, sample: 6, house: '#b9805c', landmark: '#fffaf0', wall: '#7a6c57', arena: '#f2b33d' },
-    // {team}, {name}, {other} are replaced at runtime.
-    texts: {
-      goal: 'GOAL!',
-      goalFeed: '+{points} for {team} · {name}',
-      pass: 'Pass complete · {name}',
-      intercept: 'Intercepted · {name}',
-      knock: 'Knocked loose · {name}',
-      missileHit: 'Missile hit · {name}',
-      fell: 'Fell off the scooter · {name}',
-      foul: 'FOUL!',
-      foulFeed: 'Foul by {name} · penalty shot for {team}',
-      penalty: 'PENALTY SHOT!',
-      penaltyGo: 'SHOOT!',
-      penaltyFeed: 'Penalty shot · {name} against {keeper}',
-      saved: 'SAVED!',
-      missed: 'MISSED!',
-      denied: 'TOO CLOSE!',
-      turbo: 'MINI-TURBO',
-      timeUp: 'Time is up · the score decides',
-      targetReached: '{team} reached {points} points',
-      firstTo: 'First to {points} points wins',
-      howtoIntro: 'The first team to {target} points wins.',
-      guideTitle: 'How to play · {role}',
-      go: 'GO!',
-      typeShot: 'Type to shoot',
-      target: 'Goal',
-      typePass: 'Type to pass to {name}',
-      typeLoad: 'Type to load a missile',
-      loaded: 'MISSILE LOADED · {grade}',
-      beaconLost: 'BEACON LOST',
-      needMissile: 'No missile loaded · fly into a beacon',
-      aimPrompt: 'Click your target',
-      power: 'Power',
-      lockPrompt: 'Click the game to steer with the mouse',
-      joystickNote: 'Mouse lock is not available here · the cursor steers like a joystick',
-      pullUp: 'PULL UP!',
-      outside: 'Edge of the pitch · turn back',
-      halfLine: 'Wardens stay in their own half',
-      look: 'LOOK',
-      playerName: 'You',
-      fumble: 'FUMBLE',
-      kickoffAttack: 'You attack the {other} goal',
-      win: '{team} WIN',
-      draw: 'DRAW',
-      needComet: 'You need the Comet to pass or shoot',
-      playAgain: 'Play again',
-      playMatch: 'Play match',
-      playRoam: 'Fly to the arena',   // the Play button in an arena with free flight first
-      mapEdge: 'Edge of {city} · turn back',
-      compass: '{name} · {distance}',
-      metres: '{n} m',
-      kilometres: '{n} km',
-      arrivalSolo: 'You made it to the arena. Pick your role and start the match, or fly on over {city}.',
-      arrivalHost: 'The match starts once everybody is in the arena · {here}/{total} here',
-      arrivalWait: '{host} starts the match once everybody is in the arena · {here}/{total} here',
-      arrivalHere: 'in the arena',
-      arrivalAway: 'on the way',
-      startMatch: 'Start match',
-      keepFlying: 'Keep flying',
-      flyAround: 'Fly around {city}',
-      backToLobby: 'Back to the lobby',
-      bot: 'Bot',
-      lanConnecting: 'Connecting to the LAN server…',
-      lanStatus: '{teams} · {arena} · {level} bots · {size} pitch · host: {host} · {players} connected',
-      lanHost: 'You are the host: pick the teams, bots and pitch, then start. Empty places are bots.',
-      lanOff: 'Start the game with npm run lan',
-      lanWait: 'Pick your place. {host} starts the match.',
-      lanRunning: 'A match is on: click a place to take over from a bot and join in.',
-      rocket: 'ROCKET START!',
-      goodStart: 'GOOD START',
-      stall: 'STALLED!',
-      holdOut: 'Throw-out · {seconds} s',
-      autoPass: 'AUTO PASS',
-      benched: 'Back in the game!',
+    // Everything that is read rather than glanced at (phone, dialogues, outcomes, panels, hints) uses a highly legible
+    // font; the pixel fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16, the phone 15),
+    // scaled by the player's font size (settings.fontScale, one of `steps`, in the pause menu).
+    fontRead: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', 'Lexend', 'Segoe UI', system-ui, sans-serif",
+    fontSize: { base: 16, phone: 15, small: 14, title: 22 },
+    fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
+    // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
+    themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
+  },
+
+  // ── The open world: other players, emotes, places, restrictions, the map ──
+  // Other players of the shared world: shown NET.interpDelay late (like a LAN match) from the last `keep` snapshots.
+  // Within `nearRadius` metres a whole rider on a scooter (their skin, the jersey of `team`), further only a marker
+  // (screen size, metres above them), beyond `farRadius` nothing.
+  worldPlayers: { team: 'bocal', nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s), within
+  // `radius` metres of the camera.
+  // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).
+  emotes: { show: 3.2, size: 0.05, lift: 4.6, bob: [0.25, 3], radius: 500, wheel: { radius: 130, deadzone: 0.3 } }, // radius: metres they are seen from
+  // Places of the city (GET /map/pois): a beam of light and a floating icon per place within `viewRadius` metres,
+  // fading out over the last `fade` share. Fly within `interact.radius` metres slower than `maxSpeed` m/s and Enter
+  // goes in. Buildings up for auction glow (`highlight`: opacity, pulse amount and speed, metres around the house).
+  poi: {
+    viewRadius: 1100,
+    fade: 0.25,
+    nearFade: [6, 30],          // metres from a beam's axis: invisible within the first, full beyond the second
+    beam: { radius: 0.9, height: 70, opacity: 0.3 },
+    icon: { size: 6, lift: 20, bob: [1.2, 1.4] },
+    interact: { radius: 34, maxSpeed: 9, height: 30 }, // height: metres above or below the place that still count
+    highlight: { color: '#ffd23f', opacity: 0.32, pulse: [0.12, 2.2], margin: 1.5, roof: 0.5 }, // roof: × the depth
+    kinds: {
+      SHOP: { icon: 'shop', color: '#e5534b' },
+      CRAFTING: { icon: 'crafting', color: '#b98a5a' },
+      QUEST: { icon: 'ring', color: '#e070a8' },
+      NPC: { icon: 'npc', color: '#6fb7e8' },
+      LOGIC: { icon: 'logic', color: '#c77dff' },
+      ARENA: { icon: 'arena', color: '#5aa962' },
+      AUCTION: { icon: 'auction', color: '#ffd23f' },
+      BANK: { icon: 'bank', color: '#4f9d6b' },
     },
-    // What the left mouse button does right now, shown under the crosshair.
-    actions: {
-      throw: 'THROW',
-      charge: 'RELEASE TO THROW',
-      reach: 'REACH',
-      ram: 'RAM {name}',
-      ramSide: 'SIDE RAM {name}',  // the hit would come from the side: it knocks the Comet loose
-      fire: 'FIRE · {name}',
-      pick: 'CLICK TARGET',
-      pass: 'PASS {name}',
+  },
+  // Unpaid taxes (shared RESTRICTIONS): SLOWED multiplies the speed of free flight; NO_BOOST takes the boost (and the
+  // endless boost over the city). Neither counts in a match in the arena.
+  restrictions: { slowed: 0.6 },
+  // The map of the city (M): the whole plan fitted in the screen, zoomable (wheel, + and -), places as icons, the
+  // price bands of DISTRICT_TIERS as rings round the arena, players as dots.
+  fullMap: {
+    zoom: { min: 1, max: 4, step: 1.25 },
+    icon: 20,                   // px of a place's icon
+    playerDot: 5,               // px
+    arrow: { length: 9, width: 6 },
+    tierColors: { 3: '#e5534b', 2: '#f2b33d', 1: '#5aa962' },
+    tierAlpha: 0.12,
+    focusPulse: [14, 3],        // px and rad/s of the ring round a place shown from a quest
+    labelGap: 4,                // px between an icon and its name
+    landmarkZoom: 2,            // names of the landmarks and places show from this zoom on
+    tierDash: [6, 4],           // px: the dashed rings of the price bands…
+    line: 2,                    // …their width, and of a highlighted house
+    highlightLine: 3,
+    iconPad: 2,                 // px of colour round a place's icon
+    pan: 0.15,                  // share of the view the arrow keys move it
+  },
+
+  // The phone (key P, only in free flight): its apps in the order of the home screen, the zoom of its map app.
+  // The deepfake ad plays in `video` (pixels, scaled up): the lips lag `lipLag` s behind the words, the face ghosts by
+  // `ghost` pixels, and a frame glitches with `glitch` chance; words of the caption come every `wordTime` s.
+  phone: {
+    apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'map'], mapZoom: 3, clock: 24,
+    video: { width: 96, height: 54, fps: 12, lipLag: 0.45, ghost: 1, ghostAlpha: 0.35, glitch: 0.06, wordTime: 0.42, blink: 3.1, blinkTime: 0.12 },
+  },
+  // The crypto chart (a line of one asset): seconds between refreshes, its height (px), padding for the axes (px),
+  // the dash of your average buy price, how many points the table view lists, the step of the amount field.
+  cryptoChart: { poll: 5, height: 180, pad: [10, 12, 22, 44], dash: [5, 4], line: 2, marker: 4, table: 12, qty: 1, qtyStep: 0.1 },
+  // Chats with NPCs: seconds an NPC "types" before each new line shows (none with reduced motion).
+  chat: { typing: 0.7 },
+  // Notifications (toasts): seconds on screen, how many at once.
+  toasts: { life: 7, max: 4 },
+  // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
+  // Loans: the amount asked for at first and the step of its field.
+  // Hours a scooter can be rented for in a scooter shop; the price an offer starts with (the player sets it).
+  economyUi: { countUp: 1.1, ledger: 40, loanAmount: 2500, loanStep: 100, rentalHours: [1, 2, 4, 8, 24], offerPrice: 100 },
+
+  // Challenges of the city (GET /challenges): rings (TorusGeometry: tube thickness, segments) glowing `next` for the ring
+  // to fly through, `idle` for the others; `countdown` seconds before the clock runs; a DISCOVERY counts within
+  // `discoveryRadius` metres of its place (the server checks again); the leaderboard shows `board` rows.
+  challenges: {
+    tube: 0.8, segments: [10, 40], colors: { idle: '#f2b33d', next: '#ffd23f', start: '#e070a8' }, opacity: { idle: 0.35, next: 0.95 },
+    pulse: [0.08, 4], countdown: 3, discoveryRadius: 25, board: 10,
+  },
+
+  // ── Server and the online world ────────────────────────────────────────────
+  // Where the economy and the shared world come from (src/net/source.js): a page the server sent (it adds a meta tag)
+  // talks to its own origin; otherwise the mocks (development builds only, src/net/mock/); otherwise `devOrigin` when
+  // the page runs on http(s). With none of them answering the game is offline: Solo, free flight and bot matches.
+  server: {
+    mocks: true,
+    devOrigin: 'http://localhost:8080',
+    apiPath: API_PREFIX,        // from the shared contract
+    wsPath: '/ws',
+    timeout: 6,                 // seconds before a REST call counts as failed
+    probeTimeout: 2,            // seconds the first call may take before the game decides it is offline
+    reconnect: [1, 15],         // seconds before the realtime connection tries again (doubling up to the second value)
+    sessionKey: 'skyhoop.session.v1', // localStorage: the guest token
+    autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
+  },
+
+  // The DevPanel of the mocks (development builds only): its key, the coins it adds, the tax debt it sets, the game hours
+  // it moves the time on by.
+  devPanel: { key: 'F9', coins: 1000, taxDebt: 300, advance: [6, 24] },
+
+  // ── Mocks (development only: the build leaves them out of dist/) ───────────
+  // A stand-in for the server on top of shared/fixtures, so the frontend runs without the backend. The server owns
+  // these numbers once it is there. Times are seconds of real time; mock game time runs `timeScale` times faster.
+  mock: {
+    latency: [0.04, 0.2],       // a REST call takes this long
+    persist: true,              // keep the mock state in localStorage (the DevPanel resets it)
+    storageKey: 'skyhoop.mock.v1',
+    timeScale: 60,              // one real second is a game minute: tax due dates, loans, auctions, businesses
+    tick: 1,                    // seconds between two rounds of the mock's clock (due dates, bidders, buyers)
+    ledgerLength: 60,           // transactions GET /wallet/transactions returns
+    // The fake bank adviser (scenarios.json) writes `after` seconds after the first world:join; the quest it closes;
+    // reporting or ignoring its chat message in the inbox ends the dialogue at these nodes.
+    scam: { scenarioId: 'bank-scam', questId: 'quest-bank-safety', after: 45, endings: { REPORT: 'endReported', IGNORE: 'endIgnored' } },
+    loans: { min: 100, max: 20000 },                        // coins one can ask for
+    taxes: { filingHours: 12, dueHours: 24, warnHours: 6 },  // game hours: to file a return, to pay, warning before
+    crypto: { step: 5, history: 96, floor: 0.01, minFee: 1 }, // seconds between price moves, points kept, lowest price
+    // Own offers: a buyer comes with `sellChance` per second, × (fair price / asked price) ^ priceElasticity (at most
+    // cheapBoost times more often for a cheap offer).
+    market: { minPrice: 1, maxPrice: 100000, sellChance: 0.02, priceElasticity: 3, cheapBoost: 3 },
+    auctions: { botDelay: [4, 12], botChance: 0.7, botLimit: 1.6 }, // a bot outbids after this many s, up to this × the start
+    business: { settleHours: 6 },                          // game hours between two settlements of a business
+    scooterRental: { hourShare: 0.02, maxHours: 24 },      // one hour costs this share of the scooter's price
+    bots: {
+      count: 4, speed: [16, 28], height: [95, 130], emoteEvery: [10, 25], answerRadius: 150, answerDelay: 1.2,
+      skins: ['SUNSET', 'MINT', 'NIGHT', 'GOLD', 'DRAGON', 'DEFAULT'], answers: { to: 'WAVE', with: 'WAVE' },
     },
-    // Context hints under the role card. {action}, {typePass}, {look}, {dives} become the bound keys; for the Warden
-    // {wardenUp} {wardenDown} {wardenLeft} {wardenRight} {wardenOut} {wardenIn} are the keys of his axes (roles.warden.axes).
-    hints: {
-      stunned: 'Stunned!',
-      fallen: 'Fell off! Walk to your scooter · W A S D + mouse',
-      mount: 'Climbing back on…',
-      bench: 'Sent off for a foul · back in {seconds} s',
-      throw: 'Hold {action}, release · aimed throw',
-      typeShot: '{typePass} · type a SHOT',
-      typePass: '{typePass} · type a PASS',
-      tooClose: 'Too close to score · get out of the water or pass',
-      shove: '{action} · ram {name} · from the side it knocks the Comet loose',
-      protectedWarden: 'Their Warden is near his goal · ramming him is a foul and a penalty shot',
-      reach: '{action} · reach for the Comet',
-      getOpen: 'Get open for a pass',
-      catch: 'Fly into the red Comet to catch it',
-      findBeacon: 'Fly into a glowing beacon to load a missile',
-      loading: 'Type the word to load the missile',
-      fire: '{action} · fire at {name}',
-      armed: 'Missiles {ammo}/{max} · put a rival under the crosshair',
-      dives: '{dives} · dive to save',
-      warden: '{wardenUp} {wardenDown} up and down · {wardenLeft} {wardenRight} along the goal · {wardenOut} {wardenIn} out and back',
-      drift: 'Turning? Hold A or D into the turn to drift',
-      look: 'Hold {look} to look around',
-      rocket: 'Hold W as the 1 appears · rocket start',
-      holdOut: 'Protected throw-out · {seconds} s, then it passes itself',
-      penaltyReady: 'Penalty shot · get ready',
-      penaltyShoot: 'Penalty shot · aim and throw · {seconds} s',
-      penaltyKeep: 'Penalty shot against you · save it!',
-      penaltyWatch: 'Penalty shot · {name} shoots',
-      roam: 'Free flight over {city} · the arrow shows the way to {arena}',
-      roamWait: 'In the arena · waiting until everybody is here',
-      roamReady: 'Everybody is here · the host starts the match',
-      gathering: 'In the arena: {here}/{total}',
-    },
-    // The menu's How to play, paragraph by paragraph (the same keys and numbers as the guides).
-    howto: [
-      'Throw the red Comet through the rival goal, the big floating <=>, from outside the shallow water in front of it (from the water it bounces off). The nearer the middle, the more points: only the one holding the Comet sees the rings. The frames and the penalty benches are solid.',
-      'Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press {typePass}, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, reach, fire or ram a rival.',
-      'Carrying the Comet slows you down. Rams and bumps from the side knock it loose, from behind they only push, and a Gunner\'s missile knocks it out of your hands. Never ram a Warden in his crease: that sends you to the bench and gives the other team a penalty shot.',
-      'Hold {look} to look around without changing course. At the whistle, hold W just as the 1 appears for a rocket start. Turning fast? Hold A or D into the turn to drift and let go for a mini-turbo. Keep pulling up or down to loop and fly upside down.',
-    ],
-    // How to play each role: in the pause menu (your role) and on the menu's How to play page (all roles).
-    // Keys: {action} {typePass} {look} {dives} {up} {down} {boost} and the Warden's {wardenUp} {wardenDown} {wardenLeft}
-    // {wardenRight} {wardenOut} {wardenIn};
-    // numbers from this file: {secure} {hold} {max} {target}.
-    guides: {
-      striker: [
-        'Throw the red Comet through the rival goal from outside the shallow water. The nearer the middle of the <=>, the more points.',
-        'Click a teammate under the crosshair to pass, hold {action} and release to throw, or press {typePass}, type the word and click the target.',
-        'With the Comet you fly slower. Rivals knock it loose by ramming you from the side or with a missile, so keep them in front of you or pass. Right after a catch it sits tight for {secure} s.',
-        'Without the Comet, ram the carrier from the side ({action} with him under the crosshair). From behind you only push him on.',
-      ],
-      warden: [
-        'Guard your big goal. {wardenUp} and {wardenDown} lift you up and down, {wardenLeft} and {wardenRight} slide you along the goal, {wardenOut} and {wardenIn} take you out and back.',
-        '{dives} dive to save and stretch your reach. {boost} speeds up your slides. After a catch you have {hold} s of protected throw-out.',
-        'Over the water of your crease nobody may ram you: that is a foul and a penalty shot for your team.',
-      ],
-      gunner: [
-        'Beacons light up over the pitch. Fly into one before the rival Gunner does and type the word: in time, a missile is loaded onto your scooter. You carry {max} at most.',
-        'Put a rival under the crosshair and press {action}: the missile chases him. The cleaner and faster you typed, the tighter it turns.',
-        'A hit knocks the Comet out of his hands and slows him down. A barrel roll at the right moment makes a missile miss, and a poor one loses its lock.',
-        'Fire at the rival carrier first. Without missiles, ram him from the side ({action}) or race to the next beacon.',
-      ],
-    },
-    // Rows of the controls table: [action from controls.keys or 'mouse:left' / 'mouse:right' / 'mouse:move', description]
-    controlHelp: [
-      ['mouse:move', 'Steer (click the game to lock the mouse)'],
-      ['mouse:left', 'Pass to the teammate under the crosshair · throw (hold, release) · fire a missile · reach · ram · click a target'],
-      ['mouse:right', 'Hold to look around without changing course'],
-      ['forward', 'Speed up (Warden: up)'],
-      ['back', 'Brake and hover (Warden: down)'],
-      ['left', 'Sidestep left · hold it in a left turn to drift'],
-      ['right', 'Sidestep right · hold it in a right turn to drift'],
-      ['up', 'Climb (Warden: out of the goal)'],
-      ['down', 'Dive (Warden: back to the goal)'],
-      ['boost', 'Boost (uses the meter)'],
-      ['action', 'Same as the left mouse button'],
-      ['typePass', 'Typed pass or shot, then click a target'],
-      ['freeLook', 'Hold to look around without changing course'],
-      ['rollLeft', 'Barrel roll left · dodges missiles and rams (Warden: dive)'],
-      ['rollRight', 'Barrel roll right · dodges missiles and rams (Warden: dive)'],
-      ['backflip', 'Backflip (Warden: leap up)'],
-      ['corkscrew', 'Corkscrew (Warden: drop down)'],
-      ['pause', 'Pause'],
-    ],
+    // Proofs of a flight: top speed (m/s), slack of times (s) and rings (m), samples around a ring time.
+    challenges: { maxSpeed: 90, timeTolerance: 1.5, ringTolerance: 4, sampleSlack: 3, boardLength: 10, seedTimes: [38500, 44200, 51800], discoveryQuest: 'quest-dragon' },
+    matchmaking: { wait: 4, found: 1 },                    // seconds to match:found; people per team found
+    prize: { played: 60, win: 240, goal: 20 },             // gross prize of an ONLINE / LAN match
   },
 };
+
+/** Lays the texts of `locale` over CONFIG (the default language when there are none). Returns the language used. */
+export function useLocale(locale) {
+  const id = TEXTS[locale] ? locale : CONFIG.locale.default;
+  applyTexts(CONFIG, TEXTS[id]);
+  CONFIG.locale.current = id;
+  return id;
+}
+
+useLocale(CONFIG.locale.default);

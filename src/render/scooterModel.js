@@ -33,11 +33,14 @@ function partGeometry(part, x) {
   return new THREE.BoxGeometry(...part.size).translate(x, y, z);
 }
 
-/** The scooter body for a kit ({ color, light, shade }) as one geometry with vertex colours. */
+/**
+ * The scooter body for a kit ({ color, light, shade }, a skin may add `colors` for the other parts) as one geometry
+ * with vertex colours.
+ */
 function bodyGeometry(kit) {
-  const key = `${kit.color}|${kit.light}|${kit.shade}`;
+  const key = JSON.stringify([kit.color, kit.light, kit.shade, kit.colors ?? null]);
   if (!bodies.has(key)) {
-    const colors = { ...S.colors, team: kit.color, teamLight: kit.light, teamShade: kit.shade };
+    const colors = { ...S.colors, ...kit.colors, team: kit.color, teamLight: kit.light, teamShade: kit.shade };
     const list = [];
     for (const part of S.parts) {
       const x = part.at[0];

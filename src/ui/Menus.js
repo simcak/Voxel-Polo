@@ -2,13 +2,19 @@ import { CONFIG } from '../config.js';
 import { saveSettings } from '../core/settings.js';
 import { TEAM_IDS } from '../world/Pitch.js';
 import { pixelIcon } from './icons.js';
-import { el, fmt, guideVars, keysFor, teamName } from './text.js';
+import { el, fmt, guideVars, keysFor, teamName, uiText } from './text.js';
 import { slotName, teamSlots } from '../net/protocol.js';
 import { lanAvailable } from '../net/NetClient.js';
+import { HUMANS_PER_TEAM, MATCH_MODES, NICKNAME } from '../../shared/src/constants.js';
+import { loginForm } from './LoginForm.js';
+import { formatNumber, formatPercent } from '../core/format.js';
+import { applyTheme } from './theme.js';
 
 const TX = CONFIG.ui.texts;
+const MENU = CONFIG.ui.menu;
+const END = CONFIG.ui.end;
 
-const PAGE_TITLES = { solo: 'Solo', lan: 'LAN match' };
+const pageTitle = (mode) => MENU[`${mode}Title`] ?? '';
 
 /** Main menu (mode picker, then the Solo or LAN page), pause screen with settings, and the end-of-match screen. */
 export class Menus {
@@ -25,6 +31,7 @@ export class Menus {
     this.buildHelp();
     this.buildGuides();
     this.buildArrival();
+    this.buildOnline();
     $('[data-again]').addEventListener('click', () => game.playAgain());
     $('[data-roam]').addEventListener('click', () => game.startRoam('arena'));
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
@@ -165,6 +172,48 @@ export class Menus {
     this.updatePage();
   }
 
+  /** Focuses the first thing of the menu page (after an overlay closed). */
+  focusMenu() {
+    if (this.screens.menu.hidden) return;
+    (this.mode === 'home' ? this.$('[data-mode]') : this.$('[data-back]')).focus({ preventScroll: true });
+  }
+
+  // ── Online world ─────────────────────────────────────────────────────────
+
+  /** The Online page: who flies, which city, take off. Follows the session (store `player`). */
+  buildOnline() {
+    const $ = this.$;
+    const s = this.settings;
+    const cities = Object.entries(CONFIG.arenas).filter(([, a]) => a.roam);
+    this.choiceGroup($('[data-city-choices]'), cities.map(([id, a]) => ({ id, cls: 'choice--level', html: `<span>${a.roam.city}</span>` })),
+      (id) => s.arena === id, (id) => {
+        s.arena = id;
+        saveSettings(s);
+        if (this.game.ui === 'menu') this.game.startDemo();
+      });
+    $('[data-take-off]').addEventListener('click', () => this.game.startWorld());
+    this.game.online.stores.player.on(() => this.renderOnline());
+    this.renderOnline();
+  }
+
+  renderOnline() {
+    const $ = this.$;
+    const O = CONFIG.ui.online;
+    const { status, profile } = this.game.online.stores.player.get();
+    const button = $('[data-mode="online"]');
+    button.disabled = status === 'offline';
+    $('[data-online-sub]').textContent = status === 'offline' ? MENU.onlineOff : MENU.onlineSub;
+    if (status === 'offline' && this.mode === 'online') this.setMode('home');
+    const line = { connecting: O.connecting, offline: O.offline, online: fmt(O.signedIn, { nickname: profile?.nickname ?? '' }) }[status] ?? '';
+    $('[data-online-status]').textContent = line;
+    const login = $('[data-online-login]');
+    if (status === 'login' && !login.firstChild) login.replaceChildren(loginForm(this.game, (locale) => this.game.afterLogin(locale)));
+    if (status !== 'login') login.replaceChildren();
+    const ready = status === 'online';
+    for (const node of [$('[data-online-cities]'), $('[data-take-off]')]) node.classList.toggle('is-off', !ready);
+    $('[data-take-off]').disabled = !ready;
+  }
+
   /** Auto, or a fixed level of CONFIG.detail.levels (each computer picks its own). */
   detailChoices(container) {
     const s = this.settings;
@@ -194,21 +243,55 @@ export class Menus {
   buildArrival() {
     const s = this.settings;
     const $ = this.$;
+    const A = CONFIG.ui.arrival;
+    const save = () => {
+      saveSettings(s);
+      this.arrivalShown = '';
+    };
+    this.choiceGroup($('[data-arrival-modes]'), MATCH_MODES.map((id) => ({ id, cls: 'choice--level', html: `<span>${A.modes[id]}</span>` })),
+      (id) => s.matchMode === id, (id) => {
+        s.matchMode = id;
+        save();
+      }, (id) => !this.modeAvailable(id));
+    this.choiceGroup($('[data-arrival-sizes]'), CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: `<span>${size.name}</span>` })),
+      (id) => s.pitchSize === id, (id) => {
+        s.pitchSize = id;
+        save();
+      });
+    this.choiceGroup($('[data-arrival-levels]'), Object.keys(CONFIG.ai.levels).map((id) => ({ id, cls: 'choice--level', html: `<span>${CONFIG.ai.levels[id].name ?? id}</span>` })),
+      (id) => s.difficulty === id, (id) => {
+        s.difficulty = id;
+        save();
+      });
+    const humans = Array.from({ length: HUMANS_PER_TEAM.max - HUMANS_PER_TEAM.min + 1 }, (_, i) => HUMANS_PER_TEAM.min + i);
+    this.choiceGroup($('[data-arrival-humans]'), humans.map((n) => ({ id: n, cls: 'choice--level', html: `<span>${n}</span>` })),
+      (n) => s.humansPerTeam === n, (n) => {
+        s.humansPerTeam = n;
+        save();
+      });
     this.choiceGroup($('[data-arrival-roles]'), this.roleItems(), (id) => s.role === id, (id) => {
       s.role = id;
-      saveSettings(s);
+      save();
     });
-    $('[data-arrival-start]').textContent = TX.startMatch;
     $('[data-arrival-fly]').textContent = TX.keepFlying;
     $('[data-arrival-start]').addEventListener('click', () => this.game.startFromArrival());
     $('[data-arrival-fly]').addEventListener('click', () => this.game.keepFlying());
   }
 
-  /** The match menu in the arena: your role alone; on the LAN who is here yet, and the host's start. */
+  /** SOLO always; LAN with a server behind the page; ONLINE signed in to a server. */
+  modeAvailable(mode) {
+    if (mode === 'LAN') return lanAvailable();
+    if (mode === 'ONLINE') return this.game.online.status === 'online';
+    return true;
+  }
+
+  /** The match menu in the arena: SOLO / LAN / ONLINE and the settings; in a LAN match who is here and the host's start. */
   showArrival() {
     const $ = this.$;
     const lan = this.game.inLan;
+    if (!this.modeAvailable(this.settings.matchMode)) this.settings.matchMode = MATCH_MODES[0];
     $('[data-arrival-title]').textContent = CONFIG.arenas[this.game.ctx.pitch.arena].name;
+    $('[data-arrival-setup]').hidden = lan;
     $('[data-arrival-solo]').hidden = lan;
     $('[data-arrival-people]').hidden = !lan;
     this.arrivalShown = '';
@@ -217,14 +300,30 @@ export class Menus {
     this.show('arrival');
   }
 
-  /** Keeps the LAN list of who is in the arena up to date while the menu is open. */
+  /** Keeps the menu in the arena up to date while it is open (the LAN list, matchmaking). */
   updateArrival() {
     const $ = this.$;
     const { ctx } = this.game;
     const city = ctx.pitch.region?.cfg.roam.city ?? '';
     if (!this.game.inLan) {
+      const A = CONFIG.ui.arrival;
+      const mode = this.settings.matchMode;
+      const queue = this.game.online.stores.world.get().matchmaking;
+      const shown = `${mode}|${queue?.status ?? ''}|${queue?.queued ?? ''}|${this.game.online.status}`;
+      if (shown === this.arrivalShown) return;
+      this.arrivalShown = shown;
+      this.refreshChoices();
       $('[data-arrival-text]').textContent = fmt(TX.arrivalSolo, { city });
-      $('[data-arrival-start]').hidden = $('[data-arrival-start]').disabled = false;
+      const off = { LAN: A.lanOff, ONLINE: A.onlineOff };
+      $('[data-arrival-note]').textContent = [A.hints[mode], mode === 'SOLO' ? '' : A.bots, ...MATCH_MODES.filter((m) => !this.modeAvailable(m)).map((m) => off[m])].filter(Boolean).join(' ');
+      for (const node of this.screens.arrival.querySelectorAll('[data-arrival-for]')) node.hidden = !node.dataset.arrivalFor.split(' ').includes(mode);
+      $('[data-arrival-solo]').hidden = mode === 'LAN';
+      const start = $('[data-arrival-start]');
+      start.hidden = start.disabled = false;
+      start.textContent = mode === 'LAN' ? A.openLan : mode === 'ONLINE' ? (queue ? A.cancel : A.search) : TX.startMatch;
+      const status = $('[data-arrival-queue]');
+      status.hidden = !queue;
+      status.textContent = queue ? fmt(A.queued, { n: queue.queued ?? 1 }) : '';
       return;
     }
     const net = this.game.net;
@@ -240,6 +339,7 @@ export class Menus {
       'li', { class: here.includes(r) ? 'is-here' : '' }, el('span', {}, r.name), el('small', {}, here.includes(r) ? TX.arrivalHere : TX.arrivalAway),
     )));
     const start = $('[data-arrival-start]');
+    start.textContent = TX.startMatch;
     start.hidden = !net.isHost;
     start.disabled = !ctx.sim.gathered;
   }
@@ -251,9 +351,9 @@ export class Menus {
     if (this.mode === 'lan') this.game.leaveLobby();
     this.mode = mode;
     if (mode === 'lan') this.game.joinLobby();
-    $('[data-page-title]').textContent = PAGE_TITLES[mode] ?? '';
+    $('[data-page-title]').textContent = pageTitle(mode);
     for (const legend of this.screens.menu.querySelectorAll('[data-legend-solo]')) {
-      legend.textContent = mode === 'lan' ? legend.dataset.legendLan : legend.dataset.legendSolo;
+      legend.textContent = uiText(mode === 'lan' ? legend.dataset.legendLan : legend.dataset.legendSolo);
     }
     this.updatePage();
     const first = mode === 'home' ? $('[data-mode]') : $('[data-back]');
@@ -280,9 +380,10 @@ export class Menus {
     const $ = this.$;
     this.net = net;
     const name = $('[data-lan-name]');
+    name.maxLength = NICKNAME.maxLength;
     name.value = this.settings.name;
     name.addEventListener('change', () => {
-      this.settings.name = name.value.trim().slice(0, 16) || 'Player';
+      this.settings.name = name.value.trim().slice(0, NICKNAME.maxLength) || CONFIG.ui.defaultName;
       name.value = this.settings.name;
       saveSettings(this.settings);
       net.setName(this.settings.name);
@@ -361,6 +462,22 @@ export class Menus {
       }),
     ];
     this.detailChoices($('[data-pause-detail]'));
+    const P = CONFIG.ui.pause;
+    const locale = CONFIG.locale.current;
+    this.choiceGroup($('[data-pause-font]'), CONFIG.ui.fontScale.steps.map((k) => ({ id: k, cls: 'choice--level', html: `<span>${formatPercent(k, locale, 0)}</span>` })),
+      (k) => s.fontScale === k, (k) => {
+        s.fontScale = k;
+        saveSettings(s);
+        applyTheme(s);
+      });
+    this.choiceGroup($('[data-pause-theme]'), CONFIG.ui.themes.list.map((id) => ({ id, cls: 'choice--level', html: `<span>${P.themes[id]}</span>` })),
+      (id) => s.theme === id, (id) => {
+        s.theme = id;
+        saveSettings(s);
+        applyTheme(s);
+      });
+    this.choiceGroup($('[data-pause-language]'), CONFIG.locale.available.map((id) => ({ id, cls: 'choice--level', html: `<span>${CONFIG.ui.login.languages[id]}</span>` })),
+      (id) => s.locale === id, (id) => this.game.switchLocale(id));
     $('[data-resume]').addEventListener('click', () => this.game.resume());
     $('[data-quit]').addEventListener('click', () => this.game.quitToMenu());
   }
@@ -399,6 +516,28 @@ export class Menus {
     this.show('pause');
   }
 
+  /**
+   * The prize of a LAN or ONLINE match (match:prize: a Transaction with gross, tax and net) on the end screen; a match
+   * still waiting for it says so; Solo says it pays nothing.
+   */
+  showPrize(transaction) {
+    const node = this.$('[data-end-prize]');
+    const T = CONFIG.ui.prize;
+    const money = this.game.onlineMatch || this.game.inLan;
+    node.hidden = false;
+    if (!money) {
+      node.replaceChildren(el('small', {}, T.solo));
+      return;
+    }
+    if (!transaction) {
+      node.replaceChildren(el('small', {}, T.waiting));
+      return;
+    }
+    const n = (v) => formatNumber(v ?? 0, CONFIG.locale.current);
+    node.replaceChildren(el('strong', {}, T.title), el('span', { class: 'prize__net' }, `+${n(transaction.netAmount ?? transaction.amount)}`),
+      el('small', {}, fmt(T.line, { gross: n(transaction.grossAmount), tax: n(transaction.taxAmount), net: n(transaction.netAmount ?? transaction.amount) })));
+  }
+
   showEnd(match, player) {
     const $ = this.$;
     const [a, b] = match.teams;
@@ -416,21 +555,23 @@ export class Menus {
     );
 
     const st = player?.stats;
+    const S = END.stats;
     const rows = st
       ? [
-          ['Goals', st.goals ? `${st.goals} (${st.points} pts)` : 0],
-          ['Completed passes', st.passes],
-          ['Comets knocked loose', st.steals],
-          ['Saves', st.saves],
-          ['Missiles loaded', st.loaded],
-          ['Missile hits dealt', st.fired ? `${st.hits} of ${st.fired}` : 0],
-          ['Times hit', st.hit],
-          ['Tricks', st.tricks],
-          ['Falls off the scooter', st.falls],
-          ['Typing quality', st.typed ? `${Math.round((st.typedQuality / st.typed) * 100)}% avg · ${st.typed} typed` : '–'],
+          [S.goals, st.goals ? fmt(END.goalsValue, st) : 0],
+          [S.passes, st.passes],
+          [S.steals, st.steals],
+          [S.saves, st.saves],
+          [S.loaded, st.loaded],
+          [S.hits, st.fired ? fmt(END.hitsValue, st) : 0],
+          [S.hit, st.hit],
+          [S.tricks, st.tricks],
+          [S.falls, st.falls],
+          [S.typing, st.typed ? fmt(END.typingValue, { quality: Math.round((st.typedQuality / st.typed) * 100), typed: st.typed }) : END.none],
         ]
       : [];
     $('[data-end-stats]').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, String(v)))));
+    this.showPrize(this.game.onlineMatch?.prize ?? null);
     $('[data-again]').textContent = this.game.inLan ? TX.backToLobby : TX.playAgain;
     const roam = $('[data-roam]');
     roam.hidden = this.game.inLan || !this.game.roams;

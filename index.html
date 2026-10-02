@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Skyhoop</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
 <!-- build:css --><link rel="stylesheet" href="./styles/game.css"><!-- /build:css -->
 </head>
 <body>
@@ -33,7 +33,10 @@
     <div class="outside" data-outside hidden></div>
     <div class="compass px-panel" data-compass hidden><span class="compass__arrow" data-compass-arrow>&#9650;</span><span data-compass-text></span></div>
     <div class="place" data-place hidden></div>
-    <div class="pullup" data-pullup hidden>PULL UP!</div>
+    <div class="prompt" data-prompt hidden role="status"></div>
+    <div class="challenge px-panel" data-challenge hidden role="timer"></div>
+    <div class="hud__phone px-panel" data-phone hidden><span data-phone-icon></span><kbd data-phone-key></kbd><span class="badge" data-phone-count hidden></span></div>
+    <div class="pullup" data-pullup hidden data-text="texts.pullUp"></div>
     <div class="vignette" data-vignette></div>
 
     <div class="typing px-panel" data-typing hidden>
@@ -43,18 +46,19 @@
     </div>
 
     <div class="aim px-panel" data-aim hidden>
-      <div class="aim__label">Click your target <strong data-aim-target></strong></div>
+      <div class="aim__label"><span data-text="hud.clickTarget"></span> <strong data-aim-target></strong></div>
       <div class="typing__timer"><div class="typing__fill" data-aim-timer></div></div>
     </div>
     <div class="gauge px-panel" data-power hidden>
-      <span class="gauge__label">Power</span>
+      <span class="gauge__label" data-text="hud.power"></span>
       <div class="gauge__bar"><div class="gauge__fill"></div></div>
       <strong class="gauge__value" data-power-value>0</strong>
     </div>
 
     <div class="meters">
-      <div class="meter meter--charge" data-charge hidden><span class="meter__label">Power</span><div class="meter__bar"><div class="meter__fill"></div></div></div>
-      <div class="meter meter--boost" data-boost><span class="meter__label">Boost</span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+      <div class="meter meter--charge" data-charge hidden><span class="meter__label" data-text="hud.power"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+      <div class="meter meter--boost" data-boost><span class="meter__label" data-text="hud.boost"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+      <div class="restriction px-panel" data-restriction hidden role="status"><span data-restriction-icon></span><span data-restriction-text></span><small data-restriction-hint></small></div>
     </div>
     <canvas class="minimap px-panel" data-minimap width="120" height="66"></canvas>
     <canvas class="minimap citymap px-panel" data-citymap width="132" height="132"></canvas>
@@ -67,86 +71,97 @@
       <h1 class="logo" data-title></h1>
       <p class="tagline" data-tagline></p>
       <div class="modes" data-show="home">
-        <button type="button" class="mode" data-mode="solo" data-autofocus><strong>Solo</strong><small>You and bots</small></button>
-        <button type="button" class="mode" data-mode="lan"><strong>LAN</strong><small data-lan-sub>Friends on your network</small></button>
-        <button type="button" class="mode" disabled><strong>Online</strong><small>Coming soon</small></button>
+        <button type="button" class="mode" data-mode="solo" data-autofocus><strong data-text="menu.solo"></strong><small data-text="menu.soloSub"></small></button>
+        <button type="button" class="mode" data-mode="lan"><strong data-text="menu.lan"></strong><small data-lan-sub data-text="menu.lanSub"></small></button>
+        <button type="button" class="mode" data-mode="online"><strong data-text="menu.online"></strong><small data-online-sub data-text="menu.onlineSub"></small></button>
       </div>
-      <div class="pagehead" data-show="solo lan">
-        <button type="button" class="btn btn--back" data-back aria-label="Back">&larr;</button>
+      <div class="pagehead" data-show="solo lan online">
+        <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
         <h2 class="pagehead__title" data-page-title></h2>
       </div>
-      <label class="lan__name" data-show="lan"><span>Your name</span><input type="text" maxlength="16" autocomplete="off" spellcheck="false" data-lan-name></label>
+      <p class="online__status" data-show="online" data-online-status role="status"></p>
+      <div class="online__login" data-show="online" data-online-login></div>
+      <fieldset class="group" data-show="online" data-online-cities>
+        <legend data-text="online.city"></legend>
+        <div class="choices choices--size" data-city-choices></div>
+      </fieldset>
+      <label class="lan__name" data-show="lan"><span data-text="menu.yourName"></span><input type="text" autocomplete="off" spellcheck="false" data-lan-name></label>
       <p class="lan__status" data-show="lan-guest" data-lan-status></p>
       <fieldset class="group" data-show="solo lan-host">
-        <legend data-legend-solo="Your team" data-legend-lan="Home team"></legend>
+        <legend data-legend-solo="menu.yourTeam" data-legend-lan="menu.homeTeam"></legend>
         <div class="choices choices--team" data-team-choices></div>
       </fieldset>
       <fieldset class="group" data-show="solo lan-host">
-        <legend data-legend-solo="Rival team" data-legend-lan="Away team"></legend>
+        <legend data-legend-solo="menu.rivalTeam" data-legend-lan="menu.awayTeam"></legend>
         <div class="choices choices--team" data-rival-choices></div>
       </fieldset>
       <fieldset class="group" data-show="solo">
-        <legend>Your role</legend>
+        <legend data-text="menu.yourRole"></legend>
         <div class="choices choices--role" data-role-choices></div>
       </fieldset>
       <fieldset class="group" data-show="solo lan-host">
-        <legend>Bots</legend>
+        <legend data-text="menu.bots"></legend>
         <div class="choices choices--level" data-level-choices></div>
       </fieldset>
       <fieldset class="group" data-show="solo lan-host">
-        <legend>Arena</legend>
+        <legend data-text="menu.arena"></legend>
         <div class="choices choices--size" data-arena-choices></div>
       </fieldset>
       <fieldset class="group" data-show="solo lan-host">
-        <legend>Pitch</legend>
+        <legend data-text="menu.pitch"></legend>
         <div class="choices choices--size" data-size-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend>Time of day</legend>
+      <fieldset class="group" data-show="solo lan-host online">
+        <legend data-text="menu.daytime"></legend>
         <div class="choices choices--size" data-daytime-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo lan">
-        <legend>City detail</legend>
+      <fieldset class="group" data-show="solo lan online">
+        <legend data-text="menu.detail"></legend>
         <div class="choices choices--size" data-detail-choices></div>
       </fieldset>
-      <button type="button" class="btn btn--primary" data-show="solo" data-play>Play match</button>
+      <button type="button" class="btn btn--primary" data-show="solo" data-play></button>
+      <button type="button" class="btn btn--primary" data-show="online" data-take-off data-text="online.takeOff"></button>
       <fieldset class="group" data-show="lan">
-        <legend>Places</legend>
+        <legend data-text="menu.places"></legend>
         <div class="lan__teams" data-lan-teams></div>
       </fieldset>
-      <button type="button" class="btn btn--primary" data-show="lan-host" data-lan-start>Start LAN match</button>
+      <button type="button" class="btn btn--primary" data-show="lan-host" data-lan-start data-text="menu.startLan"></button>
       <p class="lan__note" data-show="lan" data-lan-note></p>
       <details class="howto" data-show="home">
-        <summary>How to play</summary>
+        <summary data-text="menu.howto"></summary>
         <p data-howto-intro></p>
         <div data-howto></div>
         <div data-guides></div>
         <table class="keys" data-help></table>
       </details>
-      <p class="touch-note">Skyhoop is made for keyboard and mouse.</p>
+      <p class="touch-note" data-text="menu.touchNote"></p>
     </div>
   </section>
 
   <!-- Pause -->
   <section id="pause" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">
-      <h2 class="screen__title">Paused</h2>
+      <h2 class="screen__title" data-text="pause.title"></h2>
       <div class="settings">
-        <label class="setting" for="set-sens"><span>Mouse sensitivity</span><input type="range" id="set-sens" min="0.03" max="0.35" step="0.01"></label>
-        <label class="setting setting--check" for="set-invert"><input type="checkbox" id="set-invert"><span>Invert mouse Y</span></label>
-        <label class="setting" for="set-volume"><span>Volume</span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
-        <div class="setting"><span>City detail</span><div class="choices choices--size" data-pause-detail></div></div>
+        <label class="setting" for="set-sens"><span data-text="pause.sensitivity"></span><input type="range" id="set-sens" min="0.03" max="0.35" step="0.01"></label>
+        <label class="setting setting--check" for="set-invert"><input type="checkbox" id="set-invert"><span data-text="pause.invert"></span></label>
+        <label class="setting" for="set-volume"><span data-text="pause.volume"></span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
+        <div class="setting"><span data-text="pause.detail"></span><div class="choices choices--size" data-pause-detail></div></div>
+        <div class="setting"><span data-text="pause.fontSize"></span><div class="choices choices--size" data-pause-font></div></div>
+        <div class="setting"><span data-text="pause.theme"></span><div class="choices choices--level" data-pause-theme></div></div>
+        <div class="setting"><span data-text="pause.language"></span><div class="choices choices--level" data-pause-language></div></div>
+        <p class="lan__note" data-text="pause.languageNote"></p>
       </div>
       <div class="actions">
-        <button type="button" class="btn btn--primary" data-resume data-autofocus>Resume</button>
-        <button type="button" class="btn" data-quit>Quit to menu</button>
+        <button type="button" class="btn btn--primary" data-resume data-autofocus data-text="pause.resume"></button>
+        <button type="button" class="btn" data-quit data-text="pause.quit"></button>
       </div>
       <details class="howto" open>
         <summary data-guide-title></summary>
         <div data-guide></div>
       </details>
       <details class="howto">
-        <summary>Controls</summary>
+        <summary data-text="pause.controls"></summary>
         <table class="keys" data-help></table>
       </details>
     </div>
@@ -157,11 +172,28 @@
     <div class="menu px-panel">
       <h2 class="screen__title" data-arrival-title></h2>
       <p class="arrival__text" data-arrival-text></p>
+      <div class="arrival__setup" data-arrival-setup>
+        <div class="choices choices--size" data-arrival-modes role="radiogroup"></div>
+        <p class="lan__note" data-arrival-note></p>
+        <fieldset class="group" data-arrival-for="SOLO ONLINE">
+          <legend data-text="menu.pitch"></legend>
+          <div class="choices choices--size" data-arrival-sizes></div>
+        </fieldset>
+        <fieldset class="group" data-arrival-for="SOLO ONLINE">
+          <legend data-text="menu.bots"></legend>
+          <div class="choices choices--level" data-arrival-levels></div>
+        </fieldset>
+        <fieldset class="group" data-arrival-for="ONLINE">
+          <legend data-text="arrival.humans"></legend>
+          <div class="choices choices--humans" data-arrival-humans></div>
+        </fieldset>
+      </div>
       <fieldset class="group" data-arrival-solo>
-        <legend>Your role</legend>
+        <legend data-text="menu.yourRole"></legend>
         <div class="choices choices--role" data-arrival-roles></div>
       </fieldset>
       <ul class="arrival__people" data-arrival-people></ul>
+      <p class="lan__status" data-arrival-queue role="status" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-arrival-start data-autofocus></button>
         <button type="button" class="btn" data-arrival-fly></button>
@@ -175,19 +207,44 @@
       <h2 class="screen__title end-title" data-end-title></h2>
       <p class="end-reason" data-end-reason></p>
       <p class="final" data-end-score></p>
+      <div class="prize" data-end-prize hidden role="status"></div>
       <table class="stats" data-end-stats></table>
       <div class="actions">
-        <button type="button" class="btn btn--primary" data-again data-autofocus>Play again</button>
+        <button type="button" class="btn btn--primary" data-again data-autofocus></button>
         <button type="button" class="btn" data-roam hidden></button>
-        <button type="button" class="btn" data-menu>Change team or role</button>
+        <button type="button" class="btn" data-menu data-text="end.changeTeam"></button>
       </div>
     </div>
   </section>
 
+  <!-- The phone, key P (src/ui/phone/) -->
+  <section id="phone" class="phone-layer" hidden></section>
+
+  <!-- A place of the city: shop, workshop, bank, auction (src/ui/PlacePanel.js) -->
+  <section id="place" class="screen screen--center screen--sheet" hidden></section>
+
+  <!-- Face to face with a person of the city (src/ui/DialoguePanel.js) -->
+  <section id="dialogue" class="screen screen--center screen--sheet" hidden></section>
+
+  <!-- The emote wheel, key G (src/ui/EmoteWheel.js) -->
+  <section id="emotes" class="wheel-layer" hidden></section>
+
+  <!-- Notifications (src/ui/Toasts.js) -->
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <!-- The map of the city, key M (src/ui/FullMap.js) -->
+  <section id="fullmap" class="screen screen--center screen--sheet" hidden></section>
+
+  <!-- The outcome of a decision (src/ui/OutcomeModal.js) -->
+  <section id="outcome" class="screen screen--center screen--sheet screen--top" hidden></section>
+
+  <!-- First start: welcome and guest login (src/ui/Welcome.js) -->
+  <section id="welcome" class="screen screen--center screen--sheet" hidden></section>
+
   <section id="error" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">
-      <h2 class="screen__title">WebGL is not available</h2>
-      <p>Skyhoop needs WebGL. Open it in a recent Chrome, Edge, Firefox or Safari with hardware acceleration turned on.</p>
+      <h2 class="screen__title" data-text="error.title"></h2>
+      <p data-text="error.body"></p>
     </div>
   </section>
 </div>

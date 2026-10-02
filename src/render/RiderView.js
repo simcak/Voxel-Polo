@@ -52,9 +52,10 @@ function playerMarker() {
  */
 export class RiderView {
   constructor(rider) {
-    this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id });
+    const skin = rider.skin ?? null; // a skin of CONFIG.scooter.skins paints the scooter (cosmetic only)
+    this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id, scooterSkin: skin });
     this.shadow = createShadow(1.2);
-    this.groundScooter = createScooter(kitOf(rider.team, rider.role), rider.team).group;
+    this.groundScooter = createScooter(skin ?? kitOf(rider.team, rider.role), rider.team).group;
     this.groundScooter.scale.setScalar(G.riderScale);
     this.groundScooter.visible = false;
     this.bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
