@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CONFIG } from '../../config.js';
 import { rightFromYaw } from '../../core/math.js';
 import { toon } from '../../render/materials.js';
 import { archPanel, ellipseBand, ellipseCrowd, ellipsePoint, ellipseStations, instanced, inwardYaw, mergeGeometries, paint } from '../geometry.js';

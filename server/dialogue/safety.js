@@ -10,7 +10,7 @@ import { normalize } from '../lib/text.js';
 const LINK = /(https?:\/\/|www\.|\.(?:com|cz|pl|net|org)\b)/i;
 const NUMBER = /\d+(?:[.,]\d+)?/g;
 /** Digits grouped by spaces (6 000, 6 000) read as one number. */
-const numbersOf = (text) => (String(text).replace(/(\d)[\s  ](?=\d{3}\b)/g, '$1').match(NUMBER) ?? []).map((n) => n.replace(',', '.'));
+const numbersOf = (text) => (String(text).replace(/(\d)[\s\u00a0\u202f](?=\d{3}\b)/g, '$1').match(NUMBER) ?? []).map((n) => n.replace(',', '.'));
 
 /**
  * @param {string} reply what the model wrote

@@ -18,7 +18,7 @@ async function setup() {
 }
 
 test('bids: the minimum, the held amount, the refund of the outbid, the winner runs a business', async () => {
-  const { server, a, b, A, B } = await setup();
+  const { server, a, A, B } = await setup();
   const { ctx } = server;
   const updates = [];
   ctx.bus.on('auction:updated', (x) => updates.push(x));

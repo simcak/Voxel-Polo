@@ -52,7 +52,6 @@ import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
 
-const M = CONFIG.match;
 const F = CONFIG.flight;
 const G = CONFIG.graphics;
 const P = CONFIG.palette;
@@ -248,7 +247,7 @@ export class Game {
 
   /** After a reload for a new language: straight back into the world. */
   autostart() {
-    let flag = null;
+    let flag;
     try {
       flag = sessionStorage.getItem(CONFIG.server.autostartKey);
       sessionStorage.removeItem(CONFIG.server.autostartKey);
