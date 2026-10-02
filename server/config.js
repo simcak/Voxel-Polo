@@ -143,6 +143,8 @@ export const SERVER_CONFIG = {
     groundTolerance: 0.5,             // a place may lie this far below the terrain (rounding of the data)
     probeHeight: 1,                   // the solid check looks this high above a place
     houseMarkerTolerance: 1,          // metres: a place this close to a house centre marks that building (auctions)
+    vat: 'VAT',                       // the VAT rate (a key of TAX_RATES) of a player's offer
+    restockCron: '0 4 * * *',         // the game's own offers get their stock back daily
   },
 
   auctions: {

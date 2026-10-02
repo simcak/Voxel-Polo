@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { API_PREFIX } from '../shared/src/api.js';
 import { SERVER_CONFIG } from './config.js';
 import { openDb } from './db/db.js';
+import { seed } from './db/seed.js';
 import { createClock } from './lib/clock.js';
 import { loadContent } from './content/loader.js';
 import { registerErrors, ok } from './plugins/errors.js';
@@ -27,9 +28,15 @@ import inboxRoutes from './modules/inbox/routes.js';
 import questRoutes from './modules/quests/routes.js';
 import taxRoutes from './modules/taxes/routes.js';
 import loanRoutes from './modules/loans/routes.js';
+import marketRoutes from './modules/market/routes.js';
+import auctionRoutes from './modules/auctions/routes.js';
+import businessRoutes from './modules/businesses/routes.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
-const ROUTES = [playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes];
+const ROUTES = [
+  playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes, marketRoutes, auctionRoutes,
+  businessRoutes,
+];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C = SERVER_CONFIG;
@@ -70,6 +77,7 @@ export async function createServer(options = {}) {
     notify: (playerId, t, payload) => queueMicrotask(() => ctx.hub?.sendToPlayer(playerId, t, payload)),
   };
   wireServices(ctx, { rnd: options.rnd });
+  seed(ctx);
 
   registerErrors(app, ctx);
   await app.register(cors, { origin: env.CORS_ORIGIN || C.env.corsOrigin });

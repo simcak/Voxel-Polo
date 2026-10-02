@@ -10,6 +10,9 @@ import { createInboxService } from './modules/inbox/service.js';
 import { createQuestService } from './modules/quests/service.js';
 import { createTaxService } from './modules/taxes/service.js';
 import { createLoanService } from './modules/loans/service.js';
+import { createMarketService } from './modules/market/service.js';
+import { createAuctionService } from './modules/auctions/service.js';
+import { createBusinessService } from './modules/businesses/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { fill, localize } from './lib/text.js';
@@ -20,6 +23,11 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.describe = (key, locale, values) => fill(localize(ctx.texts.transactions[key], locale), values);
   ctx.ledger = createLedger(ctx);
   ctx.inventory = createInventory(ctx.db);
+  /** @returns {import('../shared/src/types.js').ItemRef} */
+  ctx.itemRef = (itemId, locale) => {
+    const item = ctx.content.index.item.get(itemId);
+    return { itemId, kind: item.kind, name: localize(item.name, locale) };
+  };
   ctx.services.player = createPlayerService(ctx, rnd);
 
   ctx.outcomes = createOutcomes(ctx);
@@ -27,6 +35,9 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   /** Taxed income: withheld at once, or a tax liability on the business path (taxes service). */
   ctx.payIncome = ctx.services.taxes.payIncome;
   ctx.services.loans = createLoanService(ctx);
+  ctx.services.market = createMarketService(ctx);
+  ctx.services.auctions = createAuctionService(ctx);
+  ctx.services.businesses = createBusinessService(ctx);
   ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
   ctx.dialogueGates = [];
   ctx.services.dialogues = createDialogueService(ctx);

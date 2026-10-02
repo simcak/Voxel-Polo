@@ -10,6 +10,9 @@ const JOBS = {
   taxes: [C.taxes.cron, (ctx) => ctx.services.taxes.checkOverdue()],
   loans: [C.loans.cron, (ctx) => ctx.services.loans.checkDue()],
   inbox: [C.inbox.cron, (ctx) => ctx.services.inbox.dripAll()],
+  auctions: [C.auctions.cron, (ctx) => ctx.services.auctions.tick()],
+  businesses: [C.businesses.cron, (ctx) => ctx.services.businesses.tick()],
+  restock: [C.market.restockCron, (ctx) => ctx.services.market.restock()],
 };
 
 /** Adds a job (modules with their own schedule register here). */
