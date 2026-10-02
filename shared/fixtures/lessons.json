@@ -1,0 +1,113 @@
+{
+  "purchase": {
+    "verdict": "NEUTRAL", "lessonId": "vat-on-purchase", "reasonCode": "PURCHASE",
+    "title": { "cs": "Nákup s DPH", "en": "A purchase with VAT" },
+    "explanation": {
+      "cs": "Zaplatil jsi {total}: cena {basePrice} + DPH {vatPercent} % ({vatAmount}) + poplatky {fees}. DPH platí kupující v ceně a prodejce ji odvede státu. Na účtence vždycky hledej konečnou cenu, ne jen tu nejmenší číslici.",
+      "en": "You paid {total}: price {basePrice} + VAT {vatPercent} % ({vatAmount}) + fees {fees}. The buyer pays VAT in the price and the seller passes it to the state. On a receipt always look for the final price, not just the smallest number."
+    }
+  },
+  "purchaseScam": {
+    "verdict": "BAD", "lessonId": "too-good-product", "reasonCode": "PURCHASE",
+    "title": { "cs": "Zázrak za {total} coinů", "en": "A miracle for {total} coins" },
+    "explanation": {
+      "cs": "„Turbočip +50 %“ nic nezrychlil, rychlost skútru se nezměnila. Sliby, které znějí příliš dobře, nejsou pravda ani v obchodě, který vypadá úplně normálně. Než koupíš, hledej nezávislé recenze a ptej se, jak by to mohlo fungovat.",
+      "en": "The “turbo chip +50 %” sped nothing up, the scooter is as fast as before. Promises that sound too good aren't true even in a shop that looks perfectly normal. Before you buy, look for independent reviews and ask how it could possibly work."
+    },
+    "alternativePaths": [
+      { "choiceLabel": { "cs": "Nekupovat", "en": "Don't buy" }, "outcomeSummary": { "cs": "Coiny by zůstaly v peněžence.", "en": "The coins would stay in your wallet." }, "coinsDelta": 0 },
+      { "choiceLabel": { "cs": "Koupit poctivou trysku", "en": "Buy an honest nozzle" }, "outcomeSummary": { "cs": "Skutečný díl za zlomek ceny.", "en": "A real part for a fraction of the price." }, "coinsDelta": -199 }
+    ]
+  },
+  "sale": {
+    "verdict": "GOOD", "lessonId": "income-tax-sale", "reasonCode": "SALE",
+    "title": { "cs": "Prodáno: {item}", "en": "Sold: {item}" },
+    "explanation": {
+      "cs": "Někdo koupil tvou nabídku. Hrubý příjem {gross}, daň z příjmu 15 % je {tax}, čistě ti zůstane {net}. Podnikatel si vždycky počítá s čistou částkou.",
+      "en": "Someone bought your offer. Gross income {gross}, 15 % income tax is {tax}, you keep {net} net. A business owner always plans with the net amount."
+    }
+  },
+  "rent": {
+    "verdict": "NEUTRAL", "lessonId": "rent-costs", "reasonCode": "RENT",
+    "title": { "cs": "Místo v {place} je tvoje", "en": "Your spot at {place}" },
+    "explanation": {
+      "cs": "Nájem stojí {rentPerDay} coinů na den. Platí se, i když nic neprodáš, proto si spočítej, kolik musíš prodat, aby se vyplatil. Blíž k aréně je dráž, ale chodí víc lidí.",
+      "en": "The rent is {rentPerDay} coins a day. You pay it even when you sell nothing, so work out how much you need to sell to make it worth it. Closer to the arena is dearer, but more people pass by."
+    }
+  },
+  "craft": {
+    "verdict": "NEUTRAL", "lessonId": "production-cost", "reasonCode": "CRAFTING",
+    "title": { "cs": "Vyrobeno: {item}", "en": "Crafted: {item}" },
+    "explanation": {
+      "cs": "Výroba stála {cost} coinů a suroviny. Když výrobek prodáš, zisk je cena minus všechny náklady a daň. Výrobek si můžeš i nechat.",
+      "en": "Crafting cost {cost} coins and materials. If you sell it, the profit is the price minus all costs and tax. You can keep it too."
+    }
+  },
+  "loanTaken": {
+    "FAMILY": {
+      "verdict": "NEUTRAL", "lessonId": "loan-family", "reasonCode": "LOAN_DISBURSED",
+      "title": { "cs": "Půjčka od rodiny", "en": "A loan from family" },
+      "explanation": { "cs": "Dostal jsi {amount} bez úroku. Splácej podle domluvy ({installment} každých {every} dní), ať peníze nepokazí vztahy.", "en": "You got {amount} interest-free. Repay as agreed ({installment} every {every} days) so money doesn't spoil relationships." }
+    },
+    "FRIEND": {
+      "verdict": "NEUTRAL", "lessonId": "loan-friend", "reasonCode": "LOAN_DISBURSED",
+      "title": { "cs": "Půjčka od kamaráda", "en": "A loan from a friend" },
+      "explanation": { "cs": "Dostal jsi {amount}. Vrátit musíš {totalRepay} do {termDays} dní. Krátká lhůta je největší riziko.", "en": "You got {amount}. You must pay back {totalRepay} within {termDays} days. The short term is the biggest risk." }
+    },
+    "BANK": {
+      "verdict": "GOOD", "lessonId": "loan-apr", "reasonCode": "LOAN_DISBURSED",
+      "title": { "cs": "Bankovní půjčka", "en": "A bank loan" },
+      "explanation": { "cs": "Dostal jsi {amount}. Celkem vrátíš {totalRepay} (RPSN {aprPercent} %) ve splátkách po {installment}. Víš to dopředu, a to je dobře.", "en": "You got {amount}. You will repay {totalRepay} in total (APR {aprPercent} %) in payments of {installment}. You know it up front, which is good." }
+    },
+    "NON_BANK": {
+      "verdict": "BAD", "lessonId": "loan-predatory", "reasonCode": "LOAN_DISBURSED",
+      "title": { "cs": "Drahé „peníze hned“", "en": "Expensive “cash now”" },
+      "explanation": { "cs": "Dostal jsi {amount}, ale vrátit musíš {totalRepay} (RPSN {aprPercent} %) do {termDays} dní. Taková půjčka snadno vede do dluhové spirály. Zvaž, jestli ji opravdu potřebuješ.", "en": "You got {amount}, but you must repay {totalRepay} (APR {aprPercent} %) within {termDays} days. Loans like this easily lead to a debt spiral. Consider whether you really need it." }
+    }
+  },
+  "loanRepaid": {
+    "verdict": "GOOD", "lessonId": "repay-on-time", "reasonCode": "LOAN_REPAYMENT",
+    "title": { "cs": "Splátka zaplacena", "en": "Payment made" },
+    "explanation": { "cs": "Zaplatil jsi {amount}. Zbývá {remaining}. Včasné splátky šetří penále a budují důvěru.", "en": "You paid {amount}. {remaining} left. Paying on time avoids penalties and builds trust." }
+  },
+  "taxPaid": {
+    "verdict": "GOOD", "lessonId": "pay-taxes", "reasonCode": "TAX_PAYMENT",
+    "title": { "cs": "Daně zaplaceny", "en": "Taxes paid" },
+    "explanation": { "cs": "Zaplatil jsi daň {taxDebt} a penále {lateFee}. Omezení jsou pryč: zase máš boost i plnou rychlost. Z daní se platí věci pro všechny, třeba cesty, školy a nemocnice.", "en": "You paid {taxDebt} tax and a {lateFee} late fee. The restrictions are gone: boost and full speed are back. Taxes pay for things everyone uses, like roads, schools and hospitals." }
+  },
+  "taxReturn": {
+    "verdict": "GOOD", "lessonId": "tax-return", "reasonCode": "INCOME_TAX",
+    "title": { "cs": "Daňové přiznání podáno", "en": "Tax return filed" },
+    "explanation": { "cs": "Přiznal jsi příjmy {income}. Daň z nich je {tax}, z toho zbývá doplatit {taxDebt} do {dueDate}. Kdo přizná včas, nemá penále.", "en": "You declared {income} of income. The tax on it is {tax}, {taxDebt} of which is left to pay by {dueDate}. Filing on time means no late fee." }
+  },
+  "cryptoBuy": {
+    "verdict": "NEUTRAL", "lessonId": "crypto-volatility", "reasonCode": "CRYPTO_BUY",
+    "title": { "cs": "Koupeno {qty} {symbol}", "en": "Bought {qty} {symbol}" },
+    "explanation": { "cs": "Zaplatil jsi {amount} a poplatek {fee}. Krypto může během hodiny vyletět i spadnout. Investuj jen tolik, o kolik můžeš přijít.", "en": "You paid {amount} plus a {fee} fee. Crypto can soar or crash within an hour. Invest only what you can afford to lose." }
+  },
+  "cryptoSell": {
+    "verdict": "NEUTRAL", "lessonId": "flip-vs-hold", "reasonCode": "CRYPTO_SELL",
+    "title": { "cs": "Prodáno {qty} {symbol}", "en": "Sold {qty} {symbol}" },
+    "explanation": { "cs": "Prodal jsi za {amount}, poplatek {fee}. Oproti nákupu jsi {result} {profit}. Kdo často kupuje a prodává (flipping), platí pokaždé poplatek. Dlouhodobé držení šetří poplatky, ale nese riziko propadu.", "en": "You sold for {amount}, fee {fee}. Compared with buying, you {result} {profit}. Frequent buying and selling (flipping) pays a fee every time. Holding long-term saves fees but carries the risk of a drop." }
+  },
+  "auctionWon": {
+    "verdict": "NEUTRAL", "lessonId": "auction-lease", "reasonCode": "AUCTION_WON",
+    "title": { "cs": "Vyhrál jsi aukci", "en": "You won the auction" },
+    "explanation": { "cs": "Budovu máš na {leaseHours} hodin za {price}. Vyber podnikatelský nápad. Nájem a denní poplatky se platí, i když se nedaří.", "en": "The building is yours for {leaseHours} hours for {price}. Pick a business idea. Rent and daily fees are due even on bad days." }
+  },
+  "businessDay": {
+    "verdict": "GOOD", "lessonId": "business-profit", "reasonCode": "BUSINESS_REVENUE",
+    "title": { "cs": "Den podniku: {idea}", "en": "A day of business: {idea}" },
+    "explanation": { "cs": "Tržby {gross}, poplatky {fees}, daň z příjmu {tax}. Čistý zisk {net}. Zisk není tržba: od tržby se odečítají všechny náklady i daň.", "en": "Revenue {gross}, fees {fees}, income tax {tax}. Net profit {net}. Profit isn't revenue: all costs and tax come off it." }
+  },
+  "matchPrize": {
+    "verdict": "GOOD", "lessonId": "prize-income", "reasonCode": "MATCH_PRIZE",
+    "title": { "cs": "Prémie za zápas", "en": "Match prize" },
+    "explanation": { "cs": "Hrubá prémie {gross}, daň z příjmu 15 % je {tax}, na účet přišlo {net}.", "en": "Gross prize {gross}, 15 % income tax is {tax}, {net} reached your account." }
+  },
+  "challengeReward": {
+    "verdict": "GOOD", "lessonId": "reward-income", "reasonCode": "CHALLENGE_REWARD",
+    "title": { "cs": "Výzva splněna", "en": "Challenge complete" },
+    "explanation": { "cs": "Odměna {gross} je příjem: daň {tax}, čistě {net}.", "en": "The {gross} reward is income: {tax} tax, {net} net." }
+  }
+}

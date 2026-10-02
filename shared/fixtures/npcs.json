@@ -1,0 +1,31 @@
+[
+  {
+    "id": "bob",
+    "name": { "cs": "Bob", "en": "Bob" },
+    "role": { "cs": "Kamarád, který šetří na nový skútr", "en": "A friend saving up for a new scooter" },
+    "worldId": "krakow",
+    "position": { "x": -2000, "y": 0, "z": -600 },
+    "scenarioId": "bob-loan"
+  },
+  {
+    "id": "fake-advisor",
+    "name": { "cs": "„Martin“ · bezpečnostní oddělení", "en": "“Martin” · security department" },
+    "role": { "cs": "Píše do telefonu, tvrdí, že je z tvé banky", "en": "Writes to your phone, claims to be from your bank" },
+    "scenarioId": "bank-scam"
+  },
+  {
+    "id": "bank-wawel",
+    "name": { "cs": "Banka Wawel", "en": "Wawel Bank" },
+    "role": { "cs": "Skutečná banka na Malém Rynku: půjčky, rady, nahlášení podvodu", "en": "The real bank on Mały Rynek: loans, advice, fraud reports" },
+    "worldId": "krakow",
+    "position": { "x": -1595, "y": 0, "z": -490 }
+  },
+  {
+    "id": "barbican-guard",
+    "name": { "cs": "Strážce Barbakanu", "en": "Barbican Guard" },
+    "role": { "cs": "Zadává logické úlohy o penězích", "en": "Sets logic puzzles about money" },
+    "worldId": "krakow",
+    "position": { "x": -1700, "y": 0, "z": -905 },
+    "scenarioId": "logic-interest"
+  }
+]

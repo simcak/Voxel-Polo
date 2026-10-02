@@ -1,0 +1,30 @@
+{
+  "player": {
+    "id": "player-demo",
+    "nickname": "Rychlý Sokol",
+    "locale": "cs",
+    "level": 1,
+    "coins": 1500,
+    "taxDebt": 0,
+    "restrictions": [],
+    "skinId": "DEFAULT",
+    "createdAt": "2026-10-01T08:00:00.000Z"
+  },
+  "gameCard": { "number": "SKY-4929-1234-5678-9013", "holder": "RYCHLY SOKOL", "expires": "12/29" },
+  "inventory": [
+    { "itemId": "part-paint", "qty": 4 },
+    { "itemId": "part-metal", "qty": 3 },
+    { "itemId": "part-fabric", "qty": 2 }
+  ],
+  "transactions": [
+    {
+      "id": "tx-start",
+      "amount": 1500,
+      "type": "REWARD",
+      "reasonCode": "STARTING_BALANCE",
+      "description": { "cs": "Startovní kapitál nového letce", "en": "Starting capital of a new flyer" },
+      "createdAt": "2026-10-01T08:00:00.000Z"
+    }
+  ],
+  "taxes": { "taxDebt": 0, "dueInHours": null }
+}

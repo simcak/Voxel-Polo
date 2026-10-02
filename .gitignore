@@ -4,3 +4,7 @@ dev/
 .DS_Store
 *.log
 *.env
+server/data/
+.env
+shared/node_modules
+server/node_modules

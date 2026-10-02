@@ -1,0 +1,42 @@
+[
+  {
+    "id": "krk-rings-wawel",
+    "worldId": "krakow",
+    "kind": "RINGS",
+    "label": { "cs": "Z Rynku na Wawel", "en": "From the Rynek to Wawel" },
+    "position": { "x": -1850, "y": 30, "z": -600 },
+    "rings": [
+      { "position": { "x": -1850, "y": 30, "z": -545 }, "radius": 9, "yaw": 0 },
+      { "position": { "x": -1850, "y": 30, "z": -355 }, "radius": 9, "yaw": -0.077 },
+      { "position": { "x": -1868, "y": 42, "z": -120 }, "radius": 9, "yaw": -0.041 },
+      { "position": { "x": -1880, "y": 58, "z": 170 }, "radius": 9, "yaw": 0.085 },
+      { "position": { "x": -1860, "y": 62, "z": 405 }, "radius": 9, "yaw": 0.085 }
+    ],
+    "timeLimitSec": 60,
+    "reward": 150
+  },
+  {
+    "id": "krk-discovery-dragon",
+    "worldId": "krakow",
+    "kind": "DISCOVERY",
+    "label": { "cs": "Najdi Dračí sluj", "en": "Find the Dragon's Den" },
+    "position": { "x": -2065, "y": 6, "z": 445 },
+    "radius": 25,
+    "reward": 80
+  },
+  {
+    "id": "krk-logic-barbican",
+    "worldId": "krakow",
+    "kind": "LOGIC",
+    "label": { "cs": "Hádanka strážce", "en": "The guard's puzzle" },
+    "position": { "x": -1700, "y": 0, "z": -905 },
+    "rotation": [
+      { "x": -1700, "y": 0, "z": -905 },
+      { "x": -1961, "y": 0, "z": -167 },
+      { "x": -1161, "y": 0, "z": 695 }
+    ],
+    "activeHours": 6,
+    "scenarioId": "logic-interest",
+    "reward": 120
+  }
+]

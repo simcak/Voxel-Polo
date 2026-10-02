@@ -1,0 +1,59 @@
+[
+  {
+    "id": "loan-family",
+    "lenderType": "FAMILY",
+    "lender": { "cs": "Rodina", "en": "Family" },
+    "amount": 2500, "interestRate": 0, "apr": 0, "fees": 0, "termDays": 180, "paymentEveryDays": 30, "installment": 417,
+    "pros": [
+      { "cs": "Bez úroku a poplatků", "en": "No interest or fees" },
+      { "cs": "Volnější splátky, když se něco stane", "en": "Flexible payments if something happens" }
+    ],
+    "risks": [
+      { "cs": "Neshody o peníze mohou pokazit vztahy", "en": "Money disputes can damage relationships" },
+      { "cs": "Bez sepsané dohody nejsou jasná pravidla", "en": "Without a written agreement the rules are unclear" }
+    ]
+  },
+  {
+    "id": "loan-friend",
+    "lenderType": "FRIEND",
+    "lender": { "cs": "Kamarád", "en": "Friend" },
+    "amount": 2500, "interestRate": 0.05, "apr": 0.051, "fees": 0, "termDays": 30, "paymentEveryDays": 30, "installment": 2510,
+    "pros": [
+      { "cs": "Rychle a bez papírování", "en": "Fast and without paperwork" },
+      { "cs": "Nízký úrok", "en": "Low interest" }
+    ],
+    "risks": [
+      { "cs": "Krátká lhůta: celá částka do měsíce", "en": "Short term: the whole amount within a month" },
+      { "cs": "Zpoždění může stát kamarádství", "en": "Being late can cost the friendship" }
+    ]
+  },
+  {
+    "id": "loan-bank",
+    "lenderType": "BANK",
+    "lender": { "cs": "Banka Wawel", "en": "Wawel Bank" },
+    "amount": 2500, "interestRate": 0.089, "apr": 0.098, "fees": 50, "termDays": 180, "paymentEveryDays": 30, "installment": 444,
+    "pros": [
+      { "cs": "Jasná smlouva, RPSN a splátkový kalendář", "en": "A clear contract, APR and repayment schedule" },
+      { "cs": "Banka ověří, že splátky zvládneš", "en": "The bank checks you can afford the payments" }
+    ],
+    "risks": [
+      { "cs": "Úrok a poplatek: celkem zaplatíš víc, než si půjčíš", "en": "Interest and a fee: you repay more than you borrow" },
+      { "cs": "Za zpožděnou splátku je penále", "en": "A late payment brings a penalty" }
+    ]
+  },
+  {
+    "id": "loan-quick",
+    "lenderType": "NON_BANK",
+    "lender": { "cs": "Peníze hned s.r.o.", "en": "Cash Now Ltd." },
+    "amount": 2500, "interestRate": 0.39, "apr": 0.89, "fees": 300, "termDays": 30, "paymentEveryDays": 30, "installment": 2881,
+    "pros": [
+      { "cs": "Peníze do 5 minut", "en": "Money within 5 minutes" },
+      { "cs": "Bez dokládání příjmu", "en": "No proof of income" }
+    ],
+    "risks": [
+      { "cs": "RPSN 89 %: extrémně drahé", "en": "APR 89 %: extremely expensive" },
+      { "cs": "Vysoké sankce za každý den zpoždění", "en": "High penalties for every day late" },
+      { "cs": "Nikdo neověří, jestli na splátku máš: riziko dluhové spirály", "en": "Nobody checks you can pay: a risk of a debt spiral" }
+    ]
+  }
+]

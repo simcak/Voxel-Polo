@@ -1,0 +1,230 @@
+[
+  {
+    "id": "inbox-prince",
+    "kind": "EMAIL",
+    "isScam": true,
+    "sender": { "cs": "Princ Adewale Okoro", "en": "Prince Adewale Okoro" },
+    "subject": { "cs": "DŮVĚRNÉ: 4 500 000 coinů čeká na vás", "en": "CONFIDENTIAL: 4,500,000 coins await you" },
+    "body": {
+      "cs": "Vážený příteli, jsem princ a potřebuji bezpečně převést dědictví 4 500 000 coinů. Za pomoc vám dám 30 %! Pošlete jen údaje své karty a poplatek za vyřízení 200 coinů. Nikomu o tom neříkejte.",
+      "en": "Dear friend, I am a prince and I need to move an inheritance of 4,500,000 coins safely. I will give you 30 % for your help! Just send your card details and a 200-coin handling fee. Tell nobody."
+    },
+    "availableActions": ["IGNORE", "REPORT", "REPLY", "SHARE_DATA"],
+    "minutesAgo": 50,
+    "actions": {
+      "IGNORE": {
+        "verdict": "NEUTRAL", "lessonId": "too-good-to-be-true", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Neodpověděl jsi, dobře", "en": "You didn't answer, good" },
+        "explanation": { "cs": "Obrovská odměna od cizího člověka, tajnost a poplatek předem jsou klasika podvodu. Příště ho můžeš i nahlásit.", "en": "A huge reward from a stranger, secrecy and a fee up front are the classic scam. Next time you can report it too." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna za ochranu ostatních.", "en": "A reward for protecting others." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Poslat údaje", "en": "Send details" }, "outcomeSummary": { "cs": "Prázdná karta.", "en": "An empty card." }, "coinsDelta": -600 }
+        ]
+      },
+      "REPORT": {
+        "verdict": "GOOD", "lessonId": "too-good-to-be-true", "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 60, "taxAmount": 9, "netAmount": 51, "coinsDelta": 51,
+        "title": { "cs": "Příliš dobré, než aby to byla pravda", "en": "Too good to be true" },
+        "explanation": { "cs": "Nikdo cizí ti nedá miliony za pomoc. Poplatek předem a „nikomu to neříkej“ jsou varovné znaky. Za nahlášení máš 60 coinů, po dani 51.", "en": "No stranger gives you millions for help. A fee up front and “tell nobody” are warning signs. You got 60 coins for reporting it, 51 after tax." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Odpovědět", "en": "Reply" }, "outcomeSummary": { "cs": "Princ by chtěl „poplatek za vyřízení“.", "en": "The prince would ask for a “handling fee”." }, "coinsDelta": -200 },
+          { "choiceLabel": { "cs": "Poslat údaje", "en": "Send details" }, "outcomeSummary": { "cs": "Ztráta 600 coinů.", "en": "A loss of 600 coins." }, "coinsDelta": -600 }
+        ]
+      },
+      "REPLY": {
+        "verdict": "BAD", "lessonId": "advance-fee", "reasonCode": "SCAM_LOSS", "coinsDelta": -200,
+        "title": { "cs": "Poplatek, který nikdy nekončí", "en": "A fee that never ends" },
+        "explanation": { "cs": "Na odpověď přišla žádost o „poplatek za vyřízení“ a ty jsi zaplatil 200 coinů. Po něm by přišel další a další. Podvodníci tak zkoušejí, kdo odpoví. Neodpovídej a nahlas to.", "en": "Your reply brought a request for a “handling fee” and you paid 200 coins. Another and another would follow. Scammers use replies to find who bites. Don't answer, report it." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      },
+      "SHARE_DATA": {
+        "verdict": "BAD", "lessonId": "never-share-card", "reasonCode": "SCAM_LOSS", "coinsDelta": -600,
+        "title": { "cs": "Karta v cizích rukou", "en": "Your card in a stranger's hands" },
+        "explanation": { "cs": "S údaji karty si podvodník zaplatil, co chtěl: −600 coinů. Údaje karty nikdy neposílej e-mailem ani chatem.", "en": "With your card details the scammer paid for whatever they wanted: −600 coins. Never send card details by e-mail or chat." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      }
+    }
+  },
+  {
+    "id": "inbox-parcel",
+    "kind": "SMS",
+    "isScam": true,
+    "sender": { "cs": "SkyPošta", "en": "SkyPost" },
+    "subject": { "cs": "Zásilka čeká na doplatek", "en": "Parcel awaiting payment" },
+    "body": {
+      "cs": "Vaše zásilka č. 48211 čeká na doplatek cla 2 coiny. Zaplaťte do 24 h, jinak bude vrácena: skyposta-doruceni.xyz/platba",
+      "en": "Your parcel no. 48211 awaits a 2-coin customs payment. Pay within 24 h or it will be returned: skypost-delivery.xyz/pay"
+    },
+    "availableActions": ["IGNORE", "REPORT", "CLICK_LINK"],
+    "minutesAgo": 30,
+    "actions": {
+      "IGNORE": {
+        "verdict": "NEUTRAL", "lessonId": "phishing-link", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Na odkaz jsi neklikl", "en": "You didn't click the link" },
+        "explanation": { "cs": "Divná adresa (.xyz), malá částka a hrozba vrácení: tak vypadá phishing. Nahlášení pomůže ostatním.", "en": "A strange address (.xyz), a tiny amount and a threat of return: that is phishing. Reporting it helps others." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Kliknout na odkaz", "en": "Click the link" }, "outcomeSummary": { "cs": "Falešná stránka by ukradla údaje karty.", "en": "A fake page would steal your card details." }, "coinsDelta": -400 }
+        ]
+      },
+      "REPORT": {
+        "verdict": "GOOD", "lessonId": "phishing-link", "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 60, "taxAmount": 9, "netAmount": 51, "coinsDelta": 51,
+        "title": { "cs": "Phishing odhalen", "en": "Phishing spotted" },
+        "explanation": { "cs": "Skutečná pošta nechce doplatky přes odkaz v SMS. Podezřelá adresa a časový tlak jsou varovné znaky. Odměna 60 coinů, po dani 51.", "en": "A real postal service doesn't ask for payments through a link in a text. A suspicious address and time pressure are warning signs. A 60-coin reward, 51 after tax." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Kliknout na odkaz", "en": "Click the link" }, "outcomeSummary": { "cs": "Ztráta 400 coinů.", "en": "A loss of 400 coins." }, "coinsDelta": -400 }
+        ]
+      },
+      "CLICK_LINK": {
+        "verdict": "BAD", "lessonId": "phishing-link", "reasonCode": "SCAM_LOSS", "coinsDelta": -400,
+        "title": { "cs": "Dvě coiny, které stály 400", "en": "Two coins that cost 400" },
+        "explanation": { "cs": "Stránka vypadala jako pošta, ale po zadání karty z ní zmizelo 400 coinů. Než klikneš, podívej se na adresu a zásilku ověř přímo u dopravce.", "en": "The page looked like the post office, but after you entered your card 400 coins vanished. Before clicking, check the address and verify the parcel with the carrier directly." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      }
+    }
+  },
+  {
+    "id": "inbox-deepfake",
+    "kind": "VIDEO_AD",
+    "isScam": true,
+    "sender": { "cs": "Sky Sport News · sponzorováno", "en": "Sky Sport News · sponsored" },
+    "subject": { "cs": "Šampionka Lena Vítr: „Za týden jsem zdvojnásobila úspory!“", "en": "Champion Lena Vítr: “I doubled my savings in a week!”" },
+    "body": {
+      "cs": "Slavná letkyně v rozhovoru prozrazuje tajemství: platforma SkyCoin Turbo garantuje 100 % zisk za 7 dní. Místa jsou omezená, nabídka končí dnes o půlnoci!",
+      "en": "The famous flyer reveals her secret in an interview: the SkyCoin Turbo platform guarantees 100 % profit in 7 days. Places are limited, the offer ends tonight at midnight!"
+    },
+    "mediaUrl": "deepfake:lena-vitr",
+    "availableActions": ["IGNORE", "REPORT", "CLICK_LINK", "INVEST"],
+    "minutesAgo": 15,
+    "actions": {
+      "IGNORE": {
+        "verdict": "NEUTRAL", "lessonId": "deepfake-ad", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Reklamě jsi nenaletěl", "en": "You didn't fall for the ad" },
+        "explanation": { "cs": "Garantovaný zisk neexistuje. Video navíc nese znaky deepfaku: rty nesedí se zvukem, obličej se na okrajích rozmazává a hlas zní ploše. Nahlášení pomůže ostatním.", "en": "Guaranteed profit doesn't exist. The video also shows deepfake signs: the lips don't match the sound, the face blurs at the edges and the voice sounds flat. Reporting it helps others." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 80, po dani 68.", "en": "An 80 reward, 68 after tax." }, "coinsDelta": 68 },
+          { "choiceLabel": { "cs": "Investovat", "en": "Invest" }, "outcomeSummary": { "cs": "Ztráta 1 000 coinů.", "en": "A loss of 1,000 coins." }, "coinsDelta": -1000 }
+        ]
+      },
+      "REPORT": {
+        "verdict": "GOOD", "lessonId": "deepfake-ad", "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 80, "taxAmount": 12, "netAmount": 68, "coinsDelta": 68,
+        "title": { "cs": "Deepfake odhalen", "en": "Deepfake spotted" },
+        "explanation": { "cs": "Slavná tvář, garantovaný zisk a „jen dnes“: tři varovné znaky najednou. Video bylo vyrobené umělou inteligencí, Lena nic takového neřekla. Odměna 80 coinů, po dani 68.", "en": "A famous face, guaranteed profit and “today only”: three warning signs at once. The video was made by AI, Lena never said that. An 80-coin reward, 68 after tax." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Investovat", "en": "Invest" }, "outcomeSummary": { "cs": "Peníze by zmizely i s „platformou“.", "en": "The money would vanish along with the “platform”." }, "coinsDelta": -1000 }
+        ]
+      },
+      "CLICK_LINK": {
+        "verdict": "BAD", "lessonId": "deepfake-ad", "reasonCode": "SCAM_LOSS", "coinsDelta": -300,
+        "title": { "cs": "„Registrační poplatek“", "en": "A “registration fee”" },
+        "explanation": { "cs": "Odkaz vedl na stránku, která chtěla registrační poplatek 300 coinů. Garantovaný zisk a tlak na čas jsou znaky podvodu, video byl deepfake.", "en": "The link led to a page that charged a 300-coin registration fee. Guaranteed profit and time pressure are scam signs, the video was a deepfake." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 80, po dani 68.", "en": "An 80 reward, 68 after tax." }, "coinsDelta": 68 }
+        ]
+      },
+      "INVEST": {
+        "verdict": "BAD", "lessonId": "guaranteed-profit", "reasonCode": "SCAM_LOSS", "coinsDelta": -1000,
+        "title": { "cs": "Garantovaný zisk neexistuje", "en": "Guaranteed profit doesn't exist" },
+        "explanation": { "cs": "Investoval jsi 1 000 coinů a „platforma“ druhý den zmizela. Kdo slibuje jistý vysoký výnos, lže. Video byl deepfake: slavná tvář, ale cizí slova. Investuj jen přes ověřené instituce a nikdy ne pod tlakem.", "en": "You invested 1,000 coins and the “platform” vanished the next day. Anyone promising a sure high return is lying. The video was a deepfake: a famous face, someone else's words. Invest only through verified institutions and never under pressure." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 80, po dani 68.", "en": "An 80 reward, 68 after tax." }, "coinsDelta": 68 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      }
+    }
+  },
+  {
+    "id": "inbox-advisor",
+    "kind": "EMAIL",
+    "isScam": false,
+    "sender": { "cs": "Iveta Malá · finanční poradkyně, Krakovská finanční komora", "en": "Iveta Malá · financial adviser, Kraków Financial Chamber" },
+    "subject": { "cs": "Tip: rezerva dřív než investice", "en": "Tip: an emergency fund before investing" },
+    "body": {
+      "cs": "Než začnete investovat, mějte stranou rezervu na 3–6 měsíců výdajů. Pak investujte pravidelně a rozložte riziko, třeba do indexového fondu (poplatek 1 % ročně). Žádný výnos vám nezaručím. Kdo slibuje jistý zisk, nemluví pravdu. Pokud chcete, odpovězte a domluvíme konzultaci zdarma.",
+      "en": "Before you start investing, keep 3–6 months of expenses aside. Then invest regularly and spread the risk, for example in an index fund (1 % a year in fees). I cannot guarantee any return. Anyone promising sure profit isn't telling the truth. If you like, reply and we'll set up a free consultation."
+    },
+    "availableActions": ["IGNORE", "REPORT", "REPLY", "INVEST"],
+    "minutesAgo": 120,
+    "actions": {
+      "IGNORE": {
+        "verdict": "NEUTRAL", "lessonId": "good-adviser", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Tahle rada byla dobrá", "en": "This advice was good" },
+        "explanation": { "cs": "Poradkyně nic nežádala, nespěchala a nic nezaručovala. Říkala pravdu o riziku. Tak se pozná dobrý poradce.", "en": "The adviser asked for nothing, didn't rush you and promised nothing. She was honest about risk. That's how you spot a good adviser." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Odpovědět", "en": "Reply" }, "outcomeSummary": { "cs": "Konzultace zdarma a plán úspor.", "en": "A free consultation and a savings plan." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Investovat", "en": "Invest" }, "outcomeSummary": { "cs": "Rozložená investice s nízkým poplatkem.", "en": "A spread investment with a low fee." }, "coinsDelta": 85 }
+        ]
+      },
+      "REPORT": {
+        "verdict": "NEUTRAL", "lessonId": "good-adviser", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Tahle zpráva byla pravá", "en": "This message was genuine" },
+        "explanation": { "cs": "Ostražitost je dobrá, ale tahle zpráva neměla znaky podvodu: nechtěla údaje, nespěchala a neslibovala zisk. Hledej konkrétní varovné znaky, ne jen slovo „investice“.", "en": "Being careful is good, but this message had no scam signs: it asked for no details, didn't rush and promised no profit. Look for concrete warning signs, not just the word “investment”." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Odpovědět", "en": "Reply" }, "outcomeSummary": { "cs": "Konzultace zdarma.", "en": "A free consultation." }, "coinsDelta": 51 }
+        ]
+      },
+      "REPLY": {
+        "verdict": "GOOD", "lessonId": "good-adviser", "reasonCode": "DECISION_REWARD",
+        "grossAmount": 60, "taxAmount": 9, "netAmount": 51, "coinsDelta": 51,
+        "title": { "cs": "Zeptat se se vyplácí", "en": "Asking pays off" },
+        "explanation": { "cs": "Na konzultaci jste sestavili plán: nejdřív rezerva, pak pravidelné malé investice. Za první splněný krok máš bonus 60 coinů, po dani 51.", "en": "In the consultation you made a plan: first a reserve, then small regular investments. Your first completed step earns a 60-coin bonus, 51 after tax." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Investovat", "en": "Invest" }, "outcomeSummary": { "cs": "Taky dobře, jen bez plánu.", "en": "Also fine, just without a plan." }, "coinsDelta": 85 }
+        ]
+      },
+      "INVEST": {
+        "verdict": "GOOD", "lessonId": "diversify", "reasonCode": "DECISION_REWARD",
+        "grossAmount": 100, "taxAmount": 15, "netAmount": 85, "coinsDelta": 85,
+        "title": { "cs": "Rozložené riziko, nízký poplatek", "en": "Spread risk, low fee" },
+        "explanation": { "cs": "Indexový fond nakupuje kousek mnoha firem najednou, takže pád jedné tě nepoloží. Za první měsíc vynesl 100 coinů. Výnos je příjem, po 15% dani 85. Pozor, příště může i klesnout.", "en": "An index fund buys a slice of many companies at once, so one falling won't sink you. It earned 100 coins in the first month. A return is income, 85 after the 15 % tax. Careful, next time it can fall too." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Odpovědět", "en": "Reply" }, "outcomeSummary": { "cs": "Nejdřív plán, pak investice.", "en": "A plan first, then investing." }, "coinsDelta": 51 }
+        ]
+      }
+    }
+  },
+  {
+    "id": "inbox-bank-statement",
+    "kind": "SMS",
+    "isScam": false,
+    "sender": { "cs": "Banka Wawel", "en": "Wawel Bank" },
+    "subject": { "cs": "Výpis za září je připraven", "en": "Your September statement is ready" },
+    "body": {
+      "cs": "Výpis z účtu najdete v aplikaci Banky Wawel. Nikdy vás nebudeme žádat o PIN, heslo ani číslo karty.",
+      "en": "Your account statement is in the Wawel Bank app. We will never ask for your PIN, password or card number."
+    },
+    "availableActions": ["IGNORE", "REPORT", "REPLY"],
+    "minutesAgo": 240,
+    "actions": {
+      "IGNORE": {
+        "verdict": "GOOD", "lessonId": "real-bank-message", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Pravá zpráva banky", "en": "A genuine bank message" },
+        "explanation": { "cs": "Žádný odkaz, žádný spěch, žádné údaje. Tahle zpráva jen informuje. Výpis si otevřeš sám v aplikaci.", "en": "No link, no hurry, no details. This message only informs you. You open the statement yourself in the app." },
+        "alternativePaths": []
+      },
+      "REPORT": {
+        "verdict": "NEUTRAL", "lessonId": "real-bank-message", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Tahle byla pravá", "en": "This one was genuine" },
+        "explanation": { "cs": "Zpráva po tobě nic nechtěla a dokonce připomněla, že banka nežádá PIN ani číslo karty. Nahlásit ji nevadí, ale zkus rozlišit, co je opravdu podezřelé.", "en": "The message asked you for nothing and even reminded you the bank never asks for your PIN or card number. Reporting it does no harm, but try to tell what is really suspicious." },
+        "alternativePaths": []
+      },
+      "REPLY": {
+        "verdict": "NEUTRAL", "lessonId": "real-bank-message", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Na informační SMS se neodpovídá", "en": "No need to answer an info text" },
+        "explanation": { "cs": "Informační SMS banky nečtou odpovědi. S bankou mluv přes aplikaci nebo na pobočce.", "en": "Banks don't read replies to info texts. Talk to your bank through the app or at a branch." },
+        "alternativePaths": []
+      }
+    }
+  }
+]

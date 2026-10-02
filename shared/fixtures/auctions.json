@@ -1,0 +1,28 @@
+[
+  {
+    "id": "auction-oldtown",
+    "worldId": "krakow",
+    "buildingId": "krakow:473",
+    "label": { "cs": "Měšťanský dům u Franciscanů", "en": "Town house by the Franciscans" },
+    "position": { "x": -1947.3, "y": 0, "z": -296.9 },
+    "districtTier": 2,
+    "startingPrice": 800,
+    "currentBid": 800,
+    "minStep": 50,
+    "endsInHours": 20,
+    "leaseHours": 24
+  },
+  {
+    "id": "auction-kazimierz",
+    "worldId": "krakow",
+    "buildingId": "krakow:1373",
+    "label": { "cs": "Dům u Staré synagogy", "en": "House by the Old Synagogue" },
+    "position": { "x": -1001, "y": 0, "z": 745.6 },
+    "districtTier": 3,
+    "startingPrice": 1200,
+    "currentBid": 1250,
+    "minStep": 50,
+    "endsInHours": 6,
+    "leaseHours": 24
+  }
+]

@@ -1,0 +1,10 @@
+[
+  { "id": "recipe-skin-sunset", "outputItemId": "skin-sunset", "inputs": [{ "itemId": "part-paint", "qty": 2 }], "cost": 60, "locationSpecialization": "SKIN" },
+  { "id": "recipe-skin-mint", "outputItemId": "skin-mint", "inputs": [{ "itemId": "part-paint", "qty": 2 }], "cost": 40, "locationSpecialization": "SKIN" },
+  { "id": "recipe-skin-dragon", "outputItemId": "skin-dragon", "inputs": [{ "itemId": "part-paint", "qty": 3 }, { "itemId": "part-metal", "qty": 1 }], "cost": 140, "locationSpecialization": "SKIN" },
+  { "id": "recipe-nozzle", "outputItemId": "part-nozzle", "inputs": [{ "itemId": "part-metal", "qty": 2 }], "cost": 60, "locationSpecialization": "PARTS" },
+  { "id": "recipe-seat", "outputItemId": "part-seat", "inputs": [{ "itemId": "part-fabric", "qty": 2 }], "cost": 30, "locationSpecialization": "PARTS" },
+  { "id": "recipe-engine", "outputItemId": "part-engine", "inputs": [{ "itemId": "part-metal", "qty": 3 }, { "itemId": "part-nozzle", "qty": 1 }], "cost": 180, "locationSpecialization": "ENGINE" },
+  { "id": "recipe-jacket", "outputItemId": "clothing-jacket", "inputs": [{ "itemId": "part-fabric", "qty": 2 }], "cost": 50, "locationSpecialization": "CLOTHING" },
+  { "id": "recipe-scooter-city", "outputItemId": "scooter-city", "inputs": [{ "itemId": "part-engine", "qty": 1 }, { "itemId": "part-frame", "qty": 1 }, { "itemId": "part-seat", "qty": 1 }], "cost": 300, "locationSpecialization": "SCOOTER" }
+]

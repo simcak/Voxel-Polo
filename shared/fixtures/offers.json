@@ -1,0 +1,17 @@
+[
+  { "id": "offer-suk-sunset", "locationId": "krk-sukiennice", "itemId": "skin-sunset", "basePrice": 220, "fees": 10, "vat": "VAT", "stock": 5 },
+  { "id": "offer-suk-mint", "locationId": "krk-sukiennice", "itemId": "skin-mint", "basePrice": 180, "fees": 10, "vat": "VAT", "stock": 3 },
+  { "id": "offer-suk-dragon", "locationId": "krk-sukiennice", "itemId": "skin-dragon", "basePrice": 420, "fees": 15, "vat": "VAT", "stock": 2 },
+  { "id": "offer-suk-paint", "locationId": "krk-sukiennice", "itemId": "part-paint", "basePrice": 30, "fees": 0, "vat": "VAT", "stock": 40 },
+  { "id": "offer-kaz-nozzle", "locationId": "krk-kazimierz", "itemId": "part-nozzle", "basePrice": 160, "fees": 5, "vat": "VAT", "stock": 6 },
+  { "id": "offer-kaz-metal", "locationId": "krk-kazimierz", "itemId": "part-metal", "basePrice": 40, "fees": 0, "vat": "VAT", "stock": 30 },
+  { "id": "offer-kaz-seat", "locationId": "krk-kazimierz", "itemId": "part-seat", "basePrice": 90, "fees": 5, "vat": "VAT", "stock": 8 },
+  { "id": "offer-kaz-fabric", "locationId": "krk-kazimierz", "itemId": "part-fabric", "basePrice": 25, "fees": 0, "vat": "VAT", "stock": 30 },
+  { "id": "offer-kle-city", "locationId": "krk-kleparz", "itemId": "scooter-city", "basePrice": 1600, "fees": 40, "vat": "VAT", "stock": 2 },
+  { "id": "offer-kle-chip", "locationId": "krk-kleparz", "itemId": "part-miracle-chip", "basePrice": 900, "fees": 50, "vat": "VAT", "stock": 9 },
+  { "id": "offer-kle-helmet", "locationId": "krk-kleparz", "itemId": "clothing-helmet", "basePrice": 110, "fees": 5, "vat": "VAT", "stock": 10 },
+  { "id": "offer-rom-jacket", "locationId": "rom-forum", "itemId": "clothing-jacket", "basePrice": 140, "fees": 5, "vat": "VAT", "stock": 8 },
+  { "id": "offer-rom-gloves", "locationId": "rom-forum", "itemId": "clothing-gloves", "basePrice": 50, "fees": 0, "vat": "VAT", "stock": 12 },
+  { "id": "offer-rom-engine", "locationId": "rom-subura", "itemId": "part-engine", "basePrice": 520, "fees": 20, "vat": "VAT", "stock": 3 },
+  { "id": "offer-rom-frame", "locationId": "rom-trajan", "itemId": "part-frame", "basePrice": 240, "fees": 10, "vat": "VAT", "stock": 4 }
+]

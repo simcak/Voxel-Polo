@@ -1,0 +1,18 @@
+[
+  { "id": "poi-krk-arena", "worldId": "krakow", "kind": "ARENA", "label": { "cs": "Tauron Arena · zápasy", "en": "Tauron Arena · matches" }, "position": { "x": 0, "y": 0, "z": 0 } },
+  { "id": "poi-krk-sukiennice", "worldId": "krakow", "kind": "SHOP", "label": { "cs": "Sukiennice · skiny", "en": "Cloth Hall · skins" }, "position": { "x": -1822, "y": 0, "z": -450 }, "refId": "krk-sukiennice" },
+  { "id": "poi-krk-kazimierz", "worldId": "krakow", "kind": "CRAFTING", "label": { "cs": "Dílny Kazimierz", "en": "Kazimierz workshops" }, "position": { "x": -1255, "y": 0, "z": 905 }, "refId": "krk-kazimierz" },
+  { "id": "poi-krk-kleparz", "worldId": "krakow", "kind": "SHOP", "label": { "cs": "Kleparz · skútry", "en": "Kleparz · scooters" }, "position": { "x": -1740, "y": 0, "z": -1190 }, "refId": "krk-kleparz" },
+  { "id": "poi-krk-bank", "worldId": "krakow", "kind": "BANK", "label": { "cs": "Banka Wawel", "en": "Wawel Bank" }, "position": { "x": -1595, "y": 0, "z": -490 }, "refId": "bank-wawel" },
+  { "id": "poi-krk-bob", "worldId": "krakow", "kind": "NPC", "label": { "cs": "Bob", "en": "Bob" }, "position": { "x": -2000, "y": 0, "z": -600 }, "refId": "bob" },
+  { "id": "poi-krk-rings", "worldId": "krakow", "kind": "QUEST", "label": { "cs": "Výzva: Z Rynku na Wawel", "en": "Challenge: from the Rynek to Wawel" }, "position": { "x": -1850, "y": 30, "z": -600 }, "refId": "krk-rings-wawel" },
+  { "id": "poi-krk-logic", "worldId": "krakow", "kind": "LOGIC", "label": { "cs": "Hádanka strážce", "en": "The guard's puzzle" }, "position": { "x": -1700, "y": 0, "z": -905 }, "refId": "krk-logic-barbican" },
+  { "id": "poi-krk-auction-oldtown", "worldId": "krakow", "kind": "AUCTION", "label": { "cs": "Aukce: dům u Franciscanů", "en": "Auction: house by the Franciscans" }, "position": { "x": -1947.3, "y": 0, "z": -296.9 }, "refId": "auction-oldtown" },
+  { "id": "poi-krk-auction-kazimierz", "worldId": "krakow", "kind": "AUCTION", "label": { "cs": "Aukce: dům u Staré synagogy", "en": "Auction: house by the Old Synagogue" }, "position": { "x": -1001, "y": 0, "z": 745.6 }, "refId": "auction-kazimierz" },
+
+  { "id": "poi-rom-arena", "worldId": "colosseum", "kind": "ARENA", "label": { "cs": "Koloseum · zápasy", "en": "Colosseum · matches" }, "position": { "x": 0, "y": 0, "z": 0 } },
+  { "id": "poi-rom-forum", "worldId": "colosseum", "kind": "SHOP", "label": { "cs": "Forum · oděvy", "en": "Forum · clothing" }, "position": { "x": -830, "y": 0, "z": -350 }, "refId": "rom-forum" },
+  { "id": "poi-rom-subura", "worldId": "colosseum", "kind": "SHOP", "label": { "cs": "Subura · motory", "en": "Subura · engines" }, "position": { "x": -560, "y": 0, "z": -620 }, "refId": "rom-subura" },
+  { "id": "poi-rom-trajan", "worldId": "colosseum", "kind": "CRAFTING", "label": { "cs": "Trajánovy trhy", "en": "Trajan's Markets" }, "position": { "x": -950, "y": 0, "z": -620 }, "refId": "rom-trajan" },
+  { "id": "poi-rom-bank", "worldId": "colosseum", "kind": "BANK", "label": { "cs": "Argentaria · banka", "en": "Argentaria · bank" }, "position": { "x": -790, "y": 0, "z": -420 }, "refId": "bank-wawel" }
+]
