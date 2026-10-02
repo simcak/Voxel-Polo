@@ -461,6 +461,7 @@ npm run review            # nepoužívané soubory a exporty, opakované helpery
 npm run build             # build musí projít; dist/ se commituje
 npm run test:e2e          # scénáře v Chromiu proti mockům (uvítání, Bob, inbox, DPH, daně, mapa, emoty, klávesnice)
 npm run test:e2e:server   # tytéž scénáře proti skutečnému serveru (produkční build)
+npm run test:integration  # integrační checklist (docs/CLAUDE.md §8.5): dva prohlížeče proti serveru, LAN, ONLINE, offline build
 npm run shots             # WebGL screenshoty Krakova a Říma ve dne i v noci (složka z E2E_OUT)
 ```
 

@@ -17,6 +17,7 @@ npm --prefix shared run check       # typy kontraktu (tsc)
 npm --prefix server run check       # typy serveru (tsc)
 npm run test:e2e                    # scénáře v Chromiu proti mockům
 npm run test:e2e:server             # tytéž scénáře proti skutečnému serveru
+npm run test:integration            # integrační checklist §8.5: dva prohlížeče, LAN, ONLINE, offline dist/
 ```
 
 Doplňkové hledání:
@@ -98,7 +99,7 @@ protože měří po pevném reálném čase. Jinde to za chybu hry nepovažuj, a
 ### 2026-10-02: první úplný audit (větev `chore/audit-cleanup`)
 
 **Výsledek:** build ✅, unit testy hry 42/42 ✅, testy serveru 59/59 ✅, lint ✅, review ✅, tsc shared i server ✅,
-E2E 6/8 (mocky i server). `taxDebtRestricts` a `steerWhileFlying` selhávají kvůli 9 FPS headless WebGL na
+E2E 6/8 (mocky i server), integrační checklist §8.5 9/9 (`npm run test:integration`). `taxDebtRestricts` a `steerWhileFlying` selhávají kvůli 9 FPS headless WebGL na
 testovacím počítači, na `main` před auditem stejně.
 
 **Opravené chyby:**
@@ -114,7 +115,8 @@ testovacím počítači, na `main` před auditem stejně.
   `ui.popupLife` / `popupLongLife` / `feedFade`, `server.lanRetry`.
 - Rozdělení: `core/feedback.js` z `Game.js`, `src/config.js` na části v `src/config/` (výsledný `CONFIG` je
   identický), `MatchHost.js` do `server/realtime/`, `maxRoamSpeed` do `src/rules/restrictions.js`.
-- Nové nástroje: ESLint (`npm run lint`), `npm run review`.
+- Nové nástroje: ESLint (`npm run lint`), `npm run review`, `npm run test:integration` (checklist §8.5
+  automaticky; Bob, inbox a DPH pokrývá `test:e2e:server`).
 - Dokumentace: README přepsané (požadavky, ovládání, struktura, testy, přispívání), vyřízené contract requests
   v `done/`, prompty v1–v7 v `docs/history/`.
 
@@ -125,4 +127,5 @@ testovacím počítači, na `main` před auditem stejně.
 - 18 opakovaných CSS pravidel (hlavně 4 varianty `:focus-visible`) ve `styles/game.css`.
 - 14 barev zapsaných přímo v CSS místo z `CONFIG.palette` / `theme.js`.
 - `docs/contract-requests/backend-lan-rooms.md` (víc LAN místností) zůstává otevřený, je jen pro případ potřeby.
-- Integrační checklist z docs/CLAUDE.md §8.5 (dva prohlížeče) ještě nebyl dokončen.
+- Integrační test posouvá hodiny serveru (aukce, průlet kruhy, celý zápas). Skutečný průlet kruhy rukou
+  a zápas v reálném čase se dvěma lidmi je potřeba občas vyzkoušet ručně.

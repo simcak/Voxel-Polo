@@ -11,6 +11,7 @@
     "review": "node review.mjs",
     "test:e2e": "node src/test/e2e/run.mjs",
     "test:e2e:server": "node src/test/e2e/run.mjs --server",
+    "test:integration": "node src/test/e2e/integration.mjs",
     "shots": "node src/test/e2e/screenshots.mjs"
   },
   "dependencies": {
