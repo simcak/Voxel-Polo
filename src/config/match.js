@@ -46,6 +46,7 @@ export default {
       slowMo: 0.35,
       benchTravel: 1.4,         // seconds the fouler flies to the bench…
       benchArc: 6,              // …on an arc this many metres high
+      benchTurn: [0.7, 1],      // share of the trip to the bench over which the fouler turns to face the play
     },
     // After a foul the fouled team gets a penalty shot: one shooter alone against the rival Warden,
     // everyone else glides back to their kickoff spots and stands still, and the clock stops.
