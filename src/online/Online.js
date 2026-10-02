@@ -44,6 +44,8 @@ export class Online {
     this.realtime = new Realtime(null);
     this.dev = null;
     this.worldId = null;            // the world joined (the arena id of the city)
+    this.shownOutcomes = new Set(); // dialogue sessions whose outcome was shown…
+    this.pendingOutcomes = new Map(); // …and those waiting for the chat to show their last line
     this.moveTimer = 0;
     this.stores.player.set({ source: this.source.kind, status: this.source.kind === 'offline' ? 'offline' : 'connecting' });
     this.ready = this.connect();
@@ -153,10 +155,77 @@ export class Online {
     await this.game.outcome.show(outcome);
   }
 
+  // ── Dialogues with NPCs ───────────────────────────────────────────────
+
+  /** A thread of the chat for a session: its title is the NPC's name as the city shows it. */
+  addThread(session, title) {
+    const { sessions, threads } = this.stores.dialogue.get();
+    const known = threads.find((t) => t.id === session.id);
+    const name = title ?? known?.title ?? this.npcName(session.npcId);
+    this.stores.dialogue.set({
+      sessions: { ...sessions, [session.id]: session },
+      threads: [{ id: session.id, npcId: session.npcId, title: name }, ...threads.filter((t) => t.id !== session.id)],
+    });
+    if (session.status === 'FINISHED' && session.outcome && !this.shownOutcomes.has(session.id)) this.pendingOutcomes.set(session.id, session.outcome);
+  }
+
+  /** The chat has shown the last line of a finished conversation: now its outcome. */
+  revealOutcome(sessionId) {
+    const outcome = this.pendingOutcomes.get(sessionId);
+    if (!outcome) return;
+    this.pendingOutcomes.delete(sessionId);
+    this.shownOutcomes.add(sessionId);
+    this.showOutcome(outcome);
+  }
+
+  npcName(npcId) {
+    return this.stores.world.get().pois.find((p) => p.kind === 'NPC' && p.refId === npcId)?.label
+      ?? this.stores.inbox.get().messages.find((m) => m.dialogueId && this.stores.dialogue.get().sessions[m.dialogueId]?.npcId === npcId)?.sender
+      ?? npcId;
+  }
+
+  /** Starts (or goes on with) the conversation of an NPC or a scenario. */
+  async startDialogue({ npcId, scenarioId, title }) {
+    const session = await this.attempt(this.api.startDialogue({ npcId, scenarioId }));
+    if (session) this.addThread(session, title);
+    return session;
+  }
+
+  async loadDialogue(id, title) {
+    const session = await this.attempt(this.api.dialogue({ id }));
+    if (session) this.addThread(session, title);
+    return session;
+  }
+
+  async dialogueChoice(id, choiceId) {
+    const session = await this.attempt(this.api.dialogueChoice({ id, choiceId }));
+    if (session) this.addThread(session);
+    return session;
+  }
+
+  /** Free text of the player; real personal data comes back as { blocked: true }. */
+  async dialogueMessage(id, text) {
+    try {
+      const session = await this.api.dialogueMessage({ id, text });
+      this.addThread(session);
+      return session;
+    } catch (err) {
+      if (err.code === 'REAL_DATA_BLOCKED') return { blocked: true };
+      this.events.emit('online:error', { error: err });
+      return null;
+    }
+  }
+
   /** An action on a message; real personal data comes back as { blocked: true } (the app explains it). */
   async inboxAction(id, action, payload) {
     try {
       const outcome = await this.api.inboxAction({ id, action, payload: payload || undefined });
+      const chat = this.stores.inbox.get().messages.find((m) => m.id === id)?.dialogueId;
+      if (chat) {
+        // Reporting or ignoring a chat ends its conversation: that outcome is this one.
+        this.shownOutcomes.add(chat);
+        this.loadDialogue(chat);
+      }
       this.refreshInbox();
       await this.showOutcome(outcome);
       return { outcome };

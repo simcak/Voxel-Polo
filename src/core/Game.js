@@ -33,6 +33,8 @@ import { taxesTab } from '../ui/phone/taxesTab.js';
 import { questsApp } from '../ui/phone/QuestsApp.js';
 import { inboxApp } from '../ui/phone/InboxApp.js';
 import { mapApp } from '../ui/phone/MapApp.js';
+import { chatApp } from '../ui/phone/ChatApp.js';
+import { DialoguePanel } from '../ui/DialoguePanel.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
@@ -102,7 +104,8 @@ export class Game {
     this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
     this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [walletApp({ taxes: taxesTab }), questsApp(), inboxApp(), mapApp()]);
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab }), questsApp(), inboxApp(), mapApp()]);
+    this.dialogue = new DialoguePanel(root, this);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
     this.place = null;                // the place of the city the player could enter now (Enter)
@@ -737,7 +740,7 @@ export class Game {
     this.pois.set(here ? world.pois : [], here ? world.auctions : [], here ? ctx.pitch.region : null, ctx.pitch.arena);
     this.pois.update(time, ctx.camera, here);
     if (p) p.limits = shared ? flightLimits(this.online.restrictions) : null; // the arena ignores them
-    this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, Infinity) : null;
+    this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, 0) : null; // any speed: the prompt says to slow down
     this.hud.prompt(this.place, !!this.place && !this.placeReachable());
     if (this.ui === 'map') this.fullMap.update(time);
     if (this.ui === 'phone') this.phone.update();
@@ -753,9 +756,21 @@ export class Game {
       const target = { TAX: open('wallet', { tab: 'taxes' }), AUCTION: open('market', { tab: 'auctions' }), REWARD: open('wallet') }[notification.kind] ?? null;
       this.toasts.show(notification, target);
     });
+    events.on('world:interact', ({ poi }) => this.interact(poi));
     events.on('online:error', ({ error }) => this.toasts.show({ kind: 'WARNING', title: CONFIG.ui.errors[error.code] ?? CONFIG.ui.errors.INTERNAL }));
     this.online.stores.inbox.on(() => this.hud.phoneBadge(this.phoneBadge()));
     this.online.stores.player.on(() => this.hud.phoneBadge(this.phoneBadge()));
+  }
+
+  /** Entering a place of the city: a person to talk to, a puzzle, a shop, a bank, an auction, a challenge. */
+  interact(poi) {
+    const world = this.online.stores.world.get();
+    if (poi.kind === 'NPC') this.openPanel('dialogue', { npcId: poi.refId, title: poi.label });
+    else if (poi.kind === 'LOGIC') {
+      const challenge = world.challenges.find((c) => c.id === poi.refId);
+      // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md (Challenge.scenarioId)
+      if (challenge?.scenarioId) this.openPanel('dialogue', { scenarioId: challenge.scenarioId, title: poi.label });
+    } else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
   }
 
   /** New things in the phone (unresolved messages, unpaid taxes), shown on its HUD icon. */

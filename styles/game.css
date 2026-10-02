@@ -778,6 +778,24 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .video__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .video::after { content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; color: #fff; font: 700 var(--fs-small) var(--font-read); text-shadow: 0 1px 2px #000; text-align: center; }
 
+/* Conversations */
+.chat { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.chat__log { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bubble { display: flex; flex-direction: column; gap: 2px; max-width: 88%; padding: 8px 12px; box-shadow: inset 0 0 0 2px var(--ui-border); white-space: pre-wrap; }
+.bubble__who { font-size: var(--fs-small); font-weight: 700; color: var(--ui-text-soft); }
+.bubble--npc { align-self: flex-start; background: var(--ui-surface-alt); border-radius: 0 12px 12px 12px; }
+.bubble--player { align-self: flex-end; background: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-surface)); border-radius: 12px 0 12px 12px; }
+.bubble--system { align-self: center; max-width: 100%; background: var(--ui-surface); box-shadow: inset 0 0 0 2px var(--ui-link); font-size: var(--fs-small); text-align: center; }
+.chat__typing { margin: 0; color: var(--ui-text-soft); font-style: italic; font-size: var(--fs-small); }
+.chat__choices { display: flex; flex-direction: column; gap: 8px; }
+.chat__choices .ubtn { justify-content: flex-start; text-align: left; font-weight: 400; }
+.chat__form { display: flex; flex-direction: column; gap: 6px; }
+.chat__row { display: flex; gap: 8px; align-items: flex-end; }
+.chat__row textarea { flex: 1; min-height: 52px; }
+.dialogue { width: min(640px, 100%); }
+.dialogue__head { display: flex; align-items: center; gap: 12px; }
+.dialogue__body { display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+
 /* The phone on the HUD */
 .hud__phone { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 .hud__phone kbd { font: 400 12px var(--font-display); }

@@ -525,6 +525,13 @@ export default {
       file: 'Podat daňové přiznání', pay: 'Zaplatit {n}',
       explain: 'Z odměn a prémií se daň strhne hned. Příjem z prodejů a podnikání čeká na daňové přiznání: podej ho a zaplať do splatnosti.',
     },
+    chat: {
+      threads: 'Konverzace', empty: 'Zatím ti nikdo nepsal. Lidi s příběhem najdeš ve městě na mapě.',
+      placeholder: 'Napiš odpověď…', send: 'Odeslat', freeTextHint: 'Odpověz vlastními slovy. Nikdy nepiš skutečné údaje: jméno, telefon, adresu, kartu.',
+      blocked: 'Neodesláno: vypadá to jako {kinds}. Skutečné údaje do hry nepatří, a do chatu s cizími lidmi taky ne.',
+      typing: '{name} píše…', finished: 'Rozhovor skončil.', you: 'Ty', system: 'Hra', talkTo: 'Mluvíš s: {name}',
+      close: 'Odejít',
+    },
     defaultName: 'Hráč',
   },
 };

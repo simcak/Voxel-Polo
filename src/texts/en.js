@@ -525,6 +525,13 @@ export default {
       file: 'File the tax return', pay: 'Pay {n}',
       explain: 'Rewards and prizes have their tax taken off at once. Income from sales and businesses waits for the tax return: file it, then pay by the due date.',
     },
+    chat: {
+      threads: 'Conversations', empty: 'Nobody has written to you yet. People in the city with a story are on the map.',
+      placeholder: 'Write your answer…', send: 'Send', freeTextHint: 'Answer in your own words. Never write real details: name, phone, address, card.',
+      blocked: 'Not sent: it looks like {kinds}. Real details never belong in a game, nor in a chat with strangers.',
+      typing: '{name} is typing…', finished: 'The conversation is over.', you: 'You', system: 'Game', talkTo: 'Talk to {name}',
+      close: 'Leave',
+    },
     defaultName: 'Player',
   },
 };

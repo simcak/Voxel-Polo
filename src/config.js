@@ -1359,6 +1359,8 @@ export const CONFIG = {
     apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'map'], mapZoom: 3, clock: 24,
     video: { width: 96, height: 54, fps: 12, lipLag: 0.45, ghost: 1, ghostAlpha: 0.35, glitch: 0.06, wordTime: 0.42, blink: 3.1, blinkTime: 0.12 },
   },
+  // Chats with NPCs: seconds an NPC "types" before each new line shows (none with reduced motion).
+  chat: { typing: 0.7 },
   // Notifications (toasts): seconds on screen, how many at once.
   toasts: { life: 7, max: 4 },
   // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
