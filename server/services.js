@@ -15,13 +15,13 @@ import { createLoanService } from './modules/loans/service.js';
 import { createMarketService } from './modules/market/service.js';
 import { createAuctionService } from './modules/auctions/service.js';
 import { createBusinessService } from './modules/businesses/service.js';
-import { createMatchmaking } from './modules/matchmaking/service.js';
 import { createCryptoService } from './modules/crypto/service.js';
 import { createCraftingService } from './modules/crafting/service.js';
 import { createChallengeService } from './modules/challenges/service.js';
 import { createMapService } from './modules/map/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
+import { createPrizes } from './economy/prizes.js';
 import { localize } from './lib/text.js';
 
 const P = SERVER_CONFIG.player;
@@ -69,11 +69,12 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.services.market = createMarketService(ctx);
   ctx.services.auctions = createAuctionService(ctx);
   ctx.services.businesses = createBusinessService(ctx);
-  ctx.services.matchmaking = createMatchmaking(ctx);
   ctx.services.crypto = createCryptoService(ctx, rnd);
   ctx.services.crafting = createCraftingService(ctx);
   ctx.services.challenges = createChallengeService(ctx);
   ctx.services.map = createMapService(ctx);
+  /** The prizes of the matches of the arenas (realtime/ArenaHost.js). */
+  ctx.payPrizes = createPrizes(ctx);
 
   // A new player: the starting capital and the starting items.
   ctx.bus.on('player:created', (playerId) => {

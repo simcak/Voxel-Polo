@@ -1,11 +1,12 @@
 // @ts-check
-// Prizes of LAN and ONLINE matches (the server referees them, so the result counts; SOLO runs only in the browser).
-// Taxed income through the ledger (MATCH_PRIZE: gross, tax, net), once per match and player, then match:prize.
-import { EVENTS } from '../../../shared/src/events.js';
-import { SERVER_CONFIG } from '../../config.js';
-import { fill, localize } from '../../lib/text.js';
+// Prizes of the matches of the arenas (the server referees them, so the result counts; practice runs only in the
+// browser). Taxed income through the ledger (MATCH_PRIZE: gross, tax, net), once per match and player, then
+// match:prize and a notification.
+import { EVENTS } from '../../shared/src/events.js';
+import { SERVER_CONFIG } from '../config.js';
+import { fill, localize } from '../lib/text.js';
 
-const P = SERVER_CONFIG.matchmaking.prize;
+const P = SERVER_CONFIG.arena.prize;
 const PENDING = '';
 
 export function createPrizes(ctx) {
@@ -17,7 +18,7 @@ export function createPrizes(ctx) {
   return function payPrizes(host, owners, matchId) {
     for (const r of host.results() ?? []) {
       const playerId = owners.get(r.owner)?.playerId;
-      if (!playerId || !players.get(playerId)) continue; // a LAN page without a guest account plays for fun
+      if (!playerId || !players.get(playerId)) continue;
       const gross = (r.won ? P.win : r.draw ? P.draw : P.loss) + P.perGoal * r.goals;
       db.transaction(() => {
         if (!claim.run(matchId, playerId, PENDING).changes) return;

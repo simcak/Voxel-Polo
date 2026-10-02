@@ -1,6 +1,6 @@
 // @ts-check
-// Names: the own name (shown only to the player and in a LAN room) and the generated nickname everybody else sees
-// ONLINE. Plus the fictitious game card.
+// Names: the own name (shown only to the player) and the generated nickname everybody else sees. Plus the fictitious
+// game card.
 import { GAME_CARD, NICKNAME } from '../../../shared/src/constants.js';
 import { luhnValid } from '../../../shared/src/realData.js';
 import { SERVER_CONFIG } from '../../config.js';
@@ -11,7 +11,7 @@ import { pick } from '../../lib/random.js';
 const N = SERVER_CONFIG.nicknames;
 const DIGITS = 10;
 
-/** Letters, digits, spaces and `_.-` only, at most NICKNAME.maxLength (as the LAN server always did). */
+/** Letters, digits, spaces and `_.-` only, at most NICKNAME.maxLength. */
 export const cleanName = (name) => String(name ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, NICKNAME.maxLength);
 
 /** An own name that may be shown: clean, no real data, nothing from the blocklist. Null when refused. */
@@ -21,9 +21,6 @@ export function acceptableName(name) {
   const plain = normalize(clean).replace(/[^a-z0-9]/g, '');
   return N.blocklist.some((word) => plain.includes(word)) ? null : clean;
 }
-
-/** The name of a LAN room member (falls back to player.defaultLanName). */
-export const lanName = (name) => acceptableName(name) ?? SERVER_CONFIG.player.defaultLanName;
 
 /** A generated nickname of two words in `locale` (Czech words agree in gender). */
 export function generateNickname(locale, rnd) {

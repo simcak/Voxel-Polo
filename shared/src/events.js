@@ -8,8 +8,8 @@
 
 /**
  * @import {
- *   EmoteId, WorldId, WorldPlayer, Notification, Wallet, Auction, PlayerRestriction, InboxMessage, MatchSettings,
- *   Transaction, SkinId, Locale, ArenaState
+ *   EmoteId, WorldId, WorldPlayer, Notification, Wallet, Auction, PlayerRestriction, InboxMessage,
+ *   Transaction, Locale, ArenaState
  * } from './types.js'
  */
 
@@ -34,7 +34,6 @@ export const EVENTS = Object.freeze({
   RESTRICTIONS_UPDATED: 'restrictions:updated',
   INBOX_NEW: 'inbox:new',
   CHALLENGE_STARTED: 'challenge:started',
-  MATCH_FOUND: 'match:found',
   MATCH_PRIZE: 'match:prize',
   ARENA_STATE: 'arena:state',
 });
@@ -43,9 +42,9 @@ export const EVENTS = Object.freeze({
 
 /**
  * The first message: the token of POST /auth/guest and the language of the page (for what the server says before it
- * knows the player, e.g. that the session expired). (`name` is the LAN display name, as in the LAN `hello`.)
+ * knows the player, e.g. that the session expired).
  */
-/** @typedef {{ token?: string, locale?: Locale, name?: string }} HelloPayload */
+/** @typedef {{ token: string, locale?: Locale }} HelloPayload */
 /** @typedef {{ worldId: WorldId }} WorldJoinPayload */
 /** @typedef {{}} WorldLeavePayload */
 /**
@@ -87,8 +86,6 @@ export const EVENTS = Object.freeze({
 /** @typedef {{ message: InboxMessage }} InboxNewPayload */
 /** startedAt: server time (ms) the clock of the challenge started at; token goes into the ChallengeProof. */
 /** @typedef {{ challengeId: string, token: string, startedAt: number }} ChallengeStartedPayload */
-/** players: the people of the match (bots fill the free places). */
-/** @typedef {{ matchId: string, settings: MatchSettings, players: { id: string, nickname: string, skinId: SkinId, team: string }[] }} MatchFoundPayload */
 /** The prize of a match of the arena as taxed income (grossAmount, taxAmount, netAmount on the transaction). */
 /** @typedef {{ matchId: string, transaction: Transaction }} MatchPrizePayload */
 /** The arena of the world: after world:join and whenever it changes. */

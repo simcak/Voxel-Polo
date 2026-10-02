@@ -1,8 +1,9 @@
-// Two pages in the open world: roster, snapshot, emotes and their cooldown, dropped unknown and impossible messages.
+// Two pages in the open world: roster, snapshot (time of day, mode), emotes and their cooldown, dropped unknown and
+// impossible messages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENTS } from '../../shared/src/events.js';
-import { REALTIME } from '../../shared/src/constants.js';
+import { REALTIME, RIDER_MODES } from '../../shared/src/constants.js';
 import { createTestServer, guest, wsClient, waitUntil } from '../test/helpers.js';
 import { expectShapes } from '../test/shapes.js';
 
@@ -32,13 +33,18 @@ test('roster and snapshot show both players with generated nicknames only', asyn
   const region = server.ctx.hub.worlds.get('krakow').region;
   const p = [region.spawnAt.x, region.spawnAt.y, region.spawnAt.z];
   cb.send({ t: EVENTS.PLAYER_MOVE, p, r: [1, 0], v: [0, 0, 0] });
-  const snap = await ca.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.players.some((x) => x[0] === b.player.id && x[4] === 1));
-  assert.equal(typeof snap.at, 'number');
-  assert.equal(snap.players[0].length, 6);
-  assert.ok(snap.players.some((x) => x[0] === a.player.id));
-  ca.close();
-  cb.close();
-  await server.close();
+  try {
+    const snap = await ca.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.players.some((x) => x[0] === b.player.id && x[4] === 1));
+    assert.equal(typeof snap.at, 'number');
+    assert.ok(snap.dt >= 0 && snap.dt < 1, `the time of day ${snap.dt}`);
+    assert.equal(snap.players[0].length, 7, 'id, position, yaw, pitch and the mode');
+    assert.equal(snap.players[0][6], RIDER_MODES.indexOf('fly'));
+    assert.ok(snap.players.some((x) => x[0] === a.player.id));
+  } finally {
+    ca.close();
+    cb.close();
+    await server.close();
+  }
 });
 
 test('an impossible move (teleport, out of the map) is dropped', async () => {

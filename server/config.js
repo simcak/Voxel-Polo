@@ -14,6 +14,7 @@ export const SERVER_CONFIG = {
     logLevel: 'info',
     logRequests: false,               // one log line per REST request (noisy on a LAN party)
     bodyLimitBytes: 65536,
+    tickHz: 120,                      // the clock of the worlds and their arenas
   },
 
   // Defaults of the .env values (secrets have none: JWT_SECRET is generated per run when missing, with a warning).
@@ -58,7 +59,6 @@ export const SERVER_CONFIG = {
       { itemId: 'part-fabric', qty: 2 },
     ],
     cardValidYears: 3,                // the game card expires this many years after sign-up
-    defaultLanName: 'Player',         // a LAN name that is empty or refused
   },
 
   // Generated nicknames: ONLINE the others see only these. Czech pairs agree in gender (m / f).
@@ -79,14 +79,25 @@ export const SERVER_CONFIG = {
         nouns: ['Falcon', 'Eagle', 'Dragon', 'Hawk', 'Swallow', 'Owl', 'Comet', 'Rocket', 'Fox', 'Heron', 'Magpie', 'Kestrel'],
       },
     },
-    // Own names (LAN) containing one of these (lower case, without diacritics) fall back to player.defaultLanName.
+    // Own names containing one of these (lower case, without diacritics) are refused (and SLM lines with them).
     blocklist: ['kurv', 'kokot', 'pica', 'debil', 'zmrd', 'fuck', 'shit', 'bitch', 'nigg', 'hitler', 'nazi', 'admin', 'moderator'],
   },
 
-  lan: {
-    tickHz: 120,                      // the match clock of the server
-    returnToLobbySec: 8,              // after the end celebration (src CONFIG.match.endCelebration) the lobby opens
-    dayDigits: 1e4,                   // the time of day travels with this precision
+  // The worlds (cities): everybody in one sees the same sky, a mode of src CONFIG.daylight.modes; the time of day
+  // travels with `dayDigits` precision (world:snapshot dt, the match snapshots).
+  world: {
+    daytime: 'cycle',
+    dayDigits: 1e4,
+  },
+
+  // The arena of every city: the first to sign up starts a countdown of `startDelaySec`; once everybody signed up is
+  // ready it is cut to `readyDelaySec`. `returnAfterSec` after a match is over everybody is back in the city.
+  // The prize of a match is taxed income: gross coins for a win, a draw or a loss, plus per goal.
+  arena: {
+    startDelaySec: 20,
+    readyDelaySec: 4,
+    returnAfterSec: 6,
+    prize: { win: 300, draw: 150, loss: 60, perGoal: 25 },
   },
 
   match: {
@@ -187,12 +198,6 @@ export const SERVER_CONFIG = {
     leaderboardSize: 10,
     logicPresenceRadius: 60,          // metres: a LOGIC puzzle is answered at its place (when the player is online)
     rotationCron: '*/5 * * * *',
-  },
-
-  matchmaking: {
-    maxWaitSec: 30,                   // then bots fill the free places
-    tickMs: 1000,
-    prize: { win: 300, draw: 150, loss: 60, perGoal: 25 }, // gross coins of a LAN or ONLINE match (taxed income)
   },
 
   dialogue: {

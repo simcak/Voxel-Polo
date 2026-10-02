@@ -293,16 +293,6 @@ export {};
  */
 
 /**
- * arenaId, pitchSize and difficulty are ids from src/config.js (arenas, pitch.sizes, ai.levels).
- * @typedef {object} MatchSettings
- * @property {'SOLO' | 'LAN' | 'ONLINE'} mode
- * @property {string} arenaId
- * @property {string} pitchSize
- * @property {string} difficulty
- * @property {1 | 2 | 3 | 4 | 5 | 6} humansPerTeam
- */
-
-/**
  * A place in the line-up of the arena of a city: who (the generated nickname and the skin others see), where (team,
  * role and index of src/config.js lineup) and whether they are ready; `riderId` is their rider while a match runs.
  * @typedef {object} ArenaSeat
