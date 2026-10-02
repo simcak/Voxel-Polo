@@ -7,7 +7,8 @@ import { slotName, teamSlots } from '../net/protocol.js';
 import { lanAvailable } from '../net/NetClient.js';
 import { HUMANS_PER_TEAM, MATCH_MODES, NICKNAME } from '../../shared/src/constants.js';
 import { loginForm } from './LoginForm.js';
-import { formatNumber } from '../core/format.js';
+import { formatNumber, formatPercent } from '../core/format.js';
+import { applyTheme } from './theme.js';
 
 const TX = CONFIG.ui.texts;
 const MENU = CONFIG.ui.menu;
@@ -461,6 +462,22 @@ export class Menus {
       }),
     ];
     this.detailChoices($('[data-pause-detail]'));
+    const P = CONFIG.ui.pause;
+    const locale = CONFIG.locale.current;
+    this.choiceGroup($('[data-pause-font]'), CONFIG.ui.fontScale.steps.map((k) => ({ id: k, cls: 'choice--level', html: `<span>${formatPercent(k, locale, 0)}</span>` })),
+      (k) => s.fontScale === k, (k) => {
+        s.fontScale = k;
+        saveSettings(s);
+        applyTheme(s);
+      });
+    this.choiceGroup($('[data-pause-theme]'), CONFIG.ui.themes.list.map((id) => ({ id, cls: 'choice--level', html: `<span>${P.themes[id]}</span>` })),
+      (id) => s.theme === id, (id) => {
+        s.theme = id;
+        saveSettings(s);
+        applyTheme(s);
+      });
+    this.choiceGroup($('[data-pause-language]'), CONFIG.locale.available.map((id) => ({ id, cls: 'choice--level', html: `<span>${CONFIG.ui.login.languages[id]}</span>` })),
+      (id) => s.locale === id, (id) => this.game.switchLocale(id));
     $('[data-resume]').addEventListener('click', () => this.game.resume());
     $('[data-quit]').addEventListener('click', () => this.game.quitToMenu());
   }

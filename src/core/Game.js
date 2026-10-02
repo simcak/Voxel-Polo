@@ -142,6 +142,8 @@ export class Game {
     this.menus.show('menu');
     this.welcome.showIfFirst();
     this.online.ready.then(() => this.autostart());
+    // The DevPanel of the mocks: a development build only (dist/ drops it as dead code).
+    if (typeof __MOCKS__ !== 'undefined' && __MOCKS__) import('../ui/DevPanel.js').then(({ DevPanel }) => (this.devPanel = new DevPanel(root, this)));
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -224,6 +226,23 @@ export class Game {
     }
     saveSettings(this.settings);
     this.startWorld();
+  }
+
+  /**
+   * A new language from the pause menu: the server learns it (PATCH /me, texts of content come in it), then the page
+   * loads again in it; from the shared world it takes off again by itself.
+   */
+  async switchLocale(locale) {
+    if (locale === this.settings.locale) return;
+    if (this.online.status === 'online') await this.online.attempt(this.online.api.patchMe({ locale }));
+    this.settings.locale = locale;
+    saveSettings(this.settings);
+    try {
+      if (this.mode === 'online') sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
+    } catch {
+      // without storage the player takes off from the menu
+    }
+    location.reload();
   }
 
   /** After a reload for a new language: straight back into the world. */

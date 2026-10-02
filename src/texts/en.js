@@ -381,6 +381,8 @@ export default {
     pause: {
       title: 'Paused', sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail',
       resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',
+      fontSize: 'Text size', theme: 'Colours', language: 'Language', languageNote: 'A new language reloads the game.',
+      themes: { auto: 'System', light: 'Light', dark: 'Dark' },
     },
     end: {
       changeTeam: 'Change team or role',
@@ -594,6 +596,10 @@ export default {
     },
     prize: {
       title: 'Match prize', line: 'gross {gross} · tax {tax} · net {net}', solo: 'Solo is training: no coins.', waiting: 'Waiting for the prize from the server…',
+    },
+    dev: {
+      title: 'DevPanel (mocks only)', coins: '+{n} coins', scam: 'Fake adviser writes', taxDue: 'Tax {n}, due later', taxOverdue: 'Tax {n}, overdue',
+      endAuction: 'End an auction', advance: 'Time +{h} h', reset: 'Reset the mock data', close: 'Close',
     },
     defaultName: 'Player',
   },

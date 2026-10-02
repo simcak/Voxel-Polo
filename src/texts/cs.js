@@ -381,6 +381,8 @@ export default {
     pause: {
       title: 'Pauza', sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města',
       resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',
+      fontSize: 'Velikost písma', theme: 'Barvy', language: 'Jazyk', languageNote: 'Nový jazyk hru znovu načte.',
+      themes: { auto: 'Podle systému', light: 'Světlé', dark: 'Tmavé' },
     },
     end: {
       changeTeam: 'Změnit tým nebo roli',
@@ -594,6 +596,10 @@ export default {
     },
     prize: {
       title: 'Prémie za zápas', line: 'hrubá {gross} · daň {tax} · čistá {net}', solo: 'Sólo je trénink: bez coinů.', waiting: 'Čekám na prémii od serveru…',
+    },
+    dev: {
+      title: 'DevPanel (jen mocky)', coins: '+{n} coinů', scam: 'Napíše falešný poradce', taxDue: 'Daň {n}, splatná později', taxOverdue: 'Daň {n} po splatnosti',
+      endAuction: 'Ukončit aukci', advance: 'Čas +{h} h', reset: 'Vymazat data mocku', close: 'Zavřít',
     },
     defaultName: 'Hráč',
   },

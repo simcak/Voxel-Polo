@@ -6,7 +6,7 @@ html, body { height: 100%; margin: 0; }
 body {
   background: #fff4de;
   color: var(--ink);
-  font-family: var(--font-body);
+  font-family: var(--font-read);   /* everything that is read; pixel fonts only for titles, buttons and HUD numbers */
   overflow: hidden;
 }
 .app { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
@@ -70,7 +70,7 @@ body {
 .rolecard__ammo { display: flex; gap: 4px; margin-left: auto; }
 .rolecard__missile { width: 8px; height: 20px; background: var(--paper-shade); box-shadow: 0 0 0 2px var(--ink); }
 .rolecard__missile.is-loaded { background: linear-gradient(var(--missile) 0 30%, var(--paper) 30%); }
-.hints { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 14px; line-height: 1.3; }
+.hints { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; font-size: var(--fs-small); line-height: 1.35; }
 .hints:empty { display: none; }
 .hints__line:first-child { font-weight: 600; }
 
@@ -211,7 +211,7 @@ body {
 
 .popups { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
 .popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; animation: popup 1.2s steps(10) both; }
-.popup--notice { font-family: var(--font-body); font-size: 15px; color: var(--paper); text-shadow: none; padding: 3px 10px; background: var(--ink); animation-duration: 1.8s; }
+.popup--notice { font-family: var(--font-read); font-size: var(--fs-base); color: var(--paper); text-shadow: none; padding: 3px 10px; background: var(--ink); animation-duration: 1.8s; }
 @keyframes popup {
   0% { opacity: 0; transform: translateY(10px) scale(0.8); }
   15% { opacity: 1; transform: none; }
@@ -420,7 +420,7 @@ body {
   text-shadow: 4px 4px 0 var(--accent);
   text-wrap: balance;
 }
-.tagline { margin: -6px 0 0; font-size: 15px; color: var(--ink-soft); }
+.tagline { margin: -6px 0 0; font-size: var(--fs-base); color: var(--ink-soft); }
 .group { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .group legend {
   margin-bottom: 8px;
@@ -461,7 +461,7 @@ body {
 .choice--role { align-items: flex-start; }
 .choice__text { display: flex; flex-direction: column; gap: 3px; }
 .choice__text strong { font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: uppercase; }
-.choice__text small { font-size: 12px; line-height: 1.3; color: var(--ink-soft); }
+.choice__text small { font-size: var(--fs-small); line-height: 1.35; color: var(--ink-soft); }
 
 /* Main menu: game modes, then the page of the picked mode */
 .modes { display: flex; flex-direction: column; gap: 10px; }
@@ -471,7 +471,7 @@ body {
   box-shadow: inset 0 0 0 3px var(--paper-shade);
 }
 .mode strong { font-family: var(--font-display); font-size: 20px; font-weight: 400; text-transform: uppercase; }
-.mode small { font-size: 13px; color: var(--ink-soft); }
+.mode small { font-size: var(--fs-small); color: var(--ink-soft); }
 .mode:hover { box-shadow: inset 0 0 0 3px var(--ink); background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
 .mode:disabled { opacity: 0.45; cursor: default; background: var(--paper); box-shadow: inset 0 0 0 3px var(--paper-shade); }
 .mode:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
@@ -480,10 +480,10 @@ body {
 .btn--back { min-height: 36px; padding: 4px 12px; font-size: 18px; }
 
 /* LAN lobby */
-.lan__name { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.lan__name { display: flex; align-items: center; gap: 10px; font-size: var(--fs-base); }
 .lan__name input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: 0; background: var(--paper); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 3px var(--paper-shade); }
 .lan__name input:focus-visible { outline: 3px dashed var(--ink); outline-offset: 2px; }
-.lan__status, .lan__note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-soft); }
+.lan__status, .lan__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
 .lan__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .lan__team { display: flex; flex-direction: column; gap: 6px; }
 .lan__team-name { padding: 4px 8px; color: var(--paper); background: var(--team); font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
@@ -518,19 +518,19 @@ body {
 .actions .btn { flex: 1 1 140px; }
 
 .howto summary { cursor: pointer; font-family: var(--font-display); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
-.howto p { margin: 10px 0; font-size: 14px; line-height: 1.45; max-width: 60ch; }
+.howto p { margin: 10px 0; font-size: var(--fs-base); line-height: 1.5; max-width: 60ch; }
 .guide { margin: 12px 0; }
 .guide__title { margin: 0 0 4px; font-family: var(--font-display); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
-.guide ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; max-width: 60ch; }
+.guide ul { margin: 0; padding-left: 18px; font-size: var(--fs-base); line-height: 1.5; max-width: 60ch; }
 .guide li + li { margin-top: 4px; }
-.keys { width: 100%; border-collapse: collapse; font-size: 13px; }
+.keys { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
 .keys th { padding: 4px 12px 4px 0; font-family: var(--font-display); font-size: 11px; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
 .keys td { padding: 4px 0; color: var(--ink-soft); }
-.touch-note { display: none; margin: 0; font-size: 13px; color: var(--ink-soft); }
+.touch-note { display: none; margin: 0; font-size: var(--fs-small); color: var(--ink-soft); }
 @media (pointer: coarse) { .touch-note { display: block; } }
 
 .settings { display: flex; flex-direction: column; gap: 12px; }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-base); }
 .setting input[type='range'] { width: 170px; accent-color: var(--ink); }
 .setting--check { justify-content: flex-start; }
 .setting--check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
@@ -540,7 +540,7 @@ body {
 .end-reason { margin: 0; color: var(--ink-soft); }
 .final { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
 .final__dash { color: var(--ink-soft); }
-.stats { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stats { width: 100%; border-collapse: collapse; font-size: var(--fs-base); }
 .stats th, .stats td { padding: 6px 0; border-bottom: 2px dotted var(--paper-shade); }
 .stats th { font-weight: 400; text-align: left; color: var(--ink-soft); }
 .stats td { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
@@ -873,6 +873,9 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .prize strong { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
 .prize__net { font-family: var(--font-display); font-size: 26px; color: var(--ink); }
 .prize small { flex-basis: 100%; color: var(--ink-soft); font-family: var(--font-read); font-size: var(--fs-small); }
+
+/* DevPanel (development builds) */
+.devpanel { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--ui-surface); color: var(--ui-text); font-family: var(--font-read); box-shadow: inset 0 0 0 3px var(--ui-bad); }
 
 /* The phone on the HUD */
 .hud__phone { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }

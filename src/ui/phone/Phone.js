@@ -1,5 +1,5 @@
 import { CONFIG } from '../../config.js';
-import { focusFirst, trapFocus } from '../dom.js';
+import { focusFirst, focusables, trapFocus } from '../dom.js';
 import { coins, icon } from '../money.js';
 import { el, fmt } from '../text.js';
 
@@ -115,12 +115,17 @@ export class Phone {
     focusFirst(this.view);
   }
 
-  /** A store changed: the bar, the badges of the home screen, the open app. */
+  /** A store changed: the bar, the badges of the home screen, the open app. Keyboard focus stays where it was. */
   changed() {
     if (this.node.hidden) return;
+    const before = focusables(this.view);
+    const at = before.indexOf(document.activeElement);
     this.renderBar();
     if (!this.current) this.home();
     else this.current.update?.();
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (at >= 0 && !this.view.contains(document.activeElement)) focusables(this.view)[Math.min(at, focusables(this.view).length - 1)]?.focus({ preventScroll: true });
+    else if (lost) focusFirst(this.view); // the app had nothing to focus until its data came
   }
 
   renderBar() {

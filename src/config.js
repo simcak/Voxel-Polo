@@ -1397,6 +1397,10 @@ export const CONFIG = {
     autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
   },
 
+  // The DevPanel of the mocks (development builds only): its key, the coins it adds, the tax debt it sets, the game hours
+  // it moves the time on by.
+  devPanel: { key: 'F9', coins: 1000, taxDebt: 300, advance: [6, 24] },
+
   // ── Mocks (development only: the build leaves them out of dist/) ───────────
   // A stand-in for the server on top of shared/fixtures, so the frontend runs without the backend. The server owns
   // these numbers once it is there. Times are seconds of real time; mock game time runs `timeScale` times faster.
