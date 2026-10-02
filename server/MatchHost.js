@@ -2,12 +2,14 @@ import { CONFIG } from '../src/config.js';
 import { Simulation } from '../src/core/Simulation.js';
 import { runCommand } from '../src/control/commands.js';
 import { FORWARDED_EVENTS, packBalls, packEvent, packRider, r2, unpackRider } from '../src/net/protocol.js';
+import { SERVER_CONFIG } from './config.js';
 
-const STEP = 1 / 60;
+const M = SERVER_CONFIG.match;
+const STEP = 1 / M.stepHz;
 const TRICKS = CONFIG.tricks.list;
 
 /**
- * One LAN match on the server. The Simulation is the referee: bots, balls, collisions, rules and the
+ * One LAN or ONLINE match on the server. The Simulation is the referee: bots, balls, collisions, rules and the
  * score all live here. Every human rider is 'remote': its browser flies it and sends its state,
  * this copies that state in, simulates everything around it and sends back what happened to it
  * (knocks, stuns, the bench) as effects.
@@ -129,13 +131,13 @@ export class MatchHost {
 
   /** Advances the match on the wall clock. Returns true when snapshots are due. */
   tick(elapsed) {
-    this.acc = Math.min(this.acc + elapsed, 0.25);
+    this.acc = Math.min(this.acc + elapsed, M.maxCatchUpSec);
     let due = false;
     while (this.acc >= STEP) {
       this.acc -= STEP;
       this.sim.step(STEP);
       this.steps++;
-      if (this.steps % 2 === 0) due = true;
+      if (this.steps % M.snapshotEverySteps === 0) due = true;
     }
     if (this.sim.phase === 'over') this.overFor += elapsed;
     return due;
@@ -178,5 +180,14 @@ export class MatchHost {
   /** Final numbers for the end screen. */
   stats() {
     return this.ctx.riders.map((r) => ({ id: r.id, ...r.stats }));
+  }
+
+  /** The result of every person (remote rider) once the match is over: for the prizes. Null before. */
+  results() {
+    const m = this.ctx.match;
+    if (!m.over) return null;
+    return this.ctx.riders
+      .filter((r) => r.controller === 'remote' && r.owner !== null && r.owner !== undefined)
+      .map((r) => ({ owner: r.owner, team: r.team, goals: r.stats.goals, won: m.winner === r.team, draw: m.winner === null }));
   }
 }

@@ -1,0 +1,24 @@
+{
+  "name": "skyhoop-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SKYHOOP server: LAN and ONLINE matches, the shared open world and its economy (REST + realtime)",
+  "type": "module",
+  "main": "lan.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node lan.mjs",
+    "test": "node --test --test-concurrency=1 \"**/*.test.js\""
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.3.0",
+    "@fastify/jwt": "^10.2.2",
+    "better-sqlite3": "^13.0.3",
+    "fastify": "^5.12.5",
+    "node-cron": "^4.6.0",
+    "ws": "^8.22.0",
+    "zod": "^4.6.5"
+  }
+}

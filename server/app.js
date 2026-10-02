@@ -1,0 +1,110 @@
+// @ts-check
+// The server: Fastify (REST under /api) and the realtime websocket on one port, the game page at `/` (with the meta
+// tag that tells it a server is behind it) and the match clock of LAN rooms and ONLINE matches.
+import Fastify, { LogController } from 'fastify';
+import cors from '@fastify/cors';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { API_PREFIX } from '../shared/src/api.js';
+import { SERVER_CONFIG } from './config.js';
+import { openDb } from './db/db.js';
+import { createClock } from './lib/clock.js';
+import { loadContent } from './content/loader.js';
+import { registerErrors, ok } from './plugins/errors.js';
+import { registerAuth } from './plugins/auth.js';
+import { registerRateLimit } from './plugins/rateLimit.js';
+import { createHub } from './realtime/hub.js';
+import { createPlayerRepository } from './modules/player/repository.js';
+import { createPlayerService } from './modules/player/service.js';
+import playerRoutes from './modules/player/routes.js';
+
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const C = SERVER_CONFIG;
+
+/** A path of .env or config: absolute, or relative to the repository root. */
+const fromRoot = (path) => (isAbsolute(path) ? path : join(ROOT, path));
+
+/**
+ * Builds the whole server without listening.
+ * @param {{ dbPath?: string, env?: Record<string, string | undefined>, logger?: boolean | object, jobs?: boolean,
+ *   clock?: ReturnType<typeof createClock>, rnd?: () => number }} [options]
+ */
+export async function createServer(options = {}) {
+  const env = options.env ?? process.env;
+  const clock = options.clock ?? createClock();
+  const db = openDb(options.dbPath ?? fromRoot(env.DB_PATH || C.env.dbPath));
+  const content = loadContent();
+  const app = Fastify({
+    logger: options.logger ?? { level: C.server.logLevel },
+    logController: new LogController({ disableRequestLogging: !C.server.logRequests }),
+    bodyLimit: C.server.bodyLimitBytes,
+  });
+
+  const ctx = {
+    db,
+    clock,
+    content,
+    texts: content.texts,
+    env,
+    log: app.log,
+    players: createPlayerRepository(db),
+    services: /** @type {Record<string, any>} */ ({}),
+    /** Hooks of the services: a new player, a finished match. */
+    onPlayerCreated: /** @type {((playerId: string) => void)[]} */ ([]),
+    onMatchOver: /** @type {null | ((host: any, owners: Map<number, any>) => void)} */ (null),
+    hub: /** @type {any} */ (null),
+    notify: (playerId, t, payload) => ctx.hub?.sendToPlayer(playerId, t, payload),
+  };
+  ctx.services.player = createPlayerService(ctx, options.rnd);
+
+  registerErrors(app, ctx);
+  await app.register(cors, { origin: env.CORS_ORIGIN || C.env.corsOrigin });
+  let secret = env.JWT_SECRET;
+  if (!secret) {
+    secret = randomBytes(C.env.jwtSecretBytes).toString('hex');
+    app.log.warn('JWT_SECRET is not set (server/.env): guest tokens last only until the server stops.');
+  }
+  await registerAuth(app, { secret, players: ctx.players });
+
+  // The game: the page learns that a server is behind it from the meta tag.
+  const page = fromRoot(C.server.page);
+  app.get('/', async (request, reply) => {
+    if (!existsSync(page)) return reply.status(404).type('text/plain').send('dist/skyhoop.html is missing: run `npm run build`.');
+    const html = readFileSync(page, 'utf8').replace('<head>', `<head>${C.server.lanMetaTag}`);
+    return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(html);
+  });
+
+  await app.register(async (api) => {
+    registerRateLimit(api);
+    api.get('/health', async () => ok({ status: 'ok', time: clock.iso() }));
+    for (const routes of [playerRoutes]) await routes(api, ctx);
+  }, { prefix: API_PREFIX });
+
+  await app.ready();
+  ctx.hub = createHub(app, ctx);
+
+  let timer = null;
+  return {
+    app,
+    ctx,
+    /** Starts listening and the match clock. */
+    async listen(port = Number(env.PORT) || C.server.port, host = C.server.host) {
+      await app.listen({ port, host });
+      let last = performance.now();
+      timer = setInterval(() => {
+        const now = performance.now();
+        ctx.hub.tick((now - last) / 1000);
+        last = now;
+      }, 1000 / C.lan.tickHz);
+      return app.server.address();
+    },
+    async close() {
+      clearInterval(timer);
+      ctx.hub.close();
+      await app.close();
+      db.close();
+    },
+  };
+}
