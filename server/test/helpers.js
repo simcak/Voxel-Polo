@@ -18,7 +18,10 @@ export async function createTestServer({ listen = false, clock = createClock() }
   return server;
 }
 
-/** fastify.inject with JSON, an optional token, returning the parsed envelope and status. */
+/**
+ * fastify.inject with JSON, an optional token, returning the parsed envelope and status.
+ * @param {any} server @param {string} method @param {string} url @param {{ token?: string, body?: any }} [options]
+ */
 export async function call(server, method, url, { token, body } = {}) {
   const res = await server.app.inject({
     method,
@@ -50,7 +53,7 @@ export async function wsClient(server) {
     ws,
     messages,
     send: (msg) => ws.send(JSON.stringify(msg)),
-    /** The first message (from `since`) matching `t` (and `test`). */
+    /** The first message (from `since`) matching `t` (and `test`). @param {string} t @param {(m: any) => boolean} [test] */
     async waitFor(t, test = () => true, since = 0) {
       return waitUntil(() => messages.slice(since).find((m) => m.t === t && test(m)));
     },

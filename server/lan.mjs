@@ -13,7 +13,7 @@ const ENV_FILE = join(HERE, '.env');
 
 if (!existsSync(join(HERE, 'node_modules')) && SERVER_CONFIG.server.autoInstall) {
   console.log('Installing the server packages once (npm ci in server/)…');
-  execSync('npm ci', { cwd: HERE, stdio: 'inherit' });
+  execSync('npm ci --omit=dev', { cwd: HERE, stdio: 'inherit' });
 }
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 

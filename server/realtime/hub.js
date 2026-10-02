@@ -31,7 +31,7 @@ export class Connection {
 
 /**
  * @param {import('fastify').FastifyInstance} app
- * @param {object} ctx  the server context (app.js)
+ * @param {any} ctx  the server context (app.js)
  * @param {{ handlers?: Record<string, (conn: Connection, msg: any) => void>, onClose?: (conn: Connection) => void }} [extra]
  */
 export function createHub(app, ctx, extra = {}) {

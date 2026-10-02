@@ -22,7 +22,8 @@ export const isWorld = (id) => typeof id === 'string' && !!CONFIG.arenas[id]?.ro
 /** The Region of a world (built once). */
 export function regionOf(worldId) {
   if (!regions.has(worldId)) {
-    regions.set(worldId, new Pitch({ scale: pitchScale(CONFIG.pitch.defaultSize), arena: worldId }).region);
+    const options = /** @type {any} */ ({ scale: pitchScale(CONFIG.pitch.defaultSize), arena: worldId }); // `arena` is untyped in Pitch's JSDoc
+    regions.set(worldId, new Pitch(options).region);
   }
   return regions.get(worldId);
 }

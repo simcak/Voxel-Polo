@@ -16,6 +16,7 @@ import { districtTier, housesOf, placeProblem } from '../lib/worldGeometry.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, '..', '..', 'shared', 'fixtures');
 
+/** @param {string} dir @param {string} name @param {any} fallback @returns {any} */
 const read = (dir, name, fallback) => {
   const path = join(dir, `${name}.json`);
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
@@ -40,7 +41,9 @@ function joinMaps(name, base, extra) {
 const byId = (list, key = 'id') => new Map(list.map((x) => [x[key], x]));
 
 export function loadContent() {
+  /** @param {string} name @param {any} [fallback] */
   const fx = (name, fallback = []) => read(FIXTURES, name, fallback);
+  /** @param {string} name @param {any} [fallback] */
   const own = (name, fallback = []) => read(HERE, name, fallback);
   const crypto = fx('crypto', { assets: [] });
 

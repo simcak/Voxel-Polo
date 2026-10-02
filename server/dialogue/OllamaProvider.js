@@ -8,7 +8,9 @@ import { fill, localize } from '../lib/text.js';
 const D = SERVER_CONFIG.dialogue;
 const ROLES = { NPC: 'assistant', PLAYER: 'user', SYSTEM: 'user' };
 
-/** @implements {import('./DialogueProvider.js').DialogueProvider} */
+/** @typedef {import('./DialogueProvider.js').DialogueProvider} DialogueProvider */
+
+/** @implements {DialogueProvider} */
 export class OllamaProvider {
   /** @param {{ url: string, model: string, texts: any, fetchImpl?: typeof fetch, timeoutMs?: number }} o */
   constructor({ url, model, texts, fetchImpl = fetch, timeoutMs = D.timeoutMs }) {

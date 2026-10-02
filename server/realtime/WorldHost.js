@@ -10,6 +10,7 @@ import { SERVER_CONFIG } from '../config.js';
 import { inBounds, maxRoamSpeed, regionOf } from '../lib/worldGeometry.js';
 
 /** @typedef {import('../../shared/src/types.js').WorldPlayer} WorldPlayer */
+/** @typedef {import('../../shared/src/types.js').SkinId} SkinId */
 
 const MV = SERVER_CONFIG.realtime.move;
 const DEFAULT_SKIN = 'DEFAULT';
@@ -17,19 +18,19 @@ const MS = 1000;
 
 const isVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
-/** The skin others see: none while NO_SKINS. */
+/** The skin others see: none while NO_SKINS. @returns {SkinId} */
 export const visibleSkin = (row, restrictions) => (restrictions.includes('NO_SKINS') ? DEFAULT_SKIN : row.skin_id);
 
 export class WorldHost {
   constructor(worldId) {
     this.worldId = worldId;
     this.region = regionOf(worldId);
-    /** @type {Map<string, { conn: any, nickname: string, skinId: string, restrictions: string[], p: number[], r: number[], at: number, placed: boolean }>} */
+    /** @type {Map<string, { conn: any, nickname: string, skinId: SkinId, restrictions: string[], p: number[], r: number[], at: number, placed: boolean }>} */
     this.members = new Map();
     this.rosterDirty = false;
   }
 
-  /** @param {any} conn @param {object} row a players row */
+  /** @param {any} conn @param {any} row a players row @param {string[]} restrictions */
   join(conn, row, restrictions) {
     this.members.set(row.id, {
       conn, nickname: row.public_nickname, skinId: visibleSkin(row, restrictions), restrictions,

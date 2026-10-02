@@ -6,7 +6,9 @@ import { normalize } from '../lib/text.js';
 const MATCH = 1;      // confidence of a keyword match
 const NO_MATCH = 0;
 
-/** @implements {import('./DialogueProvider.js').DialogueProvider} */
+/** @typedef {import('./DialogueProvider.js').DialogueProvider} DialogueProvider */
+
+/** @implements {DialogueProvider} */
 export class ScriptedProvider {
   async npcReply(ctx) {
     return ctx.line;

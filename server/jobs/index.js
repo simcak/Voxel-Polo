@@ -5,7 +5,7 @@ import { SERVER_CONFIG } from '../config.js';
 
 const C = SERVER_CONFIG;
 
-/** name → [cron expression, what it does] */
+/** name → [cron expression, what it does] @type {Record<string, [string, (ctx: any) => unknown]>} */
 const JOBS = {
   taxes: [C.taxes.cron, (ctx) => ctx.services.taxes.checkOverdue()],
   loans: [C.loans.cron, (ctx) => ctx.services.loans.checkDue()],

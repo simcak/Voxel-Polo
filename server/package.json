@@ -6,19 +6,25 @@
   "type": "module",
   "main": "lan.mjs",
   "engines": {
-    "node": ">=22"
+    "node": ">=20.12"
   },
   "scripts": {
     "start": "node lan.mjs",
-    "test": "node --test --test-concurrency=1 \"**/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"**/*.test.js\"",
+    "check": "tsc -p jsconfig.json"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
     "@fastify/jwt": "^10.2.2",
-    "better-sqlite3": "^13.0.3",
+    "better-sqlite3": "^12.11.1",
     "fastify": "^5.12.5",
     "node-cron": "^4.6.0",
     "ws": "^8.22.0",
     "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.4",
+    "typescript": "^7.0.2"
   }
 }

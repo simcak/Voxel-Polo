@@ -12,7 +12,8 @@ import { hours, minutes } from '../../lib/clock.js';
 import { localize } from '../../lib/text.js';
 import { createInboxRepository } from './repository.js';
 
-/** @typedef {import('../../../shared/src/types.js').InboxMessage} InboxMessage */
+// CONTRACT-REQUEST: docs/contract-requests/backend-inbox-dialogue.md (scenarioId of a message that opens a dialogue)
+/** @typedef {import('../../../shared/src/types.js').InboxMessage & { scenarioId?: string }} InboxMessage */
 
 const I = SERVER_CONFIG.inbox;
 const OPENING = 'opening';
@@ -49,7 +50,7 @@ export function createInboxService(ctx) {
       createdAt: row.created_at,
     };
     if (t.mediaUrl) m.mediaUrl = t.mediaUrl;
-    if (t.scenarioId) m.scenarioId = t.scenarioId; // CONTRACT-REQUEST: docs/contract-requests/backend-inbox-dialogue.md
+    if (t.scenarioId) m.scenarioId = t.scenarioId;
     return m;
   }
 
