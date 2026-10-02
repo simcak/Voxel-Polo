@@ -90,7 +90,8 @@ CREATE TABLE loan_installments (
   loan_id TEXT NOT NULL REFERENCES loans(id),
   idx INTEGER NOT NULL,
   due_at TEXT NOT NULL,
-  amount INTEGER NOT NULL,              -- left to pay of this installment (late fees included)
+  amount INTEGER NOT NULL,              -- the installment (a late fee is added to it)
+  paid INTEGER NOT NULL DEFAULT 0,      -- paid of it so far
   late_at TEXT,                         -- when it went overdue (its late fee was added then)
   paid_at TEXT,
   PRIMARY KEY (loan_id, idx)

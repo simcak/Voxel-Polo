@@ -127,7 +127,8 @@ export const SERVER_CONFIG = {
     minAmount: 100,
     maxAmount: 20000,
     dayLengthHours: 1,                // one day of a loan (termDays, paymentEveryDays) lasts this many real hours
-    daysPerYear: 365,
+    daysPerYear: 360,                 // the banking convention (ACT/360) the offers of the fixtures use
+    maxActive: 3,                     // loans a player may have at once
     lateFeeRate: { FAMILY: 0, FRIEND: 0.02, BANK: 0.05, NON_BANK: 0.25 }, // share of an overdue installment
     cron: '*/5 * * * *',
   },

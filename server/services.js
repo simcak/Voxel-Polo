@@ -3,12 +3,13 @@
 import { SERVER_CONFIG } from './config.js';
 import { createLedger } from './economy/ledger.js';
 import { createOutcomes } from './economy/outcome.js';
-import { taxIncome } from './economy/pricing.js';
 import { createEngine } from './dialogue/engine.js';
 import { ScriptedProvider } from './dialogue/ScriptedProvider.js';
 import { createDialogueService } from './modules/dialogues/service.js';
 import { createInboxService } from './modules/inbox/service.js';
 import { createQuestService } from './modules/quests/service.js';
+import { createTaxService } from './modules/taxes/service.js';
+import { createLoanService } from './modules/loans/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { fill, localize } from './lib/text.js';
@@ -21,13 +22,11 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.inventory = createInventory(ctx.db);
   ctx.services.player = createPlayerService(ctx, rnd);
 
-  /** Taxed income: the tax is withheld at once (a transaction with gross, tax and net). */
-  ctx.payIncome = (playerId, { gross, reasonCode, description }) => {
-    const { tax, net } = taxIncome(gross);
-    const transaction = ctx.ledger.apply(playerId, { amount: net, reasonCode, grossAmount: gross, taxAmount: tax, netAmount: net, description });
-    return { transaction, gross, tax, net };
-  };
   ctx.outcomes = createOutcomes(ctx);
+  ctx.services.taxes = createTaxService(ctx);
+  /** Taxed income: withheld at once, or a tax liability on the business path (taxes service). */
+  ctx.payIncome = ctx.services.taxes.payIncome;
+  ctx.services.loans = createLoanService(ctx);
   ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
   ctx.dialogueGates = [];
   ctx.services.dialogues = createDialogueService(ctx);
