@@ -156,6 +156,18 @@ export class Online {
     await this.game.outcome.show(outcome);
   }
 
+  // ── ONLINE matchmaking ────────────────────────────────────────────────
+
+  async joinMatchmaking(settings) {
+    const status = await this.attempt(this.api.matchmakingJoin(settings));
+    if (status) this.stores.world.set({ matchmaking: status.status === 'QUEUED' ? status : null });
+  }
+
+  async leaveMatchmaking() {
+    await this.attempt(this.api.matchmakingLeave());
+    this.stores.world.set({ matchmaking: null });
+  }
+
   // ── Dialogues with NPCs ───────────────────────────────────────────────
 
   /** A thread of the chat for a session: its title is the NPC's name as the city shows it. */
@@ -274,6 +286,14 @@ export class Online {
     });
     rt.on(EVENTS.NOTIFICATION, ({ notification }) => {
       this.events.emit('online:notification', { notification });
+      this.afterMoney();
+    });
+    rt.on(EVENTS.MATCH_FOUND, (found) => {
+      world.set({ matchmaking: null });
+      this.events.emit('online:matchFound', found);
+    });
+    rt.on(EVENTS.MATCH_PRIZE, (prize) => {
+      this.events.emit('online:matchPrize', prize);
       this.afterMoney();
     });
     rt.on(EVENTS.AUCTION_UPDATED, ({ auction }) => {

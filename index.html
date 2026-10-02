@@ -168,11 +168,28 @@
     <div class="menu px-panel">
       <h2 class="screen__title" data-arrival-title></h2>
       <p class="arrival__text" data-arrival-text></p>
+      <div class="arrival__setup" data-arrival-setup>
+        <div class="choices choices--size" data-arrival-modes role="radiogroup"></div>
+        <p class="lan__note" data-arrival-note></p>
+        <fieldset class="group" data-arrival-for="SOLO ONLINE">
+          <legend data-text="menu.pitch"></legend>
+          <div class="choices choices--size" data-arrival-sizes></div>
+        </fieldset>
+        <fieldset class="group" data-arrival-for="SOLO ONLINE">
+          <legend data-text="menu.bots"></legend>
+          <div class="choices choices--level" data-arrival-levels></div>
+        </fieldset>
+        <fieldset class="group" data-arrival-for="ONLINE">
+          <legend data-text="arrival.humans"></legend>
+          <div class="choices choices--humans" data-arrival-humans></div>
+        </fieldset>
+      </div>
       <fieldset class="group" data-arrival-solo>
         <legend data-text="menu.yourRole"></legend>
         <div class="choices choices--role" data-arrival-roles></div>
       </fieldset>
       <ul class="arrival__people" data-arrival-people></ul>
+      <p class="lan__status" data-arrival-queue role="status" hidden></p>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-arrival-start data-autofocus></button>
         <button type="button" class="btn" data-arrival-fly></button>
@@ -186,6 +203,7 @@
       <h2 class="screen__title end-title" data-end-title></h2>
       <p class="end-reason" data-end-reason></p>
       <p class="final" data-end-score></p>
+      <div class="prize" data-end-prize hidden role="status"></div>
       <table class="stats" data-end-stats></table>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-again data-autofocus></button>

@@ -585,6 +585,16 @@ export default {
       rings: 'Rings {n}/{of}', time: '{time} s / {limit} s', finished: 'Done in {time} s', rank: 'Place {rank} on the leaderboard',
       rejected: 'The run did not count', rejectedBody: 'The server could not confirm the flight. Fly it again.', timeUp: 'Time is up', left: 'Challenge cancelled',
     },
+    arrival: {
+      modes: { SOLO: 'Solo', LAN: 'LAN', ONLINE: 'Online' },
+      hints: { SOLO: 'You and bots. Training without coins.', LAN: 'A private room on your network with a host and places.', ONLINE: 'Automatic matchmaking. Winning and goals pay a prize (taxed income).' },
+      humans: 'People per team', lanOff: 'LAN needs a server (npm run lan).', onlineOff: 'Online needs a server and signing in (the Online page of the menu).',
+      openLan: 'Open the LAN room', search: 'Find a match', cancel: 'Stop searching', queued: 'Looking for players… ({n} waiting)', found: 'Match found!',
+      bots: 'Free places are played by bots.',
+    },
+    prize: {
+      title: 'Match prize', line: 'gross {gross} · tax {tax} · net {net}', solo: 'Solo is training: no coins.', waiting: 'Waiting for the prize from the server…',
+    },
     defaultName: 'Player',
   },
 };

@@ -7,7 +7,7 @@ import { createStore } from './createStore.js';
  *   wallet   · Wallet, transactions, taxes, loans, inventory, crypto holdings
  *   inbox    · InboxMessage list
  *   dialogue · DialogueSessions by id and the chat threads with NPCs
- *   world    · the world joined, other players, POIs, quests, places, auctions, challenges, a challenge in progress
+ *   world    · the world joined, other players, POIs, quests, places, auctions, challenges, ONLINE matchmaking
  *   ui       · notifications (toasts), the open app of the phone, a place to show on the map
  */
 export function createStores(events) {
@@ -17,7 +17,7 @@ export function createStores(events) {
     inbox: createStore('inbox', { messages: [] }, events),
     dialogue: createStore('dialogue', { sessions: {}, threads: [] }, events),
     world: createStore('world', {
-      worldId: null, roster: [], pois: [], quests: [], locations: [], auctions: [], businesses: [], challenges: [], challenge: null,
+      worldId: null, roster: [], pois: [], quests: [], locations: [], auctions: [], businesses: [], challenges: [], matchmaking: null,
     }, events),
     ui: createStore('ui', { toasts: [], phoneApp: null, mapFocus: null }, events),
   };

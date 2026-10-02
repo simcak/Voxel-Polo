@@ -866,6 +866,14 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
 .wheel__hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; margin: 0; padding: 8px; text-align: center; background: var(--ui-surface); color: var(--ui-text); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border); }
 
+/* The menu in the arena and the prize */
+.arrival__setup { display: flex; flex-direction: column; gap: 14px; }
+.choices--humans { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.prize { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
+.prize strong { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
+.prize__net { font-family: var(--font-display); font-size: 26px; color: var(--ink); }
+.prize small { flex-basis: 100%; color: var(--ink-soft); font-family: var(--font-read); font-size: var(--fs-small); }
+
 /* The phone on the HUD */
 .hud__phone { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 .hud__phone kbd { font: 400 12px var(--font-display); }

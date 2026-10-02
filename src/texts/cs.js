@@ -585,6 +585,16 @@ export default {
       rings: 'Oblouky {n}/{of}', time: '{time} s / {limit} s', finished: 'Hotovo za {time} s', rank: '{rank}. místo v žebříčku',
       rejected: 'Let se nepočítal', rejectedBody: 'Server let nepotvrdil. Proleť to znovu.', timeUp: 'Čas vypršel', left: 'Výzva zrušena',
     },
+    arrival: {
+      modes: { SOLO: 'Sólo', LAN: 'LAN', ONLINE: 'Online' },
+      hints: { SOLO: 'Ty a boti. Trénink bez coinů.', LAN: 'Soukromá místnost v místní síti s hostitelem a místy.', ONLINE: 'Automatické hledání hráčů. Výhra a góly přinesou prémii (zdaněný příjem).' },
+      humans: 'Lidí v týmu', lanOff: 'LAN potřebuje server (npm run lan).', onlineOff: 'Online potřebuje server a přihlášení (stránka Online v menu).',
+      openLan: 'Otevřít LAN místnost', search: 'Hledat zápas', cancel: 'Zrušit hledání', queued: 'Hledám hráče… ({n} čeká)', found: 'Zápas nalezen!',
+      bots: 'Volná místa hrají boti.',
+    },
+    prize: {
+      title: 'Prémie za zápas', line: 'hrubá {gross} · daň {tax} · čistá {net}', solo: 'Sólo je trénink: bez coinů.', waiting: 'Čekám na prémii od serveru…',
+    },
     defaultName: 'Hráč',
   },
 };

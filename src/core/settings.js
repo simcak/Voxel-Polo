@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { HUMANS_PER_TEAM, MATCH_MODES } from '../../shared/src/constants.js';
 
 // Player preferences that override CONFIG defaults at runtime.
 // Stored per browser; the game works the same when storage is unavailable.
@@ -21,6 +22,8 @@ const defaults = () => ({
   fontScale: CONFIG.ui.fontScale.default,
   theme: CONFIG.ui.themes.default,
   welcomed: false,               // the welcome overlay was shown once
+  matchMode: 'SOLO',             // picked in the arena: SOLO | LAN | ONLINE
+  humansPerTeam: HUMANS_PER_TEAM.min,
 });
 
 export function loadSettings() {
@@ -45,6 +48,8 @@ export function loadSettings() {
   if (!CONFIG.locale.available.includes(s.locale)) s.locale = base.locale;
   if (!CONFIG.ui.fontScale.steps.includes(s.fontScale)) s.fontScale = base.fontScale;
   if (!CONFIG.ui.themes.list.includes(s.theme)) s.theme = base.theme;
+  if (!MATCH_MODES.includes(s.matchMode)) s.matchMode = base.matchMode;
+  if (!(s.humansPerTeam >= HUMANS_PER_TEAM.min && s.humansPerTeam <= HUMANS_PER_TEAM.max)) s.humansPerTeam = base.humansPerTeam;
   return s;
 }
 

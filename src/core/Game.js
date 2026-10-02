@@ -128,6 +128,7 @@ export class Game {
     this.online.stores.player.on(() => this.refreshPlayerSkin());
     this.ui = 'menu';
     this.mode = 'solo';               // 'solo' (offline training) · 'online' (the shared world) · 'lan'
+    this.onlineMatch = null;          // an ONLINE match found by the server: { matchId, settings, prize }
     this.lastCount = null;
 
     this.events.on('sim:setup', () => this.onSetup());
@@ -172,6 +173,7 @@ export class Game {
 
   /** Free flight over the land around the arena: from the city, or from the arena after a match. */
   startRoam(from) {
+    this.onlineMatch = null;
     this.setupLocal(from);
   }
 
@@ -283,10 +285,51 @@ export class Game {
     this.input.requestLock();
   }
 
-  /** "Start match" in the arena: alone right away; on the LAN the host starts it once everybody is there. */
+  /**
+   * The start button of the menu in the arena: SOLO right away; LAN opens the room of the LAN server (the host starts
+   * it there); ONLINE asks for a match and the server finds the players (or stops searching). In a LAN match the host
+   * starts it once everybody is there.
+   */
   startFromArrival() {
-    if (this.inLan) this.net.begin();
-    else this.beginMatch();
+    if (this.inLan) return this.net.begin();
+    const mode = this.settings.matchMode;
+    if (mode === 'LAN') {
+      this.quitToMenu();
+      this.menus.setMode('lan');
+    } else if (mode === 'ONLINE') {
+      if (this.online.stores.world.get().matchmaking) this.online.leaveMatchmaking();
+      else this.online.joinMatchmaking(this.matchSettings());
+    } else {
+      this.onlineMatch = null;
+      this.beginMatch();
+    }
+  }
+
+  /** MatchSettings of an ONLINE match from the choices in the arena. */
+  matchSettings() {
+    const s = this.settings;
+    return { mode: 'ONLINE', arenaId: this.ctx.pitch.arena, pitchSize: s.pitchSize, difficulty: s.difficulty, humansPerTeam: s.humansPerTeam };
+  }
+
+  /**
+   * The server found an ONLINE match. A server then runs it over the realtime connection (net/protocol.js, as a LAN
+   * match); the mocks stand in by starting a local match and paying its prize afterwards.
+   */
+  onMatchFound({ matchId, settings }) {
+    this.onlineMatch = { matchId, settings, prize: null };
+    this.toasts.show({ kind: 'MATCH', title: CONFIG.ui.arrival.found });
+    if (this.online.source.kind === 'mock') {
+      Object.assign(this.settings, { pitchSize: settings.pitchSize, difficulty: settings.difficulty });
+      this.beginMatch();
+    } else if (!this.net) {
+      this.connectLan();
+    }
+  }
+
+  onMatchPrize({ matchId, transaction }) {
+    if (this.onlineMatch?.matchId !== matchId) return;
+    this.onlineMatch.prize = transaction;
+    if (this.ui === 'over') this.menus.showPrize(transaction);
   }
 
   // ── LAN ──────────────────────────────────────────────────────────────────
@@ -523,6 +566,10 @@ export class Game {
   finish() {
     const { ctx } = this;
     this.dropPanel();
+    // The mocks ran an ONLINE match here in their place: they pay its prize like the server would.
+    if (this.onlineMatch && this.online.source.kind === 'mock' && ctx.player) {
+      this.online.dev?.reportMatch(this.onlineMatch.matchId, { won: ctx.match.winner === ctx.player.team, goals: ctx.player.stats.goals });
+    }
     this.ui = 'over';
     this.input.exitLock();
     this.input.captureKeys = false;
@@ -785,6 +832,8 @@ export class Game {
       this.toasts.show(notification, target);
     });
     events.on('world:interact', ({ poi }) => this.interact(poi));
+    events.on('online:matchFound', (found) => this.onMatchFound(found));
+    events.on('online:matchPrize', (prize) => this.onMatchPrize(prize));
     events.on('online:error', ({ error }) => this.toasts.show({ kind: 'WARNING', title: CONFIG.ui.errors[error.code] ?? CONFIG.ui.errors.INTERNAL }));
     this.online.stores.inbox.on(() => this.hud.phoneBadge(this.phoneBadge()));
     this.online.stores.player.on(() => this.hud.phoneBadge(this.phoneBadge()));
