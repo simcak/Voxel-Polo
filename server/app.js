@@ -33,11 +33,15 @@ import marketRoutes from './modules/market/routes.js';
 import auctionRoutes from './modules/auctions/routes.js';
 import businessRoutes from './modules/businesses/routes.js';
 import matchmakingRoutes from './modules/matchmaking/routes.js';
+import cryptoRoutes from './modules/crypto/routes.js';
+import craftingRoutes from './modules/crafting/routes.js';
+import challengeRoutes from './modules/challenges/routes.js';
+import mapRoutes from './modules/map/routes.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
 const ROUTES = [
   playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes, marketRoutes, auctionRoutes,
-  businessRoutes, matchmakingRoutes,
+  businessRoutes, matchmakingRoutes, cryptoRoutes, craftingRoutes, challengeRoutes, mapRoutes,
 ];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');

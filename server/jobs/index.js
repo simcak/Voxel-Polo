@@ -13,6 +13,8 @@ const JOBS = {
   auctions: [C.auctions.cron, (ctx) => ctx.services.auctions.tick()],
   businesses: [C.businesses.cron, (ctx) => ctx.services.businesses.tick()],
   restock: [C.market.restockCron, (ctx) => ctx.services.market.restock()],
+  crypto: [C.crypto.cron, (ctx) => ctx.services.crypto.tick()],
+  challenges: [C.challenges.rotationCron, (ctx) => ctx.services.challenges.rotate()],
 };
 
 /** Adds a job (modules with their own schedule register here). */

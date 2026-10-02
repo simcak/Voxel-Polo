@@ -50,6 +50,10 @@ export function registerWorld(hub, ctx, app) {
     if (p) bus.emit('world:moved', { playerId: conn.playerId, worldId: conn.world.worldId, p });
   }));
   hub.on(EVENTS.EMOTE_SEND, signedIn((conn, msg) => conn.world?.emote(conn, msg.emoteId)));
+  hub.on(EVENTS.CHALLENGE_START, signedIn((conn, msg) => {
+    const started = ctx.services.challenges.start(conn.playerId, msg.challengeId);
+    if (started) conn.send({ t: EVENTS.CHALLENGE_STARTED, ...started });
+  }));
   hub.onClose((conn) => conn.world?.leave(conn));
 
   // The snapshot clock of every world.

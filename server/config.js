@@ -188,6 +188,9 @@ export const SERVER_CONFIG = {
     ringTolerance: 3,                 // metres beyond a ring's radius
     latencyToleranceMs: 2000,         // timeMs may exceed the server clock since challenge:start by this much
     finishToleranceMs: 300,           // between the last ring and timeMs
+    sampleSlackMeters: 2,             // a flight sample may be this much further than the top speed allows
+    maxRings: 50,                     // limits of a proof (request size)
+    maxSamples: 10000,
     minSampleCoverage: 0.6,           // share of CHALLENGE_PROOF.sampleHz the samples must reach
     tokenGraceSec: 60,                // a token lives timeLimitSec + this
     leaderboardSize: 10,

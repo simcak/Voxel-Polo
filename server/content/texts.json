@@ -112,10 +112,6 @@
       "title": {
         "cs": "Objeveno!",
         "en": "Discovered!"
-      },
-      "body": {
-        "cs": "{label}",
-        "en": "{label}"
       }
     },
     "matchPrize": {
@@ -271,6 +267,22 @@
     "every": {
       "cs": "{days} dní",
       "en": "{days} days"
+    }
+  },
+  "crypto": {
+    "gain": {
+      "cs": "vydělal",
+      "en": "gained"
+    },
+    "loss": {
+      "cs": "prodělal",
+      "en": "lost"
+    }
+  },
+  "map": {
+    "auction": {
+      "cs": "Aukce budovy · pásmo {tier}",
+      "en": "Building auction · band {tier}"
     }
   }
 }

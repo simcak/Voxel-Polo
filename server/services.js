@@ -14,6 +14,10 @@ import { createMarketService } from './modules/market/service.js';
 import { createAuctionService } from './modules/auctions/service.js';
 import { createBusinessService } from './modules/businesses/service.js';
 import { createMatchmaking } from './modules/matchmaking/service.js';
+import { createCryptoService } from './modules/crypto/service.js';
+import { createCraftingService } from './modules/crafting/service.js';
+import { createChallengeService } from './modules/challenges/service.js';
+import { createMapService } from './modules/map/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { fill, localize } from './lib/text.js';
@@ -31,20 +35,26 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   };
   ctx.services.player = createPlayerService(ctx, rnd);
 
+  // Shared by the modules: decisions explained and paid, the scenario engine and its gates.
   ctx.outcomes = createOutcomes(ctx);
+  ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
+  ctx.dialogueGates = [];
   ctx.services.taxes = createTaxService(ctx);
   /** Taxed income: withheld at once, or a tax liability on the business path (taxes service). */
   ctx.payIncome = ctx.services.taxes.payIncome;
+
+  ctx.services.dialogues = createDialogueService(ctx);
+  ctx.services.inbox = createInboxService(ctx);
+  ctx.services.quests = createQuestService(ctx);
   ctx.services.loans = createLoanService(ctx);
   ctx.services.market = createMarketService(ctx);
   ctx.services.auctions = createAuctionService(ctx);
   ctx.services.businesses = createBusinessService(ctx);
   ctx.services.matchmaking = createMatchmaking(ctx);
-  ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
-  ctx.dialogueGates = [];
-  ctx.services.dialogues = createDialogueService(ctx);
-  ctx.services.inbox = createInboxService(ctx);
-  ctx.services.quests = createQuestService(ctx);
+  ctx.services.crypto = createCryptoService(ctx, rnd);
+  ctx.services.crafting = createCraftingService(ctx);
+  ctx.services.challenges = createChallengeService(ctx);
+  ctx.services.map = createMapService(ctx);
 
   // A new player: the starting capital and the starting items.
   ctx.bus.on('player:created', (playerId) => {

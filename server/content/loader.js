@@ -56,6 +56,7 @@ export function loadContent() {
     loanTemplates: joinLists('loan offer', fx('loanOffers'), own('loanOffers')),
     quests: joinLists('quest', fx('quests'), own('quests')),
     questGoals: own('questGoals', {}),
+    logicPuzzles: own('logicPuzzles', {}),
     challenges: joinLists('challenge', fx('challenges'), own('challenges')),
     shops: joinLists('shop', fx('shops'), own('shops')),
     offers: joinLists('offer', fx('offers'), own('offers')),
@@ -156,7 +157,7 @@ function validate(c) {
     place(what, ch.worldId, ch.position);
     for (const [i, r] of (ch.rings ?? []).entries()) place(`${what} ring ${i}`, ch.worldId, r.position);
     for (const [i, p] of (ch.rotation ?? []).entries()) place(`${what} rotation ${i}`, ch.worldId, p);
-    for (const id of [ch.scenarioId, ...(ch.scenarios ?? [])].filter(Boolean)) if (!c.scenarios[id]) fail(what, `unknown scenario ${id}`);
+    for (const id of [ch.scenarioId, ...(c.logicPuzzles[ch.id] ?? [])].filter(Boolean)) if (!c.scenarios[id]) fail(what, `unknown scenario ${id}`);
     if (ch.kind === 'RINGS' && !(ch.rings?.length && ch.timeLimitSec)) fail(what, 'RINGS needs rings and timeLimitSec');
     if (ch.kind === 'DISCOVERY' && !ch.radius) fail(what, 'DISCOVERY needs a radius');
     if (ch.kind === 'LOGIC' && !(ch.rotation?.length && ch.activeHours && ch.scenarioId)) fail(what, 'LOGIC needs rotation, activeHours and scenarioId');
@@ -166,6 +167,11 @@ function validate(c) {
     oneOf(`quest ${q.id} status`, q.status, QUEST_STATUSES);
     if (q.npcId && !c.index.npc.has(q.npcId)) fail(`quest ${q.id}`, `unknown npc ${q.npcId}`);
     if (q.position) place(`quest ${q.id}`, q.worldId, q.position);
+  }
+  for (const [id, puzzles] of Object.entries(c.logicPuzzles)) {
+    const ch = c.index.challenge.get(id);
+    if (ch?.kind !== 'LOGIC') fail(`logic puzzles ${id}`, 'not a LOGIC challenge');
+    else for (const s of puzzles) if (c.scenarios[s] && c.scenarios[s].npcId !== c.scenarios[ch.scenarioId].npcId) fail(`logic puzzles ${id}`, `${s} has another npc`);
   }
   for (const [id, goal] of Object.entries(c.questGoals)) {
     if (!c.index.quest.has(id)) fail(`quest goal ${id}`, 'unknown quest');
