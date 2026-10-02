@@ -238,17 +238,18 @@ export default {
     paperShade: '#efe3cc',
     accent: '#f2b33d',
     danger: '#e5534b',
+    alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
     // Reading panels (phone, dialogues, outcomes, shops), WCAG AA contrast against `surface`. good / neutral / bad
     // colour the verdicts (always together with an icon and a word).
     light: {
       surface: '#fffaf0', surfaceAlt: '#f3e9d6', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a',
       accent: '#f2b33d', onAccent: '#1f1d2b', link: '#1f5fbf', focus: '#1f5fbf',
-      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
+      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', onBad: '#ffffff', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
     },
     dark: {
       surface: '#1f1d2b', surfaceAlt: '#2b2a3a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14',
       accent: '#f2b33d', onAccent: '#1f1d2b', link: '#8fc1ff', focus: '#8fc1ff',
-      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
+      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', onBad: '#1f1d2b', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
     },
   },
 

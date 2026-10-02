@@ -21,6 +21,7 @@ export function applyTheme(settings, root = document.documentElement) {
     '--paper-shade': P.paperShade,
     '--accent': P.accent,
     '--danger': P.danger,
+    '--alert': P.alert,
     '--comet': P.comet,
     '--beacon': P.beacon,
     '--highlight': P.highlight,

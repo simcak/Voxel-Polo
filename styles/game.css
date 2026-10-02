@@ -27,6 +27,9 @@ body {
 }
 .px-icon { flex: none; image-rendering: pixelated; }
 
+/* Text straight over the sky or the city: an ink outline keeps it readable on any background. */
+:root { --outline: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink); }
+
 /* ── HUD ─────────────────────────────────────────────────────────────────── */
 .hud { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
 
@@ -126,9 +129,9 @@ body {
   background: var(--ink);
 }
 .reticle__label { top: calc(100% + 10px); }
-.reticle__label[data-kind='ram'] { background: var(--danger); }
+.reticle__label[data-kind='ram'] { background: var(--alert); }
 .reticle__label[data-kind='reach'] { background: var(--accent); color: var(--ink); }
-.reticle__label[data-kind='fire'] { background: var(--missile); }
+.reticle__label[data-kind='fire'] { background: var(--alert); }
 .reticle__label[data-kind='idle'] { opacity: 0.55; }
 .reticle__badge { bottom: calc(100% + 10px); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 .stage__canvas.is-joystick { cursor: none; }
@@ -198,7 +201,7 @@ body {
   font-family: var(--font-display);
   font-size: clamp(36px, 7vw, 76px);
   color: var(--tone, var(--paper));
-  text-shadow: 4px 4px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
+  text-shadow: 4px 4px 0 var(--ink), var(--outline);
   opacity: 0;
 }
 .banner.is-shown { animation: banner 1.8s steps(14) both; }
@@ -210,7 +213,7 @@ body {
 }
 
 .popups { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
-.popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; animation: popup 1.2s steps(10) both; }
+.popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 3px 3px 0 var(--ink), var(--outline); white-space: nowrap; animation: popup 1.2s steps(10) both; }
 .popup--notice { font-family: var(--font-read); font-size: var(--fs-base); color: var(--paper); text-shadow: none; padding: 3px 10px; background: var(--ink); animation-duration: 1.8s; }
 @keyframes popup {
   0% { opacity: 0; transform: translateY(10px) scale(0.8); }
@@ -228,7 +231,7 @@ body {
   font-family: var(--font-display);
   font-size: 30px;
   color: var(--paper);
-  text-shadow: 3px 3px 0 var(--ink);
+  text-shadow: 3px 3px 0 var(--ink), var(--outline);
   opacity: 0;
 }
 .grade[data-quality='good'] { color: var(--highlight); }
@@ -299,7 +302,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 12px;
-  background: var(--danger);
+  background: var(--alert);
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 13px;
@@ -349,7 +352,7 @@ body {
   top: calc(50% - 90px);
   transform: translateX(-50%);
   padding: 4px 14px;
-  background: var(--danger);
+  background: var(--alert);
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 18px;
@@ -666,7 +669,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .icon { display: inline-flex; flex: none; }
 .badge {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
-  background: var(--ui-bad); color: var(--device-on-dark); font: 700 13px/1 var(--font-read); box-shadow: 0 0 0 2px var(--ui-border);
+  background: var(--ui-bad); color: var(--ui-on-bad); font: 700 13px/1 var(--font-read); box-shadow: 0 0 0 2px var(--ui-border);
 }
 .chip-label { padding: 2px 8px; font-size: var(--fs-small); background: var(--ui-surface-alt); box-shadow: inset 0 0 0 1px var(--ui-border); white-space: nowrap; }
 .dot { width: 10px; height: 10px; background: var(--ui-link); box-shadow: 0 0 0 2px var(--ui-border); }
@@ -778,7 +781,11 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .video__badge { left: 6px; }
 .video__live { right: 6px; background: var(--device-live); }
 .video__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.video::after { content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; color: var(--device-on-dark); font: 700 var(--fs-small) var(--font-read); text-shadow: 0 1px 2px var(--device-screen); text-align: center; }
+.video::after {
+  content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; padding: 2px 6px; text-align: center;
+  color: var(--device-on-dark); background: color-mix(in srgb, var(--device-screen) 72%, transparent); font: 700 var(--fs-small) var(--font-read);
+}
+.video:not([data-caption])::after, .video[data-caption='']::after { display: none; }
 
 /* Conversations */
 .chat { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
@@ -853,7 +860,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .challenge { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 14px; font-family: var(--font-display); font-size: 14px; }
 .challenge strong { font-weight: 400; text-transform: uppercase; }
 .challenge__time { font-variant-numeric: tabular-nums; }
-.challenge__count { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 96px; color: var(--accent); text-shadow: 4px 4px 0 var(--ink); }
+.challenge__count { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 96px; color: var(--accent); text-shadow: 4px 4px 0 var(--ink), var(--outline); }
 .leaderboard .is-mine th, .leaderboard .is-mine td { color: var(--ui-link); font-weight: 700; }
 
 /* The emote wheel */
@@ -864,7 +871,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 0; cursor: pointer; border-radius: 50%;
   background: var(--ui-surface); color: var(--ui-text); font: 700 12px var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border);
 }
-.wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
+.wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); color: var(--ui-on-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
 .wheel__hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; margin: 0; padding: 8px; text-align: center; background: var(--ui-surface); color: var(--ui-text); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border); }
 
 /* The menu in the arena and the prize */
@@ -884,7 +891,11 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 
 /* The Online page of the menu */
 .online__status { margin: 0; font-family: var(--font-read); font-size: var(--fs-base); line-height: 1.45; }
-.online__login .login { font-family: var(--font-read); font-size: var(--fs-base); --ui-surface-alt: var(--paper); }
+.online__login .login {
+  font-family: var(--font-read); font-size: var(--fs-base);
+  /* The menu is paper and ink in both themes: so is the form in it (dark-theme text would vanish on paper). */
+  --ui-surface-alt: var(--paper); --ui-text: var(--ink); --ui-text-soft: var(--ink-soft); --ui-border: var(--ink);
+}
 .is-off { display: none !important; }
 
 @media (max-width: 760px) {
