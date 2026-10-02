@@ -37,6 +37,10 @@ import { chatApp } from '../ui/phone/ChatApp.js';
 import { DialoguePanel } from '../ui/DialoguePanel.js';
 import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
 import { loansTab } from '../ui/phone/loansTab.js';
+import { shopPlace } from '../ui/ShopPlace.js';
+import { auctionPlace } from '../ui/AuctionView.js';
+import { marketApp } from '../ui/phone/MarketApp.js';
+import { refreshCountdowns } from '../ui/money.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
@@ -106,8 +110,8 @@ export class Game {
     this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
     this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), mapApp()]);
-    this.placePanel = new PlacePanel(root, this, { bank: bankPlace });
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), mapApp()]);
+    this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace });
     this.dialogue = new DialoguePanel(root, this);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
@@ -747,6 +751,7 @@ export class Game {
     this.hud.prompt(this.place, !!this.place && !this.placeReachable());
     if (this.ui === 'map') this.fullMap.update(time);
     if (this.ui === 'phone') this.phone.update();
+    if (this.ui === 'shop') refreshCountdowns(this.placePanel.node);
     this.hud.phoneShown(this.roaming && this.online.status === 'online');
   }
 

@@ -1306,15 +1306,17 @@ export const CONFIG = {
   // Within `nearRadius` metres a whole rider on a scooter (their skin, the jersey of `team`), further only a marker
   // (screen size, metres above them), beyond `farRadius` nothing.
   worldPlayers: { team: 'bocal', nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
-  // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s).
+  // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s), within
+  // `radius` metres of the camera.
   // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).
-  emotes: { show: 3.2, size: 0.05, lift: 4.6, bob: [0.25, 3], wheel: { radius: 130, deadzone: 0.3 } },
+  emotes: { show: 3.2, size: 0.05, lift: 4.6, bob: [0.25, 3], radius: 500, wheel: { radius: 130, deadzone: 0.3 } }, // radius: metres they are seen from
   // Places of the city (GET /map/pois): a beam of light and a floating icon per place within `viewRadius` metres,
   // fading out over the last `fade` share. Fly within `interact.radius` metres slower than `maxSpeed` m/s and Enter
   // goes in. Buildings up for auction glow (`highlight`: opacity, pulse amount and speed, metres around the house).
   poi: {
     viewRadius: 1100,
     fade: 0.25,
+    nearFade: [6, 30],          // metres from a beam's axis: invisible within the first, full beyond the second
     beam: { radius: 0.9, height: 70, opacity: 0.3 },
     icon: { size: 6, lift: 20, bob: [1.2, 1.4] },
     interact: { radius: 34, maxSpeed: 9, height: 30 }, // height: metres above or below the place that still count
@@ -1365,7 +1367,8 @@ export const CONFIG = {
   toasts: { life: 7, max: 4 },
   // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
   // Loans: the amount asked for at first and the step of its field.
-  economyUi: { countUp: 1.1, ledger: 40, loanAmount: 2500, loanStep: 100 },
+  // Hours a scooter can be rented for in a scooter shop; the price an offer starts with (the player sets it).
+  economyUi: { countUp: 1.1, ledger: 40, loanAmount: 2500, loanStep: 100, rentalHours: [1, 2, 4, 8, 24], offerPrice: 100 },
 
   // ── Server and the online world ────────────────────────────────────────────
   // Where the economy and the shared world come from (src/net/source.js): a page the server sent (it adds a meta tag)

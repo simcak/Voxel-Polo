@@ -813,6 +813,30 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .loantable .is-best { background: color-mix(in srgb, var(--ui-good) 12%, var(--ui-surface)); }
 .loantable small { display: block; margin-top: 4px; width: fit-content; }
 
+/* Shops, workshop, auctions */
+.shop__tab { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.shop__split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.offers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.offer {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; width: 100%; padding: 10px 12px; border: 0; cursor: pointer; text-align: left;
+  background: var(--ui-surface-alt); color: var(--ui-text); font: var(--fs-base) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border);
+}
+.offer small { color: var(--ui-text-soft); }
+.offer strong { font-family: var(--font-display); font-weight: 400; }
+.offer.is-picked { box-shadow: inset 0 0 0 3px var(--ui-focus); background: color-mix(in srgb, var(--ui-accent) 25%, var(--ui-surface)); }
+.offer:disabled { opacity: 0.5; cursor: default; }
+.offer:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.offer__detail { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--ui-surface-alt); box-shadow: inset 0 0 0 2px var(--ui-border); }
+.pricebreak td { font-family: var(--font-display); font-weight: 400; }
+.sell { display: flex; flex-direction: column; gap: 10px; }
+.sell__row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+.inv { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.inv__row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 2px dotted var(--ui-surface-alt); }
+.inv__name { flex: 1; }
+.is-missing { color: var(--ui-bad); font-weight: 700; }
+.countdown { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .shop__split, .sell__row { grid-template-columns: minmax(0, 1fr); } }
+
 /* Unpaid taxes on the HUD */
 .meter--boost.is-locked { filter: grayscale(1); opacity: 0.55; }
 .restriction { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 320px; padding: 6px 10px; font: var(--fs-small) / 1.3 var(--font-read); }

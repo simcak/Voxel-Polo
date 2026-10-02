@@ -76,12 +76,17 @@ export class Pois {
     if (!visible) return;
     const far = PO.viewRadius;
     const fadeFrom = far * (1 - PO.fade);
+    const [nearHidden, nearShown] = PO.nearFade;
     for (const item of this.items) {
       const d = item.group.position.distanceTo(camera.position);
       item.group.visible = d < far;
       if (!item.group.visible) continue;
       const k = d < fadeFrom ? 1 : 1 - (d - fadeFrom) / (far - fadeFrom);
-      item.materials.forEach((m, i) => (m.opacity = item.base[i] * k));
+      // A beam you fly into must not cover the view: it fades out close to its axis.
+      const axis = Math.hypot(camera.position.x - item.group.position.x, camera.position.z - item.group.position.z);
+      const near = Math.min(1, Math.max(0, (axis - nearHidden) / (nearShown - nearHidden)));
+      item.materials[0].opacity = item.base[0] * k * near;
+      item.materials[1].opacity = item.base[1] * k;
       item.icon.position.y = PO.icon.lift + Math.sin(time * PO.icon.bob[1] + item.group.position.x) * PO.icon.bob[0];
     }
     const pulse = H.opacity + Math.sin(time * H.pulse[1]) * H.pulse[0];

@@ -19,7 +19,9 @@ export function questOut(server, q) {
 
 export function itemRef(server, itemId) {
   const item = itemById(itemId);
-  return { itemId, kind: item.kind, name: server.loc(item.name) };
+  const ref = { itemId, kind: item.kind, name: server.loc(item.name) };
+  if (item.skinId) ref.skinId = item.skinId; // CONTRACT-REQUEST: docs/contract-requests/frontend-skin-items.md
+  return ref;
 }
 
 export function install(server) {

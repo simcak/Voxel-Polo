@@ -46,6 +46,7 @@ export class Online {
     this.worldId = null;            // the world joined (the arena id of the city)
     this.shownOutcomes = new Set(); // dialogue sessions whose outcome was shown…
     this.pendingOutcomes = new Map(); // …and those waiting for the chat to show their last line
+    this.myBids = new Map();        // auction id → the last bid this player placed (leading or outbid)
     this.moveTimer = 0;
     this.stores.player.set({ source: this.source.kind, status: this.source.kind === 'offline' ? 'offline' : 'connecting' });
     this.ready = this.connect();

@@ -135,7 +135,7 @@ export class WorldPlayers {
     for (const e of this.emotes) {
       e.left -= dt;
       const pos = this.positionOf(e.playerId, sampled);
-      e.sprite.visible = !!pos && e.left > 0;
+      e.sprite.visible = !!pos && e.left > 0 && pos.distanceTo(cam) < E.radius;
       if (pos) e.sprite.position.set(pos.x, pos.y + E.lift + Math.sin(time * E.bob[1]) * E.bob[0], pos.z);
     }
     this.emotes = this.emotes.filter((e) => e.left > 0 || (this.scene.remove(e.sprite), false));

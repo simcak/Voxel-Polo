@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { formatNumber, formatSigned } from '../core/format.js';
+import { formatCountdown, formatNumber, formatSigned } from '../core/format.js';
 import { pixelIcon } from './icons.js';
 import { el, fmt } from './text.js';
 
@@ -32,4 +32,15 @@ export function when(iso) {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   return d.toLocaleString(locale(), today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** A live countdown to an ISO time (kept running by refreshCountdowns). */
+export const countdown = (iso) => el('time', { class: 'countdown', datetime: iso, 'data-ends': iso }, formatCountdown(Date.parse(iso) - Date.now()));
+
+/** Updates every countdown inside `root` (called each frame for what is open). */
+export function refreshCountdowns(root) {
+  for (const node of root.querySelectorAll('[data-ends]')) {
+    const text = formatCountdown(Date.parse(node.dataset.ends) - Date.now());
+    if (node.textContent !== text) node.textContent = text;
+  }
 }
