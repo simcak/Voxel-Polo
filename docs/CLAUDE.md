@@ -4,13 +4,15 @@ jestli bude kod nekvalitni, tak pujdu zapnout chatGPT. zadne spaghetti, zadne ma
 
 strucnost, spravnost a efektivita je priorita.
 
-detailni informace o projektu jsou v teto slozce vX_MASTER_PROMPT.md, kde nejvetsi X je cislo verze promptu.
+pred kazdym merge a po vetsi zmene kontroluj podle `docs/REVIEW_CHECKLIST.md` a vysledek zapis do jeho historie.
+
+detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nejvetsi X je cislo verze promptu.
 
 budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu. je to masivni rozsireni aplikace, kterou uz mame. budeme pracovat na dvou vetvich, backend a frontend, kazda na svem zarizeni s odlisnym uctem a promptem.
 
 # CLAUDE.md — MASTER PROMPT v8 (sdílený kontext pro obě větve)
 
-> Soubor je `docs/CLAUDE.md` a obě větve ho čtou jako první. Navazuje na `docs/v7_MASTER_PROMPT.md`
+> Soubor je `docs/CLAUDE.md` a obě větve ho čtou jako první. Navazuje na `docs/history/v7_MASTER_PROMPT.md`
 > (stav hry před touto fází) a `README.md` (spuštění a mapa configu).
 > **Fáze 8:** SKYHOOP se mění ze sportovní hry na vzdělávací multiplayer open world o finanční gramotnosti.
 > Zápas 6 na 6 v aréně zůstává, kolem něj vzniká živé město s ekonomikou.
@@ -24,10 +26,10 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 | Co | Kde |
 |---|---|
 | Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/skyhoop.html` (jeden soubor, hraje i offline) |
-| Jediný zdroj laditelných hodnot | `src/config.js`; `ui/theme.js` z něj plní CSS proměnné |
+| Jediný zdroj laditelných hodnot | `src/config.js` (skládá `CONFIG` z částí v `src/config/*.js`); `ui/theme.js` z něj plní CSS proměnné |
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Volný let nad městem před zápasem (`roam`) | antický Řím (`arenas.colosseum`), renesanční Krakov (`arenas.krakow`). `world/Region.js` (fyzika města), `world/city/plan.js` (deterministický plán, `houses[]`, dominanty), `ui/CityMap.js` |
-| LAN s autoritativním serverem | `server/lan.mjs` + `MatchHost.js`, `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js`). Hostitel a sloty, pak roam, shromáždění v aréně a `begin` |
+| LAN s autoritativním serverem | `server/lan.mjs` + `server/realtime/MatchHost.js`, `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js`). Hostitel a sloty, pak roam, shromáždění v aréně a `begin` |
 | UI | DOM (`ui/Menus.js`, `ui/Hud.js`, menu příletu do arény `#arrival`), pixelové fonty |
 | Ověřování | headless zápasy botů (Simulation v Node), WebGL screenshoty v Playwright Chromiu (`window.skyhoop`) |
 
@@ -189,8 +191,8 @@ prodávat i pronajímat.
 
 ```
 /
-├── docs/                   ← main: CLAUDE.md, v*_MASTER_PROMPT.md, PROMPT_*.md
-│   └── contract-requests/  ← návrhy změn kontraktu, každý v novém souboru <větev>-<název>.md
+├── docs/                   ← main: CLAUDE.md, REVIEW_CHECKLIST.md, history/ (v*_MASTER_PROMPT.md)
+│   └── contract-requests/  ← návrhy změn kontraktu, každý v novém souboru <větev>-<název>.md; promítnuté v done/
 ├── .gitignore              ← main
 ├── shared/                 ← SDÍLENÝ KONTRAKT, vlastní jen main. Na feature větvích JEN ČÍST.
 │   ├── package.json        ← "type": "module", žádné runtime závislosti, devDependency typescript
@@ -214,9 +216,9 @@ prodávat i pronajímat.
    Potřebuješ změnu kontraktu? Napiš návrh do `docs/contract-requests/<větev>-<krátký-název>.md`
    (nový soubor znamená žádný konflikt). Do té doby si typ nebo konstantu dočasně rozšiř lokálně ve svém
    balíčku s komentářem `// CONTRACT-REQUEST: <soubor>`.
-4. **Server čte kód hry jen pro čtení** jako dnes: `src/config.js`, `src/core/Simulation.js` (a co importuje),
+4. **Server čte kód hry jen pro čtení** jako dnes: `src/config.js` (+ `src/config/*`), `src/core/Simulation.js` (a co importuje),
    `src/net/protocol.js`, `src/control/commands.js`, `src/core/DayClock.js`, `src/world/Pitch.js`,
-   `src/world/Region.js`, `src/world/city/plan.js`. Backend je nikdy nemění. Frontend je drží spustitelné
+   `src/world/Region.js`, `src/world/city/plan.js`, `src/rules/restrictions.js` (`maxRoamSpeed`). Backend je nikdy nemění. Frontend je drží spustitelné
    v Node (bez DOM) a jejich veřejné API (`Simulation.setup/step`, `MatchHost` zprávy, `cityPlan`, `Region`)
    mění jen zpětně kompatibilně, jinak přes contract-request.
 5. **Žádný kořenový workspace.** Kořenový `package.json` patří hře, `server/` a `shared/` mají vlastní.
@@ -395,3 +397,5 @@ Když tě uživatel požádá o „Fázi 0“, udělej přesně toto a nic víc 
 - Žádná magická čísla: každá nová hodnota je v configu svého balíčku nebo v `shared/src/constants.js`.
 - Stávající hra funguje dál (SOLO, LAN, roam, zápasy botů).
 - README dané části popisuje spuštění a nové sekce configu.
+- Před merge projdi `docs/REVIEW_CHECKLIST.md` (příkazy, ruční kontrola, pravidla struktury a pojmenování)
+  a zapiš výsledek do jeho historie.

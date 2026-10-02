@@ -102,19 +102,6 @@ export function ellipseWalk(a, b, t, distance, step = 0.002) {
   return t;
 }
 
-/** Length of an ellipse between parameters t0 and t1. */
-export function ellipseLength(a, b, t0 = 0, t1 = TAU, steps = 256) {
-  let length = 0;
-  const p = ellipsePoint(a, b, t0);
-  const q = new THREE.Vector3();
-  for (let i = 1; i <= steps; i++) {
-    ellipsePoint(a, b, t0 + ((t1 - t0) * i) / steps, q);
-    length += p.distanceTo(q);
-    p.copy(q);
-  }
-  return length;
-}
-
 /**
  * A band that follows an ellipse (a ring of quads) from `inner` to `outer`, each { a, b, y }.
  * Used for the tiers, walls and roofs of round stands. Returns a non-indexed BufferGeometry.

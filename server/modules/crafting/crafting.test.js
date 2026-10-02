@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 test('crafting at a rented place, the inventory, equipping a skin (not with NO_SKINS)', async () => {
   const server = await createTestServer();
   const g = await guest(server);
-  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const api = apiAs(server, g);
   const all = (await api('GET', '/crafting/recipes')).body.data;
   expectShapes(all, 'Recipe');
   const skins = (await api('GET', '/crafting/recipes?locationId=krk-sukiennice')).body.data;

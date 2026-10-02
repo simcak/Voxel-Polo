@@ -1,4 +1,7 @@
-// Keyboard helpers for overlays and panels.
+// Keyboard and motion helpers for overlays and panels.
+
+/** The player asked the system for less motion: skip animations that only decorate. */
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

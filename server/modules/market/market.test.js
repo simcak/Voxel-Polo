@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TAX_RATES } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const START = SERVER_CONFIG.player.startingCoins;
@@ -12,8 +12,7 @@ async function setup() {
   const server = await createTestServer();
   const a = await guest(server, 'Anna');
   const b = await guest(server, 'Bara');
-  const as = (g) => (method, url, body) => call(server, method, url, { token: g.token, body });
-  return { server, a, b, A: as(a), B: as(b) };
+  return { server, a, b, A: apiAs(server, a), B: apiAs(server, b) };
 }
 
 test('places and offers carry no seller and no official flag', async () => {

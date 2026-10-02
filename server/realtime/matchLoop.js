@@ -6,7 +6,7 @@ import { SERVER_CONFIG } from '../config.js';
 const DAY_DIGITS = SERVER_CONFIG.lan.dayDigits;
 
 /**
- * @param {import('../MatchHost.js').MatchHost} host
+ * @param {import('./MatchHost.js').MatchHost} host
  * @param {number} elapsed seconds
  * @param {{ conn: { send: (msg: object) => void }, owner: number }[]} recipients
  * @param {number} dayTime 0..1

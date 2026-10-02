@@ -14,7 +14,6 @@ const S = CONFIG.graphics.riderScale;
 const hand = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const tmp = new THREE.Vector3();
-const rel = new THREE.Vector3();
 const ZERO = new THREE.Vector3();
 
 /**

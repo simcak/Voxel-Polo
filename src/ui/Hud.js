@@ -292,7 +292,7 @@ export class Hud {
   popup(text, kind = '') {
     const node = el('div', { class: kind ? `popup popup--${kind}` : 'popup' }, text);
     this.el.popups.append(node);
-    setTimeout(() => node.remove(), kind ? 1800 : 1200);
+    setTimeout(() => node.remove(), (kind ? UI.popupLongLife : UI.popupLife) * 1000);
   }
 
   feed(text, teamId) {
@@ -301,7 +301,7 @@ export class Hud {
     this.el.feed.prepend(item);
     while (this.el.feed.children.length > UI.feedLength) this.el.feed.lastChild.remove();
     setTimeout(() => item.classList.add('is-leaving'), UI.feedLife * 1000);
-    setTimeout(() => item.remove(), UI.feedLife * 1000 + 400);
+    setTimeout(() => item.remove(), (UI.feedLife + UI.feedFade) * 1000);
   }
 
   kickoff() {

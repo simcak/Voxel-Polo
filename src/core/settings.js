@@ -28,7 +28,7 @@ const defaults = () => ({
 
 export function loadSettings() {
   const base = defaults();
-  let stored = {};
+  let stored;
   try {
     stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
   } catch {

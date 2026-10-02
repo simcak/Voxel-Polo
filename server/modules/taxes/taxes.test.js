@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LATE_FEE_RATE, RESTRICTIONS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { hours } from '../../lib/clock.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape } from '../../test/shapes.js';
 
 const T = SERVER_CONFIG.taxes;
@@ -13,7 +13,7 @@ const TAX = 150;     // 15 % of GROSS
 async function setup() {
   const server = await createTestServer();
   const g = await guest(server);
-  return { server, ...g, api: (method, url, body) => call(server, method, url, { token: g.token, body }) };
+  return { server, ...g, api: apiAs(server, g) };
 }
 
 test('withheld income: gross, tax and net on one transaction, no debt', async () => {

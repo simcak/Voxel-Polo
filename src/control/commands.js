@@ -1,5 +1,5 @@
-import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { vec3 } from '../core/math.js';
 import { dropComet, fireMissile, loadMissile, throwAt, throwComet } from './actions.js';
 
 // What a human player can do with the balls, as small serializable commands.
@@ -8,20 +8,19 @@ import { dropComet, fireMissile, loadMissile, throwAt, throwComet } from './acti
 // Payloads hold plain numbers and arrays only: vectors are [x, y, z], riders are ids, beacons are indices.
 
 const T = CONFIG.typing;
-const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const byId = (ctx, id) => (id === null || id === undefined ? null : ctx.riders.find((r) => r.id === id) ?? null);
 
 export const COMMANDS = {
   /** Aimed throw: a direction and a speed (the page did the aiming). */
   throw(ctx, rider, { dir, speed, receiver }) {
-    return throwComet(ctx, rider, v(dir).normalize(), speed, byId(ctx, receiver));
+    return throwComet(ctx, rider, vec3(dir).normalize(), speed, byId(ctx, receiver));
   },
 
   /** Pass or shot at a point with a quality (typed, or an assisted pass). */
   throwAt(ctx, rider, { point, vel, quality, power, receiver }) {
     const mate = byId(ctx, receiver);
-    const target = mate ? mate.pos : v(point);
-    const velocity = mate ? mate.vel : v(vel ?? [0, 0, 0]);
+    const target = mate ? mate.pos : vec3(point);
+    const velocity = mate ? mate.vel : vec3(vel ?? [0, 0, 0]);
     return throwAt(ctx, rider, target, velocity, quality, power, mate, T.maxAimError);
   },
 

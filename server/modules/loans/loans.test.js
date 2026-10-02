@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SERVER_CONFIG } from '../../config.js';
 import { hours } from '../../lib/clock.js';
-import { createTestServer, guest, call } from '../../test/helpers.js';
+import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 import { installmentsOf } from './service.js';
 
@@ -13,7 +13,7 @@ const FIXTURE = JSON.parse(readFileSync(new URL('../../../shared/fixtures/loanOf
 async function setup() {
   const server = await createTestServer();
   const g = await guest(server);
-  return { server, ...g, api: (method, url, body) => call(server, method, url, { token: g.token, body }) };
+  return { server, ...g, api: apiAs(server, g) };
 }
 
 test('installments match the offers of the fixtures', () => {

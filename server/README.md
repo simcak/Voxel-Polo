@@ -45,7 +45,7 @@ npm --prefix server start
 | `lan.mjs` | vstupní bod: `.env`, jednorázová instalace balíčků, start, výpis adres |
 | `app.js`, `services.js` | Fastify a ws na jednom portu, stránka hry s meta tagem `skyhoop-lan`, propojení služeb a hodiny zápasů |
 | `config.js` | **jediný zdroj laditelných hodnot serveru** (viz mapa níže) |
-| `MatchHost.js` | zápas na serveru (Simulation hry). API se nemění, používají ho LAN místnost i matchmaking |
+| `realtime/MatchHost.js` | zápas na serveru (Simulation hry). API se nemění, používají ho LAN místnost i matchmaking |
 | `plugins/` | obálka `ApiResponse` a `ERROR_CODES`, guest JWT, rate limit REST |
 | `economy/` | `ledger.js` (jediné místo, kde se mění coiny), `pricing.js` (DPH, daň, zaokrouhlení), `outcome.js` (`DecisionOutcome`) |
 | `dialogue/` | scénářový engine, `ScriptedProvider`, `OllamaProvider`, `ResilientProvider`, `safety.js`, `realDataGuard.js` |
@@ -54,7 +54,7 @@ npm --prefix server start
 | `jobs/` | cron: aukce, podniky, splatnost daní, splátky půjček, ceny krypta, rotace logických úloh, inbox, doplnění zboží |
 | `db/` | SQLite, migrace `migrations/NNN_*.sql`, seed ze `shared/fixtures` |
 | `content/` | `loader.js` a obsah navíc k fixtures (hlavně Krakov): scénáře, NPC, inbox, obchody, výzvy, questy, texty serveru |
-| `lib/` | `worldGeometry.js` (Region a plán města jako ve hře, kontrola míst, tier, max. rychlost), čas, náhoda, texty |
+| `lib/` | `worldGeometry.js` (Region a plán města jako ve hře, kontrola míst, tier), čas, náhoda, texty. Max. rychlost letu je `maxRoamSpeed` ve `src/rules/restrictions.js`, kontrola důkazu výzvy `checkRun` ve `shared/src/challengeProof.js` (stejně ji používají mocky) |
 
 ### Obsah
 Základ je `shared/fixtures/*.json`, tedy stejná data, která používají mocky hry. `server/content/*.json`
@@ -113,7 +113,7 @@ v `shared/src/constants.js`.
 | `businesses` | délka podnikatelského dne, cron |
 | `crypto` | poplatek, krok ceny, délka historie, propady (`crash`), přesnost |
 | `crafting` | výroba jen s pronájmem, nebo i na oficiální pobočce |
-| `challenges` | tolerance ověření průletu (rychlost, kruh, latence, vzorky), délka žebříčku, poloměr přítomnosti u logické úlohy |
+| `challenges` | limity důkazu (počet kruhů a vzorků), platnost tokenu, délka žebříčku, poloměr přítomnosti u logické úlohy. Tolerance ověření průletu jsou sdílené: `CHALLENGE_PROOF` ve `shared/src/constants.js` |
 | `matchmaking` | čekání na lidi, než přijdou boti (`maxWaitSec`), prémie (`prize`: výhra, remíza, prohra, gól) |
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
 | `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`) |

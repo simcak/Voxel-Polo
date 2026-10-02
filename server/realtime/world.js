@@ -2,9 +2,8 @@
 // The realtime part of the open world on the hub: sign-in by token, the worlds, moves, emotes, the snapshot clock,
 // and what other modules announce (auctions to everybody in their city, restrictions and skins to the roster).
 import { EVENTS } from '../../shared/src/events.js';
-import { REALTIME } from '../../shared/src/constants.js';
+import { DEFAULT_LOCALE, REALTIME } from '../../shared/src/constants.js';
 import { NET } from '../../src/net/protocol.js';
-import { DEFAULT_LOCALE } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
 import { verifyToken } from '../plugins/auth.js';
 import { isWorld } from '../lib/worldGeometry.js';

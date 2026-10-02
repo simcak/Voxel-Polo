@@ -1,8 +1,8 @@
-import { CONFIG } from '../src/config.js';
-import { Simulation } from '../src/core/Simulation.js';
-import { runCommand } from '../src/control/commands.js';
-import { FORWARDED_EVENTS, packBalls, packEvent, packRider, r2, unpackRider } from '../src/net/protocol.js';
-import { SERVER_CONFIG } from './config.js';
+import { CONFIG } from '../../src/config.js';
+import { Simulation } from '../../src/core/Simulation.js';
+import { runCommand } from '../../src/control/commands.js';
+import { FORWARDED_EVENTS, packBalls, packEvent, packRider, r2, unpackRider } from '../../src/net/protocol.js';
+import { SERVER_CONFIG } from '../config.js';
 
 const M = SERVER_CONFIG.match;
 const STEP = 1 / M.stepHz;

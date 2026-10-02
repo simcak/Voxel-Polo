@@ -1,10 +1,8 @@
 import { CONFIG } from '../config.js';
 
-/**
- * The mocks are part of this build: dev.mjs defines __MOCKS__ true, build.mjs false, and esbuild drops the mock code
- * as dead. Keep `__MOCKS__` written out in each condition: through a variable esbuild would not see the branch is dead.
- */
-export const mocksBuilt = () => typeof __MOCKS__ !== 'undefined' && __MOCKS__;
+// The mocks are part of this build only when dev.mjs defines __MOCKS__ true (build.mjs: false, and esbuild drops the
+// mock code as dead). Keep `__MOCKS__` written out in each condition: through a variable esbuild would not see the
+// branch is dead.
 
 /** A development page asked for the mocks (`?mocks`): the frontend without the backend, whatever CONFIG says. */
 const mocksAsked = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('mocks');

@@ -7,7 +7,7 @@ import { CONFIG } from '../../src/config.js';
 import { arenaId, matchTeams, TEAM_IDS } from '../../src/world/Pitch.js';
 import { teamSlots } from '../../src/net/protocol.js';
 import { DayClock } from '../../src/core/DayClock.js';
-import { MatchHost } from '../MatchHost.js';
+import { MatchHost } from './MatchHost.js';
 import { SERVER_CONFIG } from '../config.js';
 import { lanName } from '../modules/player/names.js';
 import { newId } from '../lib/ids.js';

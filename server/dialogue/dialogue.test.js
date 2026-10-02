@@ -13,9 +13,20 @@ const ctx = { npcName: 'Bob', npcRole: 'kamarád', scenarioId: 'bob-loan', line:
 const QUICK_TIMEOUT_MS = 50;
 const question = { prompt: 'Proč ne?', categories: [{ id: 'save', keywords: ['setr', 'save'] }, { id: 'sell', keywords: ['prodej'] }], locale: 'cs' };
 
-/** A fake Ollama: answers `content`, or never (until aborted). */
+/**
+ * A fake Ollama: answers `content`, or never (until aborted). A hanging call holds a timer like a real socket would:
+ * the timer of AbortSignal.timeout alone does not keep the process alive.
+ */
 const fakeFetch = (content, { hang = false } = {}) => async (url, init) => {
-  if (hang) return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+  if (hang) {
+    return new Promise((_, reject) => {
+      const socket = setInterval(() => {}, QUICK_TIMEOUT_MS);
+      init.signal.addEventListener('abort', () => {
+        clearInterval(socket);
+        reject(init.signal.reason);
+      });
+    });
+  }
   return { ok: true, json: async () => ({ message: { content } }) };
 };
 const provider = (content, opts) => new ResilientProvider(

@@ -17,11 +17,6 @@ const JOBS = {
   challenges: [C.challenges.rotationCron, (ctx) => ctx.services.challenges.rotate()],
 };
 
-/** Adds a job (modules with their own schedule register here). */
-export function addJob(name, expression, run) {
-  JOBS[name] = [expression, run];
-}
-
 /** Starts every job; returns a function that stops them. */
 export function startJobs(ctx) {
   const tasks = Object.entries(JOBS).map(([name, [expression, run]]) =>

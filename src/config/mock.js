@@ -1,0 +1,36 @@
+// The mock server and the DevPanel (development builds only: the build leaves them out).
+// A part of CONFIG (src/config.js); the same units and rules as there.
+export default {
+  // ── Mocks (development only: the build leaves them out of dist/) ───────────
+  // A stand-in for the server on top of shared/fixtures, so the frontend runs without the backend. The server owns
+  // these numbers once it is there. Times are seconds of real time; mock game time runs `timeScale` times faster.
+  mock: {
+    latency: [0.04, 0.2],       // a REST call takes this long
+    persist: true,              // keep the mock state in localStorage (the DevPanel resets it)
+    storageKey: 'skyhoop.mock.v1',
+    timeScale: 60,              // one real second is a game minute: tax due dates, loans, auctions, businesses
+    tick: 1,                    // seconds between two rounds of the mock's clock (due dates, bidders, buyers)
+    ledgerLength: 60,           // transactions GET /wallet/transactions returns
+    // The fake bank adviser (scenarios.json) writes `after` seconds after the first world:join; the quest it closes;
+    // reporting or ignoring its chat message in the inbox ends the dialogue at these nodes.
+    scam: { scenarioId: 'bank-scam', questId: 'quest-bank-safety', after: 45, endings: { REPORT: 'endReported', IGNORE: 'endIgnored' } },
+    loans: { min: 100, max: 20000 },                        // coins one can ask for
+    taxes: { filingHours: 12, dueHours: 24, warnHours: 6 },  // game hours: to file a return, to pay, warning before
+    crypto: { step: 5, history: 96, floor: 0.01, minFee: 1 }, // seconds between price moves, points kept, lowest price
+    // Own offers: a buyer comes with `sellChance` per second, × (fair price / asked price) ^ priceElasticity (at most
+    // cheapBoost times more often for a cheap offer).
+    market: { minPrice: 1, maxPrice: 100000, sellChance: 0.02, priceElasticity: 3, cheapBoost: 3 },
+    auctions: { botDelay: [4, 12], botChance: 0.7, botLimit: 1.6 }, // a bot outbids after this many s, up to this × the start
+    business: { settleHours: 6 },                          // game hours between two settlements of a business
+    scooterRental: { hourShare: 0.02 },                    // one hour costs this share of the scooter's price (the longest: SCOOTER_RENTAL)
+    bots: {
+      count: 4, speed: [16, 28], height: [95, 130], emoteEvery: [10, 25], answerRadius: 150, answerDelay: 1.2,
+      skins: ['SUNSET', 'MINT', 'NIGHT', 'GOLD', 'DRAGON', 'DEFAULT'], answers: { to: 'WAVE', with: 'WAVE' },
+    },
+    // Challenges: top speed of a DISCOVERY flight (m/s; a RINGS proof is checked like on the server, shared
+    // CHALLENGE_PROOF), the leaderboard.
+    challenges: { maxSpeed: 90, boardLength: 10, seedTimes: [38500, 44200, 51800], discoveryQuest: 'quest-dragon' },
+    matchmaking: { wait: 4, found: 1 },                    // seconds to match:found; people per team found
+    prize: { played: 60, win: 240, goal: 20 },             // gross prize of an ONLINE / LAN match
+  },
+};

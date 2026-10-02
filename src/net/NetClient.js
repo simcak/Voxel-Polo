@@ -1,9 +1,9 @@
+import { CONFIG } from '../config.js';
 import { NET } from './protocol.js';
 import { servedByServer } from './source.js';
 
 /** True when the page was served by the SKYHOOP server (it adds a meta tag): a LAN lobby is there. */
 export const lanAvailable = servedByServer;
-const RETRY_MS = 2000;           // without a shared channel: wait this long before reconnecting
 
 /**
  * The page's connection to the LAN server: lobby updates in, own rider state and ball commands out.
@@ -64,7 +64,7 @@ export class NetClient {
       this.status = 'offline';
       this.lobby = null;
       this.onLobby?.(null);
-      if (!this.closed) setTimeout(() => !this.closed && this.ws === ws && this.connect(), RETRY_MS);
+      if (!this.closed) setTimeout(() => !this.closed && this.ws === ws && this.connect(), CONFIG.server.lanRetry * 1000);
     });
   }
 

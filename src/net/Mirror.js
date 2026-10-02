@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { clamp, lerp, wrapAngle } from '../core/math.js';
+import { clamp, lerp, vec3, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
 import { Pitch, arenaId, pitchScale } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
@@ -12,7 +12,6 @@ const PEN = CONFIG.rules.penalty;
 const TRICKS = CONFIG.tricks.list;
 const STEP = 1 / 60;
 const LOCAL_STATS = ['tricks', 'falls', 'typed', 'typedQuality']; // counted in this page, the rest on the server
-const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const AMMO = { quality: 0, power: 0 }; // stands for a missile on another rider's rails (only the server knows its numbers)
 
 /** Fills a rider's rails up (or empties them) to `count` missiles. */
@@ -176,7 +175,7 @@ export class Mirror {
     // What happened to my rider on the server (knocks, stuns, the bench), then the events.
     if (p && s.fx) for (const fx of s.fx) p.applyEffect(fx);
     for (const e of s.ev ?? []) {
-      const [type, payload] = unpackEvent(e, ctx, v3);
+      const [type, payload] = unpackEvent(e, ctx, vec3);
       ctx.events.emit(type, payload);
     }
   }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../../src/config.js';
 import { Pitch, pitchScale } from '../../src/world/Pitch.js';
 import { solidOffset } from '../../src/world/solids.js';
-import { DISTRICT_TIERS, RESTRICTION_EFFECTS } from '../../shared/src/constants.js';
+import { DISTRICT_TIERS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
 
 /** @typedef {import('../../shared/src/types.js').Vec3} Vec3 */
@@ -68,18 +68,3 @@ export function placeProblem(worldId, p) {
 /** The price band of a place: the closer to the arena (0, 0), the dearer (DISTRICT_TIERS). */
 export const districtTier = (p) => DISTRICT_TIERS.find((t) => Math.hypot(p.x, p.z) <= t.maxDistance)?.tier ?? 1;
 
-/**
- * The fastest a rider can fly over the city (m/s), from src/config.js: boost (or full throttle with NO_BOOST) for the
- * fastest role, times roam.speed; a turbo; strafing and climbing on top. SLOWED multiplies it.
- * @param {string} worldId @param {string[]} restrictions
- */
-export function maxRoamSpeed(worldId, restrictions = []) {
-  const F = CONFIG.flight;
-  const roleSpeed = Math.max(...Object.values(CONFIG.roles).map((r) => r.speed ?? 1));
-  const roam = CONFIG.arenas[worldId]?.roam?.speed ?? 1;
-  const top = restrictions.includes('NO_BOOST') ? F.maxSpeed : F.boostSpeed;
-  const turbo = Math.max(...CONFIG.drift.turboSpeed, ...CONFIG.match.rocketStart.turboSpeed);
-  const forward = Math.max(top * roleSpeed * roam, turbo);
-  const slow = restrictions.includes('SLOWED') ? RESTRICTION_EFFECTS.SLOWED.speedFactor : 1;
-  return Math.hypot(forward, F.strafeSpeed, F.climbSpeed) * slow;
-}

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import {
-  DEG, UP, clamp, lerp, approach, damp, dampFactor, easeInOut, smoothstep, wrapAngle, dirFromYawPitch, rightFromYaw, rand, yawOf,
+  DEG, UP, clamp, lerp, approach, damp, dampFactor, easeInOut, wrapAngle, dirFromYawPitch, rightFromYaw,
 } from '../core/math.js';
+import { groundPart } from './rider/ground.js';
+import { knocksPart } from './rider/knocks.js';
+import { movesPart } from './rider/moves.js';
 
 const F = CONFIG.flight;
 const D = CONFIG.drift;
@@ -10,12 +13,8 @@ const G = CONFIG.ground;
 const CARRY = CONFIG.rules.carry;
 const SH = CONFIG.shove;
 const RE = CONFIG.reach;
-const RS = CONFIG.match.rocketStart;
 const PH = CONFIG.physics;
-const FOUL = CONFIG.rules.foul;
-const BENCH_TURN = [0.7, 1];      // share of the trip to the bench over which the rider turns to face the play
 const desired = new THREE.Vector3();
-const flat = new THREE.Vector3();
 const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false }; // hovering on the spot, turning only
 
 /**
@@ -350,79 +349,6 @@ export class Rider {
     }
   }
 
-  /** Near the ground the scooter flares by itself, so only a steep, fast dive throws you off. */
-  cushion(dt, pitch) {
-    if (this.stun > 0 || this.vel.y >= 0) return;
-    const height = this.pos.y - pitch.groundAt(this.pos);
-    if (height >= G.cushionHeight) return;
-    const k = 1 - clamp((height - F.minAltitude) / (G.cushionHeight - F.minAltitude), 0, 1);
-    this.vel.y = Math.min(0, this.vel.y + G.cushion * k * dt);
-  }
-
-  updateWalk(dt, pitch) {
-    const i = this.intent;
-    const speed = G.walkSpeed * (pitch.inWater(this.pos) ? G.waterWalk : 1);
-    flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(i.throttle).addScaledVector(this.right, i.strafe);
-    if (flat.lengthSq() > 1) flat.normalize();
-    this.vel.lerp(flat.multiplyScalar(speed), dampFactor(10, dt));
-    this.pos.addScaledVector(this.vel, dt);
-    pitch.confine(this.pos, this.vel);
-    pitch.clearFlat(this.pos, PH.riderRadius);
-    this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
-    const dx = this.scooterPos.x - this.pos.x;
-    const dz = this.scooterPos.z - this.pos.z;
-    if (dx * dx + dz * dz < G.pickupRadius ** 2) {
-      this.mode = 'mount';
-      this.modeTime = G.mountTime;
-      this.vel.set(0, 0, 0);
-    }
-  }
-
-  updateGrounded(dt, pitch) {
-    this.modeTime -= dt;
-    this.vel.set(0, 0, 0);
-    if (this.mode === 'bench') {
-      this.rideToBench(dt);
-      if (this.modeTime <= 0) {
-        this.takeOff(G.takeoffSpeed * 0.5);
-        this.invuln = G.benchInvuln;
-        this.events.emit('rider:unbenched', { rider: this });
-      }
-    } else if (this.mode === 'down' && this.modeTime <= 0) {
-      // Get up facing the scooter, so walking to it is just "hold W".
-      this.mode = 'walk';
-      this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
-      this.yaw = yawOf(flat.set(this.scooterPos.x - this.pos.x, 0, this.scooterPos.z - this.pos.z));
-      this.pitch = 0;
-    } else if (this.mode === 'mount' && this.modeTime <= 0) {
-      this.pos.set(this.scooterPos.x, this.scooterPos.y + G.standHeight + G.mountLift, this.scooterPos.z);
-      this.takeOff(G.takeoffSpeed);
-      this.events.emit('rider:mounted', { rider: this });
-    }
-  }
-
-  takeOff(upSpeed) {
-    this.mode = 'fly';
-    this.speed = 0;
-    this.pitch = 0.2;
-    this.vel.set(0, upSpeed, 0);
-  }
-
-  /** Sent off: an arc through the air to the bench, turning to face the play at the end; then sitting on it. */
-  rideToBench(dt) {
-    const trip = this.benchTrip;
-    const seated = yawOf(flat.set(-this.benchSpot.x, 0, -this.benchSpot.z));
-    if (trip.t >= trip.time) {
-      this.pos.copy(this.benchSpot);
-      this.yaw = seated;
-      return;
-    }
-    trip.t = Math.min(trip.time, trip.t + dt);
-    const k = easeInOut(trip.t / trip.time);
-    this.pos.lerpVectors(trip.from, this.benchSpot, k).y += Math.sin(Math.PI * k) * FOUL.benchArc;
-    this.yaw = wrapAngle(trip.yaw + wrapAngle(seated - trip.yaw) * smoothstep(BENCH_TURN[0], BENCH_TURN[1], k));
-  }
-
   /**
    * The edge of the flight area, the goal frames and benches, the ground, the ceiling and (for wardens, in a match)
    * the centre line. In free flight: the edge of the map and the buildings.
@@ -459,159 +385,6 @@ export class Rider {
     this.events.emit('solid:bump', { rider: this, strength, pos: this.pos.clone() });
   }
 
-  /** Thrown off the scooter: dazed, then walks to where the scooter landed. */
-  fall(pitch) {
-    const slide = clamp(Math.hypot(this.vel.x, this.vel.z) * G.slideShare, G.scooterSlide[0], G.scooterSlide[1]);
-    flat.set(this.vel.x, 0, this.vel.z);
-    if (flat.lengthSq() < 0.01) flat.set(this.forward.x, 0, this.forward.z);
-    flat.normalize();
-    const floor = pitch.groundAt(this.pos);
-    this.scooterPos.set(this.pos.x, floor, this.pos.z).addScaledVector(flat, slide); // the scooter slides on
-    pitch.confine(this.scooterPos);
-    pitch.clearFlat(this.scooterPos, G.pickupRadius); // never inside a house, so you can walk to it
-    this.scooterPos.y = pitch.groundAt(this.scooterPos);
-    this.scooterYaw = rand(0, Math.PI * 2);
-    this.mode = 'down';
-    this.modeTime = G.dazeTime;
-    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
-    this.shield = false;
-    this.trick = null;
-    this.trickRotation.set(0, 0, 0);
-    this.drift.active = false;
-    this.pos.y = floor + G.lieHeight;
-    this.vel.set(0, 0, 0);
-    this.speed = 0;
-    this.pitch = 0;
-    this.stats.falls++;
-    this.events.emit('rider:fell', { rider: this });
-  }
-
-  /** Sent off for a foul: flies to the bench at the side of the pitch in `travel` seconds, then sits out `seconds`. */
-  sendToBench(spot, seconds, travel = 0) {
-    this.report('sendToBench', spot, seconds, travel);
-    this.mode = 'bench';
-    this.modeTime = seconds + travel;
-    this.benchSpot.copy(spot);
-    Object.assign(this.benchTrip, { time: travel, t: 0, yaw: yawOf(flat.subVectors(spot, this.pos).setY(0)) });
-    this.benchTrip.from.copy(this.pos);
-    this.vel.set(0, 0, 0);
-    this.speed = 0;
-    this.pitch = 0;
-    this.glide = null;
-    this.rideToBench(0);
-    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
-    this.shield = false;
-    this.trick = null;
-    this.trickRotation.set(0, 0, 0);
-    this.drift.active = false;
-    this.turbo.time = 0;
-  }
-
-  stunBy(push, seconds = F.stunTime) {
-    this.report('stunBy', push, seconds);
-    this.stun = seconds;
-    this.trick = null;
-    this.trickRotation.set(0, 0, 0);
-    this.drift.active = false;
-    this.shield = false;
-    this.speed *= 0.3;
-    this.vel.addScaledVector(push, F.knockback);
-  }
-
-  clearStun() {
-    this.report('clearStun');
-    this.stun = 0;
-  }
-
-  // ── Knocks from outside (collisions). On the LAN server these are also sent to the rider's owner. ──
-  nudge(dir, amount) {
-    this.report('nudge', dir, amount);
-    this.pos.addScaledVector(dir, amount);
-  }
-
-  push(dir, amount) {
-    this.report('push', dir, amount);
-    this.vel.addScaledVector(dir, amount);
-  }
-
-  /** A hit changes the speed the scooter keeps: pushed on or held back by `delta` (m/s), then only `keep` of it is left. */
-  hitSpeed(delta, keep) {
-    this.report('hitSpeed', delta, keep);
-    this.speed = (this.speed + delta) * keep;
-  }
-
-  /** A collision ends a ram; it counts as a hit (no clumsy miss afterwards). */
-  endShove() {
-    this.report('endShove');
-    if (this.shoveTime > 0) this.shoveHit = true;
-    this.shoveTime = 0;
-  }
-
-  addRecover(seconds) {
-    this.report('addRecover', seconds);
-    this.recover = Math.max(this.recover, seconds);
-  }
-
-  /** Hit by a missile: top speed, boost and moves × `factor` for `seconds`. */
-  slowBy(factor, seconds) {
-    this.report('slowBy', factor, seconds);
-    this.slow.factor = factor;
-    this.slow.time = Math.max(this.slow.time, seconds);
-  }
-
-  /** Caught the Comet: reach done, no recovery after a dive, catch animation. */
-  caught() {
-    this.report('caught');
-    if (this.reaching) {
-      this.reachHit = true;
-      this.reachTime = 0;
-    }
-    if (this.trick) this.trick.caught = true;
-    this.anim.catch = CONFIG.animation.catch;
-  }
-
-  /** Records an outside effect for the LAN player owning this rider (no-op everywhere else). */
-  report(name, ...args) {
-    if (this.outbox) this.outbox.push([name, args.map((a) => (a?.isVector3 ? [a.x, a.y, a.z] : a))]);
-  }
-
-  /** Applies an effect recorded by the server to this (local) rider. */
-  applyEffect([name, args]) {
-    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'endShove', 'addRecover', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
-    if (!allowed.includes(name)) return;
-    this[name](...args.map((a) => (Array.isArray(a) ? new THREE.Vector3(...a) : a)));
-  }
-
-  // ── Rocket start (Mario Kart style) ──────────────────────────────────────
-  /** During the countdown: remembers how long before GO the throttle went down (and stayed down). */
-  trackKickoff(pressed, timeToGo) {
-    if (!pressed) this.kickoff.pressedAt = null;
-    else if (this.kickoff.pressedAt === null) this.kickoff.pressedAt = timeToGo;
-  }
-
-  /** At GO: a well-timed throttle gives a turbo, holding it too early makes the jets splutter. */
-  launchKickoff(kind = this.kickoffKind()) {
-    this.kickoff.pressedAt = null;
-    if (kind === 'perfect' || kind === 'good') {
-      const k = kind === 'perfect' ? 0 : 1;
-      this.turbo.speed = RS.turboSpeed[k];
-      this.turbo.time = RS.turboTime[k];
-    } else if (kind === 'stall') {
-      this.stall = RS.stallTime;
-    }
-    if (kind !== 'none') this.events.emit('kickoff', { rider: this, kind });
-    return kind;
-  }
-
-  kickoffKind() {
-    const t = this.kickoff.pressedAt;
-    if (t === null) return 'none';
-    if (t > RS.stallBefore) return 'stall';
-    if (t <= RS.perfect[0] && t >= RS.perfect[1]) return 'perfect';
-    if (t >= RS.good[1]) return 'good';
-    return 'none';
-  }
-
   /**
    * LAN server: a remote rider moves in its owner's browser. Between their updates it glides on,
    * and the timers the server owns (stun, recovery, protection) run down here.
@@ -630,41 +403,7 @@ export class Rider {
       if (this.modeTime <= 0) this.mode = 'fly';
     }
   }
-
-  startShove(dir) {
-    if (!this.controllable || this.cooldowns.shove > 0 || this.hasComet) return false;
-    this.endDrift(false);
-    this.shoveTime = SH.time;
-    this.cooldowns.shove = SH.cooldown;
-    this.shoveDir.copy(dir).normalize();
-    this.shoveHit = false;
-    this.events.emit('shove', { rider: this });
-    return true;
-  }
-
-  startReach(target = null) {
-    if (!this.controllable || this.cooldowns.reach > 0) return false;
-    this.reachTime = RE.time;
-    this.cooldowns.reach = RE.cooldown;
-    this.reachHit = false;
-    this.reachTarget = target;
-    this.events.emit('reach', { rider: this });
-    return true;
-  }
-
-  reachSucceeded() {
-    this.report('reachSucceeded');
-    this.reachHit = true;
-    this.reachTime = 0;
-  }
-
-  handPosition(out) {
-    const s = CONFIG.graphics.riderScale;
-    return out
-      .copy(this.pos)
-      .addScaledVector(this.forward, 0.75 * s)
-      .addScaledVector(this.right, 0.5 * s)
-      .addScaledVector(this.up, 0.5 * s);
-  }
-
 }
+
+// The rest of the rider, by responsibility (entities/rider/): the ground and the bench, knocks, deliberate moves.
+for (const part of [groundPart, knocksPart, movesPart]) Object.defineProperties(Rider.prototype, Object.getOwnPropertyDescriptors(part));
