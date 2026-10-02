@@ -284,5 +284,35 @@
       "cs": "Aukce budovy · pásmo {tier}",
       "en": "Building auction · band {tier}"
     }
+  },
+  "slm": {
+    "language": {
+      "cs": "Czech",
+      "en": "English"
+    },
+    "system": "You are {npcName}, {npcRole}, a character in SKYHOOP, an educational game about money for young players. Stay in your role. Reply in {language}, at most {maxChars} characters, plain text, no links. Never ask for real personal data (real cards, PINs, passwords, bank accounts, e-mails, phone numbers, addresses); the only card in the game is the fictitious game card SKY-…. Nothing violent, sexual, hateful or rude.",
+    "rephrase": "Say this line in your own words, keeping its meaning, every number and every choice it offers. Output only the line:\n{line}",
+    "classify": "The player was asked: \"{prompt}\". Their answer: \"{answer}\". Which category fits the answer best? Categories: {categories}. Answer with JSON only: {\"categoryId\": \"<one of the ids or empty>\", \"confidence\": <0..1>}."
+  },
+  "safety": {
+    "dataRequests": [
+      "pin",
+      "heslo",
+      "password",
+      "cvv",
+      "cvc",
+      "iban",
+      "cislo uctu",
+      "account number",
+      "cislo karty",
+      "card number",
+      "rodne cislo",
+      "adres",
+      "address",
+      "telefon",
+      "phone",
+      "e-mail",
+      "email"
+    ]
   }
 }

@@ -1,0 +1,12 @@
+# Optional: only the SLM (Ollama) for SLM_PROVIDER=ollama. The server itself runs without docker (npm run lan).
+# After `docker compose -f server/docker-compose.yml up -d`, pull the model once:
+#   docker compose -f server/docker-compose.yml exec ollama ollama pull qwen2.5:3b
+services:
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+volumes:
+  ollama:
