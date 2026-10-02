@@ -1098,6 +1098,7 @@ export const CONFIG = {
     fogNear: 160,
     fogFar: 1050,
     fogGrow: 0.5,               // a bigger pitch pushes the fog out: far × (1 + (scale - 1) × fogGrow)
+    maxFrameStep: 0.05,         // s: a longer frame (a slow computer, a background tab) slows the game instead of skipping
     speedLines: 70,
     maxParticles: 1400,
     shadowOpacity: 0.22,
@@ -1169,6 +1170,41 @@ export const CONFIG = {
     shove: 0.4,
     walkCycle: 0.55,            // seconds per step pair
     cheer: 2.5,
+  },
+
+  // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),
+  // gravity }; bump and solidBump grow with the strength of the hit (m/s): count + strength × countPerDv (at most
+  // maxCount), speed + strength × speedPerDv. Camera shakes; sounds of others are heard within hearRadius metres.
+  feedback: {
+    hearRadius: 55,
+    goodTyping: 0.7,            // typing quality that sounds good
+    shake: { missileFire: 0.25, missileHit: 1, fall: 1.2, perDv: 1 / 12 },
+    celebrate: { afterGoal: 1, matchOver: 6 }, // seconds the stands celebrate: beyond match.goalCelebration; the winner
+    bursts: {
+      catch: { count: 10, speed: 4, life: 0.4, gravity: 0 },
+      beaconClaim: { count: 14, speed: 5, life: 0.5, gravity: 0 },
+      missileFire: { count: 10, speed: 4, life: 0.35, gravity: 0 },
+      missileHit: { count: 26, speed: 9, life: 0.6, gravity: -3 },
+      missileBlast: { count: 12, speed: 5, life: 0.5, gravity: 0 },
+      fall: { count: 26, speed: 6, life: 0.7, gravity: -8 },
+      foulVictim: { count: 16, speed: 5, life: 0.6, gravity: 0 },
+      foulBench: { count: 14, speed: 4, life: 0.5, gravity: 0 },
+      unbenched: { count: 12, speed: 4, life: 0.5, gravity: 0 },
+      goalDenied: { count: 20, speed: 6, life: 0.5, gravity: 0 },
+      stall: { count: 18, speed: 3, life: 0.8, gravity: 1 },
+      trickStart: { count: 6, speed: 3, life: 0.4, gravity: 0 },
+      goal: { count: 120, speed: 16, life: 1.8, gravity: -7 },
+      splash: { count: 5, speed: 2.5, life: 0.4, gravity: -9 },   // walking in the water (ground.splash: how often)
+      bump: { count: 4, countPerDv: 1.2, maxCount: 24, speed: 3, speedPerDv: 0.4, life: 0.4, gravity: 0 },
+      solidBump: { count: 4, countPerDv: 1, maxCount: 24, speed: 3, speedPerDv: 0.3, life: 0.4, gravity: 0 },
+    },
+    // Trails and sparks every frame: chances per frame, lives in seconds. Drift sparks per stage, dust before the
+    // first stage; jets of others boosting (scooter.exhaust: how often), stalling, on the way to the bench; dizzy
+    // stars over a fallen rider (a second); the flying Comet above minSpeed m/s.
+    trails: {
+      sparkChance: 0.6, dust: { chance: 0.35, life: 0.18 }, boost: 0.4, stall: { chance: 0.5, life: 0.5 }, bench: 0.5,
+      dazeRate: 10, comet: { minSpeed: 10, life: 0.35 },
+    },
   },
 
   camera: {
@@ -1286,6 +1322,10 @@ export const CONFIG = {
     fontCode: "'VT323', 'Courier New', monospace",
     feedLength: 4,
     feedLife: 5,
+    // Seconds a popup and a leaving feed line stay: the same as their animations in styles/game.css.
+    popupLife: 1.2,
+    popupLongLife: 1.8,
+    feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
     // The map of the city during free flight (bottom right, north up): `radius` metres round you on a canvas of `size`
     // pixels, drawn from a picture of the whole map at `metresPerPixel`. Hills are shaded darker by `hillShade` per
@@ -1390,6 +1430,7 @@ export const CONFIG = {
     timeout: 6,                 // seconds before a REST call counts as failed
     probeTimeout: 2,            // seconds the first call may take before the game decides it is offline
     reconnect: [1, 15],         // seconds before the realtime connection tries again (doubling up to the second value)
+    lanRetry: 2,                // seconds before a LAN lobby without the shared connection tries again
     sessionKey: 'skyhoop.session.v1', // localStorage: the guest token
     autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
   },

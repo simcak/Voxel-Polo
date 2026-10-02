@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
+import { bindFeedback } from './feedback.js';
 import { Input } from './Input.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
@@ -136,7 +137,7 @@ export class Game {
     this.events.on('demo:restart', () => this.ui === 'menu' && this.startDemo());
     this.events.on('ui:key', ({ code }) => CONFIG.controls.keys.interact.includes(code) && this.enterPlace());
     this.bindPlayerEvents();
-    this.bindFeedback();
+    bindFeedback(this);
     this.bindInput();
     this.startDemo();
     this.menus.show('menu');
@@ -613,110 +614,6 @@ export class Game {
     events.on('penalty:start', () => this.playerControl.interrupt()); // a penalty shot stops whatever you were typing
   }
 
-  /** Sound, particles and camera shake. Purely cosmetic reactions to game events. */
-  bindFeedback() {
-    const { ctx, events, sfx, effects } = this;
-    const live = () => this.ui !== 'menu';
-    const near = (pos, rider) => live() && (rider === ctx.player || pos.distanceTo(ctx.camera.position) < 55);
-    const shake = (rider, amount) => rider === ctx.player && this.cameraRig.addShake(amount);
-    const mine = (rider) => !!rider && rider === ctx.player;
-
-    events.on('catch', ({ rider, kind }) => {
-      effects.burst(ctx.comet.pos, [P.comet, P.cometSeam], { count: 10, speed: 4, life: 0.4, gravity: 0 });
-      if (near(rider.pos, rider)) sfx.play(kind === 'pass' ? 'pass' : 'catch');
-    });
-    events.on('throw', ({ rider }) => near(rider.pos, rider) && sfx.play('throw'));
-    events.on('beacon:spawn', ({ beacon }) => live() && ctx.player?.roleCfg.missiles && near(beacon.pos, ctx.player) && sfx.play('beacon'));
-    events.on('beacon:claim', ({ rider, beacon }) => {
-      effects.burst(beacon.pos, [P.beacon, P.beaconCore], { count: 14, speed: 5, life: 0.5, gravity: 0 });
-      if (mine(rider)) sfx.play('beacon');
-    });
-    events.on('missile:load', ({ rider, success }) => mine(rider) && sfx.play(success ? 'load' : 'typeBad'));
-    events.on('missile:fire', ({ rider, missile }) => {
-      if (missile) effects.burst(missile.pos, [P.missileFlame, P.smoke], { count: 10, speed: 4, life: 0.35, gravity: 0 });
-      if (near(rider.pos, rider)) sfx.play('launch');
-      shake(rider, 0.25);
-    });
-    events.on('missile:hit', ({ rider, pos }) => {
-      effects.burst(pos, [P.missileFlame, P.danger, P.paper, P.inkSoft], { count: 26, speed: 9, life: 0.6, gravity: -3 });
-      if (near(rider.pos, rider)) sfx.play('blast');
-      shake(rider, 1);
-    });
-    events.on('missile:blast', ({ pos }) => {
-      effects.burst(pos, [P.smoke, P.missileFlame], { count: 12, speed: 5, life: 0.5, gravity: 0 });
-      if (near(pos, null)) sfx.play('fizzle');
-    });
-    events.on('bump', ({ a, b, strength, pos }) => {
-      effects.burst(pos, [P.paper, P.paperShade], { count: Math.min(24, 4 + strength * 1.2), speed: 3 + strength * 0.4, life: 0.4, gravity: 0 });
-      if (near(pos, mine(a) ? a : b)) sfx.play(strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
-      shake(a, strength / 12);
-      shake(b, strength / 12);
-    });
-    events.on('knock', ({ rider, victim }) => (near(victim.pos, victim) || mine(rider)) && sfx.play('steal'));
-    events.on('shove', ({ rider }) => mine(rider) && sfx.play('swing'));
-    events.on('reach', ({ rider }) => mine(rider) && sfx.play('reach'));
-    events.on('reach:miss', ({ rider }) => mine(rider) && sfx.play('grabMiss'));
-    events.on('rider:fell', ({ rider }) => {
-      const wet = ctx.pitch.inWater(rider.pos);
-      effects.burst(rider.pos, wet ? [P.shallows, P.shallowsLight, P.paper] : [P.grassDark, P.pitch, P.paper], { count: 26, speed: 6, life: 0.7, gravity: -8 });
-      if (near(rider.pos, rider)) sfx.play(wet ? 'splash' : 'crash');
-      shake(rider, 1.2);
-    });
-    events.on('solid:bump', ({ rider, strength, pos }) => {
-      effects.burst(pos, [P.goal, P.paper], { count: Math.min(24, 4 + strength), speed: 3 + strength * 0.3, life: 0.4, gravity: 0 });
-      if (near(pos, rider)) sfx.play(strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
-      shake(rider, strength / 12);
-    });
-    events.on('rider:mounted', ({ rider }) => mine(rider) && sfx.play('go'));
-    events.on('foul', ({ fouler, victim }) => {
-      if (live()) sfx.play('whistle');
-      effects.burst(victim.pos, [P.danger, P.paper], { count: 16, speed: 5, life: 0.6, gravity: 0 });
-      effects.burst(fouler.pos, [P.paper, P.paperShade], { count: 14, speed: 4, life: 0.5, gravity: 0 }); // arrives on the bench
-    });
-    events.on('rider:unbenched', ({ rider }) => {
-      effects.burst(rider.pos, [CONFIG.teams[rider.team].light, P.paper], { count: 12, speed: 4, life: 0.5, gravity: 0 });
-      if (mine(rider)) sfx.play('go');
-    });
-    events.on('notice', () => sfx.play('notice'));
-    events.on('goal:denied', ({ goal }) => {
-      effects.burst(ctx.comet.pos, [P.goalBlocked, P.paper], { count: 20, speed: 6, life: 0.5, gravity: 0 });
-      if (near(goal.pos, null)) sfx.play('denied');
-    });
-    events.on('kickoff', ({ rider, kind }) => {
-      if (!mine(rider)) return;
-      sfx.play(kind === 'stall' ? 'grabMiss' : 'turbo');
-      if (kind === 'stall') effects.burst(rider.pos, [P.inkSoft, P.paperShade], { count: 18, speed: 3, life: 0.8, gravity: 1 });
-    });
-    events.on('warden:autopass', ({ rider }) => mine(rider) && sfx.play('pass'));
-    events.on('penalty:start', ({ team }) => {
-      if (live()) sfx.play('whistle');
-      this.world?.penalty(team);
-    });
-    events.on('penalty:go', () => live() && sfx.play('countdown'));
-    events.on('penalty:end', ({ result }) => live() && result === 'saved' && sfx.play('denied'));
-    events.on('drift:start', ({ rider }) => mine(rider) && sfx.play('skid'));
-    events.on('drift:stage', ({ rider }) => mine(rider) && sfx.play('spark'));
-    events.on('drift:turbo', ({ rider }) => mine(rider) && sfx.play('turbo'));
-    events.on('shield:block', ({ rider }) => near(rider.pos, rider) && sfx.play('bubble'));
-    events.on('shield:pop', ({ rider }) => near(rider.pos, rider) && sfx.play('pop'));
-    events.on('trick:start', ({ rider }) => effects.burst(rider.pos, P.paper, { count: 6, speed: 3, life: 0.4, gravity: 0 }));
-    events.on('trick', ({ rider, combo }) => mine(rider) && sfx.play(combo > 1 ? 'combo' : 'trick'));
-    events.on('typing:start', () => sfx.play('aim'));
-    events.on('typing:key', ({ correct }) => sfx.play(correct ? 'key' : 'keyError'));
-    events.on('typing:end', ({ quality, reason }) => sfx.play(reason === 'done' && quality >= 0.7 ? 'typeGood' : 'typeBad'));
-    events.on('aim:open', () => sfx.play('aim'));
-    events.on('goal', ({ team }) => {
-      const T = CONFIG.teams[team];
-      effects.burst(ctx.comet.pos, [T.color, T.light, P.paper, P.accent], { count: 120, speed: 16, life: 1.8, gravity: -7 });
-      this.world?.celebrate(team, M.goalCelebration + 1);
-      if (live()) sfx.play('goal');
-    });
-    events.on('match:over', ({ winner }) => {
-      if (winner) this.world?.celebrate(winner, 6);
-      if (live()) sfx.play('victory');
-    });
-  }
-
   bindInput() {
     const { input } = this;
     input.onLockChange = (locked) => {
@@ -748,7 +645,7 @@ export class Game {
 
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
-    const realDt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    const realDt = Math.min(G.maxFrameStep, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.tick(realDt);
     this.input.endFrame();
@@ -914,22 +811,23 @@ export class Game {
   syncVisuals(dt) {
     const { ctx, effects } = this;
     const sparks = CONFIG.drift.sparkColors;
+    const T = CONFIG.feedback.trails;
     for (const r of ctx.riders) {
       this.views.get(r)?.update(r, ctx, ctx.time, dt);
       const tail = () => this.exhaust(r, trailPos);
       if (r.drift.active) {
-        if (r.drift.stage > 0) Math.random() < 0.6 && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);
-        else if (Math.random() < 0.35) effects.spark(tail(), r.vel, P.paper, 0.18); // dust before the first spark stage
+        if (r.drift.stage > 0) Math.random() < T.sparkChance && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);
+        else if (Math.random() < T.dust.chance) effects.spark(tail(), r.vel, P.paper, T.dust.life); // dust before the first spark stage
       } else if ((r.boosting || r.turbo.time > 0) && r !== ctx.player && Math.random() < SC.exhaust) {
-        effects.trail(tail(), CONFIG.teams[r.team].light, 0.4);
-      } else if (r.stall > 0 && Math.random() < 0.5) {
-        effects.trail(tail(), P.inkSoft, 0.5); // spluttering jets
+        effects.trail(tail(), CONFIG.teams[r.team].light, T.boost);
+      } else if (r.stall > 0 && Math.random() < T.stall.chance) {
+        effects.trail(tail(), P.inkSoft, T.stall.life); // spluttering jets
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
-        effects.trail(r.pos, CONFIG.teams[r.team].light, 0.5, true); // sent off: on the way to the bench
+        effects.trail(r.pos, CONFIG.teams[r.team].light, T.bench, true); // sent off: on the way to the bench
       }
-      if (r.mode === 'down' && Math.random() < dt * 10) effects.daze(r.pos, P.highlight); // dizzy stars over a fallen rider
+      if (r.mode === 'down' && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars over a fallen rider
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
-        effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], { count: 5, speed: 2.5, life: 0.4, gravity: -9 });
+        effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], CONFIG.feedback.bursts.splash);
       }
     }
     const { comet, beacons, missiles, pitch } = ctx;
@@ -938,7 +836,7 @@ export class Game {
     beacons.forEach((b, i) => V.beacons[i].update(b, ctx.time));
     V.missiles.update(missiles, pitch);
     for (const m of missiles) effects.trail(m.pos, m.target ? P.smoke : P.inkSoft, MS.trail, true);
-    if (!comet.holder && comet.vel.lengthSq() > 100) effects.trail(comet.pos, P.comet, 0.35, true);
+    if (!comet.holder && comet.vel.length() > T.comet.minSpeed) effects.trail(comet.pos, P.comet, T.comet.life, true);
   }
 
   /** Where the exhaust of a rider's rear jets comes out (between the two nozzles). */
