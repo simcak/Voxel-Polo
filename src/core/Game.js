@@ -10,6 +10,7 @@ import { Input } from './Input.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
 import { clamp, smoothstep } from './math.js';
+import { fmt } from './format.js';
 import { Simulation } from './Simulation.js';
 import { Renderer } from '../render/Renderer.js';
 import { Quality } from '../render/Quality.js';
@@ -24,6 +25,7 @@ import { PlayerController } from '../control/PlayerController.js';
 import { runCommand } from '../control/commands.js';
 import { Hud } from '../ui/Hud.js';
 import { Menus } from '../ui/Menus.js';
+import { keysFor } from '../ui/text.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { Online } from '../online/Online.js';
@@ -352,6 +354,14 @@ export class Game {
     const { input } = this;
     input.onLockChange = (locked) => {
       if (!locked && this.ui === 'playing') this.pause();
+    };
+    // A Linux touchpad went quiet while keys were held: the tip comes once ever.
+    input.onTouchpadQuiet = () => {
+      if (this.settings.touchpadTip) return;
+      this.settings.touchpadTip = true;
+      saveSettings(this.settings);
+      const T = CONFIG.ui.tips.touchpad;
+      this.toasts.show({ kind: 'INFO', title: T.title, body: fmt(T.body, { key: keysFor('cruise') }) });
     };
     input.onKey = (code) => {
       const K = CONFIG.controls.keys;

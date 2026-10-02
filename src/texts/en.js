@@ -292,7 +292,7 @@ export default {
       typeShot: '{typePass} · type a SHOT',
       typePass: '{typePass} · type a PASS',
       tooClose: 'Too close to score · get out of the water or pass',
-      shove: '{action} · ram {name} · from the side it knocks the Comet loose',
+      shove: '{action} · ram {name} · a ram knocks the Comet loose from any side',
       protectedWarden: 'Their Warden is near his goal · ramming him is a foul and a penalty shot',
       reach: '{action} · reach for the Comet',
       getOpen: 'Get open for a pass',
@@ -319,7 +319,7 @@ export default {
     howto: [
       'Throw the red Comet through the rival goal, the big floating <=>, from outside the shallow water in front of it (from the water it bounces off). The nearer the middle, the more points: only the one holding the Comet sees the rings. The frames and the penalty benches are solid.',
       'Passing: click a teammate for an easy pass, hold the left mouse button and release to throw where you aim, or press {typePass}, type the word and click your target. Faster, cleaner typing makes a sharper, harder pass. The left button always does what fits the moment and says so under the crosshair: catch, reach, fire or ram a rival.',
-      'Carrying the Comet slows you down. Rams and bumps from the side knock it loose, from behind they only push, and a Gunner\'s missile knocks it out of your hands. Never ram a Warden in his crease: that sends you to the bench and gives the other team a penalty shot.',
+      'Carrying the Comet slows you down. A rival\'s ram knocks it loose from any side, a plain bump only from the side, and a Gunner\'s missile knocks it out of your hands. Never ram a Warden in his crease: that sends you to the bench and gives the other team a penalty shot.',
       'Hold {look} to look around without changing course. At the whistle, hold W just as the 1 appears for a rocket start. Turning fast? Hold A or D into the turn to drift and let go for a mini-turbo. Keep pulling up or down to loop and fly upside down.',
     ],
     guides: {
@@ -327,7 +327,7 @@ export default {
         'Throw the red Comet through the rival goal from outside the shallow water. The nearer the middle of the <=>, the more points.',
         'Click a teammate under the crosshair to pass, hold {action} and release to throw, or press {typePass}, type the word and click the target.',
         'With the Comet you fly slower. Rivals knock it loose by ramming you from the side or with a missile, so keep them in front of you or pass. Right after a catch it sits tight for {secure} s.',
-        'Without the Comet, ram the carrier from the side ({action} with him under the crosshair). From behind you only push him on.',
+        'Without the Comet, ram the carrier ({action} with him under the crosshair). A ram knocks the Comet loose from any side, even when he flies away.',
       ],
       warden: [
         'Guard your big goal. {wardenUp} and {wardenDown} lift you up and down, {wardenLeft} and {wardenRight} slide you along the goal, {wardenOut} and {wardenIn} take you out and back.',
@@ -355,6 +355,7 @@ export default {
       ['up', 'Climb (Warden: out of the goal)'],
       ['down', 'Dive (Warden: back to the goal)'],
       ['boost', 'Boost (uses the meter)'],
+      ['cruise', 'Cruise: keeps the throttle on without holding W (S or the key again ends it)'],
       ['action', 'Same as the left mouse button'],
       ['typePass', 'Typed pass or shot, then click a target'],
       ['freeLook', 'Hold to look around without changing course'],
@@ -377,7 +378,14 @@ export default {
       yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', daytime: 'Time of day', detail: 'City detail',
       places: 'Places', startLan: 'Start LAN match', howto: 'How to play', touchNote: 'Skyhoop is made for keyboard and mouse.',
     },
-    hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed' },
+    hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed', cruise: 'Cruise · {key}' },
+    // Tips shown once when the game notices a problem.
+    tips: {
+      touchpad: {
+        title: 'Touchpad stopped?',
+        body: 'Linux turns the touchpad off while keys are held. Press {key} to keep the throttle on without holding W, or allow the touchpad while typing: gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing false',
+      },
+    },
     pause: {
       title: 'Paused', sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail',
       resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',

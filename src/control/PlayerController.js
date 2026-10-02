@@ -42,6 +42,7 @@ export class PlayerController {
     this.lookAnchor = null;
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
+    this.cruise = false;                 // the throttle stays on without holding its key (controls.keys.cruise)
     ctx.events.on('beacon:claim', ({ rider, beacon }) => rider === ctx.player && this.startLoading(beacon));
     ctx.events.on('missile:fire', ({ rider, missile }) => rider === ctx.player && missile && this.cam.track(missile, MS.cameraFollow));
   }
@@ -63,6 +64,7 @@ export class PlayerController {
     this.primary = null;
     this.lookAnchor = null;
     this.power.time = 0;
+    this.cruise = false;
   }
 
   /** Stops any typed action (pause, stun, fall, goal). A beacon being loaded is lost. */
@@ -192,7 +194,9 @@ export class PlayerController {
     if (!r.controllable) return;
 
     const axes = this.axes;
-    i.throttle = input.axis(...axes.throttle);
+    if (input.wasPressed('cruise')) this.cruise = !this.cruise;
+    if (input.isDown(axes.throttle[0])) this.cruise = false; // braking ends the cruise
+    i.throttle = this.cruise ? 1 : input.axis(...axes.throttle);
     i.reverse = i.throttle < 0; // wardens fly backwards once stopped
     i.strafe = input.axis(...axes.strafe);
     i.lift = input.axis(...axes.lift);

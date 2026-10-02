@@ -38,6 +38,7 @@ Klávesy se mění v `controls.keys` (`src/config/flight.js`), nápověda ve hř
 | A / D | úkrok, v zatáčce drift |
 | Shift / C, X | stoupat / klesat |
 | mezerník | boost |
+| H | tempomat: drží plyn bez držení W (S nebo znovu H ho vypne) |
 | šipky | zatáčení a sklon bez myši |
 | J | totéž co levé tlačítko myši |
 | T | psaná přihrávka nebo střela |
@@ -46,6 +47,8 @@ Klávesy se mění v `controls.keys` (`src/config/flight.js`), nápověda ve hř
 | Esc | pauza (v otevřeném panelu nejdřív zpět) |
 | P, M, G, Enter | nad městem: telefon, mapa města, kolo emotů, vstup do obchodu / rozhovor / start výzvy |
 | F9 | DevPanel (jen vývojový build s mocky) |
+
+**Linux a touchpad:** Linux při držení kláves vypíná touchpad („disable while typing“), takže s drženým W přestane fungovat řízení. Použij tempomat (H), nebo touchpad při psaní povol: `gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing false` (GNOME; v KDE Nastavení → Touchpad). Hra to pozná (myš se hýbala a s drženými klávesami ztichne na `controls.touchpadHint.quietSec`) a jednou to sama připomene.
 
 ## 4. Struktura projektu
 

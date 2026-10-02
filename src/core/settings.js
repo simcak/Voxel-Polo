@@ -22,6 +22,7 @@ const defaults = () => ({
   fontScale: CONFIG.ui.fontScale.default,
   theme: CONFIG.ui.themes.default,
   welcomed: false,               // the welcome overlay was shown once
+  touchpadTip: false,            // the Linux touchpad tip was shown once
   matchMode: 'SOLO',             // picked in the arena: SOLO | LAN | ONLINE
   humansPerTeam: HUMANS_PER_TEAM.min,
 });

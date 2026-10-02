@@ -293,7 +293,7 @@ export default {
       typeShot: '{typePass} · napiš STŘELU',
       typePass: '{typePass} · napiš PŘIHRÁVKU',
       tooClose: 'Moc blízko na gól · vyleť z vody nebo přihrej',
-      shove: '{action} · naraz do {name} · ze strany mu vyrazíš Kometu',
+      shove: '{action} · naraz do {name} · výpad mu vyrazí Kometu z kterékoli strany',
       protectedWarden: 'Jejich Strážce je u brány · náraz do něj je faul a trestné střílení',
       reach: '{action} · natáhni se po Kometě',
       getOpen: 'Uvolni se pro přihrávku',
@@ -320,7 +320,7 @@ export default {
     howto: [
       'Hoď červenou Kometu soupeřovou bránou, velkým vznášejícím se <=>, zpoza mělké vody před ní (z vody se odrazí). Čím blíž středu, tím víc bodů: kruhy vidí jen ten, kdo drží Kometu. Rámy a trestné lavice jsou pevné.',
       'Přihrávky: klikni na spoluhráče pro snadnou přihrávku, podrž levé tlačítko a pusť pro hod tam, kam míříš, nebo stiskni {typePass}, napiš slovo a klikni na cíl. Rychlejší a čistší psaní znamená přesnější a silnější přihrávku. Levé tlačítko vždy udělá to, co se právě hodí, a napíše to pod zaměřovač: chytit, natáhnout se, vystřelit nebo narazit.',
-      'S Kometou letíš pomaleji. Nárazy ze strany ti ji vyrazí, zezadu tě jen postrčí a střela Střelce ti ji vyrazí z rukou. Nikdy nenarážej do Strážce v jeho brankovišti: půjdeš na lavici a soupeř dostane trestné střílení.',
+      'S Kometou letíš pomaleji. Výpad soupeře ti ji vyrazí z kterékoli strany, obyčejný náraz jen ze strany a střela Střelce ti ji vyrazí z rukou. Nikdy nenarážej do Strážce v jeho brankovišti: půjdeš na lavici a soupeř dostane trestné střílení.',
       'Drž {look} a rozhlédni se, aniž změníš kurz. Na hvizd drž W přesně ve chvíli, kdy se objeví 1, a máš raketový start. Zatáčíš rychle? Drž A nebo D do zatáčky, driftuj a pusť pro mini-turbo. Táhni myš dál nahoru nebo dolů a uděláš smyčku nebo poletíš hlavou dolů.',
     ],
     guides: {
@@ -328,7 +328,7 @@ export default {
         'Hoď červenou Kometu soupeřovou bránou zpoza mělké vody. Čím blíž středu <=>, tím víc bodů.',
         'Klikni na spoluhráče pod zaměřovačem a přihraješ, podrž {action} a pusť pro hod, nebo stiskni {typePass}, napiš slovo a klikni na cíl.',
         'S Kometou letíš pomaleji. Soupeři ti ji vyrazí bočním nárazem nebo střelou, tak je drž před sebou nebo přihraj. Hned po chycení ji {secure} s pevně držíš.',
-        'Bez Komety narážej do nosiče ze strany ({action}, když ho máš pod zaměřovačem). Zezadu ho jen postrčíš.',
+        'Bez Komety do nosiče narážej výpadem ({action}, když ho máš pod zaměřovačem). Výpad vyrazí Kometu z kterékoli strany, i když ti ulétá.',
       ],
       warden: [
         'Hlídej svou velkou bránu. {wardenUp} a {wardenDown} tě zvednou a sníží, {wardenLeft} a {wardenRight} posunou podél brány, {wardenOut} a {wardenIn} vyvedou ven a zpět.',
@@ -356,6 +356,7 @@ export default {
       ['up', 'Stoupat (Strážce: ven z brány)'],
       ['down', 'Klesat (Strážce: zpět k bráně)'],
       ['boost', 'Boost (spotřebovává ukazatel)'],
+      ['cruise', 'Tempomat: drží plyn bez držení W (S nebo znovu klávesa ho vypne)'],
       ['action', 'Totéž co levé tlačítko myši'],
       ['typePass', 'Psaná přihrávka nebo střela, pak klikni na cíl'],
       ['freeLook', 'Drž a rozhlížej se, aniž změníš kurz'],
@@ -377,7 +378,14 @@ export default {
       yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', daytime: 'Denní doba', detail: 'Detail města',
       places: 'Místa', startLan: 'Spustit zápas v LAN', howto: 'Jak hrát', touchNote: 'Skyhoop je dělaný pro klávesnici a myš.',
     },
-    hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený' },
+    hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený', cruise: 'Tempomat · {key}' },
+    // Tips shown once when the game notices a problem.
+    tips: {
+      touchpad: {
+        title: 'Touchpad přestal reagovat?',
+        body: 'Linux při držení kláves vypíná touchpad. Stiskni {key} a plyn se udrží bez držení W, nebo povol touchpad při psaní: gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing false',
+      },
+    },
     pause: {
       title: 'Pauza', sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města',
       resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',

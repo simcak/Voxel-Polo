@@ -38,6 +38,7 @@ export class Hud {
       boost: $('[data-boost]'),
       boostFill: $('[data-boost] .meter__fill'),
       slowed: $('[data-slowed]'),
+      cruise: $('[data-cruise]'),
       power: $('[data-power]'),
       powerFill: $('[data-power] .gauge__fill'),
       powerValue: $('[data-power-value]'),
@@ -339,6 +340,9 @@ export class Hud {
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
     E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
     E.slowed.hidden = p.slow.time <= 0;
+    const cruise = this.pc.cruise && p.mode === 'fly' ? fmt(UI.hud.cruise, { key: keysFor('cruise') }) : '';
+    E.cruise.hidden = !cruise;
+    if (cruise && E.cruise.textContent !== cruise) E.cruise.textContent = cruise;
     this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;

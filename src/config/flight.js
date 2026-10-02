@@ -136,6 +136,10 @@ export default {
     ctrlClickLook: false,
     passAssist: 14,             // degrees: a teammate this close to the crosshair gets an assisted pass
     joystickLook: { yaw: 160, pitch: 65 }, // degrees of look per full cursor sweep when the mouse is not locked
+    // Linux turns a touchpad off while keys are held ("disable while typing"): when the mouse was moving as keys went
+    // down and then stays still for `quietSec` while they are held, a tip explains the cruise key and the setting.
+    // `activeSec`: the mouse counts as moving when it moved this recently before the keys went down.
+    touchpadHint: { quietSec: 1.2, activeSec: 0.35 },
     // Which keys (actions below) move a rider: [backwards, forwards] of each axis. A role may set its own (roles.*.axes).
     axes: { throttle: ['back', 'forward'], strafe: ['left', 'right'], lift: ['down', 'up'] },
     keys: {
@@ -146,6 +150,7 @@ export default {
       up: ['ShiftLeft', 'ShiftRight'],
       down: ['KeyC', 'KeyX'],
       boost: ['Space'],
+      cruise: ['KeyH'],         // keeps the throttle on without holding it (the back key or a second press ends it)
       turnLeft: ['ArrowLeft'],
       turnRight: ['ArrowRight'],
       pitchUp: ['ArrowUp'],
