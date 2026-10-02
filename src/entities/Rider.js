@@ -40,6 +40,7 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.speedFactor = 1;             // AI difficulty scales this
+    this.limits = null;               // optional: restrictions of the free flight ({ noBoost, speed }, rules/restrictions.js)
     this.catchBonus = 1;              // AI wardens get a difficulty-based reach bonus
     this.boost = 0.4;
     this.boosting = false;
@@ -267,7 +268,9 @@ export class Rider {
       const carry = this.hasComet ? CARRY : null;
       const idle = R.idleSpeed ?? F.cruiseSpeed;
       const sideBoost = R.boostAxes ?? 0; // roles that boost their sidestep and climb instead of flying at boost speed
-      this.boosting = i.boost && this.boost > 0.01;
+      const limits = this.limits;
+      const limited = limits?.speed ?? 1;
+      this.boosting = i.boost && this.boost > 0.01 && !limits?.noBoost;
       let target;
       if (this.boosting && !sideBoost) {
         target = F.boostSpeed * (carry?.boost ?? 1);
@@ -279,8 +282,8 @@ export class Rider {
         target = lerp(idle, F.hoverSpeed, -i.throttle);
       }
       if (this.boosting) this.boost = Math.max(0, this.boost - F.boostDrain * dt);
-      target *= R.speed * this.speedFactor * slow;
-      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow);
+      target *= R.speed * this.speedFactor * slow * limited;
+      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow * limited);
       if (this.stall > 0) {
         this.stall -= dt;
         target = Math.min(target, 0); // spluttering jets: no power yet
@@ -288,7 +291,7 @@ export class Rider {
       this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel : F.brake) * dt);
       const grip = this.updateDrift(dt);
       const strafe = this.drift.active ? 0 : i.strafe; // while drifting, A/D is the drift key
-      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow;
+      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow * limited;
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
@@ -297,7 +300,7 @@ export class Rider {
       this.vel.lerp(desired, dampFactor(grip, dt));
     }
     this.cushion(dt, pitch);
-    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos)) this.boost = 1; // free flight over the land
+    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos) && !this.limits?.noBoost) this.boost = 1; // free flight over the land
     else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
     this.pos.addScaledVector(this.vel, dt);
     this.constrain(pitch);

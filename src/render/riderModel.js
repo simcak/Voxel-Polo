@@ -66,10 +66,11 @@ export function kitOf(team, role) {
 }
 
 /**
- * Builds one rider on his scooter. `number` is the jersey number, `variant` picks skin and hair.
+ * Builds one rider on his scooter. `number` is the jersey number, `variant` picks skin and hair, `scooterSkin` (a kit
+ * of CONFIG.scooter.skins) paints the scooter instead of the team kit.
  * Returns the root plus every joint the animator moves and the scooter's moving parts.
  */
-export function createRiderModel({ team, role, number, variant = 0 }) {
+export function createRiderModel({ team, role, number, variant = 0, scooterSkin = null }) {
   const kitColors = kitOf(team, role);
   const R = CONFIG.roles[role];
   const kit = kitColors.color;
@@ -83,7 +84,7 @@ export function createRiderModel({ team, role, number, variant = 0 }) {
   root.scale.setScalar(CONFIG.graphics.riderScale);
   const body = new THREE.Group(); // tricks, stun tumble, drift swing
   root.add(body);
-  const scooter = createScooter(kitColors, team, !!R.missiles);
+  const scooter = createScooter(scooterSkin ?? kitColors, team, !!R.missiles);
   body.add(scooter.group);
   const figure = new THREE.Group();
   body.add(figure);

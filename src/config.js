@@ -1150,6 +1150,15 @@ export const CONFIG = {
     },
     rails: [[0.58, -0.43, 0], [-0.58, -0.43, 0]], // where the loaded missiles sit (left and right)
     exhaust: 0.6,               // chance per frame of an exhaust puff behind a boosting rival
+    // Skins from crafting and the shops (ids: SKIN_IDS in shared/src/constants.js; DEFAULT = the team kit). They paint
+    // the scooter only, in the city and in matches, and change nothing else. `colors` repaints parts of `colors` above.
+    skins: {
+      SUNSET: { color: '#ff7a3d', shade: '#c4492a', light: '#ffd8a8' },
+      MINT: { color: '#3fc8a0', shade: '#24997a', light: '#c8fbe9' },
+      NIGHT: { color: '#2c3466', shade: '#1b2147', light: '#9fb4ff', colors: { seat: '#141729', glass: '#7fa6ff' } },
+      GOLD: { color: '#e8b830', shade: '#b4861a', light: '#fff1b0', colors: { metal: '#fff6cf' } },
+      DRAGON: { color: '#2f8a3b', shade: '#1d5c27', light: '#ffb347', colors: { seat: '#7a1e1e', nozzle: '#c43c2a' } },
+    },
   },
 
   // Rider animation timing (poses themselves live in src/render/riderPoses.js).
@@ -1290,6 +1299,57 @@ export const CONFIG = {
     fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
     // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
+  },
+
+  // ── The open world: other players, emotes, places, restrictions, the map ──
+  // Other players of the shared world: shown NET.interpDelay late (like a LAN match) from the last `keep` snapshots.
+  // Within `nearRadius` metres a whole rider on a scooter (their skin, the jersey of `team`), further only a marker
+  // (screen size, metres above them), beyond `farRadius` nothing.
+  worldPlayers: { team: 'bocal', nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s).
+  // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).
+  emotes: { show: 3.2, size: 0.05, lift: 4.6, bob: [0.25, 3], wheel: { radius: 130, deadzone: 0.3 } },
+  // Places of the city (GET /map/pois): a beam of light and a floating icon per place within `viewRadius` metres,
+  // fading out over the last `fade` share. Fly within `interact.radius` metres slower than `maxSpeed` m/s and Enter
+  // goes in. Buildings up for auction glow (`highlight`: opacity, pulse amount and speed, metres around the house).
+  poi: {
+    viewRadius: 1100,
+    fade: 0.25,
+    beam: { radius: 0.9, height: 70, opacity: 0.3 },
+    icon: { size: 6, lift: 20, bob: [1.2, 1.4] },
+    interact: { radius: 34, maxSpeed: 9, height: 30 }, // height: metres above or below the place that still count
+    highlight: { color: '#ffd23f', opacity: 0.32, pulse: [0.12, 2.2], margin: 1.5, roof: 0.5 }, // roof: × the depth
+    kinds: {
+      SHOP: { icon: 'shop', color: '#e5534b' },
+      CRAFTING: { icon: 'crafting', color: '#b98a5a' },
+      QUEST: { icon: 'ring', color: '#e070a8' },
+      NPC: { icon: 'npc', color: '#6fb7e8' },
+      LOGIC: { icon: 'logic', color: '#c77dff' },
+      ARENA: { icon: 'arena', color: '#5aa962' },
+      AUCTION: { icon: 'auction', color: '#ffd23f' },
+      BANK: { icon: 'bank', color: '#4f9d6b' },
+    },
+  },
+  // Unpaid taxes (shared RESTRICTIONS): SLOWED multiplies the speed of free flight; NO_BOOST takes the boost (and the
+  // endless boost over the city). Neither counts in a match in the arena.
+  restrictions: { slowed: 0.6 },
+  // The map of the city (M): the whole plan fitted in the screen, zoomable (wheel, + and -), places as icons, the
+  // price bands of DISTRICT_TIERS as rings round the arena, players as dots.
+  fullMap: {
+    zoom: { min: 1, max: 4, step: 1.25 },
+    icon: 20,                   // px of a place's icon
+    playerDot: 5,               // px
+    arrow: { length: 9, width: 6 },
+    tierColors: { 3: '#e5534b', 2: '#f2b33d', 1: '#5aa962' },
+    tierAlpha: 0.12,
+    focusPulse: [14, 3],        // px and rad/s of the ring round a place shown from a quest
+    labelGap: 4,                // px between an icon and its name
+    landmarkZoom: 2,            // names of the landmarks and places show from this zoom on
+    tierDash: [6, 4],           // px: the dashed rings of the price bands…
+    line: 2,                    // …their width, and of a highlighted house
+    highlightLine: 3,
+    iconPad: 2,                 // px of colour round a place's icon
+    pan: 0.15,                  // share of the view the arrow keys move it
   },
 
   // ── Server and the online world ────────────────────────────────────────────

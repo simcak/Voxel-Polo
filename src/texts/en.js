@@ -436,6 +436,19 @@ export default {
       city: 'City',
       reloading: 'Switching the language…',
     },
+    map: {
+      title: 'Map · {city}',
+      zoomIn: 'Zoom in', zoomOut: 'Zoom out', close: 'Close the map', centre: 'Back to me',
+      filters: 'Show on the map',
+      kinds: { SHOP: 'Shops', CRAFTING: 'Workshops', QUEST: 'Challenges', NPC: 'People', LOGIC: 'Puzzles', ARENA: 'Arena', AUCTION: 'Auctions', BANK: 'Banks' },
+      tiers: 'Price bands', tier: 'Band {tier}', tierHint: 'Closer to the arena means dearer rent and buildings.',
+      you: 'You', players: 'Other players', moving: 'moves around the city every few hours',
+      hint: 'Wheel or + and − zoom, drag to move, arrows pan, Esc or {key} closes.',
+    },
+    poi: {
+      prompt: '{key} · {verb}', tooFast: 'Slow down to go in',
+      verbs: { SHOP: 'go to the shop', CRAFTING: 'go to the workshop', QUEST: 'start the challenge', NPC: 'talk', LOGIC: 'solve the puzzle', AUCTION: 'see the auction', BANK: 'go to the bank' },
+    },
     defaultName: 'Player',
   },
 };

@@ -24,6 +24,10 @@ import { Mirror } from '../net/Mirror.js';
 import { NetClient, lanAvailable } from '../net/NetClient.js';
 import { Online } from '../online/Online.js';
 import { Welcome } from '../ui/Welcome.js';
+import { FullMap } from '../ui/FullMap.js';
+import { WorldPlayers } from '../render/WorldPlayers.js';
+import { Pois } from '../world/Pois.js';
+import { flightLimits, skinOf } from '../rules/restrictions.js';
 
 const M = CONFIG.match;
 const F = CONFIG.flight;
@@ -62,6 +66,7 @@ export class Game {
     this.quality = new Quality();
     this.views = new Map();
     this.world = null;
+    this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
     // Shared state: the Simulation fills the game part, the page adds its own tools.
     const ctx = (this.ctx = { events: this.events, settings: this.settings, input: this.input, camera: this.renderer.camera });
@@ -83,14 +88,21 @@ export class Game {
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
     this.welcome = new Welcome(root, this);
+    // The open world: other players, the places of the city, the map (key M).
+    this.worldPlayers = new WorldPlayers(this.renderer.scene, ctx, this.online);
+    this.pois = new Pois(this.renderer.scene);
+    this.fullMap = new FullMap(root, this);
+    this.hud.cityMap.others = () => this.worldPlayers.positions();
+    this.place = null;                // the place of the city the player could enter now (Enter)
+    this.online.stores.player.on(() => this.refreshPlayerSkin());
     this.ui = 'menu';
     this.mode = 'solo';               // 'solo' (offline training) · 'online' (the shared world) · 'lan'
     this.lastCount = null;
-    this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
     this.events.on('sim:setup', () => this.onSetup());
     this.events.on('phase', ({ phase }) => this.onPhase(phase));
     this.events.on('demo:restart', () => this.ui === 'menu' && this.startDemo());
+    this.events.on('ui:key', ({ code }) => CONFIG.controls.keys.interact.includes(code) && this.enterPlace());
     this.bindPlayerEvents();
     this.bindFeedback();
     this.bindInput();
@@ -410,9 +422,22 @@ export class Game {
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
   }
 
+  /** The skin of the player's scooter (none while unpaid taxes forbid it, or without a profile). */
+  playerSkin() {
+    const profile = this.online.profile;
+    return profile ? skinOf(profile.skinId, profile.restrictions) : null;
+  }
+
+  /** The profile changed (a new skin, restrictions): repaint the player's scooter. */
+  refreshPlayerSkin() {
+    const p = this.ctx.player;
+    if (p && this.views.has(p) && p.skin !== this.playerSkin()) this.buildView(p);
+  }
+
   /** The view of one rider. */
   buildView(rider) {
     const scene = this.renderer.scene;
+    if (rider === this.ctx.player) rider.skin = this.playerSkin();
     const old = this.views.get(rider);
     if (old) scene.remove(...old.objects);
     const view = new RiderView(rider);
@@ -652,6 +677,7 @@ export class Game {
       sim.step(realDt, this.typingScale());
     }
     this.online.update(realDt);
+    this.updateWorld(realDt);
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
     this.watchArrival();
     if (this.ui === 'arrival') this.menus.updateArrival();
@@ -685,6 +711,34 @@ export class Game {
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.renderer.render();
+  }
+
+  /** The open world around the player: other players, the places, the one to enter, the map and the restrictions. */
+  updateWorld(dt) {
+    const { ctx } = this;
+    const p = ctx.player;
+    const shared = this.mode === 'online' && this.sim === this.localSim && this.sim.phase === 'roam' && !!ctx.pitch.region;
+    const world = this.online.stores.world.get();
+    const here = shared && world.worldId === ctx.pitch.arena;
+    const time = performance.now() / 1000;
+    this.worldPlayers.update(dt, time, here);
+    this.pois.set(here ? world.pois : [], here ? world.auctions : [], here ? ctx.pitch.region : null, ctx.pitch.arena);
+    this.pois.update(time, ctx.camera, here);
+    if (p) p.limits = shared ? flightLimits(this.online.restrictions) : null; // the arena ignores them
+    this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, Infinity) : null;
+    this.hud.prompt(this.place, !!this.place && !this.placeReachable());
+    if (this.ui === 'map') this.fullMap.update(time);
+  }
+
+  /** Slow enough to go into the place in front of you. */
+  placeReachable() {
+    return !!this.place && this.ctx.player.vel.length() <= CONFIG.poi.interact.maxSpeed;
+  }
+
+  /** Enter: into the place in front of you (a shop, a person, a bank, a challenge…). */
+  enterPlace() {
+    if (this.ui !== 'playing' || !this.placeReachable()) return;
+    this.events.emit('world:interact', { poi: this.place });
   }
 
   /** The time of day: our own clock, or on the LAN the server's (everyone sees the same sky). */

@@ -89,6 +89,44 @@ export class Online {
   signedIn(profile) {
     this.stores.player.set({ status: 'online', profile, error: null });
     this.realtime.use('world', { token: this.api.token });
+    this.refreshWallet();
+  }
+
+  /** The player's restrictions as the server last said (unpaid taxes). */
+  get restrictions() {
+    return this.profile?.restrictions ?? [];
+  }
+
+  setProfile(patch) {
+    const profile = this.profile;
+    if (profile) this.stores.player.set({ profile: { ...profile, ...patch } });
+  }
+
+  /** Runs an API call and reports a failure as a toast instead of throwing (UI actions that may just fail). */
+  async attempt(promise) {
+    try {
+      return await promise;
+    } catch (err) {
+      this.events.emit('online:error', { error: err });
+      return null;
+    }
+  }
+
+  async refreshWallet() {
+    const wallet = await this.attempt(this.api.wallet());
+    if (wallet) {
+      this.stores.wallet.set({ wallet });
+      this.setProfile({ restrictions: wallet.restrictions, taxDebt: wallet.taxDebt, coins: wallet.coins });
+    }
+  }
+
+  /** The places, quests, shops, auctions and challenges of a world, when it is joined. */
+  async loadWorld(worldId) {
+    const [pois, quests, locations, auctions, challenges] = await Promise.all([
+      this.api.pois({ worldId }), this.api.quests(), this.api.marketLocations({ worldId }), this.api.auctions({ worldId }), this.api.challenges({ worldId }),
+    ].map((p) => this.attempt(p)));
+    if (this.worldId !== worldId) return;
+    this.stores.world.set({ pois: pois ?? [], quests: quests ?? [], locations: locations ?? [], auctions: auctions ?? [], challenges: challenges ?? [] });
   }
 
   // ── The shared world ──────────────────────────────────────────────────
@@ -100,6 +138,15 @@ export class Online {
     rt.on(EVENTS.WORLD_ROSTER, ({ players }) => world.set({ roster: players }));
     rt.on(EVENTS.WORLD_SNAPSHOT, (snap) => this.events.emit('world:snapshot', snap));
     rt.on(EVENTS.EMOTE_RECEIVED, (e) => this.events.emit('world:emote', e));
+    rt.on(EVENTS.WALLET_UPDATED, ({ wallet }) => {
+      this.stores.wallet.set({ wallet });
+      this.setProfile({ restrictions: wallet.restrictions, taxDebt: wallet.taxDebt, coins: wallet.coins });
+    });
+    rt.on(EVENTS.RESTRICTIONS_UPDATED, ({ restrictions }) => this.setProfile({ restrictions }));
+    rt.on(EVENTS.AUCTION_UPDATED, ({ auction }) => {
+      const list = world.get().auctions.filter((a) => a.id !== auction.id);
+      if (auction.worldId === world.get().worldId) world.set({ auctions: [...list, auction] });
+    });
   }
 
   /** The world we should be in: flying over a city of the shared world while signed in. */
@@ -116,7 +163,10 @@ export class Online {
       if (this.worldId) this.realtime.send(EVENTS.WORLD_LEAVE);
       this.worldId = want;
       this.stores.world.set({ worldId: want, roster: [] });
-      if (want) this.realtime.send(EVENTS.WORLD_JOIN, { worldId: want });
+      if (want) {
+        this.realtime.send(EVENTS.WORLD_JOIN, { worldId: want });
+        this.loadWorld(want);
+      }
     }
     if (!this.worldId) return;
     this.moveTimer -= dt;

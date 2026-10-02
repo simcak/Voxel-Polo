@@ -436,6 +436,19 @@ export default {
       city: 'Město',
       reloading: 'Přepínám jazyk…',
     },
+    map: {
+      title: 'Mapa · {city}',
+      zoomIn: 'Přiblížit', zoomOut: 'Oddálit', close: 'Zavřít mapu', centre: 'Zpět na mě',
+      filters: 'Co ukázat na mapě',
+      kinds: { SHOP: 'Obchody', CRAFTING: 'Dílny', QUEST: 'Výzvy', NPC: 'Lidé', LOGIC: 'Hádanky', ARENA: 'Aréna', AUCTION: 'Aukce', BANK: 'Banky' },
+      tiers: 'Pásma cen', tier: 'Pásmo {tier}', tierHint: 'Blíž k aréně je dražší nájem i budovy.',
+      you: 'Ty', players: 'Ostatní hráči', moving: 'po pár hodinách se stěhuje jinam',
+      hint: 'Kolečko nebo + a − přiblíží, táhni myší, šipky posunou, Esc nebo {key} zavře.',
+    },
+    poi: {
+      prompt: '{key} · {verb}', tooFast: 'Zpomal, ať můžeš dovnitř',
+      verbs: { SHOP: 'do obchodu', CRAFTING: 'do dílny', QUEST: 'spustit výzvu', NPC: 'promluvit si', LOGIC: 'vyřešit hádanku', AUCTION: 'k aukci', BANK: 'do banky' },
+    },
     defaultName: 'Hráč',
   },
 };

@@ -4,7 +4,7 @@ import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
-import { clock, el, fmt, hintKeys, teamName } from './text.js';
+import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
@@ -59,6 +59,7 @@ export class Hud {
       compassArrow: $('[data-compass-arrow]'),
       compassText: $('[data-compass-text]'),
       place: $('[data-place]'),
+      prompt: $('[data-prompt]'),
     };
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
@@ -211,6 +212,20 @@ export class Hud {
     node.classList.remove(cls);
     void node.offsetWidth; // reflow so the CSS animation plays again
     node.classList.add(cls);
+  }
+
+  /** The place of the city in front of you: Enter goes in (or slow down first). */
+  prompt(poi, tooFast) {
+    const E = this.el;
+    const T = UI.poi;
+    const text = !poi ? '' : tooFast ? T.tooFast : fmt(T.prompt, { key: keysFor('interact'), verb: T.verbs[poi.kind] ?? '' });
+    const shown = poi ? `${text}|${poi.label}` : '';
+    if (shown === this.shownPrompt) return;
+    this.shownPrompt = shown;
+    E.prompt.hidden = !poi;
+    if (!poi) return;
+    E.prompt.classList.toggle('is-waiting', tooFast);
+    E.prompt.replaceChildren(el('strong', {}, poi.label), el('span', {}, text));
   }
 
   /** Big centre text. `tone` is a team id or 'danger'. */
