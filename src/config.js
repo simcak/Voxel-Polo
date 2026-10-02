@@ -1305,6 +1305,7 @@ export const CONFIG = {
     probeTimeout: 2,            // seconds the first call may take before the game decides it is offline
     reconnect: [1, 15],         // seconds before the realtime connection tries again (doubling up to the second value)
     sessionKey: 'skyhoop.session.v1', // localStorage: the guest token
+    autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
   },
 
   // ── Mocks (development only: the build leaves them out of dist/) ───────────

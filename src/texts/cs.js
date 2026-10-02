@@ -196,7 +196,7 @@ export default {
     },
     nicknames: {
       first: ['Rychlý', 'Modrý', 'Tichý', 'Zlatý', 'Statečný', 'Šťastný', 'Stříbrný', 'Veselý', 'Chytrý', 'Divoký'],
-      second: ['Sokol', 'Drak', 'Kometa', 'Vydra', 'Pilot', 'Lišák', 'Raketa', 'Výr', 'Rys', 'Vlaštovka'],
+      second: ['Sokol', 'Drak', 'Meteor', 'Orel', 'Pilot', 'Lišák', 'Jestřáb', 'Výr', 'Rys', 'Blesk'], // rod mužský, ať sedí přídavná jména
     },
   },
   ui: {
@@ -398,6 +398,43 @@ export default {
     keys: {
       Space: 'Mezerník', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
       ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', mouse: 'Myš', buttons: ['LTM', 'STM', 'PTM'],
+    },
+    welcome: {
+      title: 'Vítej ve Skyhoopu',
+      intro: 'Létáš na závodním skútru s tryskami nad Krakovem. Obchoduj, podnikej, pomáhej lidem a nenech se napálit. Uprostřed města stojí aréna, kde se hraje SKYHOOP 6 na 6.',
+      sections: [
+        { icon: 'arena', title: 'Ovládání', body: 'Myš řídí, W zrychluje, S brzdí, Mezerník je boost, Shift a C stoupání a klesání. Esc je pauza.' },
+        { icon: 'phone', title: 'Telefon', body: '{phone} otevře telefon: chat s lidmi ve městě, zprávy, úkoly, peněženku a mapu. Svět se mezitím nezastaví.' },
+        { icon: 'map', title: 'Město a aréna', body: '{map} ukáže mapu: obchody, banky, lidi s příběhem, aukce a výzvy. Zápas začne, když vletíš do arény.' },
+        { icon: 'lock', title: 'Bezpečně', body: 'Hráči si nepíšou, jen posílají emoty ({emote}). Hra nikdy nechce tvé skutečné údaje. Karta SKY-… v telefonu je jen na hraní.' },
+      ],
+      next: 'Pokračovat',
+      later: 'Hrát offline',
+      close: 'Zavřít',
+    },
+    login: {
+      title: 'Kdo letí?',
+      nickname: 'Přezdívka',
+      nicknameHint: 'Online ostatní uvidí místo ní vygenerované jméno. Nikdy nepoužívej své skutečné jméno.',
+      language: 'Jazyk',
+      languages: { cs: 'Čeština', en: 'English' },
+      submit: 'Vletět do města',
+      working: 'Přihlašuji…',
+      realData: 'Tohle vypadá jako skutečný osobní údaj ({kinds}). Do hry nikdy nepiš své opravdové jméno, telefon, e-mail, adresu ani kartu.',
+      kinds: { CARD: 'číslo karty', IBAN: 'číslo účtu', EMAIL: 'e-mail', PHONE: 'telefonní číslo', ADDRESS: 'adresa' },
+      errors: {
+        VALIDATION: 'Přezdívka má mít {min} až {max} znaků.',
+        REAL_DATA_BLOCKED: 'Server ji odmítl: vypadá jako skutečný osobní údaj. Vymysli si přezdívku.',
+        INTERNAL: 'Server neodpovídá. Zkus to za chvilku znovu.',
+      },
+    },
+    online: {
+      connecting: 'Připojuji se k městu…',
+      offline: 'Bez serveru: můžeš hrát Sólo. Ekonomika, telefon a online zápasy potřebují server (npm run lan).',
+      signedIn: 'Letíš jako {nickname}',
+      takeOff: 'Vzlétnout',
+      city: 'Město',
+      reloading: 'Přepínám jazyk…',
     },
     defaultName: 'Hráč',
   },

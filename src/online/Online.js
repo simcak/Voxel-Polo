@@ -1,5 +1,8 @@
 import { CONFIG } from '../config.js';
+import { EVENTS } from '../../shared/src/events.js';
+import { REALTIME } from '../../shared/src/constants.js';
 import { createApi } from '../net/api.js';
+import { r2 } from '../net/protocol.js';
 import { Realtime } from '../net/realtime.js';
 import { openSource, pickSource } from '../net/source.js';
 import { createStores } from '../store/index.js';
@@ -40,6 +43,8 @@ export class Online {
     this.api = null;
     this.realtime = new Realtime(null);
     this.dev = null;
+    this.worldId = null;            // the world joined (the arena id of the city)
+    this.moveTimer = 0;
     this.stores.player.set({ source: this.source.kind, status: this.source.kind === 'offline' ? 'offline' : 'connecting' });
     this.ready = this.connect();
   }
@@ -57,6 +62,8 @@ export class Online {
     const source = await openSource(this.source);
     this.dev = source.dev;
     this.realtime = new Realtime(source.openSocket);
+    this.realtime.onStatus((status) => status === 'open' && this.worldId && this.realtime.send(EVENTS.WORLD_JOIN, { worldId: this.worldId }));
+    this.bindWorld();
     if (!source.request) {
       this.stores.player.set({ status: 'offline' });
       return;
@@ -82,6 +89,41 @@ export class Online {
   signedIn(profile) {
     this.stores.player.set({ status: 'online', profile, error: null });
     this.realtime.use('world', { token: this.api.token });
+  }
+
+  // ── The shared world ──────────────────────────────────────────────────
+
+  /** Server events of the world into the stores. */
+  bindWorld() {
+    const rt = this.realtime;
+    const world = this.stores.world;
+    rt.on(EVENTS.WORLD_ROSTER, ({ players }) => world.set({ roster: players }));
+    rt.on(EVENTS.WORLD_SNAPSHOT, (snap) => this.events.emit('world:snapshot', snap));
+    rt.on(EVENTS.EMOTE_RECEIVED, (e) => this.events.emit('world:emote', e));
+  }
+
+  /** The world we should be in: flying over a city of the shared world while signed in. */
+  wantedWorld() {
+    const g = this.game;
+    const flying = g.mode === 'online' && g.sim === g.localSim && g.sim.phase === 'roam' && !!g.ctx.player;
+    return this.status === 'online' && flying ? g.ctx.pitch.arena : null;
+  }
+
+  /** Every frame: joins and leaves the world as the game goes, and sends our flight at REALTIME.moveHz. */
+  update(dt) {
+    const want = this.wantedWorld();
+    if (want !== this.worldId) {
+      if (this.worldId) this.realtime.send(EVENTS.WORLD_LEAVE);
+      this.worldId = want;
+      this.stores.world.set({ worldId: want, roster: [] });
+      if (want) this.realtime.send(EVENTS.WORLD_JOIN, { worldId: want });
+    }
+    if (!this.worldId) return;
+    this.moveTimer -= dt;
+    if (this.moveTimer > 0) return;
+    this.moveTimer = 1 / REALTIME.moveHz;
+    const p = this.game.ctx.player;
+    this.realtime.send(EVENTS.PLAYER_MOVE, { p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: [r2(p.yaw), r2(p.pitch)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)] });
   }
 
   signedOut() {

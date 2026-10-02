@@ -6,6 +6,7 @@ import { el, fmt, guideVars, keysFor, teamName, uiText } from './text.js';
 import { slotName, teamSlots } from '../net/protocol.js';
 import { lanAvailable } from '../net/NetClient.js';
 import { NICKNAME } from '../../shared/src/constants.js';
+import { loginForm } from './LoginForm.js';
 
 const TX = CONFIG.ui.texts;
 const MENU = CONFIG.ui.menu;
@@ -28,6 +29,7 @@ export class Menus {
     this.buildHelp();
     this.buildGuides();
     this.buildArrival();
+    this.buildOnline();
     $('[data-again]').addEventListener('click', () => game.playAgain());
     $('[data-roam]').addEventListener('click', () => game.startRoam('arena'));
     $('[data-menu]').addEventListener('click', () => game.quitToMenu());
@@ -166,6 +168,48 @@ export class Menus {
       if (e.key === 'Escape' && this.mode !== 'home' && e.target.tagName !== 'INPUT') this.setMode('home');
     });
     this.updatePage();
+  }
+
+  /** Focuses the first thing of the menu page (after an overlay closed). */
+  focusMenu() {
+    if (this.screens.menu.hidden) return;
+    (this.mode === 'home' ? this.$('[data-mode]') : this.$('[data-back]')).focus({ preventScroll: true });
+  }
+
+  // ── Online world ─────────────────────────────────────────────────────────
+
+  /** The Online page: who flies, which city, take off. Follows the session (store `player`). */
+  buildOnline() {
+    const $ = this.$;
+    const s = this.settings;
+    const cities = Object.entries(CONFIG.arenas).filter(([, a]) => a.roam);
+    this.choiceGroup($('[data-city-choices]'), cities.map(([id, a]) => ({ id, cls: 'choice--level', html: `<span>${a.roam.city}</span>` })),
+      (id) => s.arena === id, (id) => {
+        s.arena = id;
+        saveSettings(s);
+        if (this.game.ui === 'menu') this.game.startDemo();
+      });
+    $('[data-take-off]').addEventListener('click', () => this.game.startWorld());
+    this.game.online.stores.player.on(() => this.renderOnline());
+    this.renderOnline();
+  }
+
+  renderOnline() {
+    const $ = this.$;
+    const O = CONFIG.ui.online;
+    const { status, profile } = this.game.online.stores.player.get();
+    const button = $('[data-mode="online"]');
+    button.disabled = status === 'offline';
+    $('[data-online-sub]').textContent = status === 'offline' ? MENU.onlineOff : MENU.onlineSub;
+    if (status === 'offline' && this.mode === 'online') this.setMode('home');
+    const line = { connecting: O.connecting, offline: O.offline, online: fmt(O.signedIn, { nickname: profile?.nickname ?? '' }) }[status] ?? '';
+    $('[data-online-status]').textContent = line;
+    const login = $('[data-online-login]');
+    if (status === 'login' && !login.firstChild) login.replaceChildren(loginForm(this.game, (locale) => this.game.afterLogin(locale)));
+    if (status !== 'login') login.replaceChildren();
+    const ready = status === 'online';
+    for (const node of [$('[data-online-cities]'), $('[data-take-off]')]) node.classList.toggle('is-off', !ready);
+    $('[data-take-off]').disabled = !ready;
   }
 
   /** Auto, or a fixed level of CONFIG.detail.levels (each computer picks its own). */

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Skyhoop</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
 <!-- build:css --><link rel="stylesheet" href="./styles/game.css"><!-- /build:css -->
 </head>
 <body>
@@ -75,6 +75,12 @@
         <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
         <h2 class="pagehead__title" data-page-title></h2>
       </div>
+      <p class="online__status" data-show="online" data-online-status role="status"></p>
+      <div class="online__login" data-show="online" data-online-login></div>
+      <fieldset class="group" data-show="online" data-online-cities>
+        <legend data-text="online.city"></legend>
+        <div class="choices choices--size" data-city-choices></div>
+      </fieldset>
       <label class="lan__name" data-show="lan"><span data-text="menu.yourName"></span><input type="text" autocomplete="off" spellcheck="false" data-lan-name></label>
       <p class="lan__status" data-show="lan-guest" data-lan-status></p>
       <fieldset class="group" data-show="solo lan-host">
@@ -101,15 +107,16 @@
         <legend data-text="menu.pitch"></legend>
         <div class="choices choices--size" data-size-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
+      <fieldset class="group" data-show="solo lan-host online">
         <legend data-text="menu.daytime"></legend>
         <div class="choices choices--size" data-daytime-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo lan">
+      <fieldset class="group" data-show="solo lan online">
         <legend data-text="menu.detail"></legend>
         <div class="choices choices--size" data-detail-choices></div>
       </fieldset>
       <button type="button" class="btn btn--primary" data-show="solo" data-play></button>
+      <button type="button" class="btn btn--primary" data-show="online" data-take-off data-text="online.takeOff"></button>
       <fieldset class="group" data-show="lan">
         <legend data-text="menu.places"></legend>
         <div class="lan__teams" data-lan-teams></div>
@@ -183,6 +190,9 @@
       </div>
     </div>
   </section>
+
+  <!-- First start: welcome and guest login (src/ui/Welcome.js) -->
+  <section id="welcome" class="screen screen--center screen--sheet" hidden></section>
 
   <section id="error" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">

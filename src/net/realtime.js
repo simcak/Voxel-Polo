@@ -51,8 +51,8 @@ export class Realtime {
     ws.addEventListener('open', () => {
       if (this.ws !== ws) return;
       this.retry = 0;
+      this.sendRaw({ t: EVENTS.HELLO, ...this.hello }); // first, so whatever the listeners send next is signed in
       this.setStatus('open');
-      this.sendRaw({ t: EVENTS.HELLO, ...this.hello });
     });
     ws.addEventListener('message', (e) => this.ws === ws && this.receive(e.data));
     ws.addEventListener('close', () => {

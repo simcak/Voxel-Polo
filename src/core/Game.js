@@ -23,6 +23,7 @@ import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { NetClient, lanAvailable } from '../net/NetClient.js';
 import { Online } from '../online/Online.js';
+import { Welcome } from '../ui/Welcome.js';
 
 const M = CONFIG.match;
 const F = CONFIG.flight;
@@ -81,7 +82,9 @@ export class Game {
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
+    this.welcome = new Welcome(root, this);
     this.ui = 'menu';
+    this.mode = 'solo';               // 'solo' (offline training) · 'online' (the shared world) · 'lan'
     this.lastCount = null;
     this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
@@ -93,6 +96,8 @@ export class Game {
     this.bindInput();
     this.startDemo();
     this.menus.show('menu');
+    this.welcome.showIfFirst();
+    this.online.ready.then(() => this.autostart());
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -112,6 +117,7 @@ export class Game {
 
   /** The menu's Play: the match, or in an arena with free flight first the flight there from the city. */
   startMatch() {
+    this.mode = 'solo';
     if (this.roams) this.startRoam('city');
     else this.beginMatch();
   }
@@ -131,14 +137,60 @@ export class Game {
     saveSettings(this.settings);
     this.useSim(this.localSim);
     const [team] = this.teams;
+    // The shared world is the same city for everybody (and the server): built at the default pitch size.
+    const pitchSize = roam && this.mode === 'online' ? CONFIG.pitch.defaultSize : this.settings.pitchSize;
     this.localSim.setup({
       teams: this.teams,
-      pitchSize: this.settings.pitchSize,
+      pitchSize,
       arena: this.settings.arena,
       humans: [{ team, role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }],
       roam,
     });
     this.enterPlay();
+  }
+
+  // ── The online world ─────────────────────────────────────────────────────
+
+  /** Takes off over the city of the shared world (signed in only): its square, then the phone, shops and the arena. */
+  startWorld() {
+    if (this.online.status !== 'online') return;
+    if (!this.roams) this.settings.arena = CONFIG.world.defaultArena;
+    this.welcome.open && this.welcome.done();
+    this.mode = 'online';
+    this.startRoam('city');
+  }
+
+  /**
+   * Signed in. A new language needs the page again (every text of the page and the city is built in it): the
+   * world starts by itself after the reload.
+   */
+  afterLogin(locale) {
+    this.settings.welcomed = true;
+    if (locale !== this.settings.locale) {
+      this.settings.locale = locale;
+      saveSettings(this.settings);
+      try {
+        sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
+      } catch {
+        // without storage the player takes off from the menu
+      }
+      location.reload();
+      return;
+    }
+    saveSettings(this.settings);
+    this.startWorld();
+  }
+
+  /** After a reload for a new language: straight back into the world. */
+  autostart() {
+    let flag = null;
+    try {
+      flag = sessionStorage.getItem(CONFIG.server.autostartKey);
+      sessionStorage.removeItem(CONFIG.server.autostartKey);
+    } catch {
+      return;
+    }
+    if (flag === 'world') this.startWorld();
   }
 
   /** The arena picked in the menu has land around it to fly over before the match. */
@@ -246,6 +298,7 @@ export class Game {
 
   /** The server started a match (or let this player join one): fly our rider, mirror the rest. */
   startLanMatch(setup, you) {
+    if (this.mode !== 'online') this.mode = 'lan';
     this.sfx.unlock();
     this.useSim(this.mirror);
     this.ctx.remote = true;
@@ -399,6 +452,7 @@ export class Game {
 
   /** Back to the menu. From a LAN match this gives your place to a bot unless `keepSlot`. */
   quitToMenu(keepSlot = false) {
+    this.mode = 'solo';
     this.dropPanel();
     this.input.exitLock();
     this.input.captureKeys = false;
@@ -597,6 +651,7 @@ export class Game {
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
     }
+    this.online.update(realDt);
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
     this.watchArrival();
     if (this.ui === 'arrival') this.menus.updateArrival();
