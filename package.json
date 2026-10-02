@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "esbuild": "^0.28.2",
-    "three": "^0.186.0",
-    "ws": "^8.21.3"
+    "three": "^0.186.0"
   },
   "private": true,
   "type": "module",
