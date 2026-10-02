@@ -60,7 +60,10 @@ export class Hud {
       compassText: $('[data-compass-text]'),
       place: $('[data-place]'),
       prompt: $('[data-prompt]'),
+      phone: $('[data-phone]'),
+      phoneCount: $('[data-phone-count]'),
     };
+    this.el.phone.querySelector('[data-phone-icon]').innerHTML = pixelIcon('phone', 24);
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
@@ -212,6 +215,18 @@ export class Hud {
     node.classList.remove(cls);
     void node.offsetWidth; // reflow so the CSS animation plays again
     node.classList.add(cls);
+  }
+
+  /** The phone in the corner while flying over the city: its key and what is new in it. */
+  phoneShown(shown) {
+    if (this.el.phone.hidden === !shown) return;
+    this.el.phone.hidden = !shown;
+    this.el.phone.querySelector('[data-phone-key]').textContent = keysFor('phone');
+  }
+
+  phoneBadge(count) {
+    this.el.phoneCount.hidden = !count;
+    this.el.phoneCount.textContent = String(count);
   }
 
   /** The place of the city in front of you: Enter goes in (or slow down first). */

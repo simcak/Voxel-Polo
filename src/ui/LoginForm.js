@@ -6,10 +6,13 @@ import { el, fmt } from './text.js';
 
 const T = () => CONFIG.ui.login;
 
+/** What real personal data a text seems to hold, in words ("a phone number, an e-mail"), or ''. */
+export const realDataKinds = (text) => detectRealData(text).kinds.map((k) => T().kinds[k]).join(', ');
+
 /** The warning when free text looks like real personal data (the server refuses it anyway). */
 export function realDataWarning(text) {
-  const { blocked, kinds } = detectRealData(text);
-  return blocked ? fmt(T().realData, { kinds: kinds.map((k) => T().kinds[k]).join(', ') }) : '';
+  const kinds = realDataKinds(text);
+  return kinds ? fmt(T().realData, { kinds }) : '';
 }
 
 /**

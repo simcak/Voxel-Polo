@@ -1352,6 +1352,18 @@ export const CONFIG = {
     pan: 0.15,                  // share of the view the arrow keys move it
   },
 
+  // The phone (key P, only in free flight): its apps in the order of the home screen, the zoom of its map app.
+  // The deepfake ad plays in `video` (pixels, scaled up): the lips lag `lipLag` s behind the words, the face ghosts by
+  // `ghost` pixels, and a frame glitches with `glitch` chance; words of the caption come every `wordTime` s.
+  phone: {
+    apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'map'], mapZoom: 3, clock: 24,
+    video: { width: 96, height: 54, fps: 12, lipLag: 0.45, ghost: 1, ghostAlpha: 0.35, glitch: 0.06, wordTime: 0.42, blink: 3.1, blinkTime: 0.12 },
+  },
+  // Notifications (toasts): seconds on screen, how many at once.
+  toasts: { life: 7, max: 4 },
+  // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
+  economyUi: { countUp: 1.1, ledger: 40 },
+
   // ── Server and the online world ────────────────────────────────────────────
   // Where the economy and the shared world come from (src/net/source.js): a page the server sent (it adds a meta tag)
   // talks to its own origin; otherwise the mocks (development builds only, src/net/mock/); otherwise `devOrigin` when

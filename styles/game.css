@@ -654,6 +654,134 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .tier { display: inline-flex; align-items: center; gap: 6px; }
 .tier::before { content: ''; width: 14px; height: 14px; background: var(--tier); box-shadow: inset 0 0 0 2px var(--ui-border); }
 
+/* Coins, verdicts, badges */
+.delta { font-family: var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta--up { color: var(--ui-good); }
+.delta--down { color: var(--ui-bad); }
+.delta--zero { color: var(--ui-text-soft); }
+.taxline { color: var(--ui-text-soft); font-size: var(--fs-small); }
+.icon { display: inline-flex; flex: none; }
+.badge {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  background: var(--ui-bad); color: #fff; font: 700 13px/1 var(--font-read); box-shadow: 0 0 0 2px var(--ui-border);
+}
+.chip-label { padding: 2px 8px; font-size: var(--fs-small); background: var(--ui-surface-alt); box-shadow: inset 0 0 0 1px var(--ui-border); white-space: nowrap; }
+.dot { width: 10px; height: 10px; background: var(--ui-link); box-shadow: 0 0 0 2px var(--ui-border); }
+.verdict { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 700; font-size: var(--fs-base); }
+.verdict--good { background: color-mix(in srgb, var(--ui-good) 18%, var(--ui-surface)); box-shadow: inset 6px 0 0 0 var(--ui-good); }
+.verdict--neutral { background: var(--ui-surface-alt); box-shadow: inset 6px 0 0 0 var(--ui-neutral); }
+.verdict--bad { background: color-mix(in srgb, var(--ui-bad) 16%, var(--ui-surface)); box-shadow: inset 6px 0 0 0 var(--ui-bad); }
+.cards { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--ui-surface-alt); box-shadow: inset 0 0 0 2px var(--ui-border); }
+.card__head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.sumtable, .outcome__tax { width: 100%; border-collapse: collapse; }
+.sumtable th, .sumtable td, .outcome__tax th, .outcome__tax td { padding: 6px 0; border-bottom: 2px dotted var(--ui-surface-alt); text-align: left; font-weight: 400; }
+.sumtable td, .outcome__tax td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.outcome__tax .is-total th, .outcome__tax .is-total td { border-bottom: 0; font-weight: 700; }
+
+/* The outcome of a decision */
+.screen--top { z-index: 30; }
+.outcome { width: min(600px, 100%); }
+.outcome__money { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.outcome__label { color: var(--ui-text-soft); }
+.outcome__coins { font-size: 40px; line-height: 1; }
+
+/* Notifications */
+.toasts { position: absolute; top: 80px; right: 16px; z-index: 25; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100% - 32px)); pointer-events: none; }
+.toast {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; pointer-events: auto;
+  background: var(--ui-surface); color: var(--ui-text); font: var(--fs-small) / 1.4 var(--font-read);
+  box-shadow: inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); animation: toast-in 0.25s ease-out;
+}
+.toast__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.toast__text.is-action { cursor: pointer; }
+.toast__text.is-action:hover strong { text-decoration: underline; }
+.toast__close { border: 0; background: none; color: var(--ui-text-soft); font-size: 20px; line-height: 1; cursor: pointer; min-width: 28px; min-height: 28px; }
+.toast--tax, .toast--warning { box-shadow: inset 6px 0 0 0 var(--ui-warning), inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); }
+.toast--reward { box-shadow: inset 6px 0 0 0 var(--ui-good), inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); }
+@keyframes toast-in { from { transform: translateX(20px); opacity: 0; } }
+
+/* The phone */
+.phone-layer { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: flex-end; padding: 16px clamp(16px, 4vw, 56px); pointer-events: none; }
+.phone {
+  --b: 4px;
+  display: flex; flex-direction: column; width: min(400px, 100%); height: min(760px, 100%); pointer-events: auto;
+  background: var(--ui-border); padding: 10px; border-radius: 22px;
+  box-shadow: 0 0 0 3px var(--ui-border), 8px 10px 0 0 rgb(0 0 0 / 0.25);
+}
+.phone__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 8px; color: #fff; font: 700 var(--fs-small) var(--font-read); }
+.phone__title { margin: 0; font: 400 var(--fs-small) var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; }
+.phone__balance { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); font-weight: 400; }
+.phone__screen {
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px;
+  background: var(--ui-surface); color: var(--ui-text); font: var(--fs-phone) / 1.5 var(--font-read); border-radius: 12px; user-select: text; -webkit-user-select: text;
+}
+.phone__screen p { margin: 0; }
+.phone__nav { display: flex; justify-content: space-around; padding-top: 8px; }
+.phone__navbtn { min-width: 52px; min-height: 40px; border: 0; background: none; color: #fff; font: 700 22px var(--font-read); cursor: pointer; border-radius: 10px; }
+.phone__navbtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
+.phone__navbtn:disabled { opacity: 0.35; cursor: default; }
+.phone__navbtn:focus-visible, .apptile:focus-visible, .inbox__item:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.phone__notice { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0; text-align: center; }
+.phone__map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; box-shadow: inset 0 0 0 2px var(--ui-border); }
+.apptiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.apptile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; cursor: pointer;
+  background: var(--ui-surface-alt); color: var(--ui-text); font: 700 var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border); border-radius: 12px;
+}
+.apptile:hover { filter: brightness(1.05); }
+.apptile .badge { position: absolute; top: -6px; right: -6px; }
+
+/* Wallet */
+.wallet__balance { display: flex; align-items: baseline; justify-content: space-between; }
+.wallet__balance strong { display: inline-flex; align-items: center; gap: 6px; font: 400 32px var(--font-display); }
+.wallet__tab { display: flex; flex-direction: column; gap: 12px; }
+.ledger { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ledger__row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 2px dotted var(--ui-surface-alt); }
+.ledger__main { display: flex; justify-content: space-between; gap: 10px; }
+.ledger__meta { display: flex; justify-content: space-between; gap: 10px; color: var(--ui-text-soft); font-size: var(--fs-small); }
+.ledger__why summary { cursor: pointer; color: var(--ui-link); font-size: var(--fs-small); }
+.ledger__why p { margin: 4px 0 0; font-size: var(--fs-small); }
+.gamecard {
+  margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 8px; border-radius: 12px; color: #fff;
+  background: linear-gradient(135deg, #3a6db2, #2b2a3a); box-shadow: inset 0 0 0 2px var(--ui-border);
+}
+.gamecard__chip { width: 34px; height: 24px; background: #e8b830; border-radius: 4px; }
+.gamecard__number { font: 400 18px var(--font-display); letter-spacing: 0.08em; }
+.gamecard__row { display: flex; justify-content: space-between; font-size: var(--fs-small); }
+.gamecard__note { display: flex; gap: 8px; align-items: flex-start; padding: 8px; background: rgb(0 0 0 / 0.3); font-size: var(--fs-small); }
+
+/* Quests and messages */
+.quests, .inbox { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.quests__section { display: flex; flex-direction: column; gap: 8px; }
+.quest { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--ui-surface-alt); box-shadow: inset 0 0 0 2px var(--ui-border); }
+.quest--done { opacity: 0.7; }
+.quest__head { display: flex; align-items: center; gap: 8px; }
+.quest__head strong { flex: 1; }
+.quest__actions, .inbox__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inbox__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; cursor: pointer; text-align: left;
+  background: var(--ui-surface-alt); color: var(--ui-text); font: var(--fs-phone) / 1.35 var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border);
+}
+.inbox__item.is-resolved { opacity: 0.65; }
+.inbox__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.inbox__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: var(--fs-small); color: var(--ui-text-soft); }
+.inbox__head { display: flex; justify-content: space-between; align-items: center; color: var(--ui-text-soft); font-size: var(--fs-small); }
+.inbox__body { white-space: pre-wrap; }
+.share { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.video { position: relative; margin: 0; background: #000; box-shadow: inset 0 0 0 2px var(--ui-border); }
+.video__canvas { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; filter: saturate(1.15) contrast(1.05); }
+.video__badge, .video__live { position: absolute; top: 6px; padding: 2px 6px; font: 700 12px var(--font-read); color: #fff; background: rgb(0 0 0 / 0.6); }
+.video__badge { left: 6px; }
+.video__live { right: 6px; background: #c4302b; }
+.video__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.video::after { content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; color: #fff; font: 700 var(--fs-small) var(--font-read); text-shadow: 0 1px 2px #000; text-align: center; }
+
+/* The phone on the HUD */
+.hud__phone { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.hud__phone kbd { font: 400 12px var(--font-display); }
+
 /* The Online page of the menu */
 .online__status { margin: 0; font-family: var(--font-read); font-size: var(--fs-base); line-height: 1.45; }
 .online__login .login { font-family: var(--font-read); font-size: var(--fs-base); --ui-surface-alt: var(--paper); }

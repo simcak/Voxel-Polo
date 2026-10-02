@@ -34,6 +34,7 @@
     <div class="compass px-panel" data-compass hidden><span class="compass__arrow" data-compass-arrow>&#9650;</span><span data-compass-text></span></div>
     <div class="place" data-place hidden></div>
     <div class="prompt" data-prompt hidden role="status"></div>
+    <div class="hud__phone px-panel" data-phone hidden><span data-phone-icon></span><kbd data-phone-key></kbd><span class="badge" data-phone-count hidden></span></div>
     <div class="pullup" data-pullup hidden data-text="texts.pullUp"></div>
     <div class="vignette" data-vignette></div>
 
@@ -192,8 +193,17 @@
     </div>
   </section>
 
+  <!-- The phone, key P (src/ui/phone/) -->
+  <section id="phone" class="phone-layer" hidden></section>
+
+  <!-- Notifications (src/ui/Toasts.js) -->
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
   <!-- The map of the city, key M (src/ui/FullMap.js) -->
   <section id="fullmap" class="screen screen--center screen--sheet" hidden></section>
+
+  <!-- The outcome of a decision (src/ui/OutcomeModal.js) -->
+  <section id="outcome" class="screen screen--center screen--sheet screen--top" hidden></section>
 
   <!-- First start: welcome and guest login (src/ui/Welcome.js) -->
   <section id="welcome" class="screen screen--center screen--sheet" hidden></section>

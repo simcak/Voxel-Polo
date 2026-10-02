@@ -25,6 +25,14 @@ import { NetClient, lanAvailable } from '../net/NetClient.js';
 import { Online } from '../online/Online.js';
 import { Welcome } from '../ui/Welcome.js';
 import { FullMap } from '../ui/FullMap.js';
+import { OutcomeModal } from '../ui/OutcomeModal.js';
+import { Toasts } from '../ui/Toasts.js';
+import { Phone } from '../ui/phone/Phone.js';
+import { walletApp } from '../ui/phone/WalletApp.js';
+import { taxesTab } from '../ui/phone/taxesTab.js';
+import { questsApp } from '../ui/phone/QuestsApp.js';
+import { inboxApp } from '../ui/phone/InboxApp.js';
+import { mapApp } from '../ui/phone/MapApp.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
@@ -41,7 +49,7 @@ const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending'
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
 // UI states of a panel of the open world (phone, map, shop, dialogue): the mouse is free, but the shared world does not
 // stop: no pause, the rider hovers on the spot.
-const PANELS = ['phone', 'map', 'shop', 'dialogue'];
+const PANELS = ['phone', 'map', 'shop', 'dialogue', 'outcome'];
 const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
@@ -92,6 +100,10 @@ export class Game {
     this.worldPlayers = new WorldPlayers(this.renderer.scene, ctx, this.online);
     this.pois = new Pois(this.renderer.scene);
     this.fullMap = new FullMap(root, this);
+    this.toasts = new Toasts(root, this);
+    this.outcome = new OutcomeModal(root, this);
+    this.phone = new Phone(root, this, [walletApp({ taxes: taxesTab }), questsApp(), inboxApp(), mapApp()]);
+    this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
     this.place = null;                // the place of the city the player could enter now (Enter)
     this.online.stores.player.on(() => this.refreshPlayerSkin());
@@ -728,6 +740,28 @@ export class Game {
     this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, Infinity) : null;
     this.hud.prompt(this.place, !!this.place && !this.placeReachable());
     if (this.ui === 'map') this.fullMap.update(time);
+    if (this.ui === 'phone') this.phone.update();
+    this.hud.phoneShown(this.roaming && this.online.status === 'online');
+  }
+
+  /** Messages, notifications and errors of the online part as toasts; a toast opens what it is about. */
+  bindOnline() {
+    const { events } = this;
+    const open = (app, data) => () => (this.roaming ? this.openPanel('phone', { app, data }) : null);
+    events.on('online:message', ({ message }) => this.toasts.show({ kind: 'INFO', title: message.sender, body: message.subject }, open('inbox', { messageId: message.id })));
+    events.on('online:notification', ({ notification }) => {
+      const target = { TAX: open('wallet', { tab: 'taxes' }), AUCTION: open('market', { tab: 'auctions' }), REWARD: open('wallet') }[notification.kind] ?? null;
+      this.toasts.show(notification, target);
+    });
+    events.on('online:error', ({ error }) => this.toasts.show({ kind: 'WARNING', title: CONFIG.ui.errors[error.code] ?? CONFIG.ui.errors.INTERNAL }));
+    this.online.stores.inbox.on(() => this.hud.phoneBadge(this.phoneBadge()));
+    this.online.stores.player.on(() => this.hud.phoneBadge(this.phoneBadge()));
+  }
+
+  /** New things in the phone (unresolved messages, unpaid taxes), shown on its HUD icon. */
+  phoneBadge() {
+    if (this.online.status !== 'online') return 0;
+    return this.online.stores.inbox.get().messages.filter((m) => !m.resolved).length + (this.online.restrictions.length ? 1 : 0);
   }
 
   /** Slow enough to go into the place in front of you. */

@@ -112,6 +112,61 @@ export class Online {
     }
   }
 
+  // ── The phone's data ──────────────────────────────────────────────────
+
+  refreshPhone() {
+    if (this.status !== 'online') return;
+    this.refreshWallet();
+    this.refreshInbox();
+    this.refreshQuests();
+  }
+
+  async refreshInbox() {
+    const messages = await this.attempt(this.api.inbox());
+    if (messages) this.stores.inbox.set({ messages });
+  }
+
+  async refreshTransactions() {
+    const transactions = await this.attempt(this.api.transactions());
+    if (transactions) this.stores.wallet.set({ transactions });
+  }
+
+  async refreshQuests() {
+    const quests = await this.attempt(this.api.quests());
+    if (quests) this.stores.world.set({ quests });
+  }
+
+  async acceptQuest(id) {
+    if (await this.attempt(this.api.acceptQuest({ id }))) this.refreshQuests();
+  }
+
+  /** After coins changed: the wallet, its history and the quests (a decision can finish one). */
+  afterMoney() {
+    this.refreshWallet();
+    this.refreshTransactions();
+    this.refreshQuests();
+  }
+
+  /** Shows a DecisionOutcome and brings the money views up to date. */
+  async showOutcome(outcome) {
+    this.afterMoney();
+    await this.game.outcome.show(outcome);
+  }
+
+  /** An action on a message; real personal data comes back as { blocked: true } (the app explains it). */
+  async inboxAction(id, action, payload) {
+    try {
+      const outcome = await this.api.inboxAction({ id, action, payload: payload || undefined });
+      this.refreshInbox();
+      await this.showOutcome(outcome);
+      return { outcome };
+    } catch (err) {
+      if (err.code === 'REAL_DATA_BLOCKED') return { blocked: true };
+      this.events.emit('online:error', { error: err });
+      return null;
+    }
+  }
+
   async refreshWallet() {
     const wallet = await this.attempt(this.api.wallet());
     if (wallet) {
@@ -143,6 +198,14 @@ export class Online {
       this.setProfile({ restrictions: wallet.restrictions, taxDebt: wallet.taxDebt, coins: wallet.coins });
     });
     rt.on(EVENTS.RESTRICTIONS_UPDATED, ({ restrictions }) => this.setProfile({ restrictions }));
+    rt.on(EVENTS.INBOX_NEW, ({ message }) => {
+      this.stores.inbox.set({ messages: [message, ...this.stores.inbox.get().messages.filter((m) => m.id !== message.id)] });
+      this.events.emit('online:message', { message });
+    });
+    rt.on(EVENTS.NOTIFICATION, ({ notification }) => {
+      this.events.emit('online:notification', { notification });
+      this.afterMoney();
+    });
     rt.on(EVENTS.AUCTION_UPDATED, ({ auction }) => {
       const list = world.get().auctions.filter((a) => a.id !== auction.id);
       if (auction.worldId === world.get().worldId) world.set({ auctions: [...list, auction] });
