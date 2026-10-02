@@ -796,6 +796,28 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .dialogue__head { display: flex; align-items: center; gap: 12px; }
 .dialogue__body { display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
 
+/* Loans and places */
+.placepanel { width: min(980px, 100%); overflow-x: hidden; }
+.placepanel__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.loan__compare, .loan__offers, .loan__form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.loan__list { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-small); }
+.loan__pros, .loan__risks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-small); }
+.loan__pros .loan__list, .loan__risks .loan__list { flex-basis: 100%; }
+.loan.is-best { box-shadow: inset 0 0 0 3px var(--ui-good); }
+.loan--late { box-shadow: inset 6px 0 0 0 var(--ui-bad), inset 0 0 0 2px var(--ui-border); }
+.loan__take { display: flex; flex-direction: column; gap: 8px; }
+.loantable__wrap { max-width: 100%; overflow-x: auto; }
+.loantable { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.loantable th, .loantable td { padding: 8px; vertical-align: top; text-align: left; border-bottom: 2px dotted var(--ui-surface-alt); }
+.loantable thead th { font-size: var(--fs-base); }
+.loantable .is-best { background: color-mix(in srgb, var(--ui-good) 12%, var(--ui-surface)); }
+.loantable small { display: block; margin-top: 4px; width: fit-content; }
+
+/* Unpaid taxes on the HUD */
+.meter--boost.is-locked { filter: grayscale(1); opacity: 0.55; }
+.restriction { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 320px; padding: 6px 10px; font: var(--fs-small) / 1.3 var(--font-read); }
+.restriction small { flex-basis: 100%; color: var(--ink-soft); }
+
 /* The phone on the HUD */
 .hud__phone { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 .hud__phone kbd { font: 400 12px var(--font-display); }

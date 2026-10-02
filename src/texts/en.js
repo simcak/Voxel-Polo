@@ -532,6 +532,17 @@ export default {
       typing: '{name} is typing…', finished: 'The conversation is over.', you: 'You', system: 'Game', talkTo: 'Talk to {name}',
       close: 'Leave',
     },
+    loans: {
+      amount: 'How much do you need?', compare: 'Compare offers', mine: 'My loans', none: 'You have no loans.',
+      lenders: { FAMILY: 'Family', FRIEND: 'A friend', BANK: 'Bank', NON_BANK: 'Non-bank lender' },
+      interest: 'Interest', apr: 'APR', fees: 'Fees', installment: 'Payment', term: 'Term', days: '{n} days', pros: 'Pros', risks: 'Risks',
+      lowestApr: 'Lowest APR', take: 'Take this loan', confirm: 'Borrow {amount} from {lender}? You will have to repay it with interest.', yes: 'Yes, borrow', no: 'No',
+      remaining: 'Left to repay', nextDue: 'Next payment', schedule: 'Repayment schedule', due: 'Due', repay: 'Pay the next payment',
+      status: { ACTIVE: 'repaying', LATE: 'late', PAID: 'repaid' },
+      explainApr: 'APR (annual percentage rate) is the whole yearly cost of a loan: interest and every fee together. Compare loans by it, not by the interest alone.',
+    },
+    bank: { title: 'Wawel Bank', intro: 'Loans with a clear contract. Before you borrow, ask yourself: do I need it, can I afford the payments, what if something goes wrong?' },
+    restriction: { noBoost: 'No boost: unpaid taxes', slowed: 'Slower flight: unpaid taxes', toTaxes: 'Wallet → Taxes ({key})' },
     defaultName: 'Player',
   },
 };

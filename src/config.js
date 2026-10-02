@@ -1364,7 +1364,8 @@ export const CONFIG = {
   // Notifications (toasts): seconds on screen, how many at once.
   toasts: { life: 7, max: 4 },
   // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
-  economyUi: { countUp: 1.1, ledger: 40 },
+  // Loans: the amount asked for at first and the step of its field.
+  economyUi: { countUp: 1.1, ledger: 40, loanAmount: 2500, loanStep: 100 },
 
   // ── Server and the online world ────────────────────────────────────────────
   // Where the economy and the shared world come from (src/net/source.js): a page the server sent (it adds a meta tag)

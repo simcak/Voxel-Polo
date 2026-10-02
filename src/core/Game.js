@@ -35,6 +35,8 @@ import { inboxApp } from '../ui/phone/InboxApp.js';
 import { mapApp } from '../ui/phone/MapApp.js';
 import { chatApp } from '../ui/phone/ChatApp.js';
 import { DialoguePanel } from '../ui/DialoguePanel.js';
+import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
+import { loansTab } from '../ui/phone/loansTab.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
@@ -104,7 +106,8 @@ export class Game {
     this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
     this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab }), questsApp(), inboxApp(), mapApp()]);
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), mapApp()]);
+    this.placePanel = new PlacePanel(root, this, { bank: bankPlace });
     this.dialogue = new DialoguePanel(root, this);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
@@ -770,7 +773,8 @@ export class Game {
       const challenge = world.challenges.find((c) => c.id === poi.refId);
       // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md (Challenge.scenarioId)
       if (challenge?.scenarioId) this.openPanel('dialogue', { scenarioId: challenge.scenarioId, title: poi.label });
-    } else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
+    } else if (['SHOP', 'CRAFTING', 'BANK', 'AUCTION'].includes(poi.kind)) this.openPanel('shop', { poi });
+    else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
   }
 
   /** New things in the phone (unresolved messages, unpaid taxes), shown on its HUD icon. */

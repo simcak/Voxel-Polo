@@ -61,9 +61,13 @@ export class Hud {
       place: $('[data-place]'),
       prompt: $('[data-prompt]'),
       phone: $('[data-phone]'),
+      restriction: $('[data-restriction]'),
+      restrictionText: $('[data-restriction-text]'),
+      restrictionHint: $('[data-restriction-hint]'),
       phoneCount: $('[data-phone-count]'),
     };
     this.el.phone.querySelector('[data-phone-icon]').innerHTML = pixelIcon('phone', 24);
+    this.el.restriction.querySelector('[data-restriction-icon]').innerHTML = pixelIcon('lock', 20);
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
@@ -217,6 +221,20 @@ export class Hud {
     node.classList.add(cls);
   }
 
+  /** Unpaid taxes in free flight: the boost greys out with a lock, slower flight is said, the way to pay is shown. */
+  updateRestriction(limits) {
+    const E = this.el;
+    const R = UI.restriction;
+    const text = limits?.noBoost ? R.noBoost : limits && limits.speed < 1 ? R.slowed : '';
+    E.boost.classList.toggle('is-locked', !!limits?.noBoost);
+    if (text === this.shownRestriction) return;
+    this.shownRestriction = text;
+    E.restriction.hidden = !text;
+    E.restrictionText.textContent = text;
+    E.restrictionHint.textContent = fmt(R.toTaxes, { key: keysFor('phone') });
+    E.boost.title = limits?.noBoost ? R.noBoost : '';
+  }
+
   /** The phone in the corner while flying over the city: its key and what is new in it. */
   phoneShown(shown) {
     if (this.el.phone.hidden === !shown) return;
@@ -306,6 +324,7 @@ export class Hud {
 
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
     E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
+    this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;

@@ -532,6 +532,17 @@ export default {
       typing: '{name} píše…', finished: 'Rozhovor skončil.', you: 'Ty', system: 'Hra', talkTo: 'Mluvíš s: {name}',
       close: 'Odejít',
     },
+    loans: {
+      amount: 'Kolik potřebuješ?', compare: 'Srovnat nabídky', mine: 'Moje půjčky', none: 'Nemáš žádnou půjčku.',
+      lenders: { FAMILY: 'Rodina', FRIEND: 'Kamarád', BANK: 'Banka', NON_BANK: 'Nebankovka' },
+      interest: 'Úrok', apr: 'RPSN', fees: 'Poplatky', installment: 'Splátka', term: 'Doba', days: '{n} dní', pros: 'Plusy', risks: 'Rizika',
+      lowestApr: 'Nejnižší RPSN', take: 'Vzít tuto půjčku', confirm: 'Půjčit si {amount} od: {lender}? Vrátit to musíš i s úrokem.', yes: 'Ano, půjčit', no: 'Ne',
+      remaining: 'Zbývá splatit', nextDue: 'Další splátka', schedule: 'Splátkový kalendář', due: 'Splatnost', repay: 'Zaplatit další splátku',
+      status: { ACTIVE: 'splácí se', LATE: 'po splatnosti', PAID: 'splaceno' },
+      explainApr: 'RPSN (roční procentní sazba nákladů) je celková roční cena půjčky: úrok i všechny poplatky dohromady. Půjčky srovnávej podle ní, ne jen podle úroku.',
+    },
+    bank: { title: 'Banka Wawel', intro: 'Půjčky s jasnou smlouvou. Než si půjčíš, zeptej se: potřebuju to opravdu, zvládnu splátky, co když se něco pokazí?' },
+    restriction: { noBoost: 'Bez boostu: nezaplacené daně', slowed: 'Pomalejší let: nezaplacené daně', toTaxes: 'Peněženka → Daně ({key})' },
     defaultName: 'Hráč',
   },
 };
