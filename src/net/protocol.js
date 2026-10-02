@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { RIDER_MODES } from '../../shared/src/constants.js';
 
 // Wire format shared by the LAN server (Node) and the page. Plain JSON, numbers rounded.
 // Riders travel as flat arrays (see RIDER), everything that points at a rider or a missile uses ids, a beacon its index.
@@ -11,7 +12,7 @@ export const NET = {
   maxExtrapolate: 0.2,        // seconds balls are predicted ahead of the last snapshot
 };
 
-const MODES = ['fly', 'down', 'walk', 'mount', 'bench'];
+const MODES = RIDER_MODES;
 const TRICKS = Object.keys(CONFIG.tricks.list);
 const BEACON_STATES = ['hidden', 'free', 'claimed'];
 export const r2 = (v) => Math.round(v * 100) / 100;

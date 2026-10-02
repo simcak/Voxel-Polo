@@ -76,7 +76,7 @@ export async function intoWorld(page, { daytime = 'noon' } = {}) {
     game.startWorld();
     game.pause = () => {}; // a headless page has no pointer lock to lose
   }, daytime);
-  await page.waitForFunction(() => window.skyhoop.online.stores.world.get().pois.length > 0);
+  await page.waitForFunction(() => window.skyhoop.online.stores.world.get().pois.length > 0 && window.skyhoop.online.stores.wallet.get().wallet);
 }
 
 /** Holds or releases keys of the game (KeyboardEvent codes). */

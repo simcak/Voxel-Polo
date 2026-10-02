@@ -303,6 +303,32 @@ export {};
  */
 
 /**
+ * A place in the line-up of the arena of a city: who (the generated nickname and the skin others see), where (team,
+ * role and index of src/config.js lineup) and whether they are ready; `riderId` is their rider while a match runs.
+ * @typedef {object} ArenaSeat
+ * @property {string} playerId
+ * @property {string} nickname
+ * @property {SkinId} skinId
+ * @property {string} team
+ * @property {string} role
+ * @property {number} index
+ * @property {boolean} ready
+ * @property {number} [riderId]
+ */
+
+/**
+ * The arena of a city as everybody in that world sees it. `startsIn`: seconds until the match starts (GATHERING, as of
+ * sending); `matchId` and `score` (points per team, in the order of the arena's teams) while RUNNING.
+ * @typedef {object} ArenaState
+ * @property {WorldId} worldId
+ * @property {'IDLE' | 'GATHERING' | 'RUNNING'} phase
+ * @property {ArenaSeat[]} seats
+ * @property {number} [startsIn]
+ * @property {string} [matchId]
+ * @property {number[]} [score]
+ */
+
+/**
  * @typedef {object} Notification
  * @property {'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'} kind
  * @property {string} title

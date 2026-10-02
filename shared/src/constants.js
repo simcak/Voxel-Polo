@@ -96,6 +96,18 @@ export const QUEST_STATUSES = Object.freeze(['AVAILABLE', 'ACTIVE', 'DONE']);
 export const CHALLENGE_KINDS = Object.freeze(['RINGS', 'DISCOVERY', 'LOGIC']);
 export const NOTIFICATION_KINDS = Object.freeze(['INFO', 'WARNING', 'REWARD', 'TAX', 'AUCTION', 'MATCH']);
 export const MATCH_MODES = Object.freeze(['SOLO', 'LAN', 'ONLINE']);
+
+/**
+ * What a rider is doing, by index on the wire (player:move `m`, world:snapshot, the match protocol): on the scooter,
+ * fallen off and dazed, on foot (walking to it or away from a parked one), climbing back on, sitting out a foul.
+ */
+export const RIDER_MODES = Object.freeze(['fly', 'down', 'walk', 'mount', 'bench']);
+
+/**
+ * The arena of a city (ArenaState.phase): nobody signed up · people sign up and a countdown runs · a match is on
+ * (latecomers take over a bot, leavers hand theirs to one).
+ */
+export const ARENA_PHASES = Object.freeze(['IDLE', 'GATHERING', 'RUNNING']);
 export const CRYPTO_SIDES = Object.freeze(['BUY', 'SELL']);
 
 /** Scooter skins. The colours of each one are in src/config.js (scooter.skins[skinId]). */
