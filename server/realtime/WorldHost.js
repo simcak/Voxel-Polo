@@ -7,7 +7,8 @@ import { EMOTES } from '../../shared/src/constants.js';
 import { EVENTS } from '../../shared/src/events.js';
 import { r2 } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
-import { inBounds, maxRoamSpeed, regionOf } from '../lib/worldGeometry.js';
+import { maxRoamSpeed } from '../../src/rules/restrictions.js';
+import { inBounds, regionOf } from '../lib/worldGeometry.js';
 
 /** @typedef {import('../../shared/src/types.js').WorldPlayer} WorldPlayer */
 /** @typedef {import('../../shared/src/types.js').SkinId} SkinId */

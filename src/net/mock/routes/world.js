@@ -2,7 +2,9 @@
 // the map, challenges with their proofs and leaderboards, and ONLINE matchmaking with the prize after a match.
 import { CONFIG } from '../../../config.js';
 import { EVENTS } from '../../../../shared/src/events.js';
-import { CHALLENGE_PROOF, EMOTES, REALTIME } from '../../../../shared/src/constants.js';
+import { checkRun } from '../../../../shared/src/challengeProof.js';
+import { EMOTES, REALTIME } from '../../../../shared/src/constants.js';
+import { maxRoamSpeed } from '../../../rules/restrictions.js';
 import { r2 } from '../../protocol.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F } from '../fixtures.js';
@@ -34,31 +36,26 @@ function challengeOut(server, c) {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /**
- * Checks a flight against its challenge like the server would: a run token it handed out, rings passed in order and
- * close to where the samples were at those times, no speed beyond what a scooter can do, and a time no shorter than
- * the clock allows.
+ * Checks a flight against its challenge: a RINGS flight exactly like the server (shared checkRun: the run token it
+ * handed out, the rings, the speed, the clock); a DISCOVERY flight reaches the place without going faster than a
+ * scooter can.
  */
 export function verifyProof(server, c, { timeMs, proof }) {
-  const C = M.challenges;
   const samples = proof?.samples ?? [];
   if (!Array.isArray(samples) || samples.length < 2) return false;
+  if (c.kind === 'RINGS') {
+    const run = server.state.challenges.runs[proof.token] ?? null;
+    const topSpeed = maxRoamSpeed(c.worldId, server.restrictions());
+    return checkRun({ challenge: c, run, timeMs, proof: { ringTimesMs: proof.ringTimesMs ?? [], samples }, now: server.now(), topSpeed }) === null;
+  }
+  if (c.kind !== 'DISCOVERY') return false;
   for (let i = 1; i < samples.length; i++) {
     const [t0, x0, y0, z0] = samples[i - 1];
     const [t1, x1, y1, z1] = samples[i];
     if (t1 <= t0) return false;
-    if (Math.hypot(x1 - x0, y1 - y0, z1 - z0) / ((t1 - t0) / MS) > C.maxSpeed) return false;
+    if (Math.hypot(x1 - x0, y1 - y0, z1 - z0) / ((t1 - t0) / MS) > M.challenges.maxSpeed) return false;
   }
-  const near = (p, radius) => samples.some(([, x, y, z]) => dist({ x, y, z }, p) <= radius);
-  if (c.kind === 'DISCOVERY') return near(c.position, c.radius);
-  if (c.kind !== 'RINGS') return false;
-  const run = server.state.challenges.runs[proof.token];
-  if (!run || run.challengeId !== c.id) return false;
-  const times = proof.ringTimesMs ?? [];
-  if (times.length !== c.rings.length || times.some((t, i) => i && t <= times[i - 1])) return false;
-  if (Math.abs(timeMs - times.at(-1)) > C.timeTolerance * MS || timeMs > c.timeLimitSec * MS) return false;
-  if (server.now() - run.startedAt < timeMs - C.timeTolerance * MS) return false;
-  const step = MS / CHALLENGE_PROOF.sampleHz;
-  return c.rings.every((ring, i) => samples.some(([t, x, y, z]) => Math.abs(t - times[i]) <= step * C.sampleSlack && dist({ x, y, z }, ring.position) <= ring.radius + C.ringTolerance));
+  return samples.some(([, x, y, z]) => dist({ x, y, z }, c.position) <= c.radius);
 }
 
 export function install(server) {

@@ -127,5 +127,16 @@ export const DIALOGUE = Object.freeze({ maxMessageLength: 280 });
 /** Renting a scooter instead of buying it (POST /market/scooters/:itemId/rent): the longest rental in hours. */
 export const SCOOTER_RENTAL = Object.freeze({ maxHours: 24 });
 
-/** The flight samples a client records during a RINGS challenge for its ChallengeProof. */
-export const CHALLENGE_PROOF = Object.freeze({ sampleHz: 10 });
+/**
+ * The flight samples a client records during a RINGS challenge for its ChallengeProof, and how strictly a proof is
+ * checked (challengeProof.js: the server and the mocks of the frontend check the same way).
+ */
+export const CHALLENGE_PROOF = Object.freeze({
+  sampleHz: 10,
+  speedTolerance: 0.15,       // over the fastest possible flight of src/config.js
+  ringTolerance: 3,           // metres beyond a ring's radius
+  latencyToleranceMs: 2000,   // timeMs may exceed the clock since challenge:start by this much
+  finishToleranceMs: 300,     // between the last ring and timeMs
+  sampleSlackMeters: 2,       // a flight sample may be this much further than the top speed allows
+  minSampleCoverage: 0.6,     // share of sampleHz the samples must reach
+});

@@ -16,6 +16,23 @@ export function flightLimits(restrictions = []) {
   };
 }
 
+/**
+ * The fastest a rider can fly over the city (m/s), from CONFIG: boost (or full throttle with NO_BOOST) for the
+ * fastest role, times roam.speed; a turbo; strafing and climbing on top. SLOWED multiplies it. The server checks moves
+ * and challenge proofs by it, the mocks too.
+ * @param {string} worldId @param {string[]} restrictions
+ */
+export function maxRoamSpeed(worldId, restrictions = []) {
+  const F = CONFIG.flight;
+  const roleSpeed = Math.max(...Object.values(CONFIG.roles).map((r) => r.speed ?? 1));
+  const roam = CONFIG.arenas[worldId]?.roam?.speed ?? 1;
+  const top = restrictions.includes('NO_BOOST') ? F.maxSpeed : F.boostSpeed;
+  const turbo = Math.max(...CONFIG.drift.turboSpeed, ...CONFIG.match.rocketStart.turboSpeed);
+  const forward = Math.max(top * roleSpeed * roam, turbo);
+  const slow = restrictions.includes('SLOWED') ? RESTRICTION_EFFECTS.SLOWED.speedFactor : 1;
+  return Math.hypot(forward, F.strafeSpeed, F.climbSpeed) * slow;
+}
+
 /** NO_SKINS: the scooter shows the team colours everywhere. */
 export const skinAllowed = (restrictions = []) => !restrictions.includes('NO_SKINS');
 

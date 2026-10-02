@@ -1424,8 +1424,9 @@ export const CONFIG = {
       count: 4, speed: [16, 28], height: [95, 130], emoteEvery: [10, 25], answerRadius: 150, answerDelay: 1.2,
       skins: ['SUNSET', 'MINT', 'NIGHT', 'GOLD', 'DRAGON', 'DEFAULT'], answers: { to: 'WAVE', with: 'WAVE' },
     },
-    // Proofs of a flight: top speed (m/s), slack of times (s) and rings (m), samples around a ring time.
-    challenges: { maxSpeed: 90, timeTolerance: 1.5, ringTolerance: 4, sampleSlack: 3, boardLength: 10, seedTimes: [38500, 44200, 51800], discoveryQuest: 'quest-dragon' },
+    // Challenges: top speed of a DISCOVERY flight (m/s; a RINGS proof is checked like on the server, shared
+    // CHALLENGE_PROOF), the leaderboard.
+    challenges: { maxSpeed: 90, boardLength: 10, seedTimes: [38500, 44200, 51800], discoveryQuest: 'quest-dragon' },
     matchmaking: { wait: 4, found: 1 },                    // seconds to match:found; people per team found
     prize: { played: 60, win: 240, goal: 20 },             // gross prize of an ONLINE / LAN match
   },

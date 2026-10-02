@@ -1,18 +1,18 @@
 // @ts-check
 // Challenges of the open world and their leaderboards.
-// RINGS: challenge:start gives a token and the server time; the attempt's proof is checked (verify.js).
+// RINGS: challenge:start gives a token and the server time; the attempt's proof is checked (shared/src/challengeProof.js).
 // DISCOVERY: done when the WorldHost sees the player within its radius; the page reports nothing.
 // LOGIC: a puzzle at a place that moves (rotation, activeHours); it is a dialogue with its NPC, the answer is checked
 //   by the scenario engine; the next puzzle of content/logicPuzzles.json comes with every move.
 // Rewards are taxed income through the ledger, the first time only.
 import { randomBytes } from 'node:crypto';
+import { checkRun } from '../../../shared/src/challengeProof.js';
 import { EVENTS } from '../../../shared/src/events.js';
+import { maxRoamSpeed } from '../../../src/rules/restrictions.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { AppError } from '../../plugins/errors.js';
 import { hours } from '../../lib/clock.js';
 import { localize } from '../../lib/text.js';
-import { maxRoamSpeed } from '../../lib/worldGeometry.js';
-import { checkRun } from './verify.js';
 
 /** @typedef {import('../../../shared/src/types.js').Challenge} Challenge */
 /** @typedef {import('../../../shared/src/types.js').LeaderboardEntry} LeaderboardEntry */
@@ -135,8 +135,8 @@ export function createChallengeService(ctx) {
       const run = q.getRun.get(proof.token, player.id) ?? null;
       const now = clock.now();
       if (run && now - run.started_at > (ch.timeLimitSec + CH.tokenGraceSec) * MS) return { accepted: false, timeMs, leaderboard: leaderboard(id) };
-      const maxSpeed = maxRoamSpeed(ch.worldId, players.restrictions(players.get(player.id))) * (1 + CH.speedTolerance);
-      const problem = checkRun({ challenge: ch, run, timeMs, proof, now, maxSpeed, tolerance: CH });
+      const topSpeed = maxRoamSpeed(ch.worldId, players.restrictions(players.get(player.id)));
+      const problem = checkRun({ challenge: ch, run: run && { challengeId: run.challenge_id, startedAt: run.started_at, used: run.used }, timeMs, proof, now, topSpeed });
       if (problem) {
         ctx.log.info({ playerId: player.id, challengeId: id, problem }, 'challenge attempt refused');
         return { accepted: false, timeMs, leaderboard: leaderboard(id) };
