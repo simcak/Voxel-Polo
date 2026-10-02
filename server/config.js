@@ -1,0 +1,223 @@
+// @ts-check
+// SERVER_CONFIG: the only source of tunable values of the server (prices, rates, intervals, limits, tolerances,
+// timeouts, nickname words). Physics and arenas are read from src/config.js, values the game needs as well from
+// shared/src/constants.js; neither is copied here. Secrets live only in .env (see .env.example).
+// Cron expressions are node-cron syntax (minute hour day month weekday).
+
+export const SERVER_CONFIG = {
+  server: {
+    port: 8080,                       // when PORT is not set in .env
+    host: '0.0.0.0',                  // every network interface: the computers of the LAN reach it
+    page: 'dist/skyhoop.html',        // the game, relative to the repository root
+    lanMetaTag: '<meta name="skyhoop-lan" content="1">', // tells the page a server is behind it
+    autoInstall: true,                // `npm run lan` installs server/node_modules once when they are missing
+    logLevel: 'info',
+    logRequests: false,               // one log line per REST request (noisy on a LAN party)
+    bodyLimitBytes: 65536,
+  },
+
+  // Defaults of the .env values (secrets have none: JWT_SECRET is generated per run when missing, with a warning).
+  env: {
+    dbPath: 'server/data/skyhoop.db', // relative to the repository root
+    corsOrigin: 'http://localhost:5173',
+    slmProvider: 'scripted',          // scripted | ollama
+    ollamaUrl: 'http://127.0.0.1:11434',
+    ollamaModel: 'qwen2.5:3b',
+    jwtSecretBytes: 32,               // length of the generated per-run secret
+  },
+
+  auth: {
+    tokenTtl: '30d',                  // a guest token lasts this long (@fastify/jwt expiresIn)
+  },
+
+  db: {
+    busyTimeoutMs: 5000,
+  },
+
+  rateLimit: {
+    windowSec: 10,                    // REST: at most `maxRequests` per player (or address) in this window
+    maxRequests: 120,
+  },
+
+  ledger: {
+    // Reason codes that may take the balance below zero (costs that run whether or not the player can pay).
+    allowNegative: ['BUSINESS_FEES'],
+    transactionsPage: 100,            // GET /wallet/transactions returns the newest this many
+  },
+
+  pricing: {
+    coinStep: 1,                      // coins are whole: every tax and fee is rounded half up to this step
+  },
+
+  player: {
+    startingCoins: 1500,
+    startingLevel: 1,
+    startingInventory: [
+      { itemId: 'part-paint', qty: 4 },
+      { itemId: 'part-metal', qty: 3 },
+      { itemId: 'part-fabric', qty: 2 },
+    ],
+    cardValidYears: 3,                // the game card expires this many years after sign-up
+    defaultLanName: 'Player',         // a LAN name that is empty or refused
+  },
+
+  // Generated nicknames: ONLINE the others see only these. Czech pairs agree in gender (m / f).
+  nicknames: {
+    cs: {
+      m: {
+        adjectives: ['Rychlý', 'Statečný', 'Tichý', 'Bystrý', 'Veselý', 'Zlatý', 'Modrý', 'Odvážný', 'Chytrý', 'Noční', 'Hbitý', 'Klidný'],
+        nouns: ['Sokol', 'Orel', 'Drak', 'Jestřáb', 'Rorýs', 'Čáp', 'Netopýr', 'Komár', 'Kormorán', 'Bažant'],
+      },
+      f: {
+        adjectives: ['Rychlá', 'Statečná', 'Tichá', 'Bystrá', 'Veselá', 'Zlatá', 'Modrá', 'Odvážná', 'Chytrá', 'Noční', 'Hbitá', 'Klidná'],
+        nouns: ['Vlaštovka', 'Sova', 'Kometa', 'Raketa', 'Čejka', 'Jiskra', 'Liška', 'Volavka', 'Straka', 'Vážka'],
+      },
+    },
+    en: {
+      any: {
+        adjectives: ['Swift', 'Brave', 'Quiet', 'Sharp', 'Merry', 'Golden', 'Blue', 'Bold', 'Clever', 'Night', 'Nimble', 'Calm'],
+        nouns: ['Falcon', 'Eagle', 'Dragon', 'Hawk', 'Swallow', 'Owl', 'Comet', 'Rocket', 'Fox', 'Heron', 'Magpie', 'Kestrel'],
+      },
+    },
+    // Own names (LAN) containing one of these (lower case, without diacritics) fall back to player.defaultLanName.
+    blocklist: ['kurv', 'kokot', 'pica', 'debil', 'zmrd', 'fuck', 'shit', 'bitch', 'nigg', 'hitler', 'nazi', 'admin', 'moderator'],
+  },
+
+  lan: {
+    tickHz: 120,                      // the match clock of the server
+    returnToLobbySec: 8,              // after the end celebration (src CONFIG.match.endCelebration) the lobby opens
+    dayDigits: 1e4,                   // the time of day travels with this precision
+  },
+
+  match: {
+    stepHz: 60,                       // fixed simulation step of a match on the server
+    snapshotEverySteps: 2,            // a snapshot goes out every this many steps (30 per second)
+    maxCatchUpSec: 0.25,              // a late tick simulates at most this much time
+  },
+
+  realtime: {
+    rateSlack: 1.5,                   // a client may send this many times the nominal rate (network jitter)
+    burstSec: 1,                      // the token bucket holds this many seconds of messages
+    maxViolations: 40,                // dropped messages within `violationWindowSec` before the connection is closed
+    violationWindowSec: 10,
+    closeCode: 1008,                  // websocket close code: policy violation
+    maxPayloadBytes: 65536,
+    otherHz: 10,                      // any other client message (world:join, challenge:start, lobby…)
+    move: {
+      speedTolerance: 0.25,           // player:move may be this much faster than the fastest possible flight
+      slackMeters: 4,                 // plus this much (rounding, a knock)
+      boundsTolerance: 0.02,          // share of the roam ellipse beyond its edge
+      ceilingTolerance: 5,            // metres above roam.ceiling
+      groundTolerance: 3,             // metres below the terrain (water, a fall)
+    },
+  },
+
+  restrictions: {
+    // CONTRACT-REQUEST: docs/contract-requests/backend-restriction-effects.md (the game must fly SLOWED the same way)
+    slowedFactor: 0.6,                // SLOWED multiplies the free-flight speed by this
+  },
+
+  taxes: {
+    // Income that is taxed later through a tax liability (instead of withheld at once): the business path.
+    liableReasons: ['BUSINESS_REVENUE', 'SALE'],
+    dueHours: 48,                     // a liability is due this long after it arose
+    lateFeeEveryHours: 24,            // an overdue liability gets LATE_FEE_RATE added this often
+    cron: '*/5 * * * *',              // checks due dates
+  },
+
+  loans: {
+    minAmount: 100,
+    maxAmount: 20000,
+    dayLengthHours: 1,                // one day of a loan (termDays, paymentEveryDays) lasts this many real hours
+    daysPerYear: 360,                 // the banking convention (ACT/360) the offers of the fixtures use
+    maxActive: 3,                     // loans a player may have at once
+    lateFeeRate: { FAMILY: 0, FRIEND: 0.02, BANK: 0.05, NON_BANK: 0.25 }, // share of an overdue installment
+    cron: '*/5 * * * *',
+  },
+
+  market: {
+    feeRate: 0.05,                    // market fee of a player's offer (paid by the buyer to the game)
+    maxOffersPerPlayer: 20,
+    maxQty: 99,
+    minBasePrice: 1,
+    maxBasePrice: 100000,
+    rentDays: 1,                      // one rental lasts this many days
+    groundTolerance: 0.5,             // a place may lie this far below the terrain (rounding of the data)
+    probeHeight: 1,                   // the solid check looks this high above a place
+    houseMarkerTolerance: 1,          // metres: a place this close to a house centre marks that building (auctions)
+    vat: 'VAT',                       // the VAT rate (a key of TAX_RATES) of a player's offer
+    restockCron: '0 4 * * *',         // the game's own offers get their stock back daily
+  },
+
+  auctions: {
+    intervalHours: 24,                // a new round of auctions in every city
+    perWorld: 3,                      // buildings per city and round
+    durationHours: 20,
+    leaseHours: 24,
+    minStep: 50,
+    startingPrice: { 1: 500, 2: 800, 3: 1200 }, // by DISTRICT_TIERS tier
+    minFootprint: 60,                 // m²: smaller houses are not auctioned
+    worlds: null,                     // null: every arena with roam (src/config.js)
+    cron: '* * * * *',                // settles ended auctions, opens the next round when due
+  },
+
+  businesses: {
+    cron: '*/10 * * * *',             // settles business days and ended leases
+    dayHours: 24,                     // one business day
+  },
+
+  crypto: {
+    feeRate: 0.015,
+    stepMinutes: 30,                  // one price step (the history of the seed data is this far apart)
+    historyLength: 96,
+    crash: { chance: 0.02, minDrop: 0.2, maxDrop: 0.45 },
+    minPrice: 0.01,
+    priceDecimals: 2,
+    qtyDecimals: 6,
+    maxQty: 1e6,
+    cron: '*/30 * * * *',
+  },
+
+  crafting: {
+    requiresRental: true,             // crafting needs a rental at a place of the right specialization…
+    officialBranchesOpen: true,       // …or an official branch of the game with that specialization
+  },
+
+  challenges: {
+    speedTolerance: 0.15,             // over the fastest possible flight of src/config.js
+    ringTolerance: 3,                 // metres beyond a ring's radius
+    latencyToleranceMs: 2000,         // timeMs may exceed the server clock since challenge:start by this much
+    finishToleranceMs: 300,           // between the last ring and timeMs
+    sampleSlackMeters: 2,             // a flight sample may be this much further than the top speed allows
+    maxRings: 50,                     // limits of a proof (request size)
+    maxSamples: 10000,
+    minSampleCoverage: 0.6,           // share of CHALLENGE_PROOF.sampleHz the samples must reach
+    tokenGraceSec: 60,                // a token lives timeLimitSec + this
+    leaderboardSize: 10,
+    logicPresenceRadius: 60,          // metres: a LOGIC puzzle is answered at its place (when the player is online)
+    rotationCron: '*/5 * * * *',
+  },
+
+  matchmaking: {
+    maxWaitSec: 30,                   // then bots fill the free places
+    tickMs: 1000,
+    prize: { win: 300, draw: 150, loss: 60, perGoal: 25 }, // gross coins of a LAN or ONLINE match (taxed income)
+  },
+
+  dialogue: {
+    timeoutMs: 8000,                  // the SLM answers within this, or the scripted dialogue takes over
+    minConfidence: 0.6,               // a classification below this goes to the scripted keywords
+    maxReplyChars: 400,
+    historyMessages: 6,               // the SLM sees this many last messages
+    temperature: 0.4,
+  },
+
+  inbox: {
+    // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
+    welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement'],
+    welcomeScenarios: ['bank-scam'],
+    // …the rest of the inbox templates and phone scenarios arrive one by one this often.
+    dripEveryHours: 6,
+    cron: '0 * * * *',
+  },
+};

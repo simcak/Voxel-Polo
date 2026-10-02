@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SHOP_SPECIALIZATIONS } from '../../shared/src/constants.js';
+import { SERVER_CONFIG } from '../config.js';
+import { hours } from '../lib/clock.js';
+import { createTestServer, guest, call } from '../test/helpers.js';
+import { loadContent } from './loader.js';
+
+const content = loadContent();
+
+test('every node of every scenario can be reached, every outcome is used', () => {
+  for (const s of Object.values(content.scenarios)) {
+    const seen = new Set();
+    const walk = (id) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const n = s.nodes[id];
+      for (const next of [...(n.choices ?? []).map((c) => c.next), ...(n.freeText?.categories ?? []).map((c) => c.next), n.freeText?.fallback]) if (next) walk(next);
+    };
+    walk(s.start);
+    assert.deepEqual([...seen].sort(), Object.keys(s.nodes).sort(), `${s.id}: unreachable nodes`);
+    const used = new Set(Object.values(s.nodes).map((n) => n.outcome).filter(Boolean));
+    assert.deepEqual([...used].sort(), Object.keys(s.outcomes).sort(), `${s.id}: unused outcomes`);
+  }
+});
+
+test('Kraków has a market place of every specialization and its own stories', () => {
+  const specs = new Set(content.shops.filter((s) => s.worldId === 'krakow').map((s) => s.specialization));
+  assert.deepEqual([...specs].sort(), [...SHOP_SPECIALIZATIONS].sort());
+  for (const id of ['advisor-fake', 'advisor-good', 'pyramid', 'crypto-get-rich', 'logic-vat', 'logic-apr']) assert.ok(content.scenarios[id], id);
+});
+
+test('the SkyClub: answering where the money comes from finishes the quest', async () => {
+  const server = await createTestServer();
+  const g = await guest(server);
+  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const s = (await api('POST', '/dialogues', { npcId: 'skyclub-recruiter' })).body.data;
+  await api('POST', `/dialogues/${s.id}/choice`, { choiceId: 'refuse' });
+  const end = (await api('POST', `/dialogues/${s.id}/message`, { text: 'Ze vstupného nových členů, ne?' })).body.data;
+  assert.equal(end.status, 'FINISHED');
+  assert.equal(end.outcome.verdict, 'GOOD');
+  assert.equal((await api('GET', '/quests')).body.data.find((q) => q.id === 'quest-skyclub').status, 'DONE');
+  await server.close();
+});
+
+test('the other messages arrive one by one; the deepfake video opens its dialogue', async () => {
+  const server = await createTestServer();
+  const g = await guest(server);
+  const api = (method, url, body) => call(server, method, url, { token: g.token, body });
+  const welcome = (await api('GET', '/inbox')).body.data.length;
+  const { inbox } = server.ctx.services;
+  let video = null;
+  for (let i = 0; i < content.inbox.length + Object.keys(content.scenarios).length && !video; i++) {
+    server.ctx.clock.advance(hours(SERVER_CONFIG.inbox.dripEveryHours));
+    inbox.dripAll();
+    inbox.dripAll(); // one per interval, not two
+    video = (await api('GET', '/inbox')).body.data.find((m) => m.scenarioId === 'crypto-get-rich');
+  }
+  assert.ok(video, 'the video arrived');
+  assert.equal(video.kind, 'VIDEO_AD');
+  const all = (await api('GET', '/inbox')).body.data;
+  assert.ok(all.length > welcome);
+  assert.equal(new Set(all.map((m) => m.subject)).size, all.length, 'no message twice');
+  const d = (await api('POST', '/dialogues', { scenarioId: video.scenarioId })).body.data;
+  const done = (await api('POST', `/dialogues/${d.id}/choice`, { choiceId: 'report' })).body.data;
+  assert.equal(done.outcome.verdict, 'GOOD');
+  assert.equal((await api('GET', '/inbox')).body.data.find((m) => m.id === video.id).resolved, true);
+  await server.close();
+});

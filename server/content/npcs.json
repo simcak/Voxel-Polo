@@ -1,0 +1,32 @@
+[
+  {
+    "id": "advisor-fake",
+    "name": { "cs": "Pan Zlatoústý", "en": "Mr Goldtongue" },
+    "role": { "cs": "„Nezávislý investiční poradce“ na Rynku, slibuje jisté zisky", "en": "An “independent investment advisor” on the Rynek, promising sure profits" },
+    "worldId": "krakow",
+    "position": { "x": -1820, "y": 0, "z": -400 },
+    "scenarioId": "advisor-fake"
+  },
+  {
+    "id": "advisor-good",
+    "name": { "cs": "Eva z Banky Wawel", "en": "Eva of Wawel Bank" },
+    "role": { "cs": "Finanční poradkyně, nejdřív se ptá na tvůj cíl", "en": "A financial advisor who asks about your goal first" },
+    "worldId": "krakow",
+    "position": { "x": -1600, "y": 0, "z": -470 },
+    "scenarioId": "advisor-good"
+  },
+  {
+    "id": "skyclub-recruiter",
+    "name": { "cs": "Kuba ze SkyClubu", "en": "Kuba of the SkyClub" },
+    "role": { "cs": "Nadšeně nabírá nové členy do „klubu“ v Kazimierzi", "en": "Keenly recruits new members for a “club” in Kazimierz" },
+    "worldId": "krakow",
+    "position": { "x": -966, "y": 0, "z": 766 },
+    "scenarioId": "pyramid"
+  },
+  {
+    "id": "crypto-max",
+    "name": { "cs": "„SkyStar Max“", "en": "“SkyStar Max”" },
+    "role": { "cs": "Píše do telefonu jako slavný závodník, posílá video s krypto tipem", "en": "Writes to your phone as a famous racer, sends a video with a crypto tip" },
+    "scenarioId": "crypto-get-rich"
+  }
+]

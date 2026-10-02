@@ -1,0 +1,318 @@
+{
+  "errors": {
+    "UNAUTHORIZED": {
+      "cs": "Nejdřív se přihlas jako host.",
+      "en": "Sign in as a guest first."
+    },
+    "VALIDATION": {
+      "cs": "Neplatný požadavek.",
+      "en": "Invalid request."
+    },
+    "NOT_FOUND": {
+      "cs": "Nenalezeno.",
+      "en": "Not found."
+    },
+    "INSUFFICIENT_FUNDS": {
+      "cs": "Na to nemáš dost coinů.",
+      "en": "You don't have enough coins for that."
+    },
+    "REAL_DATA_BLOCKED": {
+      "cs": "Tohle vypadá jako skutečný osobní údaj (karta, účet, e-mail, telefon nebo adresa). Ve hře ho nikdy nepiš: hra skutečné údaje nepotřebuje a podvodníci je zneužívají.",
+      "en": "This looks like real personal data (a card, an account, an e-mail, a phone number or an address). Never type it in the game: the game never needs real data and scammers misuse it."
+    },
+    "RESTRICTED": {
+      "cs": "Máš nezaplacené daně. Nejdřív je zaplať.",
+      "en": "You have unpaid taxes. Pay them first."
+    },
+    "CONFLICT": {
+      "cs": "To teď nejde.",
+      "en": "That's not possible right now."
+    },
+    "RATE_LIMITED": {
+      "cs": "Moc rychle, zkus to za chvíli.",
+      "en": "Too fast, try again in a moment."
+    },
+    "INTERNAL": {
+      "cs": "Na serveru se něco pokazilo.",
+      "en": "Something went wrong on the server."
+    }
+  },
+  "notifications": {
+    "taxOverdue": {
+      "title": {
+        "cs": "Daně po splatnosti",
+        "en": "Taxes overdue"
+      },
+      "body": {
+        "cs": "Nezaplatil jsi daň {taxDebt} včas. Penále {lateFee}. Do zaplacení nemáš boost a letíš pomaleji, skiny se neukazují.",
+        "en": "You didn't pay the tax of {taxDebt} in time. Late fee {lateFee}. Until you pay you have no boost, fly slower and your skins don't show."
+      }
+    },
+    "taxDue": {
+      "title": {
+        "cs": "Nová daňová povinnost",
+        "en": "New tax to pay"
+      },
+      "body": {
+        "cs": "Z příjmu {gross} máš zaplatit daň {tax} do {dueDate}.",
+        "en": "From the income of {gross} you owe {tax} in tax by {dueDate}."
+      }
+    },
+    "loanDue": {
+      "title": {
+        "cs": "Splátka půjčky",
+        "en": "Loan installment"
+      },
+      "body": {
+        "cs": "Splátka {amount} je po splatnosti. Sankce {fee}.",
+        "en": "The installment of {amount} is overdue. Penalty {fee}."
+      }
+    },
+    "loanPaid": {
+      "title": {
+        "cs": "Splátka zaplacena",
+        "en": "Installment paid"
+      },
+      "body": {
+        "cs": "Automaticky strženo {amount}.",
+        "en": "{amount} was paid automatically."
+      }
+    },
+    "outbid": {
+      "title": {
+        "cs": "Někdo tě přehodil",
+        "en": "You were outbid"
+      },
+      "body": {
+        "cs": "Tvůj příhoz {amount} se ti vrátil. Aktuální cena je {currentBid}.",
+        "en": "Your bid of {amount} came back to you. The price is now {currentBid}."
+      }
+    },
+    "auctionWon": {
+      "title": {
+        "cs": "Vyhrál jsi aukci",
+        "en": "You won the auction"
+      },
+      "body": {
+        "cs": "Budova je tvoje na {leaseHours} h. Vyber podnikatelský nápad.",
+        "en": "The building is yours for {leaseHours} h. Pick a business idea."
+      }
+    },
+    "leaseEnded": {
+      "title": {
+        "cs": "Pronájem skončil",
+        "en": "The lease has ended"
+      },
+      "body": {
+        "cs": "Tvůj podnik v budově {buildingId} skončil.",
+        "en": "Your business in building {buildingId} has ended."
+      }
+    },
+    "discovered": {
+      "title": {
+        "cs": "Objeveno!",
+        "en": "Discovered!"
+      }
+    },
+    "matchPrize": {
+      "title": {
+        "cs": "Prémie za zápas",
+        "en": "Match prize"
+      },
+      "body": {
+        "cs": "Hrubě {gross}, daň {tax}, čistě {net}.",
+        "en": "Gross {gross}, tax {tax}, net {net}."
+      }
+    },
+    "sessionExpired": {
+      "title": {
+        "cs": "Přihlášení vypršelo",
+        "en": "Your sign-in expired"
+      },
+      "body": {
+        "cs": "Přihlas se znovu jako host.",
+        "en": "Sign in as a guest again."
+      }
+    }
+  },
+  "transactions": {
+    "STARTING_BALANCE": {
+      "cs": "Startovní kapitál nového letce",
+      "en": "Starting capital of a new flyer"
+    },
+    "VAT": {
+      "cs": "DPH z nákupu",
+      "en": "VAT on a purchase"
+    },
+    "MARKET_FEE": {
+      "cs": "Poplatek trhu",
+      "en": "Market fee"
+    },
+    "SALE": {
+      "cs": "Prodej: {item}",
+      "en": "Sale: {item}"
+    },
+    "PURCHASE": {
+      "cs": "Nákup: {item}",
+      "en": "Purchase: {item}"
+    },
+    "RENT": {
+      "cs": "Nájem: {place}",
+      "en": "Rent: {place}"
+    },
+    "TAX_PAYMENT": {
+      "cs": "Zaplacená daň",
+      "en": "Tax paid"
+    },
+    "LATE_FEE": {
+      "cs": "Penále za pozdní platbu daně",
+      "en": "Late fee on taxes"
+    },
+    "LOAN_DISBURSED": {
+      "cs": "Půjčka: {lender}",
+      "en": "Loan: {lender}"
+    },
+    "LOAN_REPAYMENT": {
+      "cs": "Splátka půjčky: {lender}",
+      "en": "Loan repayment: {lender}"
+    },
+    "AUCTION_WON": {
+      "cs": "Příhoz v aukci: {buildingId}",
+      "en": "Auction bid: {buildingId}"
+    },
+    "AUCTION_REFUND": {
+      "cs": "Vrácený příhoz: {buildingId}",
+      "en": "Bid returned: {buildingId}"
+    },
+    "BUSINESS_FEES": {
+      "cs": "Poplatky podniku: {idea}",
+      "en": "Business fees: {idea}"
+    },
+    "BUSINESS_START": {
+      "cs": "Rozjezd podniku: {idea}",
+      "en": "Business start: {idea}"
+    },
+    "BUSINESS_REVENUE": {
+      "cs": "Tržby podniku: {idea}",
+      "en": "Business revenue: {idea}"
+    },
+    "CRAFTING": {
+      "cs": "Výroba: {item}",
+      "en": "Crafting: {item}"
+    },
+    "CRYPTO_BUY": {
+      "cs": "Nákup {symbol}",
+      "en": "Bought {symbol}"
+    },
+    "CRYPTO_SELL": {
+      "cs": "Prodej {symbol}",
+      "en": "Sold {symbol}"
+    },
+    "CRYPTO_FEE": {
+      "cs": "Poplatek burzy",
+      "en": "Exchange fee"
+    },
+    "MATCH_PRIZE": {
+      "cs": "Prémie za zápas",
+      "en": "Match prize"
+    },
+    "CHALLENGE_REWARD": {
+      "cs": "Odměna za výzvu: {label}",
+      "en": "Challenge reward: {label}"
+    }
+  },
+  "dialogue": {
+    "replayNote": {
+      "cs": "Tenhle příběh už jsi jednou dohrál, tentokrát bez coinů.",
+      "en": "You have finished this story before, so no coins this time."
+    }
+  },
+  "taxes": {
+    "liability": {
+      "cs": "Daň z příjmu: {reason} ({gross})",
+      "en": "Income tax: {reason} ({gross})"
+    },
+    "lateFee": {
+      "cs": "Penále za pozdní platbu",
+      "en": "Late fee"
+    },
+    "incomeGross": {
+      "cs": "Příjmy celkem (hrubě)",
+      "en": "Total income (gross)"
+    },
+    "withheld": {
+      "cs": "Daň sražená hned",
+      "en": "Tax withheld at once"
+    },
+    "owed": {
+      "cs": "Daň k doplacení",
+      "en": "Tax still to pay"
+    },
+    "incomeNet": {
+      "cs": "Příjmy po zdanění",
+      "en": "Income after tax"
+    },
+    "reasons": {
+      "BUSINESS_REVENUE": {
+        "cs": "tržby podniku",
+        "en": "business revenue"
+      },
+      "SALE": {
+        "cs": "prodej na trhu",
+        "en": "market sale"
+      }
+    }
+  },
+  "loans": {
+    "every": {
+      "cs": "{days} dní",
+      "en": "{days} days"
+    }
+  },
+  "crypto": {
+    "gain": {
+      "cs": "vydělal",
+      "en": "gained"
+    },
+    "loss": {
+      "cs": "prodělal",
+      "en": "lost"
+    }
+  },
+  "map": {
+    "auction": {
+      "cs": "Aukce budovy · pásmo {tier}",
+      "en": "Building auction · band {tier}"
+    }
+  },
+  "slm": {
+    "language": {
+      "cs": "Czech",
+      "en": "English"
+    },
+    "system": "You are {npcName}, {npcRole}, a character in SKYHOOP, an educational game about money for young players. Stay in your role. Reply in {language}, at most {maxChars} characters, plain text, no links. Never ask for real personal data (real cards, PINs, passwords, bank accounts, e-mails, phone numbers, addresses); the only card in the game is the fictitious game card SKY-…. Nothing violent, sexual, hateful or rude.",
+    "rephrase": "Say this line in your own words, keeping its meaning, every number and every choice it offers. Output only the line:\n{line}",
+    "classify": "The player was asked: \"{prompt}\". Their answer: \"{answer}\". Which category fits the answer best? Categories: {categories}. Answer with JSON only: {\"categoryId\": \"<one of the ids or empty>\", \"confidence\": <0..1>}."
+  },
+  "safety": {
+    "dataRequests": [
+      "pin",
+      "heslo",
+      "password",
+      "cvv",
+      "cvc",
+      "iban",
+      "cislo uctu",
+      "account number",
+      "cislo karty",
+      "card number",
+      "rodne cislo",
+      "adres",
+      "address",
+      "telefon",
+      "phone",
+      "e-mail",
+      "email"
+    ]
+  }
+}

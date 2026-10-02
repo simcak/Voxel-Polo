@@ -1,0 +1,31 @@
+[
+  {
+    "id": "quest-advisors",
+    "kind": "STORY",
+    "title": { "cs": "Komu svěřit peníze?", "en": "Who to trust with your money?" },
+    "summary": { "cs": "Na Rynku nabízí „poradce“ jisté zisky, v Bance Wawel radí Eva. Promluv s oběma a poznej rozdíl.", "en": "On the Rynek an “advisor” offers sure profits, at Wawel Bank Eva gives advice. Talk to both and tell the difference." },
+    "status": "AVAILABLE",
+    "npcId": "advisor-good",
+    "worldId": "krakow",
+    "position": { "x": -1600, "y": 0, "z": -470 }
+  },
+  {
+    "id": "quest-skyclub",
+    "kind": "STORY",
+    "title": { "cs": "Klub, který nic neprodává", "en": "The club that sells nothing" },
+    "summary": { "cs": "V Kazimierzi nabírá Kuba lidi do SkyClubu. Zjisti, odkud se v klubu berou peníze.", "en": "In Kazimierz Kuba recruits people for the SkyClub. Find out where the club's money comes from." },
+    "status": "AVAILABLE",
+    "npcId": "skyclub-recruiter",
+    "worldId": "krakow",
+    "position": { "x": -966, "y": 0, "z": 766 }
+  },
+  {
+    "id": "quest-vistula",
+    "kind": "CHALLENGE",
+    "title": { "cs": "Podél Visly ke Kazimierzi", "en": "Along the Vistula to Kazimierz" },
+    "summary": { "cs": "Proleť pěti oblouky nad Vislou ze Stradomu až k mostu do 45 sekund.", "en": "Fly through five rings over the Vistula from Stradom to the bridge within 45 seconds." },
+    "status": "AVAILABLE",
+    "worldId": "krakow",
+    "position": { "x": -1700, "y": 30, "z": 470 }
+  }
+]
