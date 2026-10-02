@@ -22,6 +22,7 @@ import { Menus } from '../ui/Menus.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { NetClient, lanAvailable } from '../net/NetClient.js';
+import { Online } from '../online/Online.js';
 
 const M = CONFIG.match;
 const F = CONFIG.flight;
@@ -33,13 +34,17 @@ const SC = CONFIG.scooter;
 const MS = CONFIG.missiles;
 const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or the free flight before it) is on
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
+// UI states of a panel of the open world (phone, map, shop, dialogue): the mouse is free, but the shared world does not
+// stop: no pause, the rider hovers on the spot.
+const PANELS = ['phone', 'map', 'shop', 'dialogue'];
+const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
  * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'arrival' (flown into the arena during the
- * free flight: the match menu) · 'over' (end screen).
+ * free flight: the match menu) · 'over' (end screen) · a panel of the open world: 'phone', 'map', 'shop', 'dialogue'.
  * The Simulation (local play) or a LAN mirror (see net/) owns the game state in `ctx`.
  */
 export class Game {
@@ -72,11 +77,13 @@ export class Game {
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
     this.localCommand = ctx.command;
     this.mirror = new Mirror(ctx);        // a LAN match, when this page came from the LAN server
+    this.online = new Online(this);       // the economy and the shared world (a server, the mocks, or offline)
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
     this.ui = 'menu';
     this.lastCount = null;
+    this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
     this.events.on('sim:setup', () => this.onSetup());
     this.events.on('phase', ({ phase }) => this.onPhase(phase));
@@ -206,7 +213,8 @@ export class Game {
   }
 
   connectLan() {
-    const net = (this.net = new NetClient({ name: this.settings.name }));
+    const channel = this.online.realtime.available ? this.online.realtime : null; // one connection for the world and the lobby
+    const net = (this.net = new NetClient({ name: this.settings.name, channel }));
     this.menus.buildLan(net);
     net.onLobby = (lobby) => {
       if (!lobby) {
@@ -261,8 +269,59 @@ export class Game {
     sim.activate();
   }
 
+  // ── Panels of the open world ─────────────────────────────────────────────
+
+  get panelOpen() {
+    return PANELS.includes(this.ui);
+  }
+
+  /** Flying over a city with your rider (the phone, the map and the places of the city work only then). */
+  get roaming() {
+    return !!this.ctx.player && this.sim.phase === 'roam' && (this.ui === 'playing' || this.panelOpen);
+  }
+
+  /** Registers a panel (phone, map, shop, dialogue) by its kind. */
+  registerPanel(kind, panel) {
+    this.panels[kind] = panel;
+  }
+
+  /** Opens a panel while flying over the city: the mouse is freed, nothing pauses. Another open panel closes. */
+  openPanel(kind, arg) {
+    const panel = this.panels[kind];
+    if (!panel || !this.roaming) return false;
+    if (this.panelOpen && this.ui !== kind) this.panels[this.ui].close();
+    this.ui = kind;
+    this.playerControl.interrupt();
+    this.input.captureKeys = false;
+    this.input.releaseAll();
+    this.input.exitLock();
+    panel.open(arg);
+    return true;
+  }
+
+  /** Back to flying from a panel. */
+  closePanel() {
+    if (!this.panelOpen) return;
+    this.panels[this.ui].close();
+    this.ui = 'playing';
+    document.activeElement?.blur?.();
+    this.input.captureKeys = true;
+    this.input.requestLock();
+  }
+
+  togglePanel(kind) {
+    if (this.ui === kind) this.closePanel();
+    else this.openPanel(kind);
+  }
+
+  /** Closes whatever panel is up without touching the mouse (a match starts, the menu comes back). */
+  dropPanel() {
+    if (this.panelOpen) this.panels[this.ui].close();
+  }
+
   /** Common part of starting a local or LAN match: HUD on, menus off, mouse captured. */
   enterPlay() {
+    this.dropPanel();
     this.playerControl.reset();
     this.menus.hideAll();
     document.activeElement?.blur?.(); // Space must boost, not press the focused menu button again
@@ -340,6 +399,7 @@ export class Game {
 
   /** Back to the menu. From a LAN match this gives your place to a bot unless `keepSlot`. */
   quitToMenu(keepSlot = false) {
+    this.dropPanel();
     this.input.exitLock();
     this.input.captureKeys = false;
     this.hud.hide();
@@ -352,6 +412,7 @@ export class Game {
   /** End screen; the player's rider joins the bots for the fly-around behind it. */
   finish() {
     const { ctx } = this;
+    this.dropPanel();
     this.ui = 'over';
     this.input.exitLock();
     this.input.captureKeys = false;
@@ -486,10 +547,17 @@ export class Game {
       if (!locked && this.ui === 'playing') this.pause();
     };
     input.onKey = (code) => {
-      if (!CONFIG.controls.keys.pause.includes(code)) return;
-      if (this.ui === 'playing') this.pause();
-      else if (this.ui === 'arrival') this.keepFlying();
-      else if (this.ui === 'paused' && performance.now() - this.pausedAt > 400) this.resume(); // the Esc that unlocked the mouse must not resume
+      const K = CONFIG.controls.keys;
+      if (K.pause.includes(code)) {
+        if (this.panelOpen) {
+          if (!this.panels[this.ui].onEscape?.()) this.closePanel();
+        } else if (this.ui === 'playing') this.pause();
+        else if (this.ui === 'arrival') this.keepFlying();
+        else if (this.ui === 'paused' && performance.now() - this.pausedAt > RESUME_GUARD_MS) this.resume();
+        return;
+      }
+      for (const kind of ['phone', 'map']) if (K[kind].includes(code)) this.togglePanel(kind);
+      this.events.emit('ui:key', { code, roaming: this.roaming, ui: this.ui });
     };
     // Any click during a match (re)locks the mouse; the HUD never blocks it.
     window.addEventListener('mousedown', () => {
@@ -524,7 +592,7 @@ export class Game {
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
-      else if (p && this.ui === 'arrival') this.playerControl.hover();
+      else if (p && (this.ui === 'arrival' || this.panelOpen)) this.playerControl.hover();
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
@@ -537,7 +605,7 @@ export class Game {
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
       const pen = sim.penalty;
-      if (['playing', 'paused', 'arrival'].includes(this.ui) && p && ACTIVE.includes(sim.phase)) {
+      if ((['playing', 'paused', 'arrival'].includes(this.ui) || this.panelOpen) && p && ACTIVE.includes(sim.phase)) {
         if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
         else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {
@@ -551,7 +619,7 @@ export class Game {
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
       this.updateGoalTints();
-      const own = this.ui === 'playing' || this.ui === 'paused' ? p : null;
+      const own = this.ui === 'playing' || this.ui === 'paused' || this.panelOpen ? p : null;
       this.world.update(realDt, ctx.camera, {
         dayTime: this.dayTime(realDt),
         shooterTeam: own?.hasComet ? p.team : null,

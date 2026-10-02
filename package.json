@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs",
-    "lan": "node build.mjs && node server/lan.mjs"
+    "lan": "node build.mjs && node server/lan.mjs",
+    "test": "node --test \"src/**/*.test.js\""
   },
   "dependencies": {
     "esbuild": "^0.28.2",

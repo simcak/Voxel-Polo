@@ -1,7 +1,14 @@
+import { useLocale } from './config.js';
 import { Game } from './core/Game.js';
+import { loadSettings } from './core/settings.js';
 import { applyTheme } from './ui/theme.js';
+import { applyDomTexts } from './ui/i18n.js';
 
-applyTheme();
+// The player's language and look first: every text and colour below is read from CONFIG.
+const settings = loadSettings();
+useLocale(settings.locale);
+applyTheme(settings);
+applyDomTexts();
 
 try {
   // Exposed for tinkering from the browser console, e.g. skyhoop.ctx.player.boost = 1

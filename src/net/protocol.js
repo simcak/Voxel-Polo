@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 // Riders travel as flat arrays (see RIDER), everything that points at a rider or a missile uses ids, a beacon its index.
 
 export const NET = {
-  path: '/ws',
+  path: CONFIG.server.wsPath,
   snapshotRate: 30,           // snapshots per second from the server
   stateRate: 30,              // own-rider updates per second from each player
   interpDelay: 0.1,           // seconds other riders are shown in the past (smooth motion)

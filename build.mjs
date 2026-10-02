@@ -1,6 +1,7 @@
 // Bundles the game into single HTML files that run without a server.
 //   node build.mjs  →  dist/skyhoop.html   (open by double-click)
 //                      dist/artifact.html  (page body only, for hosts that add their own <html>/<head>)
+// The mocks (src/net/mock/) stay out: __MOCKS__ is false, so esbuild drops them as dead code.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -11,6 +12,7 @@ const result = await build({
   minify: true,
   target: 'es2020',
   legalComments: 'none',
+  define: { __MOCKS__: 'false' },
   write: false,
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');

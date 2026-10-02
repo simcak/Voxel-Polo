@@ -7,6 +7,9 @@ const K = CONFIG.controls;
  * French keyboards need AltGr (reported as Ctrl + Alt) or Option on a Mac, so those count too;
  * only real shortcuts (Ctrl or ⌘ alone) are left to the browser.
  */
+/** Keys typed into a text field or a list of the UI belong to it, not to the game. */
+const isEditable = (target) => !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
 function isTypedCharacter(e) {
   if (e.key.length !== 1 || e.isComposing) return false;
   const altGr = e.getModifierState?.('AltGraph') || (e.ctrlKey && e.altKey);
@@ -51,6 +54,7 @@ export class Input {
 
   bindListeners() {
     window.addEventListener('keydown', (e) => {
+      if (isEditable(e.target)) return;
       if (this.textHandler && isTypedCharacter(e)) {
         e.preventDefault();
         if (!e.repeat) this.textHandler(e.key);

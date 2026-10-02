@@ -2,13 +2,16 @@ import { CONFIG } from '../config.js';
 import { saveSettings } from '../core/settings.js';
 import { TEAM_IDS } from '../world/Pitch.js';
 import { pixelIcon } from './icons.js';
-import { el, fmt, guideVars, keysFor, teamName } from './text.js';
+import { el, fmt, guideVars, keysFor, teamName, uiText } from './text.js';
 import { slotName, teamSlots } from '../net/protocol.js';
 import { lanAvailable } from '../net/NetClient.js';
+import { NICKNAME } from '../../shared/src/constants.js';
 
 const TX = CONFIG.ui.texts;
+const MENU = CONFIG.ui.menu;
+const END = CONFIG.ui.end;
 
-const PAGE_TITLES = { solo: 'Solo', lan: 'LAN match' };
+const pageTitle = (mode) => MENU[`${mode}Title`] ?? '';
 
 /** Main menu (mode picker, then the Solo or LAN page), pause screen with settings, and the end-of-match screen. */
 export class Menus {
@@ -251,9 +254,9 @@ export class Menus {
     if (this.mode === 'lan') this.game.leaveLobby();
     this.mode = mode;
     if (mode === 'lan') this.game.joinLobby();
-    $('[data-page-title]').textContent = PAGE_TITLES[mode] ?? '';
+    $('[data-page-title]').textContent = pageTitle(mode);
     for (const legend of this.screens.menu.querySelectorAll('[data-legend-solo]')) {
-      legend.textContent = mode === 'lan' ? legend.dataset.legendLan : legend.dataset.legendSolo;
+      legend.textContent = uiText(mode === 'lan' ? legend.dataset.legendLan : legend.dataset.legendSolo);
     }
     this.updatePage();
     const first = mode === 'home' ? $('[data-mode]') : $('[data-back]');
@@ -280,9 +283,10 @@ export class Menus {
     const $ = this.$;
     this.net = net;
     const name = $('[data-lan-name]');
+    name.maxLength = NICKNAME.maxLength;
     name.value = this.settings.name;
     name.addEventListener('change', () => {
-      this.settings.name = name.value.trim().slice(0, 16) || 'Player';
+      this.settings.name = name.value.trim().slice(0, NICKNAME.maxLength) || CONFIG.ui.defaultName;
       name.value = this.settings.name;
       saveSettings(this.settings);
       net.setName(this.settings.name);
@@ -416,18 +420,19 @@ export class Menus {
     );
 
     const st = player?.stats;
+    const S = END.stats;
     const rows = st
       ? [
-          ['Goals', st.goals ? `${st.goals} (${st.points} pts)` : 0],
-          ['Completed passes', st.passes],
-          ['Comets knocked loose', st.steals],
-          ['Saves', st.saves],
-          ['Missiles loaded', st.loaded],
-          ['Missile hits dealt', st.fired ? `${st.hits} of ${st.fired}` : 0],
-          ['Times hit', st.hit],
-          ['Tricks', st.tricks],
-          ['Falls off the scooter', st.falls],
-          ['Typing quality', st.typed ? `${Math.round((st.typedQuality / st.typed) * 100)}% avg · ${st.typed} typed` : '–'],
+          [S.goals, st.goals ? fmt(END.goalsValue, st) : 0],
+          [S.passes, st.passes],
+          [S.steals, st.steals],
+          [S.saves, st.saves],
+          [S.loaded, st.loaded],
+          [S.hits, st.fired ? fmt(END.hitsValue, st) : 0],
+          [S.hit, st.hit],
+          [S.tricks, st.tricks],
+          [S.falls, st.falls],
+          [S.typing, st.typed ? fmt(END.typingValue, { quality: Math.round((st.typedQuality / st.typed) * 100), typed: st.typed }) : END.none],
         ]
       : [];
     $('[data-end-stats]').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, String(v)))));

@@ -11,12 +11,16 @@ const defaults = () => ({
   difficulty: CONFIG.ai.difficulty,
   team: Object.keys(CONFIG.teams)[0],
   rival: Object.keys(CONFIG.teams)[1],
-  name: 'Player',
+  name: CONFIG.ui.defaultName,
   role: Object.keys(CONFIG.roles)[0],
   pitchSize: CONFIG.pitch.defaultSize,
   arena: CONFIG.world.defaultArena,
   daytime: CONFIG.daylight.default,
   detail: CONFIG.detail.default,
+  locale: CONFIG.locale.default,
+  fontScale: CONFIG.ui.fontScale.default,
+  theme: CONFIG.ui.themes.default,
+  welcomed: false,               // the welcome overlay was shown once
 });
 
 export function loadSettings() {
@@ -38,6 +42,9 @@ export function loadSettings() {
   if (!CONFIG.arenas[s.arena]) s.arena = base.arena;
   if (!CONFIG.daylight.modes[s.daytime]) s.daytime = base.daytime;
   if (s.detail !== 'auto' && !CONFIG.detail.levels.some((l) => l.id === s.detail)) s.detail = base.detail;
+  if (!CONFIG.locale.available.includes(s.locale)) s.locale = base.locale;
+  if (!CONFIG.ui.fontScale.steps.includes(s.fontScale)) s.fontScale = base.fontScale;
+  if (!CONFIG.ui.themes.list.includes(s.theme)) s.theme = base.theme;
   return s;
 }
 
