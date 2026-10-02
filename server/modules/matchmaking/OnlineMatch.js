@@ -9,7 +9,7 @@ import { tickMatch } from '../../realtime/matchLoop.js';
 const RETURN_AFTER = CONFIG.match.endCelebration + SERVER_CONFIG.lan.returnToLobbySec;
 
 export class OnlineMatch {
-  /** @param {{ id: string, settings: object, host: import('../../MatchHost.js').MatchHost, conns: any[], onOver: Function, onEnd: Function }} o */
+  /** @param {{ id: string, settings: object, host: import('../../realtime/MatchHost.js').MatchHost, conns: any[], onOver: Function, onEnd: Function }} o */
   constructor({ id, settings, host, conns, onOver, onEnd }) {
     this.id = id;
     this.settings = settings;

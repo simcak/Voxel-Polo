@@ -7,7 +7,7 @@ import { TEAM_IDS, matchTeams, arenaId } from '../../../src/world/Pitch.js';
 import { teamSlots } from '../../../src/net/protocol.js';
 import { EVENTS } from '../../../shared/src/events.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { MatchHost } from '../../MatchHost.js';
+import { MatchHost } from '../../realtime/MatchHost.js';
 import { AppError } from '../../plugins/errors.js';
 import { newId } from '../../lib/ids.js';
 import { visibleSkin } from '../../realtime/WorldHost.js';

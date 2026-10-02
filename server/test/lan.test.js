@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { CONFIG } from '../../src/config.js';
 import { teamSlots, packRider } from '../../src/net/protocol.js';
 import { TEAM_IDS, matchTeams } from '../../src/world/Pitch.js';
-import { MatchHost } from '../MatchHost.js';
+import { MatchHost } from '../realtime/MatchHost.js';
 import { createTestServer, wsClient, waitUntil } from './helpers.js';
 
 const QUICK_TARGET = 3;          // points: a short headless match

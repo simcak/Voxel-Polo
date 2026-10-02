@@ -27,7 +27,7 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 | Jediný zdroj laditelných hodnot | `src/config.js`; `ui/theme.js` z něj plní CSS proměnné |
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Volný let nad městem před zápasem (`roam`) | antický Řím (`arenas.colosseum`), renesanční Krakov (`arenas.krakow`). `world/Region.js` (fyzika města), `world/city/plan.js` (deterministický plán, `houses[]`, dominanty), `ui/CityMap.js` |
-| LAN s autoritativním serverem | `server/lan.mjs` + `MatchHost.js`, `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js`). Hostitel a sloty, pak roam, shromáždění v aréně a `begin` |
+| LAN s autoritativním serverem | `server/lan.mjs` + `server/realtime/MatchHost.js`, `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js`). Hostitel a sloty, pak roam, shromáždění v aréně a `begin` |
 | UI | DOM (`ui/Menus.js`, `ui/Hud.js`, menu příletu do arény `#arrival`), pixelové fonty |
 | Ověřování | headless zápasy botů (Simulation v Node), WebGL screenshoty v Playwright Chromiu (`window.skyhoop`) |
 
