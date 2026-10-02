@@ -1,7 +1,34 @@
 {
-  "quest-bob": { "scenarioId": "bob-loan" },
-  "quest-bank-safety": { "scenarioId": "bank-scam", "outcomes": ["reported", "verified"] },
-  "quest-business": { "event": "auction:won" },
-  "quest-rings": { "challengeId": "krk-rings-wawel" },
-  "quest-dragon": { "challengeId": "krk-discovery-dragon" }
+  "quest-bob": {
+    "scenarioId": "bob-loan"
+  },
+  "quest-bank-safety": {
+    "scenarioId": "bank-scam",
+    "outcomes": [
+      "reported",
+      "verified"
+    ]
+  },
+  "quest-business": {
+    "event": "auction:won"
+  },
+  "quest-rings": {
+    "challengeId": "krk-rings-wawel"
+  },
+  "quest-dragon": {
+    "challengeId": "krk-discovery-dragon"
+  },
+  "quest-advisors": {
+    "scenarioId": "advisor-good"
+  },
+  "quest-skyclub": {
+    "scenarioId": "pyramid",
+    "outcomes": [
+      "understood",
+      "reported"
+    ]
+  },
+  "quest-vistula": {
+    "challengeId": "krk-rings-vistula"
+  }
 }

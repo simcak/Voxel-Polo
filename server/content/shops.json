@@ -1,0 +1,22 @@
+[
+  {
+    "id": "krk-podgorze",
+    "worldId": "krakow",
+    "name": { "cs": "Podgórze · motory a trysky", "en": "Podgórze · engines and nozzles" },
+    "specialization": "ENGINE",
+    "position": { "x": -1050, "y": 0, "z": 1350 },
+    "districtTier": 2,
+    "rentPerDay": 110,
+    "isOfficialBranch": false
+  },
+  {
+    "id": "krk-stradom",
+    "worldId": "krakow",
+    "name": { "cs": "Stradom · krejčovství letců", "en": "Stradom · flyers' tailor" },
+    "specialization": "CLOTHING",
+    "position": { "x": -1610, "y": 0, "z": 480 },
+    "districtTier": 2,
+    "rentPerDay": 100,
+    "isOfficialBranch": true
+  }
+]

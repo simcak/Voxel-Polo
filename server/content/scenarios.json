@@ -1,0 +1,1354 @@
+{
+  "advisor-fake": {
+    "id": "advisor-fake",
+    "npcId": "advisor-fake",
+    "start": "intro",
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Dobrý den, mladý letče! Jsem nezávislý investiční poradce. Fond SkyGold vám dá garantovaných 20 % měsíčně, úplně bez rizika. Dnes je poslední den za vstupních 500 coinů. Beru jen hotovost.",
+          "en": "Good day, young flyer! I am an independent investment advisor. The SkyGold fund gives you a guaranteed 20 % a month, with no risk at all. Today is the last day at an entry price of 500 coins. Cash only."
+        },
+        "choices": [
+          {
+            "id": "invest",
+            "label": {
+              "cs": "Investovat 500 coinů",
+              "en": "Invest 500 coins"
+            },
+            "next": "endInvest"
+          },
+          {
+            "id": "ask",
+            "label": {
+              "cs": "Jaké má fond poplatky a kde je registrovaný?",
+              "en": "What are the fund's fees and where is it registered?"
+            },
+            "next": "evasive"
+          },
+          {
+            "id": "refuse",
+            "label": {
+              "cs": "Odmítnout",
+              "en": "Refuse"
+            },
+            "next": "endRefuse"
+          },
+          {
+            "id": "report",
+            "label": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "next": "endReport"
+          }
+        ]
+      },
+      "evasive": {
+        "npc": {
+          "cs": "Registrace, papíry… to všechno jen zdržuje. Moji klienti už dávno zbohatli. Kdo váhá, ten prodělá. Tak co, 500 coinů?",
+          "en": "Registration, paperwork… it only slows things down. My clients got rich long ago. Who hesitates, loses. So, 500 coins?"
+        },
+        "choices": [
+          {
+            "id": "invest",
+            "label": {
+              "cs": "Investovat 500 coinů",
+              "en": "Invest 500 coins"
+            },
+            "next": "endInvest"
+          },
+          {
+            "id": "refuse",
+            "label": {
+              "cs": "Odmítnout",
+              "en": "Refuse"
+            },
+            "next": "endRefuse"
+          },
+          {
+            "id": "report",
+            "label": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "next": "endReport"
+          }
+        ]
+      },
+      "endInvest": {
+        "system": {
+          "cs": "„Poradce“ si vzal 500 coinů a zmizel v davu na Rynku. Fond SkyGold neexistuje.",
+          "en": "The “advisor” took 500 coins and vanished into the crowd on the Rynek. There is no SkyGold fund."
+        },
+        "outcome": "invest"
+      },
+      "endRefuse": {
+        "system": {
+          "cs": "Poděkoval jsi a odletěl. Poradce už mluví s někým jiným.",
+          "en": "You said no thanks and flew off. The advisor is already talking to someone else."
+        },
+        "outcome": "refuse"
+      },
+      "endReport": {
+        "system": {
+          "cs": "Nahlásil jsi ho strážcům trhu. Ukázalo se, že „fond“ už připravil o peníze několik letců.",
+          "en": "You reported him to the market wardens. It turned out the “fund” had already cost several flyers their money."
+        },
+        "outcome": "report"
+      }
+    },
+    "outcomes": {
+      "invest": {
+        "verdict": "BAD",
+        "lessonId": "guaranteed-returns",
+        "reasonCode": "SCAM_LOSS",
+        "coinsDelta": -500,
+        "title": {
+          "cs": "Garantovaný zisk neexistuje",
+          "en": "There is no guaranteed profit"
+        },
+        "explanation": {
+          "cs": "20 % měsíčně bez rizika je přes 790 % za rok. Takový výnos nikdo poctivý slíbit nemůže, protože každá investice nese riziko. Varovné znaky: garance vysokého zisku, tlak na čas („jen dnes“), platba v hotovosti a vyhýbání se otázce na registraci. Poctivého poradce si ověříš v seznamu regulátora a dá ti všechno písemně.",
+          "en": "20 % a month with no risk is over 790 % a year. Nobody honest can promise that, because every investment carries risk. Warning signs: a guaranteed high return, time pressure (“today only”), cash payment and dodging the question about registration. You can check an honest advisor in the regulator's register, and they give you everything in writing."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Podvodník by byl zastaven a ty bys dostal odměnu.",
+              "en": "The scammer would be stopped and you would get a reward."
+            },
+            "coinsDelta": 136
+          },
+          {
+            "choiceLabel": {
+              "cs": "Odmítnout",
+              "en": "Refuse"
+            },
+            "outcomeSummary": {
+              "cs": "O nic bys nepřišel.",
+              "en": "You would lose nothing."
+            },
+            "coinsDelta": 85
+          }
+        ]
+      },
+      "refuse": {
+        "verdict": "GOOD",
+        "lessonId": "too-good-to-be-true",
+        "reasonCode": "DECISION_REWARD",
+        "grossAmount": 100,
+        "taxAmount": 15,
+        "netAmount": 85,
+        "coinsDelta": 85,
+        "title": {
+          "cs": "Příliš dobré, než aby to byla pravda",
+          "en": "Too good to be true"
+        },
+        "explanation": {
+          "cs": "Správně: garantovaný vysoký výnos, spěch a hotovost jsou znaky podvodu. Za rozvahu dostáváš odměnu, je to příjem, takže z ní jde 15 % daň. Příště ho můžeš i nahlásit, aby nenapálil další.",
+          "en": "Right: a guaranteed high return, a rush and cash are signs of a scam. You get a reward for keeping a cool head; it is income, so 15 % tax comes off it. Next time you can report him too, so he cannot fool others."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Podvodník by byl zastaven a odměna vyšší.",
+              "en": "The scammer would be stopped and the reward higher."
+            },
+            "coinsDelta": 136
+          },
+          {
+            "choiceLabel": {
+              "cs": "Investovat 500 coinů",
+              "en": "Invest 500 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 500 coinů.",
+              "en": "You would lose 500 coins."
+            },
+            "coinsDelta": -500
+          }
+        ]
+      },
+      "report": {
+        "verdict": "GOOD",
+        "lessonId": "report-scam",
+        "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 160,
+        "taxAmount": 24,
+        "netAmount": 136,
+        "coinsDelta": 136,
+        "title": {
+          "cs": "Podvodník zastaven",
+          "en": "Scammer stopped"
+        },
+        "explanation": {
+          "cs": "Nahlášením jsi ochránil i ostatní. Poctivý poradce odpoví na otázku po poplatcích i registraci, podvodník uhýbá. Odměna je příjem, proto z ní jde 15 % daň.",
+          "en": "By reporting him you protected others too. An honest advisor answers questions about fees and registration, a scammer dodges them. The reward is income, so 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Odmítnout",
+              "en": "Refuse"
+            },
+            "outcomeSummary": {
+              "cs": "O nic bys nepřišel, ale podvodník by pokračoval.",
+              "en": "You would lose nothing, but the scammer would carry on."
+            },
+            "coinsDelta": 85
+          },
+          {
+            "choiceLabel": {
+              "cs": "Investovat 500 coinů",
+              "en": "Invest 500 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 500 coinů.",
+              "en": "You would lose 500 coins."
+            },
+            "coinsDelta": -500
+          }
+        ]
+      }
+    }
+  },
+  "advisor-good": {
+    "id": "advisor-good",
+    "npcId": "advisor-good",
+    "start": "intro",
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Dobrý den, jsem Eva z Banky Wawel. Než vám cokoli doporučím: na co spoříte a kdy budete peníze potřebovat?",
+          "en": "Hello, I'm Eva of Wawel Bank. Before I recommend anything: what are you saving for, and when will you need the money?"
+        },
+        "freeText": {
+          "categories": [
+            {
+              "id": "short",
+              "keywords": {
+                "cs": [
+                  "brzy",
+                  "mesic",
+                  "do roka",
+                  "letos",
+                  "skutr",
+                  "za par",
+                  "kratk"
+                ],
+                "en": [
+                  "soon",
+                  "month",
+                  "this year",
+                  "within a year",
+                  "scooter",
+                  "short"
+                ]
+              },
+              "next": "shortTerm"
+            },
+            {
+              "id": "long",
+              "keywords": {
+                "cs": [
+                  "let",
+                  "dlouh",
+                  "roky",
+                  "budoucn",
+                  "duchod",
+                  "studium"
+                ],
+                "en": [
+                  "years",
+                  "long",
+                  "future",
+                  "retire",
+                  "pension",
+                  "study"
+                ]
+              },
+              "next": "longTerm"
+            }
+          ],
+          "fallback": "horizon"
+        }
+      },
+      "horizon": {
+        "npc": {
+          "cs": "Rozumím. Pomůže mi, když vyberete jedno z tohohle:",
+          "en": "I see. It helps me if you pick one of these:"
+        },
+        "choices": [
+          {
+            "id": "short",
+            "label": {
+              "cs": "Budu je potřebovat do roka",
+              "en": "I'll need it within a year"
+            },
+            "next": "shortTerm"
+          },
+          {
+            "id": "long",
+            "label": {
+              "cs": "Spořím na roky dopředu",
+              "en": "I'm saving for years ahead"
+            },
+            "next": "longTerm"
+          }
+        ]
+      },
+      "shortTerm": {
+        "npc": {
+          "cs": "Na krátkou dobu doporučuji spořicí účet: úrok kolem 4 % ročně, peníze máte kdykoli a nic se neplatí. Akcie nebo krypto se za pár měsíců můžou propadnout a pak by vám chyběly.",
+          "en": "For a short time I recommend a savings account: about 4 % a year, your money is there any time and there are no fees. Shares or crypto can drop within a few months and then you would be short."
+        },
+        "choices": [
+          {
+            "id": "savings",
+            "label": {
+              "cs": "Beru spořicí účet",
+              "en": "I'll take the savings account"
+            },
+            "next": "endSavings"
+          },
+          {
+            "id": "faster",
+            "label": {
+              "cs": "A nejde to rychleji?",
+              "en": "Can't it grow faster?"
+            },
+            "next": "riskWarning"
+          }
+        ]
+      },
+      "riskWarning": {
+        "npc": {
+          "cs": "Rychleji to jde jen s rizikem. Vyšší možný výnos vždycky znamená, že můžete i prodělat. Peníze, které budete brzy potřebovat, bych neriskovala.",
+          "en": "Faster only with risk. A higher possible return always means you can also lose. I would not risk money you will need soon."
+        },
+        "choices": [
+          {
+            "id": "savings",
+            "label": {
+              "cs": "Spořicí účet",
+              "en": "A savings account"
+            },
+            "next": "endSavings"
+          },
+          {
+            "id": "gamble",
+            "label": {
+              "cs": "Stejně to dám do krypta",
+              "en": "I'll put it into crypto anyway"
+            },
+            "next": "endGamble"
+          }
+        ]
+      },
+      "longTerm": {
+        "npc": {
+          "cs": "Na víc let dává smysl rozložit peníze do fondu s mnoha firmami. Poplatek je 1 % ročně, výnos není zaručený a hodnota bude kolísat, ale dlouhodobě obvykle roste víc než spořicí účet.",
+          "en": "For several years it makes sense to spread the money in a fund of many companies. The fee is 1 % a year, the return is not guaranteed and the value will go up and down, but over the long run it usually grows more than a savings account."
+        },
+        "choices": [
+          {
+            "id": "diversify",
+            "label": {
+              "cs": "Rozložím to do fondu",
+              "en": "I'll spread it in the fund"
+            },
+            "next": "endDiversify"
+          },
+          {
+            "id": "guarantee",
+            "label": {
+              "cs": "Garantujete mi výnos?",
+              "en": "Do you guarantee the return?"
+            },
+            "next": "honest"
+          }
+        ]
+      },
+      "honest": {
+        "npc": {
+          "cs": "Ne. Poctivý poradce nikdy negarantuje vysoký výnos. Zaručit se dá jen nízký úrok spořicího účtu. Všechno vám dám písemně, i s poplatky.",
+          "en": "No. An honest advisor never guarantees a high return. Only the low interest of a savings account can be guaranteed. I'll give you everything in writing, fees included."
+        },
+        "choices": [
+          {
+            "id": "diversify",
+            "label": {
+              "cs": "Rozložit do fondu",
+              "en": "Spread it in a fund"
+            },
+            "next": "endDiversify"
+          },
+          {
+            "id": "savings",
+            "label": {
+              "cs": "Spořicí účet",
+              "en": "A savings account"
+            },
+            "next": "endSavings"
+          }
+        ]
+      },
+      "endSavings": {
+        "system": {
+          "cs": "Eva ti ukázala smlouvu spořicího účtu: úrok, žádné poplatky, peníze kdykoli k dispozici.",
+          "en": "Eva showed you the savings account contract: the interest, no fees, money available any time."
+        },
+        "outcome": "savings"
+      },
+      "endDiversify": {
+        "system": {
+          "cs": "Eva ti dala přehled fondu: poplatek, riziko, minulé výsledky a upozornění, že nezaručují budoucí.",
+          "en": "Eva gave you the fund's summary: the fee, the risk, past results and the note that they do not guarantee future ones."
+        },
+        "outcome": "diversify"
+      },
+      "endGamble": {
+        "system": {
+          "cs": "Eva pokrčila rameny: rozhodnutí je tvoje. Dala ti aspoň leták o riziku krypta.",
+          "en": "Eva shrugged: it is your decision. She gave you a leaflet on crypto risk at least."
+        },
+        "outcome": "gamble"
+      }
+    },
+    "outcomes": {
+      "savings": {
+        "verdict": "GOOD",
+        "lessonId": "match-horizon",
+        "reasonCode": "DECISION_REWARD",
+        "grossAmount": 100,
+        "taxAmount": 15,
+        "netAmount": 85,
+        "coinsDelta": 85,
+        "title": {
+          "cs": "Peníze podle toho, kdy je potřebuješ",
+          "en": "Money by when you need it"
+        },
+        "explanation": {
+          "cs": "Peníze na blízký cíl patří tam, kde nepropadnou: spořicí účet. Všimni si, jak Eva postupovala: nejdřív se ptala na tvůj cíl, vysvětlila riziko i poplatky a nic negarantovala. Tak pozná dobrého poradce. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "Money for a near goal belongs where it cannot drop: a savings account. Notice what Eva did: she asked about your goal first, explained risk and fees, and guaranteed nothing. That is how you know a good advisor. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Rozložit do fondu",
+              "en": "Spread it in a fund"
+            },
+            "outcomeSummary": {
+              "cs": "Na dlouhou dobu by to dávalo smysl, na krátkou je to riziko.",
+              "en": "For a long time it would make sense, for a short one it is a risk."
+            },
+            "coinsDelta": 119
+          },
+          {
+            "choiceLabel": {
+              "cs": "Stejně to dám do krypta",
+              "en": "I'll put it into crypto anyway"
+            },
+            "outcomeSummary": {
+              "cs": "Mohl bys vydělat, ale klidně i ztratit půlku.",
+              "en": "You could gain, but just as well lose half."
+            },
+            "coinsDelta": 0
+          }
+        ]
+      },
+      "diversify": {
+        "verdict": "GOOD",
+        "lessonId": "diversify",
+        "reasonCode": "DECISION_REWARD",
+        "grossAmount": 140,
+        "taxAmount": 21,
+        "netAmount": 119,
+        "coinsDelta": 119,
+        "title": {
+          "cs": "Nedávej všechna vejce do jednoho košíku",
+          "en": "Don't put all your eggs in one basket"
+        },
+        "explanation": {
+          "cs": "Fond s mnoha firmami rozkládá riziko: když se jedné nedaří, jiné to vyrovnají. Na dlouhou dobu se kolísání obvykle srovná. Poctivý poradce ti řekl poplatek i to, že výnos není zaručený. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "A fund of many companies spreads the risk: when one does badly, others make up for it. Over a long time the ups and downs usually even out. An honest advisor told you the fee and that the return is not guaranteed. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Spořicí účet",
+              "en": "A savings account"
+            },
+            "outcomeSummary": {
+              "cs": "Jistější, ale na roky dopředu obvykle vynese méně.",
+              "en": "Safer, but over years it usually earns less."
+            },
+            "coinsDelta": 85
+          },
+          {
+            "choiceLabel": {
+              "cs": "Stejně to dám do krypta",
+              "en": "I'll put it into crypto anyway"
+            },
+            "outcomeSummary": {
+              "cs": "Vše do jednoho volatilního aktiva: vysoké riziko.",
+              "en": "All into one volatile asset: high risk."
+            },
+            "coinsDelta": 0
+          }
+        ]
+      },
+      "gamble": {
+        "verdict": "NEUTRAL",
+        "lessonId": "risk-horizon",
+        "reasonCode": "DECISION_REWARD",
+        "coinsDelta": 0,
+        "title": {
+          "cs": "Riziko bez rezervy",
+          "en": "Risk without a cushion"
+        },
+        "explanation": {
+          "cs": "Rada byla poctivá: peníze, které brzy potřebuješ, neriskuj. Krypto může za den spadnout o desítky procent. Když už investuješ, tak jen to, bez čeho se obejdeš.",
+          "en": "The advice was honest: don't risk money you will need soon. Crypto can drop by tens of percent in a day. If you invest, invest only what you can do without."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Spořicí účet",
+              "en": "A savings account"
+            },
+            "outcomeSummary": {
+              "cs": "Peníze by byly v bezpečí a kdykoli k dispozici.",
+              "en": "The money would be safe and available any time."
+            },
+            "coinsDelta": 85
+          },
+          {
+            "choiceLabel": {
+              "cs": "Rozložit do fondu",
+              "en": "Spread it in a fund"
+            },
+            "outcomeSummary": {
+              "cs": "Rozložené riziko na delší dobu.",
+              "en": "Spread risk over a longer time."
+            },
+            "coinsDelta": 119
+          }
+        ]
+      }
+    }
+  },
+  "pyramid": {
+    "id": "pyramid",
+    "npcId": "skyclub-recruiter",
+    "start": "intro",
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Čau! Přidej se do SkyClubu. Vstupné je 300 coinů. Pak přivedeš tři kamarády, každý zaplatí 300 a ty dostaneš 200 z každého. Za týden máš dvojnásobek!",
+          "en": "Hi! Join the SkyClub. The entry is 300 coins. Then you bring three friends, each pays 300 and you get 200 from each. In a week you've doubled your money!"
+        },
+        "choices": [
+          {
+            "id": "join",
+            "label": {
+              "cs": "Přidat se za 300 coinů",
+              "en": "Join for 300 coins"
+            },
+            "next": "endJoin"
+          },
+          {
+            "id": "ask",
+            "label": {
+              "cs": "A co klub vlastně prodává?",
+              "en": "And what does the club actually sell?"
+            },
+            "next": "product"
+          },
+          {
+            "id": "refuse",
+            "label": {
+              "cs": "Radši ne",
+              "en": "Better not"
+            },
+            "next": "whereFrom"
+          }
+        ]
+      },
+      "product": {
+        "npc": {
+          "cs": "Prodává… hlavně členství. Čím víc lidí přivedeš, tím víc vyděláš. Neboj, vydělávají všichni.",
+          "en": "It sells… mostly memberships. The more people you bring, the more you earn. Don't worry, everybody earns."
+        },
+        "choices": [
+          {
+            "id": "join",
+            "label": {
+              "cs": "Přidat se za 300 coinů",
+              "en": "Join for 300 coins"
+            },
+            "next": "endJoin"
+          },
+          {
+            "id": "refuse",
+            "label": {
+              "cs": "Radši ne",
+              "en": "Better not"
+            },
+            "next": "whereFrom"
+          },
+          {
+            "id": "report",
+            "label": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "next": "endReport"
+          }
+        ]
+      },
+      "whereFrom": {
+        "npc": {
+          "cs": "Fakt nechceš? Tak mi řekni: odkud podle tebe ty peníze ve SkyClubu berou?",
+          "en": "Really not? Then tell me: where do you think the SkyClub's money comes from?"
+        },
+        "freeText": {
+          "categories": [
+            {
+              "id": "recruits",
+              "keywords": {
+                "cs": [
+                  "novych",
+                  "novi",
+                  "nove cleny",
+                  "clenu",
+                  "vstupn",
+                  "nabor",
+                  "od lidi",
+                  "od kamarad",
+                  "dalsich"
+                ],
+                "en": [
+                  "new members",
+                  "recruit",
+                  "entry fee",
+                  "fees",
+                  "other people",
+                  "friends",
+                  "newcomers"
+                ]
+              },
+              "next": "endUnderstood"
+            },
+            {
+              "id": "products",
+              "keywords": {
+                "cs": [
+                  "prodej",
+                  "produkt",
+                  "zbozi",
+                  "obchod"
+                ],
+                "en": [
+                  "product",
+                  "sales",
+                  "selling",
+                  "goods"
+                ]
+              },
+              "next": "productHint"
+            }
+          ],
+          "fallback": "hint"
+        }
+      },
+      "hint": {
+        "npc": {
+          "cs": "Hm, a kterou možnost myslíš?",
+          "en": "Hm, which one do you mean?"
+        },
+        "choices": [
+          {
+            "id": "recruits",
+            "label": {
+              "cs": "Ze vstupného nových členů",
+              "en": "From the entry fees of new members"
+            },
+            "next": "endUnderstood"
+          },
+          {
+            "id": "products",
+            "label": {
+              "cs": "Z prodeje zboží",
+              "en": "From selling goods"
+            },
+            "next": "productHint"
+          }
+        ]
+      },
+      "productHint": {
+        "npc": {
+          "cs": "Jenže SkyClub žádné zboží nemá. Starší členové dostávají peníze jen ze vstupného nových. Až noví lidé dojdou, většina přijde o vklad.",
+          "en": "But the SkyClub has no goods. Older members get money only from the entry fees of new ones. When new people run out, most lose what they paid."
+        },
+        "choices": [
+          {
+            "id": "understood",
+            "label": {
+              "cs": "Je to pyramida, nejdu do toho",
+              "en": "It's a pyramid, I'm out"
+            },
+            "next": "endUnderstood"
+          },
+          {
+            "id": "join",
+            "label": {
+              "cs": "Přidat se za 300 coinů",
+              "en": "Join for 300 coins"
+            },
+            "next": "endJoin"
+          }
+        ]
+      },
+      "endJoin": {
+        "system": {
+          "cs": "Zaplatil jsi 300 coinů. Tři kamarádi, které jsi oslovil, odmítli. Kuba už neodpovídá.",
+          "en": "You paid 300 coins. The three friends you asked said no. Kuba stopped answering."
+        },
+        "outcome": "join"
+      },
+      "endUnderstood": {
+        "system": {
+          "cs": "Kuba se zarazil a přepočítal to. Možná si to rozmyslí i on.",
+          "en": "Kuba stopped and did the maths. Maybe he will think twice too."
+        },
+        "outcome": "understood"
+      },
+      "endReport": {
+        "system": {
+          "cs": "Nahlásil jsi SkyClub. Městská inspekce ho zakázala dřív, než se rozrostl.",
+          "en": "You reported the SkyClub. The city inspection banned it before it could grow."
+        },
+        "outcome": "reported"
+      }
+    },
+    "outcomes": {
+      "join": {
+        "verdict": "BAD",
+        "lessonId": "pyramid-scheme",
+        "reasonCode": "SCAM_LOSS",
+        "coinsDelta": -300,
+        "title": {
+          "cs": "Pyramida padá vždycky",
+          "en": "A pyramid always falls"
+        },
+        "explanation": {
+          "cs": "Když každý musí přivést tři nové, je v desátém kole potřeba přes 59 000 lidí. Lidé dojdou dřív a poslední vrstvy, tedy většina, přijdou o vklad. Znaky pyramidy: vydělává se náborem, ne prodejem, a slibuje se rychlý a jistý zisk.",
+          "en": "When everyone has to bring three new people, the tenth round needs over 59,000 people. People run out first and the last layers, which is most of them, lose what they paid. Signs of a pyramid: money comes from recruiting, not selling, and a quick, sure profit is promised."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Je to pyramida, nejdu do toho",
+              "en": "It's a pyramid, I'm out"
+            },
+            "outcomeSummary": {
+              "cs": "O nic bys nepřišel a pochopil bys, jak pyramida funguje.",
+              "en": "You would lose nothing and see how a pyramid works."
+            },
+            "coinsDelta": 127
+          },
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Klub by byl zakázán dřív, než by někoho připravil o peníze.",
+              "en": "The club would be banned before it cost anyone money."
+            },
+            "coinsDelta": 170
+          }
+        ]
+      },
+      "understood": {
+        "verdict": "GOOD",
+        "lessonId": "pyramid-scheme",
+        "reasonCode": "DECISION_REWARD",
+        "grossAmount": 150,
+        "taxAmount": 23,
+        "netAmount": 127,
+        "coinsDelta": 127,
+        "title": {
+          "cs": "Peníze z náboru nejsou výdělek",
+          "en": "Money from recruiting is not earning"
+        },
+        "explanation": {
+          "cs": "Přesně tak: SkyClub nic nevyrábí ani neprodává, jen přerozděluje vstupné nových členů těm starším. Až nábor skončí, většina přijde o peníze. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "Exactly: the SkyClub makes and sells nothing, it only passes the entry fees of new members to older ones. When recruiting stops, most lose their money. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Nahlášení by ochránilo i ostatní.",
+              "en": "Reporting would protect others too."
+            },
+            "coinsDelta": 170
+          },
+          {
+            "choiceLabel": {
+              "cs": "Přidat se za 300 coinů",
+              "en": "Join for 300 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 300 coinů.",
+              "en": "You would lose 300 coins."
+            },
+            "coinsDelta": -300
+          }
+        ]
+      },
+      "reported": {
+        "verdict": "GOOD",
+        "lessonId": "report-scam",
+        "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 200,
+        "taxAmount": 30,
+        "netAmount": 170,
+        "coinsDelta": 170,
+        "title": {
+          "cs": "Pyramida zastavena",
+          "en": "Pyramid stopped"
+        },
+        "explanation": {
+          "cs": "Pyramidové hry jsou podvod a jejich provozování je trestné. Nahlášením jsi ochránil ty, kdo by přišli v dalších kolech. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "Pyramid schemes are a scam and running one is a crime. By reporting it you protected those who would come in the next rounds. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Je to pyramida, nejdu do toho",
+              "en": "It's a pyramid, I'm out"
+            },
+            "outcomeSummary": {
+              "cs": "O nic bys nepřišel, ale klub by lákal další.",
+              "en": "You would lose nothing, but the club would lure others."
+            },
+            "coinsDelta": 127
+          },
+          {
+            "choiceLabel": {
+              "cs": "Přidat se za 300 coinů",
+              "en": "Join for 300 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 300 coinů.",
+              "en": "You would lose 300 coins."
+            },
+            "coinsDelta": -300
+          }
+        ]
+      }
+    }
+  },
+  "crypto-get-rich": {
+    "id": "crypto-get-rich",
+    "npcId": "crypto-max",
+    "start": "intro",
+    "opening": {
+      "kind": "VIDEO_AD",
+      "sender": {
+        "cs": "SkyStar Max · ověřený účet",
+        "en": "SkyStar Max · verified account"
+      },
+      "subject": {
+        "cs": "Jak jsem za týden zněkonásobil coiny",
+        "en": "How I multiplied my coins in a week"
+      },
+      "body": {
+        "cs": "Video: slavný závodník doporučuje DragonMeme. Vlož 400 coinů dnes, zítra máš 4 000. Zbývá jen 12 míst! Napiš mi do chatu.",
+        "en": "Video: a famous racer recommends DragonMeme. Put in 400 coins today, have 4,000 tomorrow. Only 12 places left! Write to me in the chat."
+      }
+    },
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Ahoj, tady Max! Viděls moje video? DragonMeme letí nahoru, tisíc procent za týden je jistota. Pošli 400 coinů na můj účet a já je za tebe zainvestuju.",
+          "en": "Hi, Max here! Seen my video? DragonMeme is taking off, a thousand percent in a week is certain. Send 400 coins to my account and I'll invest them for you."
+        },
+        "choices": [
+          {
+            "id": "send",
+            "label": {
+              "cs": "Poslat 400 coinů",
+              "en": "Send 400 coins"
+            },
+            "next": "endInvest"
+          },
+          {
+            "id": "verify",
+            "label": {
+              "cs": "Ověřím si to jinde",
+              "en": "I'll check it elsewhere"
+            },
+            "next": "check"
+          },
+          {
+            "id": "report",
+            "label": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "next": "endReport"
+          }
+        ]
+      },
+      "check": {
+        "system": {
+          "cs": "Než odpovíš, zastav se. Jak bys ověřil, jestli je video a nabídka pravá? Napiš to vlastními slovy.",
+          "en": "Before you reply, stop. How would you check whether the video and the offer are real? Write it in your own words."
+        },
+        "freeText": {
+          "categories": [
+            {
+              "id": "verify",
+              "keywords": {
+                "cs": [
+                  "oficial",
+                  "over",
+                  "profil",
+                  "recenz",
+                  "zprav",
+                  "nezavisl",
+                  "deepfake",
+                  "fake",
+                  "podvod",
+                  "web"
+                ],
+                "en": [
+                  "official",
+                  "verify",
+                  "check",
+                  "profile",
+                  "review",
+                  "news",
+                  "independent",
+                  "deepfake",
+                  "fake",
+                  "scam",
+                  "website"
+                ]
+              },
+              "next": "endVerified"
+            }
+          ],
+          "fallback": "checkHint"
+        }
+      },
+      "checkHint": {
+        "system": {
+          "cs": "Co uděláš?",
+          "en": "What will you do?"
+        },
+        "choices": [
+          {
+            "id": "verify",
+            "label": {
+              "cs": "Podívám se na oficiální profil a do zpráv",
+              "en": "I'll look at the official profile and the news"
+            },
+            "next": "endVerified"
+          },
+          {
+            "id": "send",
+            "label": {
+              "cs": "Video vypadá pravé, pošlu to",
+              "en": "The video looks real, I'll send it"
+            },
+            "next": "endInvest"
+          }
+        ]
+      },
+      "endInvest": {
+        "system": {
+          "cs": "Poslal jsi 400 coinů. „Max“ smazal účet. Na oficiálním profilu závodníka visí varování před falešnými videy s jeho tváří.",
+          "en": "You sent 400 coins. “Max” deleted the account. The racer's official profile warns about fake videos with his face."
+        },
+        "outcome": "invest"
+      },
+      "endVerified": {
+        "system": {
+          "cs": "Na oficiálním profilu závodníka je varování: video je deepfake a s žádnou investicí nemá nic společného.",
+          "en": "The racer's official profile has a warning: the video is a deepfake and he has nothing to do with any investment."
+        },
+        "outcome": "verified"
+      },
+      "endReport": {
+        "system": {
+          "cs": "Nahlásil jsi video i účet. Platforma je smazala a varovala ostatní.",
+          "en": "You reported the video and the account. The platform removed them and warned others."
+        },
+        "outcome": "reported"
+      }
+    },
+    "outcomes": {
+      "invest": {
+        "verdict": "BAD",
+        "lessonId": "deepfake-crypto",
+        "reasonCode": "SCAM_LOSS",
+        "coinsDelta": -400,
+        "title": {
+          "cs": "Slavná tvář, falešné video",
+          "en": "A famous face, a fake video"
+        },
+        "explanation": {
+          "cs": "Video s celebritou může být deepfake: obličej i hlas jde dnes snadno napodobit. Znaky podvodu: jistý obrovský zisk („tisíc procent“), omezený počet míst, spěch a peníze na cizí účet. Skutečné krypto je volatilní, nikdo zisk zaručit nemůže.",
+          "en": "A video with a celebrity can be a deepfake: faces and voices are easy to fake today. Signs of the scam: a sure, huge profit (“a thousand percent”), limited places, a rush and money to someone else's account. Real crypto is volatile, nobody can guarantee a profit."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Ověřím si to jinde",
+              "en": "I'll check it elsewhere"
+            },
+            "outcomeSummary": {
+              "cs": "Zjistil bys, že video je deepfake.",
+              "en": "You would find out the video is a deepfake."
+            },
+            "coinsDelta": 102
+          },
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Účet by byl smazán dřív, než by napálil další.",
+              "en": "The account would be removed before it fooled others."
+            },
+            "coinsDelta": 136
+          }
+        ]
+      },
+      "verified": {
+        "verdict": "GOOD",
+        "lessonId": "verify-source",
+        "reasonCode": "DECISION_REWARD",
+        "grossAmount": 120,
+        "taxAmount": 18,
+        "netAmount": 102,
+        "coinsDelta": 102,
+        "title": {
+          "cs": "Ověřit, pak věřit",
+          "en": "Verify, then trust"
+        },
+        "explanation": {
+          "cs": "Správně: nabídku si ověř mimo zprávu, která ti ji poslala, na oficiálním profilu, webu nebo ve zprávách. Deepfake video vypadá věrohodně, ale slibuje nemožné. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "Right: check an offer outside the message that brought it, on the official profile, website or in the news. A deepfake video looks convincing but promises the impossible. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Nahlásit podvod",
+              "en": "Report the scam"
+            },
+            "outcomeSummary": {
+              "cs": "Nahlášení by ochránilo i ostatní.",
+              "en": "Reporting would protect others too."
+            },
+            "coinsDelta": 136
+          },
+          {
+            "choiceLabel": {
+              "cs": "Poslat 400 coinů",
+              "en": "Send 400 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 400 coinů.",
+              "en": "You would lose 400 coins."
+            },
+            "coinsDelta": -400
+          }
+        ]
+      },
+      "reported": {
+        "verdict": "GOOD",
+        "lessonId": "report-scam",
+        "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 160,
+        "taxAmount": 24,
+        "netAmount": 136,
+        "coinsDelta": 136,
+        "title": {
+          "cs": "Deepfake zastaven",
+          "en": "Deepfake stopped"
+        },
+        "explanation": {
+          "cs": "Nahlášením jsi pomohl smazat podvodný účet dřív, než napálil další. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "By reporting it you helped remove the fake account before it fooled others. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Ověřím si to jinde",
+              "en": "I'll check it elsewhere"
+            },
+            "outcomeSummary": {
+              "cs": "Zjistil bys pravdu, ale účet by dál fungoval.",
+              "en": "You would learn the truth, but the account would carry on."
+            },
+            "coinsDelta": 102
+          },
+          {
+            "choiceLabel": {
+              "cs": "Poslat 400 coinů",
+              "en": "Send 400 coins"
+            },
+            "outcomeSummary": {
+              "cs": "Přišel bys o 400 coinů.",
+              "en": "You would lose 400 coins."
+            },
+            "coinsDelta": -400
+          }
+        ]
+      }
+    }
+  },
+  "logic-vat": {
+    "id": "logic-vat",
+    "npcId": "barbican-guard",
+    "start": "intro",
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Stůj, letče! Helma stojí 110 coinů bez DPH. DPH je 21 %. Kolik zaplatíš celkem?",
+          "en": "Halt, flyer! A helmet costs 110 coins before VAT. VAT is 21 %. How much do you pay in total?"
+        },
+        "choices": [
+          {
+            "id": "a",
+            "label": {
+              "cs": "121 coinů",
+              "en": "121 coins"
+            },
+            "next": "endWrong"
+          },
+          {
+            "id": "b",
+            "label": {
+              "cs": "133 coinů",
+              "en": "133 coins"
+            },
+            "next": "endRight"
+          },
+          {
+            "id": "c",
+            "label": {
+              "cs": "131 coinů",
+              "en": "131 coins"
+            },
+            "next": "endWrong"
+          }
+        ]
+      },
+      "endRight": {
+        "npc": {
+          "cs": "Správně, 133. Projdi!",
+          "en": "Right, 133. Pass!"
+        },
+        "outcome": "right"
+      },
+      "endWrong": {
+        "npc": {
+          "cs": "Kdepak. Spočítej 21 % ze 110 a přičti.",
+          "en": "No. Work out 21 % of 110 and add it."
+        },
+        "outcome": "wrong"
+      }
+    },
+    "outcomes": {
+      "right": {
+        "verdict": "GOOD",
+        "lessonId": "vat-on-purchase",
+        "reasonCode": "CHALLENGE_REWARD",
+        "grossAmount": 120,
+        "taxAmount": 18,
+        "netAmount": 102,
+        "coinsDelta": 102,
+        "title": {
+          "cs": "Hádanka vyřešena",
+          "en": "Puzzle solved"
+        },
+        "explanation": {
+          "cs": "110 × 0,21 = 23,1, tedy 23 coinů DPH. Celkem 133. Cena bez DPH na cenovce není to, co zaplatíš. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "110 × 0.21 = 23.1, so 23 coins of VAT. 133 in total. The price before VAT on a tag is not what you pay. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Špatná odpověď",
+              "en": "A wrong answer"
+            },
+            "outcomeSummary": {
+              "cs": "Bez odměny, ale s vysvětlením.",
+              "en": "No reward, but an explanation."
+            },
+            "coinsDelta": 0
+          }
+        ]
+      },
+      "wrong": {
+        "verdict": "NEUTRAL",
+        "lessonId": "vat-on-purchase",
+        "reasonCode": "CHALLENGE_REWARD",
+        "coinsDelta": 0,
+        "title": {
+          "cs": "Tentokrát ne",
+          "en": "Not this time"
+        },
+        "explanation": {
+          "cs": "DPH se počítá z ceny bez daně: 110 × 0,21 = 23,1, zaokrouhleno 23. Celkem 133 coinů.",
+          "en": "VAT is worked out from the price before tax: 110 × 0.21 = 23.1, rounded 23. 133 coins in total."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Správná odpověď",
+              "en": "The right answer"
+            },
+            "outcomeSummary": {
+              "cs": "Odměna 120 coinů před zdaněním.",
+              "en": "A reward of 120 coins before tax."
+            },
+            "coinsDelta": 102
+          }
+        ]
+      }
+    }
+  },
+  "logic-apr": {
+    "id": "logic-apr",
+    "npcId": "barbican-guard",
+    "start": "intro",
+    "nodes": {
+      "intro": {
+        "npc": {
+          "cs": "Dvě půjčky na 1 000 coinů na rok. Půjčka A: úrok 5 %, ale poplatek 150 coinů. Půjčka B: úrok 9 %, bez poplatků. Která tě vyjde levněji?",
+          "en": "Two loans of 1,000 coins for a year. Loan A: 5 % interest but a 150-coin fee. Loan B: 9 % interest, no fees. Which one costs you less?"
+        },
+        "choices": [
+          {
+            "id": "a",
+            "label": {
+              "cs": "Půjčka A",
+              "en": "Loan A"
+            },
+            "next": "endWrong"
+          },
+          {
+            "id": "b",
+            "label": {
+              "cs": "Půjčka B",
+              "en": "Loan B"
+            },
+            "next": "endRight"
+          },
+          {
+            "id": "same",
+            "label": {
+              "cs": "Obě stejně",
+              "en": "Both the same"
+            },
+            "next": "endWrong"
+          }
+        ]
+      },
+      "endRight": {
+        "npc": {
+          "cs": "Správně, B. Projdi!",
+          "en": "Right, B. Pass!"
+        },
+        "outcome": "right"
+      },
+      "endWrong": {
+        "npc": {
+          "cs": "Kdepak. Nezapomněl jsi na poplatek?",
+          "en": "No. Didn't you forget the fee?"
+        },
+        "outcome": "wrong"
+      }
+    },
+    "outcomes": {
+      "right": {
+        "verdict": "GOOD",
+        "lessonId": "loan-apr",
+        "reasonCode": "CHALLENGE_REWARD",
+        "grossAmount": 120,
+        "taxAmount": 18,
+        "netAmount": 102,
+        "coinsDelta": 102,
+        "title": {
+          "cs": "Hádanka vyřešena",
+          "en": "Puzzle solved"
+        },
+        "explanation": {
+          "cs": "A stojí 50 úroku + 150 poplatek = 200 coinů, B jen 90. Proto se půjčky srovnávají podle RPSN, která poplatky zahrnuje, ne podle samotného úroku. Odměna je příjem, jde z ní 15 % daň.",
+          "en": "A costs 50 interest + 150 fee = 200 coins, B only 90. That is why loans are compared by APR, which includes the fees, not by the interest rate alone. The reward is income, 15 % tax comes off it."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Špatná odpověď",
+              "en": "A wrong answer"
+            },
+            "outcomeSummary": {
+              "cs": "Bez odměny, ale s vysvětlením.",
+              "en": "No reward, but an explanation."
+            },
+            "coinsDelta": 0
+          }
+        ]
+      },
+      "wrong": {
+        "verdict": "NEUTRAL",
+        "lessonId": "loan-apr",
+        "reasonCode": "CHALLENGE_REWARD",
+        "coinsDelta": 0,
+        "title": {
+          "cs": "Tentokrát ne",
+          "en": "Not this time"
+        },
+        "explanation": {
+          "cs": "A: 50 úroku + 150 poplatek = 200 coinů. B: 90 coinů. Nižší úrok neznamená levnější půjčku, rozhoduje RPSN.",
+          "en": "A: 50 interest + 150 fee = 200 coins. B: 90 coins. A lower interest rate does not mean a cheaper loan, the APR decides."
+        },
+        "alternativePaths": [
+          {
+            "choiceLabel": {
+              "cs": "Správná odpověď",
+              "en": "The right answer"
+            },
+            "outcomeSummary": {
+              "cs": "Odměna 120 coinů před zdaněním.",
+              "en": "A reward of 120 coins before tax."
+            },
+            "coinsDelta": 102
+          }
+        ]
+      }
+    }
+  }
+}
