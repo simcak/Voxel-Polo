@@ -41,6 +41,12 @@ import { shopPlace } from '../ui/ShopPlace.js';
 import { auctionPlace } from '../ui/AuctionView.js';
 import { marketApp } from '../ui/phone/MarketApp.js';
 import { refreshCountdowns } from '../ui/money.js';
+import { cryptoApp } from '../ui/phone/CryptoApp.js';
+import { challengePlace } from '../ui/ChallengePlace.js';
+import { EmoteWheel } from '../ui/EmoteWheel.js';
+import { ChallengeRun } from '../online/ChallengeRun.js';
+import { Rings } from '../world/Rings.js';
+import { fmt, formatSeconds } from '../core/format.js';
 import { WorldPlayers } from '../render/WorldPlayers.js';
 import { Pois } from '../world/Pois.js';
 import { flightLimits, skinOf } from '../rules/restrictions.js';
@@ -110,8 +116,11 @@ export class Game {
     this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
     this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), mapApp()]);
-    this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace });
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), cryptoApp(), mapApp()]);
+    this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace, challenge: challengePlace });
+    this.rings = new Rings(this.renderer.scene);
+    this.challenges = new ChallengeRun(this);
+    this.emoteWheel = new EmoteWheel(root, this);
     this.dialogue = new DialoguePanel(root, this);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
@@ -650,7 +659,8 @@ export class Game {
     input.onKey = (code) => {
       const K = CONFIG.controls.keys;
       if (K.pause.includes(code)) {
-        if (this.panelOpen) {
+        if (this.emoteWheel.open) this.emoteWheel.hide();
+        else if (this.panelOpen) {
           if (!this.panels[this.ui].onEscape?.()) this.closePanel();
         } else if (this.ui === 'playing') this.pause();
         else if (this.ui === 'arrival') this.keepFlying();
@@ -690,6 +700,7 @@ export class Game {
     const running = (this.ui !== 'paused' && this.ui !== 'arrival') || sim !== this.localSim;
     const steering = this.ui === 'playing' && !!p;
     if (running) {
+      this.emoteWheel.update(); // takes the mouse while picking, so the scooter does not turn
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
@@ -746,6 +757,15 @@ export class Game {
     this.worldPlayers.update(dt, time, here);
     this.pois.set(here ? world.pois : [], here ? world.auctions : [], here ? ctx.pitch.region : null, ctx.pitch.arena);
     this.pois.update(time, ctx.camera, here);
+    this.rings.set(here ? world.challenges : []);
+    this.challenges.update(dt, here && (this.ui === 'playing' || this.panelOpen));
+    const run = this.challenges.status();
+    this.rings.update(time, run && { challengeId: this.challenges.run.challengeId, next: run.rings }, here);
+    this.hud.challenge(run && {
+      label: run.label, countdown: run.countdown,
+      time: fmt(CONFIG.ui.challenge.time, { time: formatSeconds(run.clock, CONFIG.locale.current), limit: formatSeconds(run.limit, CONFIG.locale.current) }),
+      rings: fmt(CONFIG.ui.challenge.rings, { n: run.rings, of: run.of }),
+    });
     if (p) p.limits = shared ? flightLimits(this.online.restrictions) : null; // the arena ignores them
     this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, 0) : null; // any speed: the prompt says to slow down
     this.hud.prompt(this.place, !!this.place && !this.placeReachable());
@@ -778,7 +798,7 @@ export class Game {
       const challenge = world.challenges.find((c) => c.id === poi.refId);
       // CONTRACT-REQUEST: docs/contract-requests/frontend-logic-challenge.md (Challenge.scenarioId)
       if (challenge?.scenarioId) this.openPanel('dialogue', { scenarioId: challenge.scenarioId, title: poi.label });
-    } else if (['SHOP', 'CRAFTING', 'BANK', 'AUCTION'].includes(poi.kind)) this.openPanel('shop', { poi });
+    } else if (['SHOP', 'CRAFTING', 'BANK', 'AUCTION', 'QUEST'].includes(poi.kind)) this.openPanel('shop', { poi });
     else this.events.emit(`world:enter:${poi.kind.toLowerCase()}`, { poi });
   }
 

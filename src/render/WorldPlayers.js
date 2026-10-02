@@ -12,6 +12,7 @@ const W = CONFIG.worldPlayers;
 const E = CONFIG.emotes;
 const P = CONFIG.palette;
 const MARKER_PX = 5;             // the far marker is a 5 × 5 pixel diamond
+const SELF = 'self';             // the id of your own emotes shown without a server
 
 let markerMaterial = null;
 function farMarker() {
@@ -95,9 +96,14 @@ export class WorldPlayers {
     this.emotes.push({ playerId, sprite, left: E.show });
   }
 
+  /** An emote over your own rider (alone, or in a match the server does not pass emotes for). */
+  showOwn(emoteId) {
+    this.emote(SELF, emoteId);
+  }
+
   /** Where a player is now: our own rider, or the blended snapshot of another one. */
   positionOf(playerId, sampled) {
-    if (playerId === this.myId) return this.ctx.player?.pos ?? null;
+    if (playerId === this.myId || playerId === SELF) return this.ctx.player?.pos ?? null;
     return sampled.has(playerId) ? this.players.get(playerId)?.rider.pos ?? null : null;
   }
 
@@ -108,11 +114,11 @@ export class WorldPlayers {
 
   update(dt, time, active) {
     this.clock += dt;
-    if (!active) {
-      if (this.players.size || this.emotes.length) this.clear();
-      return;
+    if (!active && this.players.size) {
+      for (const id of [...this.players.keys()]) this.remove(id);
+      this.buffer.clear();
     }
-    const sampled = this.buffer.sample(this.clock);
+    const sampled = active ? this.buffer.sample(this.clock) : new Map();
     const cam = this.ctx.camera.position;
     for (const [id, p] of this.players) {
       const s = sampled.get(id);

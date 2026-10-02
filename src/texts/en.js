@@ -569,6 +569,22 @@ export default {
       pick: 'Pick a business idea', startCost: 'Opening {n}', dailyFees: 'Fees {n} a day', risk: 'Risk', risks: { LOW: 'low', MEDIUM: 'medium', HIGH: 'high' },
       open: 'Open this business', idea: 'Idea',
     },
+    crypto: {
+      intro: 'A simulated, very volatile market. Flipping (buying and selling often) pays a fee every time; holding saves fees but you carry the drops.',
+      price: 'Price', change: '{change} over the chart', holding: 'You hold {qty} (bought at {avg} on average)', none: 'You hold none.',
+      avg: 'your average buy price', buy: 'Buy', sell: 'Sell', qty: 'Amount', trade: 'Trade', fee: 'The exchange takes a fee on every trade; the outcome shows it.',
+      chart: 'Price of {symbol}', table: 'The prices as a table', time: 'Time', hover: '{price} at {time}',
+    },
+    emotes: {
+      title: 'Emotes', names: { WAVE: 'Wave', THUMBS_UP: 'Thumbs up', CLAP: 'Clap', LAUGH: 'Laugh', WOW: 'Wow', HEART: 'Heart', THANKS: 'Thanks', GG: 'Good game', SORRY: 'Sorry', THINK: 'Hmm' },
+      hint: 'Move the mouse and let go of {key} · or 1–0 · Esc cancels', hintFree: 'Arrows and Enter · or 1–0 · Esc cancels', cooldown: 'Wait a moment…',
+    },
+    challenge: {
+      start: 'Start', board: 'The fastest flyers', noBoard: 'Nobody has flown it yet.',
+      howto: 'Fly through all {rings} rings in order within {limit} s. The clock starts after the countdown.', reward: 'Reward {reward} coins the first time (income: tax is taken off).',
+      rings: 'Rings {n}/{of}', time: '{time} s / {limit} s', finished: 'Done in {time} s', rank: 'Place {rank} on the leaderboard',
+      rejected: 'The run did not count', rejectedBody: 'The server could not confirm the flight. Fly it again.', timeUp: 'Time is up', left: 'Challenge cancelled',
+    },
     defaultName: 'Player',
   },
 };

@@ -62,6 +62,7 @@ export class Hud {
       prompt: $('[data-prompt]'),
       phone: $('[data-phone]'),
       restriction: $('[data-restriction]'),
+      challenge: $('[data-challenge]'),
       restrictionText: $('[data-restriction-text]'),
       restrictionHint: $('[data-restriction-hint]'),
       phoneCount: $('[data-phone-count]'),
@@ -233,6 +234,18 @@ export class Hud {
     E.restrictionText.textContent = text;
     E.restrictionHint.textContent = fmt(R.toTaxes, { key: keysFor('phone') });
     E.boost.title = limits?.noBoost ? R.noBoost : '';
+  }
+
+  /** A challenge in progress: its name, the clock, the rings passed, the countdown before it starts. */
+  challenge(run) {
+    const E = this.el;
+    const shown = run ? `${run.label}|${run.time}|${run.rings}|${run.countdown}` : '';
+    if (shown === this.shownChallenge) return;
+    this.shownChallenge = shown;
+    E.challenge.hidden = !run;
+    if (!run) return;
+    E.challenge.replaceChildren(el('strong', {}, run.label), el('span', { class: 'challenge__time' }, run.time), el('span', {}, run.rings),
+      run.countdown ? el('span', { class: 'challenge__count' }, String(run.countdown)) : null);
   }
 
   /** The phone in the corner while flying over the city: its key and what is new in it. */

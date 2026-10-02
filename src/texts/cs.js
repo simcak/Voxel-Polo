@@ -569,6 +569,22 @@ export default {
       pick: 'Vyber podnikatelský nápad', startCost: 'Otevření {n}', dailyFees: 'Poplatky {n} denně', risk: 'Riziko', risks: { LOW: 'nízké', MEDIUM: 'střední', HIGH: 'vysoké' },
       open: 'Otevřít tenhle podnik', idea: 'Nápad',
     },
+    crypto: {
+      intro: 'Simulovaný a hodně kolísavý trh. Flipping (časté nákupy a prodeje) platí poplatek pokaždé; držení šetří poplatky, ale propady neseš ty.',
+      price: 'Cena', change: '{change} za dobu grafu', holding: 'Držíš {qty} (průměrně nakoupeno za {avg})', none: 'Nic nedržíš.',
+      avg: 'tvoje průměrná nákupní cena', buy: 'Koupit', sell: 'Prodat', qty: 'Množství', trade: 'Obchodovat', fee: 'Burza si bere poplatek z každého obchodu; ukáže ho výsledek.',
+      chart: 'Cena {symbol}', table: 'Ceny jako tabulka', time: 'Čas', hover: '{price} v {time}',
+    },
+    emotes: {
+      title: 'Emoty', names: { WAVE: 'Mávnout', THUMBS_UP: 'Palec nahoru', CLAP: 'Potlesk', LAUGH: 'Smích', WOW: 'Páni', HEART: 'Srdce', THANKS: 'Díky', GG: 'Dobrá hra', SORRY: 'Promiň', THINK: 'Hmm' },
+      hint: 'Pohni myší a pusť {key} · nebo 1–0 · Esc zruší', hintFree: 'Šipky a Enter · nebo 1–0 · Esc zruší', cooldown: 'Chvilku počkej…',
+    },
+    challenge: {
+      start: 'Start', board: 'Nejrychlejší letci', noBoard: 'Zatím to nikdo neproletěl.',
+      howto: 'Proleť všemi {rings} oblouky popořadě do {limit} s. Čas se rozběhne po odpočtu.', reward: 'Odměna {reward} coinů poprvé (příjem: strhne se z něj daň).',
+      rings: 'Oblouky {n}/{of}', time: '{time} s / {limit} s', finished: 'Hotovo za {time} s', rank: '{rank}. místo v žebříčku',
+      rejected: 'Let se nepočítal', rejectedBody: 'Server let nepotvrdil. Proleť to znovu.', timeUp: 'Čas vypršel', left: 'Výzva zrušena',
+    },
     defaultName: 'Hráč',
   },
 };

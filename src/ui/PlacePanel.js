@@ -42,7 +42,7 @@ export class PlacePanel {
 }
 
 // Which renderer a kind of place uses.
-const PLACE_KIND = { SHOP: 'shop', CRAFTING: 'shop', BANK: 'bank', AUCTION: 'auction' };
+const PLACE_KIND = { SHOP: 'shop', CRAFTING: 'shop', BANK: 'bank', AUCTION: 'auction', QUEST: 'challenge' };
 
 /** The bank: what the bank says before you borrow, your loans and the offers compared in a table. */
 export function bankPlace(body, { game }) {

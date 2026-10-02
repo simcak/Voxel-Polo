@@ -1361,6 +1361,9 @@ export const CONFIG = {
     apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'map'], mapZoom: 3, clock: 24,
     video: { width: 96, height: 54, fps: 12, lipLag: 0.45, ghost: 1, ghostAlpha: 0.35, glitch: 0.06, wordTime: 0.42, blink: 3.1, blinkTime: 0.12 },
   },
+  // The crypto chart (a line of one asset): seconds between refreshes, its height (px), padding for the axes (px),
+  // the dash of your average buy price, how many points the table view lists, the step of the amount field.
+  cryptoChart: { poll: 5, height: 180, pad: [10, 12, 22, 44], dash: [5, 4], line: 2, marker: 4, table: 12, qty: 1, qtyStep: 0.1 },
   // Chats with NPCs: seconds an NPC "types" before each new line shows (none with reduced motion).
   chat: { typing: 0.7 },
   // Notifications (toasts): seconds on screen, how many at once.
@@ -1369,6 +1372,14 @@ export const CONFIG = {
   // Loans: the amount asked for at first and the step of its field.
   // Hours a scooter can be rented for in a scooter shop; the price an offer starts with (the player sets it).
   economyUi: { countUp: 1.1, ledger: 40, loanAmount: 2500, loanStep: 100, rentalHours: [1, 2, 4, 8, 24], offerPrice: 100 },
+
+  // Challenges of the city (GET /challenges): rings (TorusGeometry: tube thickness, segments) glowing `next` for the ring
+  // to fly through, `idle` for the others; `countdown` seconds before the clock runs; a DISCOVERY counts within
+  // `discoveryRadius` metres of its place (the server checks again); the leaderboard shows `board` rows.
+  challenges: {
+    tube: 0.8, segments: [10, 40], colors: { idle: '#f2b33d', next: '#ffd23f', start: '#e070a8' }, opacity: { idle: 0.35, next: 0.95 },
+    pulse: [0.08, 4], countdown: 3, discoveryRadius: 25, board: 10,
+  },
 
   // ── Server and the online world ────────────────────────────────────────────
   // Where the economy and the shared world come from (src/net/source.js): a page the server sent (it adds a meta tag)

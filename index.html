@@ -34,6 +34,7 @@
     <div class="compass px-panel" data-compass hidden><span class="compass__arrow" data-compass-arrow>&#9650;</span><span data-compass-text></span></div>
     <div class="place" data-place hidden></div>
     <div class="prompt" data-prompt hidden role="status"></div>
+    <div class="challenge px-panel" data-challenge hidden role="timer"></div>
     <div class="hud__phone px-panel" data-phone hidden><span data-phone-icon></span><kbd data-phone-key></kbd><span class="badge" data-phone-count hidden></span></div>
     <div class="pullup" data-pullup hidden data-text="texts.pullUp"></div>
     <div class="vignette" data-vignette></div>
@@ -202,6 +203,9 @@
 
   <!-- Face to face with a person of the city (src/ui/DialoguePanel.js) -->
   <section id="dialogue" class="screen screen--center screen--sheet" hidden></section>
+
+  <!-- The emote wheel, key G (src/ui/EmoteWheel.js) -->
+  <section id="emotes" class="wheel-layer" hidden></section>
 
   <!-- Notifications (src/ui/Toasts.js) -->
   <div id="toasts" class="toasts" aria-live="polite"></div>
