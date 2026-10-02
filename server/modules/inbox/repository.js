@@ -1,0 +1,24 @@
+// @ts-check
+export function createInboxRepository(db) {
+  const q = {
+    list: db.prepare('SELECT * FROM inbox_messages WHERE player_id = ? ORDER BY created_at DESC, rowid DESC'),
+    get: db.prepare('SELECT * FROM inbox_messages WHERE id = ? AND player_id = ?'),
+    has: db.prepare('SELECT 1 FROM inbox_messages WHERE player_id = ? AND template_id = ?').pluck(),
+    insert: db.prepare('INSERT INTO inbox_messages (id, player_id, template_id, created_at) VALUES (?, ?, ?, ?)'),
+    resolve: db.prepare('UPDATE inbox_messages SET resolved = 1, action = ? WHERE id = ? AND resolved = 0'),
+    resolveTemplate: db.prepare('UPDATE inbox_messages SET resolved = 1 WHERE player_id = ? AND template_id = ? AND resolved = 0'),
+    latest: db.prepare('SELECT MAX(created_at) FROM inbox_messages WHERE player_id = ?').pluck(),
+    players: db.prepare('SELECT id FROM players').pluck(),
+  };
+  return {
+    list: (playerId) => q.list.all(playerId),
+    get: (id, playerId) => q.get.get(id, playerId) ?? null,
+    has: (playerId, templateId) => !!q.has.get(playerId, templateId),
+    insert: (id, playerId, templateId, createdAt) => q.insert.run(id, playerId, templateId, createdAt),
+    /** True when this call resolved it (an action counts once). */
+    resolve: (id, action) => q.resolve.run(action, id).changes === 1,
+    resolveTemplate: (playerId, templateId) => q.resolveTemplate.run(playerId, templateId),
+    latest: (playerId) => q.latest.get(playerId),
+    players: () => q.players.all(),
+  };
+}

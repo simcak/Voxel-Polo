@@ -7,6 +7,8 @@ import { taxIncome } from './economy/pricing.js';
 import { createEngine } from './dialogue/engine.js';
 import { ScriptedProvider } from './dialogue/ScriptedProvider.js';
 import { createDialogueService } from './modules/dialogues/service.js';
+import { createInboxService } from './modules/inbox/service.js';
+import { createQuestService } from './modules/quests/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { fill, localize } from './lib/text.js';
@@ -29,6 +31,8 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.engine = createEngine({ provider: ctx.provider ?? new ScriptedProvider(), clock: ctx.clock });
   ctx.dialogueGates = [];
   ctx.services.dialogues = createDialogueService(ctx);
+  ctx.services.inbox = createInboxService(ctx);
+  ctx.services.quests = createQuestService(ctx);
 
   // A new player: the starting capital and the starting items.
   ctx.bus.on('player:created', (playerId) => {

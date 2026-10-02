@@ -205,8 +205,11 @@ export const SERVER_CONFIG = {
   },
 
   inbox: {
+    // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
     welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement'],
-    dripEveryHours: 6,                // the other messages arrive one by one this often
+    welcomeScenarios: ['bank-scam'],
+    // …the rest of the inbox templates and phone scenarios arrive one by one this often.
+    dripEveryHours: 6,
     cron: '0 * * * *',
   },
 };

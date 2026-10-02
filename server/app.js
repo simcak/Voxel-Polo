@@ -22,9 +22,11 @@ import { wireServices } from './services.js';
 import playerRoutes from './modules/player/routes.js';
 import walletRoutes from './modules/wallet/routes.js';
 import dialogueRoutes from './modules/dialogues/routes.js';
+import inboxRoutes from './modules/inbox/routes.js';
+import questRoutes from './modules/quests/routes.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
-const ROUTES = [playerRoutes, walletRoutes, dialogueRoutes];
+const ROUTES = [playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const C = SERVER_CONFIG;
