@@ -1,19 +1,25 @@
-# SKYHOOP · jak hru spustit a upravit
+# SKYHOOP
 
-Skoro vše, co jde ve hře měnit, je v jednom souboru: **`src/config.js`**. Níž je, jak hru spustit sám i po místní síti, kde co v configu najdeš a nejčastější úpravy.
+Vzdělávací multiplayerová hra v prohlížeči o finanční gramotnosti. Hráči létají na závodních skútrech s tryskami nad sdíleným městem (antický Řím, renesanční Krakov). Obchodují, podnikají, plní úkoly a učí se pracovat s penězi: daně, půjčky, investice, krypto a hlavně rozpoznávání podvodů. Uprostřed města stojí aréna se sportem SKYHOOP 6 na 6: sólo proti botům, v místní síti (LAN) nebo online.
 
-## 1. Spuštění
+Bez serveru (`dist/skyhoop.html` dvojklikem) hra běží offline: sólo zápas, volný let a boti. Online svět, telefon a ekonomika potřebují server (`server/`, viz [server/README.md](server/README.md)).
 
-Potřebuješ Node.js 18 nebo novější.
+Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu jsou v [docs/CLAUDE.md](docs/CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md).
+
+## 1. Požadavky
+
+- **Node.js 20.12 nebo novější** (server potřebuje `process.loadEnvFile`), npm.
+- Prohlížeč s WebGL (Chrome, Firefox, Safari, Edge).
+- Pro E2E testy Chromium pro Playwright: jednou `npx playwright install chromium`.
+
+## 2. Instalace a spuštění
 
 ```bash
-npm install        # jen poprvé
-npm run dev        # vývoj: http://localhost:5173, s mocky serveru (online svět bez backendu, viz bod 7)
+npm install        # jen poprvé (hra, three.js, esbuild; nástroje testů a lintu)
+npm run lan        # build + server na http://localhost:8080 (hra, REST /api, realtime /ws); balíčky serveru se nainstalují samy
+npm run dev        # vývoj na http://localhost:5173: přebuildí se při uložení a mluví se serverem z `npm run lan`
+                   # bez serveru otevři http://localhost:5173/?mocks (mock server v prohlížeči, viz bod 10)
 npm run build      # hotová hra do dist/skyhoop.html (hraje se dvojklikem, bez internetu; mocky v ní nejsou)
-npm run lan        # hra po místní síti (viz bod 2)
-npm test           # testy čistých modulů (node --test, src/test/*.test.js)
-npm run test:e2e   # scénáře v Chromiu proti mockům (uvítání, Bob, inbox, DPH, daně, mapa, emoty, klávesnice)
-npm run shots      # WebGL screenshoty Krakova a Říma ve dne i v noci (složka z E2E_OUT)
 ```
 
 - Po uložení čehokoli v `src/` se hra v `npm run dev` sama přebuildí a stránka obnoví. U změn v `styles/game.css` nebo `index.html` dej F5.
@@ -21,7 +27,51 @@ npm run shots      # WebGL screenshoty Krakova a Říma ve dne i v noci (složka
 - `index.html` dvojklikem nefunguje. Prohlížeč z disku nenačte moduly, použij `npm run dev`.
 - **Pozor na uložené volby.** Tým, soupeř, role, obtížnost, aréna, hřiště, denní doba, detail měst a jméno z menu a citlivost, invert a hlasitost z pauzy si prohlížeč pamatuje (localStorage, klíč `skyhoop.settings.v1`). Mají přednost před výchozími hodnotami v configu. Když změníš třeba `world.defaultArena`, `pitch.defaultSize`, `daylight.default` nebo `detail.default` a nic se neděje, přepni to v menu nebo tu položku smaž (DevTools → Application → Local Storage).
 
-## 2. Hra po místní síti (LAN)
+## 3. Ovládání
+
+Klávesy se mění v `controls.keys` (`src/config/flight.js`), nápověda ve hře je v `ui.controlHelp` (`src/texts/*.js`).
+
+| Klávesa | Co dělá |
+| --- | --- |
+| myš | řízení (klikni do hry a zamkni myš); levé tlačítko přihrávka, hod, výstřel, natažení, náraz; pravé drž a rozhlížej se |
+| W / S | zrychlit / brzdit a vznášet se |
+| A / D | úkrok, v zatáčce drift |
+| Shift / C, X | stoupat / klesat |
+| mezerník | boost |
+| šipky | zatáčení a sklon bez myši |
+| J | totéž co levé tlačítko myši |
+| T | psaná přihrávka nebo střela |
+| V | drž a rozhlížej se |
+| Q / E, R, F | triky: sud vlevo / vpravo, salto vzad, vývrtka |
+| Esc | pauza (v otevřeném panelu nejdřív zpět) |
+| P, M, G, Enter | nad městem: telefon, mapa města, kolo emotů, vstup do obchodu / rozhovor / start výzvy |
+| F9 | DevPanel (jen vývojový build s mocky) |
+
+## 4. Struktura projektu
+
+```
+/
+├── index.html, styles/game.css   stránka hry a její styly
+├── build.mjs, dev.mjs            build do dist/ a vývojový server (esbuild)
+├── review.mjs, eslint.config.js  automatické kontroly (npm run review, npm run lint)
+├── dist/                         hotová hra v jednom souboru (commituje se)
+├── src/                          hra v prohlížeči (three.js, ES moduly, žádný framework)
+│   ├── config.js, config/        CONFIG: jediný zdroj laditelných hodnot, po částech
+│   ├── texts/                    texty cs/en položené přes CONFIG
+│   ├── core/                     Game (stránka a smyčka), Simulation (zápas bez grafiky), vstup, události, feedback
+│   ├── entities/, rules/, control/   jezdci a míče; pravidla, srážky, omezení; ovládání hráče a boti
+│   ├── world/, render/, audio/   svět, arény a města (data i 3D); kamera, modely, efekty; zvuky
+│   ├── ui/                       DOM rozhraní: menu, HUD, mapy, telefon (ui/phone/), panely obchodů a dialogů
+│   ├── net/, online/, store/     síť (REST, realtime, LAN, mocky v net/mock/); online svět; stavy dat
+│   └── test/                     unit testy (node --test) a E2E scénáře (test/e2e/, Playwright)
+├── server/                       server LAN i ONLINE: Fastify, ws, SQLite (vlastní package.json, README)
+├── shared/                       kontrakt hry a serveru: typy, endpointy, události, konstanty, fixtures
+└── docs/                         CLAUDE.md (pravidla), REVIEW_CHECKLIST.md, contract-requests/, history/
+```
+
+Podrobně, který soubor co dělá, je v bodě 9 a pro server v [server/README.md](server/README.md).
+
+## 5. Hra po místní síti (LAN)
 
 Víc lidí hraje jeden zápas, každý na svém počítači. Volná místa hrají boti.
 
@@ -43,7 +93,9 @@ Poznámky:
 - Zpomalení při psaní (`typing.slowMo`) v LAN nefunguje, čas běží všem stejně.
 - Publikovaná verze hry (artefakt) a `dist/skyhoop.html` otevřený dvojklikem jsou jen pro jednoho hráče. LAN panel se ukáže, jen když stránku posílá LAN server.
 
-## 3. Mapa configu
+## 6. Mapa configu
+
+Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas, pravidla, týmy, role), `flight.js` (let, drift, srážky, země, ovládání), `balls.js` (míče, majáky, střely, psaní, triky), `ai.js`, `pitch.js`, `scenery.js` (den a noc, detail měst, společná scenérie), `arenas.js`, `look.js` (fanoušci, reklamy, grafika, skútr, efekty, kamera, barvy, zvuk, UI), `online.js` (online svět a server), `mock.js`.
 
 | Sekce | Co ovládá |
 | --- | --- |
@@ -71,9 +123,10 @@ Poznámky:
 | `arenas` | jednotlivé arény: Meadow (terén, stromy, hory, tribuna, obrazovky, stožáry), Colosseum (stavba, ohniště a celý Řím: volný let `roam`, město `city`, Tibera `rivers`, akvadukty `aqueducts`, dominanty `landmarks`) a Kraków (Tauron Arena a renesanční Krakov) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
+| `feedback` | kosmetické reakce na události: částice (`bursts`), stopy a jiskry (`trails`), otřesy kamery, dosah zvuků |
 | `graphics`, `scooter`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`), skútr (díly, plameny trysek, lišty na střely), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
 | `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, mapa města (`cityMap`) |
-| `locale` | jazyky hry (`cs` výchozí, `en`) ze sdíleného kontraktu; texty samotné jsou v `src/texts/` (bod 4) |
+| `locale` | jazyky hry (`cs` výchozí, `en`) ze sdíleného kontraktu; texty samotné jsou v `src/texts/` (bod 7) |
 | `palette.light`, `palette.dark` | barvy čitelných panelů (telefon, dialogy, výsledky, obchody) ve světlém a tmavém motivu, kontrast WCAG AA |
 | `scooter.skins` | skiny skútrů (`SKIN_IDS` ze `shared/`): barvy trupu a plamenů, případně dalších dílů |
 | `worldPlayers`, `emotes` | ostatní hráči ve sdíleném světě (kdy celý jezdec, kdy jen značka), emoty nad hlavou a kolo emotů (klávesa G) |
@@ -84,7 +137,7 @@ Poznámky:
 | `server` | odkud jsou data: `mocks` (ve vývoji), `devOrigin`, `apiPath` (ze `shared/`), `wsPath`, časové limity, klíče úložiště |
 | `mock`, `devPanel` | jen vývoj: zpoždění, zrychlený čas, scénáře, boti, ceny a prémie mocku; DevPanel (klávesa F9) |
 
-## 4. Nejčastější úpravy
+## 7. Nejčastější úpravy
 
 **Týmy**
 
@@ -238,7 +291,7 @@ tricks: { list: {
 
 - Hřiště je kulatější elipsa v poměru zhruba 1,2 : 1 (jako Koloseum). Základní rozměry při `scale: 1` jsou v `pitch.surface` (trávník) a `pitch.bounds` (prostor letu i strop `top`). Kolem hřiště je neviditelná stěna na elipse `bounds`, míče se od ní odrážejí.
 - `pitch.sizes` obsahuje velikosti v menu. `scale` násobí trávník, prostor pro let i celou arénu kolem. Přidat vlastní: `{ id: 'giant', name: 'Giant', scale: 2 }`.
-- `pitch.defaultSize` je výchozí volba (a pozor na uloženou volbu, viz bod 1).
+- `pitch.defaultSize` je výchozí volba (a pozor na uloženou volbu, viz bod 2).
 - Jak brána roste s hřištěm, určuje `pitch.goalFollow`: `height` (výška a strop), `distance` (vzdálenost od středu), `size` (šířka a výška brány). Hodnota 1 znamená stejně jako hřiště, 0 vůbec.
 - Textury trávníku a vody (`pitch.texture`): metrů na dlaždici trávy, dlaždic vody na metr.
 
@@ -328,18 +381,19 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 - Nový jazyk: zkopíruj `en.js`, přelož, přidej ho do `TEXTS` v `config.js` a do `LOCALES` ve `shared/` (přes contract-request).
 - Jazyk se volí v uvítání a v pauze (pošle `PATCH /me` a stránku načte znovu). Zvuky jsou jako recepty v `RECIPES` v `src/audio/Sfx.js`.
 
-## 5. Přidání nového triku
+## 8. Přidání nového triku
 
 1. Do `tricks.list` přidej záznam, třeba `spinOut: { label: 'SPIN OUT', axis: 'yaw', dir: 1, duration: 0.6, cooldown: 0.3, boost: 0.1, shift: 2 }`.
 2. Do `controls.keys` přidej klávesu se stejným jménem: `spinOut: ['KeyG']`.
 3. Do `ui.controlHelp` v `src/texts/cs.js` i `en.js` přidej řádek, aby byl trik v nápovědě.
 
-## 6. Kde je logika (když config nestačí)
+## 9. Kde je logika (když config nestačí)
 
 | Soubor | Co dělá |
 | --- | --- |
 | `core/Simulation.js` | celý zápas bez grafiky: jezdci, míče, majáky a střely, pravidla, boti, fáze (i faul, trestné střílení a volný let `roam` před zápasem). Běží v prohlížeči i na LAN serveru |
-| `core/Game.js` | stránka kolem simulace: menu, zápas sám nebo v LAN, kamera, denní doba, detail měst, zvuky, herní smyčka |
+| `core/Game.js` | stránka kolem simulace: menu, zápas sám nebo v LAN, kamera, denní doba, detail měst, herní smyčka |
+| `core/feedback.js` | zvuky, částice a otřesy kamery jako reakce na události hry (čísla v `CONFIG.feedback`) |
 | `core/DayClock.js` | denní doba v režimu z menu (běží i na LAN serveru) |
 | `core/Input.js` | klávesnice a myš: zamčení myši, joystick, AltGr při psaní |
 | `entities/Rider.js` | let (i osy a rychlosti Wardena, zpomalení nosiče a po zásahu), drift, tlumení nad zemí, pád, chůze, lavička, výpad, raketový start (stejné pro hráče i boty) |
@@ -353,7 +407,8 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `control/aiBrains.js`, `AIController.js` | rozhodování a řízení botů |
 | `control/actions.js` | hod, přihrávka, kam mířit do brány, majáky, nabití, výstřel a zásah (sdílí hráč i boti) |
 | `net/NetClient.js`, `Mirror.js`, `protocol.js` | LAN na straně prohlížeče: připojení a lobby, zobrazení zápasu ze serveru, formát zpráv |
-| `server/lan.mjs`, `MatchHost.js` | LAN server: posílá stránku, lobby a místa, denní doba, běh zápasu |
+| `server/` | server LAN i ONLINE (vstup `lan.mjs`, zápas `realtime/MatchHost.js`), podrobně v [server/README.md](server/README.md) |
+| `shared/src/challengeProof.js` | kontrola důkazu průletu kruhy, stejná na serveru i v mockách |
 | `render/RiderView.js`, `riderModel.js`, `scooterModel.js`, `BallViews.js` | co je z jezdců, skútrů, míče, majáků a střel vidět |
 | `render/Daylight.js`, `Quality.js` | obloha, slunce, měsíc, hvězdy a světla podle denní doby; volba detailu měst podle FPS |
 | `render/CameraRig.js` | kamera (i široký pohled Wardena a pohled přes rameno při trestném střílení) |
@@ -372,21 +427,21 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `net/mock/` | mock server nad `shared/fixtures` (jen vývoj): stav, trasy všech endpointů, scénáře NPC, daně, půjčky, trh, aukce, krypto, výzvy, svět s boty, matchmaking |
 | `net/interp.js`, `render/WorldPlayers.js` | ostatní hráči ze snapshotů (interpolace jako v LAN), jezdci se skiny, značky, emoty |
 | `online/Online.js`, `ChallengeRun.js`, `store/` | přihlášení, svět, data telefonu a dialogů ve stores; let výzvy s důkazem pro server |
-| `world/Pois.js`, `Rings.js`, `ringMath.js`, `rules/restrictions.js` | místa ve městě, oblouky výzev, průlet obloukem (čistá funkce), omezení letu za daně |
+| `world/Pois.js`, `Rings.js`, `ringMath.js`, `rules/restrictions.js` | místa ve městě, oblouky výzev, průlet obloukem (čistá funkce), omezení letu za daně a nejvyšší možná rychlost (`maxRoamSpeed`, čte ji i server) |
 | `ui/phone/`, `ChatThread.js`, `DialoguePanel.js`, `OutcomeModal.js`, `PlacePanel.js`, `ShopPlace.js`, `AuctionView.js`, `LoanTable.js`, `PriceBreakdown.js`, `CryptoChart.js`, `FullMap.js`, `EmoteWheel.js`, `Welcome.js`, `Toasts.js`, `DevPanel.js` | telefon a jeho aplikace, rozhovory s NPC, výsledek rozhodnutí, obchody, aukce, půjčky, rozpis ceny, graf krypta, celá mapa, kolo emotů, uvítání a přihlášení, upozornění, vývojářský panel |
 
-## 7. Online svět, telefon a ekonomika
+## 10. Online svět, telefon a ekonomika
 
 Ve sdíleném městě (Online) se létá s ostatními hráči, nakupuje, podniká, plní úkoly a učí se pracovat s penězi. Zápas v aréně zůstává. Ekonomiku vždy počítá server: klient jen ukazuje, co přišlo (coiny, daně, ceny, výsledky).
 
 **Odkud jsou data** (`src/net/source.js`, sekce `server`):
 
 1. Stránku poslal server (meta tag, dnes `npm run lan`): REST `/api` a websocket `/ws` na stejné adrese.
-2. Jinak ve vývojovém buildu s `server.mocks: true`: mock server v prohlížeči (`src/net/mock/`).
+2. Jinak ve vývojovém buildu s `?mocks` v adrese (nebo `server.mocks: true`): mock server v prohlížeči (`src/net/mock/`).
 3. Jinak na http(s) stránce `server.devOrigin` (backend na `http://localhost:8080`).
-4. Když nic neodpoví (dvojklik na `dist/skyhoop.html`, dnešní LAN server bez `/api`), je hra offline: Sólo, volný let a zápasy s boty jako dřív, telefon vysvětlí proč.
+4. Když nic neodpoví (dvojklik na `dist/skyhoop.html`, publikovaný artefakt), je hra offline: Sólo, volný let a zápasy s boty jako dřív, telefon vysvětlí proč.
 
-Po spojení s backendem stačí `server.mocks: false`, kód se nemění. `npm run build` mocky vynechá (`__MOCKS__` je false a esbuild je zahodí jako mrtvý kód).
+Výchozí je `server.mocks: false` (vývojový build mluví se serverem). `npm run build` mocky vynechá (`__MOCKS__` je false a esbuild je zahodí jako mrtvý kód).
 
 **Hraní:** uvítání při prvním spuštění (ovládání, telefon, aréna, bezpečnost) → přezdívka a jazyk → vzlet nad Rynkem. P je telefon (chat s NPC, zprávy, úkoly, peněženka, trh, krypto, mapa), M celá mapa, G kolo emotů, Enter vstup do obchodu, dílny, banky, aukce, k člověku s příběhem nebo na start výzvy. Esc je pauza (v panelu nejdřív zpět). Panely uvolní myš bez pauzy, svět běží dál a skútr se vznáší. V aréně se vybírá SOLO / LAN / ONLINE, pak hřiště, boti, lidé v týmu a role. Prémie za LAN a ONLINE zápas (hrubá, daň, čistá) je na koncové obrazovce.
 
@@ -394,5 +449,29 @@ Po spojení s backendem stačí `server.mocks: false`, kód se nemění. `npm ru
 
 **Mocky** pokrývají všechny endpointy a realtime zprávy kontraktu nad `shared/fixtures`: scénáře Boba a bankovního podvodu (stavový automat, volný text podle klíčových slov), inbox s výsledky akcí, DPH a daně s penále a omezeními (zrychlený čas `mock.timeScale`), půjčky se splátkovým kalendářem, trh, pronájmy, aukce s přihazujícími boty, podniky, crafting, krypto, výzvy s kontrolou důkazu, žebříčky, boty nad městem s emoty a matchmaking (místní zápas místo serveru a pak prémie). Stav si pamatují v localStorage (`skyhoop.mock.v1`). **DevPanel** (F9, jen ve vývoji): coiny, podvodný chat, daňový dluh (i po splatnosti), konec aukce, posun času, nová data.
 
-**Návrhy změn kontraktu** jsou v `docs/contract-requests/frontend-*.md`; místa v kódu, která na ně čekají, najde `grep -rn "CONTRACT-REQUEST" src`.
+**Návrhy změn kontraktu** jsou v `docs/contract-requests/` (promítnuté v `done/`); dočasná místa v kódu, která na ně čekají, najde `grep -rn "CONTRACT-REQUEST" src server`.
 
+## 11. Testy a kontroly
+
+```bash
+npm test                  # unit testy hry (node --test src/test/*.test.js)
+npm --prefix server test  # testy serveru (unit, Fastify inject, realtime, LAN, zápas botů)
+npm run lint              # ESLint celého repa (hra, server, shared, skripty)
+npm run review            # nepoužívané soubory a exporty, opakované helpery, příliš dlouhé soubory
+npm run build             # build musí projít; dist/ se commituje
+npm run test:e2e          # scénáře v Chromiu proti mockům (uvítání, Bob, inbox, DPH, daně, mapa, emoty, klávesnice)
+npm run test:e2e:server   # tytéž scénáře proti skutečnému serveru (produkční build)
+npm run shots             # WebGL screenshoty Krakova a Říma ve dne i v noci (složka z E2E_OUT)
+```
+
+Typy kontraktu a serveru: `npm --prefix shared run check` a `npm --prefix server run check` (TypeScript je devDependency: jednou `npm --prefix shared install` a `npm --prefix server install`).
+
+Scénáře `taxDebtRestricts` a `steerWhileFlying` měří rychlost po pevném reálném čase. Na pomalém počítači (headless WebGL pod ~30 FPS) proto selhávají, i když hra funguje.
+
+## 12. Jak přispívat
+
+1. Větev z `main` (`feature/…`, `fix/…`, `chore/…`), malé commity s prefixem `feat(frontend):`, `feat(backend):`, `fix(…):`, `refactor(…):`, `test(…):`, `docs:`, `chore:`.
+2. Každá nová laditelná hodnota patří do configu svého balíčku (`src/config/*`, `server/config.js`), hodnoty pro obě strany do `shared/src/constants.js`. Žádná magická čísla.
+3. Texty pro hráče jen v `src/texts/cs.js` a `en.js` (stejné klíče, hlídá `npm test`), texty obsahu serveru v `server/content/`.
+4. Změna kontraktu (`shared/`) jde přes návrh v `docs/contract-requests/<větev>-<název>.md`.
+5. Před merge projdi [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md) a zapiš do něj výsledek kontroly.

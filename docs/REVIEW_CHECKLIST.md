@@ -1,0 +1,128 @@
+# Kontrolní seznam před merge
+
+Pro lidi i pro Clauda. Projdi ho před každým merge do `main` (a po větším zásahu do kódu). Na konci připiš
+výsledek do sekce **Historie kontrol**, aby bylo vidět, co se od minula změnilo.
+
+## 1. Automatické kontroly
+
+Všechny musí projít. Spouštěj z kořene repa:
+
+```bash
+npm run build                       # build hry; dist/ commitni
+npm test                            # unit testy hry
+npm --prefix server test            # testy serveru
+npm run lint                        # ESLint celého repa
+npm run review                      # nepoužívané soubory a exporty (chyba), opakované helpery a dlouhé soubory (rada)
+npm --prefix shared run check       # typy kontraktu (tsc)
+npm --prefix server run check       # typy serveru (tsc)
+npm run test:e2e                    # scénáře v Chromiu proti mockům
+npm run test:e2e:server             # tytéž scénáře proti skutečnému serveru
+```
+
+Doplňkové hledání:
+
+```bash
+grep -rnE "console\.(log|debug)|debugger" src server shared --include=*.js | grep -v test   # zapomenuté výpisy
+grep -rnE "TODO|FIXME|XXX|HACK" src server shared --include=*.js                          # nedodělky
+grep -rn "CONTRACT-REQUEST" src server                                                    # dočasné lokální typy
+git diff --stat main -- dist/                                                             # dist/ odpovídá buildu
+```
+
+Na pomalém počítači (headless WebGL pod ~30 FPS) selhávají E2E scénáře `taxDebtRestricts` a `steerWhileFlying`,
+protože měří po pevném reálném čase. Jinde to za chybu hry nepovažuj, ale zapiš to do historie.
+
+## 2. Co kontrolovat ručně
+
+**Kód**
+- [ ] Žádné magické číslo: nová hodnota je v configu svého balíčku (`src/config/*.js`, `server/config.js`), hodnota
+      pro obě strany jen v `shared/src/constants.js`. Výjimka jsou datové tabulky (modely, zvukové recepty).
+- [ ] Žádný text pro hráče v kódu: texty jsou v `src/texts/cs.js` a `en.js` (stejné klíče), obsah serveru
+      v `server/content/*.json`.
+- [ ] Chyby jsou ošetřené: síťová volání přes `api.js` / `online.attempt`, `JSON.parse` cizích dat v `try`.
+- [ ] Listenery a časovače: co se registruje opakovaně (za zápas, za otevření panelu), se taky odregistruje
+      (`events.on` vrací funkci pro odhlášení). Herní smyčka je jen jedna (`Game.frame`).
+- [ ] Žádný zakomentovaný kód ani ladicí výpisy.
+- [ ] Bezpečnost (docs/CLAUDE.md §3): žádný volný text mezi hráči, ekonomiku počítá jen server, volný text prochází
+      `detectRealData`.
+
+**Duplicity**
+- [ ] Nová pomocná funkce už neexistuje jinde (`npm run review`, sekce opakovaných helperů). Sdílené místo:
+      `src/core/math.js` (čísla, vektory), `src/core/format.js` (formátování), `src/ui/dom.js` (DOM, klávesnice),
+      `src/ui/text.js` (texty v UI), `server/test/helpers.js` (testy serveru), `shared/src/` (obě strany).
+- [ ] Logika, kterou počítá server i mocky, je jedna funkce ve `shared/` (např. `challengeProof.js`).
+- [ ] Opakované CSS patří do společné třídy ve `styles/game.css`.
+
+**Nepoužívané soubory**
+- [ ] `npm run review` nehlásí soubory ani exporty, které nic nepoužívá.
+- [ ] Žádná závislost v `package.json`, kterou nic neimportuje (`grep -rn "from '<balíček>'"`).
+- [ ] Nejisté soubory se nemažou: přesuň je do `_to_review/` a napiš proč.
+
+**Struktura**
+- [ ] Soubor je ve správné složce (pravidla níže) a má jednu odpovědnost. Nad 600 řádků zvaž rozdělení
+      (`npm run review` je vypíše).
+- [ ] Server čte z `src/` jen soubory vyjmenované v docs/CLAUDE.md §5.4 a ty zůstávají spustitelné v Node.
+
+**README a dokumentace**
+- [ ] README odpovídá skutečnosti: příkazy, požadavky, ovládání, struktura, nové sekce configu (`README.md` body 6 a 9,
+      `server/README.md` pro server).
+- [ ] Vyřízené návrhy kontraktu jsou v `docs/contract-requests/done/`.
+
+## 3. Pravidla struktury a pojmenování
+
+| Kde | Co tam patří |
+| --- | --- |
+| `src/config.js`, `src/config/` | `CONFIG` hry; `config.js` skládá části, kód importuje vždy `config.js` |
+| `src/core/` | stránka a smyčka (`Game`), simulace zápasu bez DOM (`Simulation`), vstup, události, matematika |
+| `src/entities/`, `src/rules/`, `src/control/` | herní objekty; pravidla a čisté výpočty; ovládání hráče a botů |
+| `src/world/`, `src/render/`, `src/audio/` | svět jako data i 3D; vykreslování; zvuky |
+| `src/ui/` | DOM rozhraní; telefon v `ui/phone/` |
+| `src/net/`, `src/online/`, `src/store/` | síť a mocky (`net/mock/`, jen vývojový build); online svět; stavy dat |
+| `src/test/` | unit testy hry (`*.test.js`), E2E v `src/test/e2e/` |
+| `server/modules/<oblast>/` | `routes.js`, `service.js`, `repository.js`, `schemas.js`, `<oblast>.test.js` |
+| `server/realtime/`, `server/economy/`, `server/dialogue/`, `server/lib/` | websocket a zápasy; ledger a ceny; SLM a scénáře; pomocné moduly |
+| `shared/src/` | kontrakt: typy, endpointy, události, konstanty a čisté funkce pro obě strany |
+| `docs/` | `CLAUDE.md`, tento seznam, `contract-requests/` (+ `done/`), `history/` |
+
+- **Soubory:** `PascalCase.js` je třída nebo UI komponenta (funkce, která vrací DOM), `camelCase.js` pomocný nebo
+  datový modul. Známé výjimky: `ui/phone/loansTab.js`, `taxesTab.js`, `deepfakeVideo.js` (komponenty
+  v camelCase). Nové soubory už pravidlo dodržují.
+- **Testy:** `<modul>.test.js`. Hra je má ve `src/test/`, server vedle modulu.
+- **Konstanty:** `UPPER_SNAKE` pro sdílené konstanty a zkratky configu na začátku souboru (`const M = CONFIG.match`).
+- **Pořadí importů:** vestavěné moduly Node (`node:…`), externí balíčky (`three`, `fastify`), `shared/`, config
+  balíčku, ostatní místní moduly. V nových a měněných souborech to dodržuj, staré se kvůli tomu nepřepisují.
+- **Komentáře:** anglicky, krátce, popisují *proč*. Dokumentace a texty pro hráče česky (+ angličtina v `en.js`).
+- **Commity:** malé, s prefixem `feat(frontend|backend):`, `fix(…):`, `refactor(…):`, `test(…):`, `docs:`, `chore:`.
+
+## 4. Historie kontrol
+
+### 2026-10-02: první úplný audit (větev `chore/audit-cleanup`)
+
+**Výsledek:** build ✅, unit testy hry 42/42 ✅, testy serveru 59/59 ✅, lint ✅, review ✅, tsc shared i server ✅,
+E2E 6/8 (mocky i server). `taxDebtRestricts` a `steerWhileFlying` selhávají kvůli 9 FPS headless WebGL na
+testovacím počítači, na `main` před auditem stejně.
+
+**Opravené chyby:**
+- `npm test` a `npm --prefix server test` nefungovaly na Node 20 (vzor `**` umí `node --test` až od Node 21).
+- 2 testy dialogu se rušily: falešný „zaseknutý“ fetch nedržel proces naživu.
+- Mocky ověřovaly průlet kruhy mírněji než server. Teď obě strany volají `shared/src/challengeProof.js`.
+
+**Změny bez změny chování:**
+- Odstraněno: mrtvé exporty `mocksBuilt`, `ellipseLength`, `addJob`, nepoužívaná kořenová závislost `ws`, dvojitý
+  import, nepoužívané proměnné (lint).
+- Sloučeno: `reducedMotion` (`ui/dom.js`), `vec3` (`core/math.js`), `apiAs` (`server/test/helpers.js`).
+- Magická čísla do configu: `CONFIG.feedback` (částice, stopy, otřesy), `graphics.maxFrameStep`,
+  `ui.popupLife` / `popupLongLife` / `feedFade`, `server.lanRetry`.
+- Rozdělení: `core/feedback.js` z `Game.js`, `src/config.js` na části v `src/config/` (výsledný `CONFIG` je
+  identický), `MatchHost.js` do `server/realtime/`, `maxRoamSpeed` do `src/rules/restrictions.js`.
+- Nové nástroje: ESLint (`npm run lint`), `npm run review`.
+- Dokumentace: README přepsané (požadavky, ovládání, struktura, testy, přispívání), vyřízené contract requests
+  v `done/`, prompty v1–v7 v `docs/history/`.
+
+**Otevřené:**
+- `src/core/Game.js` (869 řádků) a `src/entities/Rider.js` (671) jsou pořád dlouhé. Kandidáti na rozdělení: LAN
+  (`connectLan` …), panely otevřeného světa a příjezd do arény.
+- E2E `taxDebtRestricts` a `steerWhileFlying` měří po reálném čase. Měřit by měly v čase simulace.
+- 18 opakovaných CSS pravidel (hlavně 4 varianty `:focus-visible`) ve `styles/game.css`.
+- 14 barev zapsaných přímo v CSS místo z `CONFIG.palette` / `theme.js`.
+- `docs/contract-requests/backend-lan-rooms.md` (víc LAN místností) zůstává otevřený, je jen pro případ potřeby.
+- Integrační checklist z docs/CLAUDE.md §8.5 (dva prohlížeče) ještě nebyl dokončen.

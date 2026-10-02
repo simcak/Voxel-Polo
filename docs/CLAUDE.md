@@ -4,6 +4,8 @@ jestli bude kod nekvalitni, tak pujdu zapnout chatGPT. zadne spaghetti, zadne ma
 
 strucnost, spravnost a efektivita je priorita.
 
+pred kazdym merge a po vetsi zmene kontroluj podle `docs/REVIEW_CHECKLIST.md` a vysledek zapis do jeho historie.
+
 detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nejvetsi X je cislo verze promptu.
 
 budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu. je to masivni rozsireni aplikace, kterou uz mame. budeme pracovat na dvou vetvich, backend a frontend, kazda na svem zarizeni s odlisnym uctem a promptem.
@@ -395,3 +397,5 @@ Když tě uživatel požádá o „Fázi 0“, udělej přesně toto a nic víc 
 - Žádná magická čísla: každá nová hodnota je v configu svého balíčku nebo v `shared/src/constants.js`.
 - Stávající hra funguje dál (SOLO, LAN, roam, zápasy botů).
 - README dané části popisuje spuštění a nové sekce configu.
+- Před merge projdi `docs/REVIEW_CHECKLIST.md` (příkazy, ruční kontrola, pravidla struktury a pojmenování)
+  a zapiš výsledek do jeho historie.
