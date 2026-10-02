@@ -5,10 +5,19 @@ import { CONFIG, TEXTS } from '../../../config.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F, itemById } from '../fixtures.js';
 
-/** A generated pair of words: the only name other players see online (docs/CLAUDE.md §3.3). */
-export function publicName(server) {
+/**
+ * A generated pair of words, the only name other players see online (docs/CLAUDE.md §3.3), kept as indexes into
+ * mock.nicknames so that it reads in the language of the moment (see nameOf).
+ */
+export function nameSeed(server) {
   const N = TEXTS[server.locale].mock.nicknames;
-  return `${server.pick(N.first)} ${server.pick(N.second)}`;
+  return [Math.floor(server.random() * N.first.length), Math.floor(server.random() * N.second.length)];
+}
+
+/** The generated name of a seed in the current language. */
+export function nameOf(server, [first, second]) {
+  const N = TEXTS[server.locale].mock.nicknames;
+  return `${N.first[first % N.first.length]} ${N.second[second % N.second.length]}`;
 }
 
 export function questOut(server, q) {
@@ -32,7 +41,7 @@ export function install(server) {
     const st = server.state;
     st.player.nickname = nickname;
     st.player.locale = LOCALES.includes(body.locale) ? body.locale : st.player.locale;
-    st.player.publicName ??= publicName(server);
+    st.player.publicSeed ??= nameSeed(server);
     st.token = `mock-${server.id('token')}-${Math.floor(server.random() * 1e9).toString(36)}`;
     return { token: st.token, player: server.playerOut() };
   });

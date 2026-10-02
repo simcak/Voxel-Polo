@@ -8,7 +8,7 @@ import { maxRoamSpeed } from '../../../rules/restrictions.js';
 import { r2 } from '../../protocol.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F } from '../fixtures.js';
-import { publicName } from './profile.js';
+import { nameOf, nameSeed } from './profile.js';
 
 const M = CONFIG.mock;
 const MS = 1000;
@@ -70,7 +70,7 @@ export function install(server) {
     for (let i = 0; i < M.bots.count; i++) {
       const from = server.pick(points);
       world.bots.push({
-        id: `bot-${worldId}-${i}`, worldId, nickname: publicName(server), skinId: server.pick(M.bots.skins),
+        id: `bot-${worldId}-${i}`, worldId, name: nameSeed(server), skinId: server.pick(M.bots.skins),
         pos: { x: from.x, y: server.between(M.bots.height), z: from.z }, to: server.pick(points), speed: server.between(M.bots.speed),
         yaw: 0, emoteAt: server.now() + server.between(M.bots.emoteEvery) * MS,
       });
@@ -81,8 +81,8 @@ export function install(server) {
     const st = server.state;
     const players = [];
     const skinId = server.restrictions().includes('NO_SKINS') ? 'DEFAULT' : st.player.skinId;
-    if (inWorld(worldId).length) players.push({ id: st.player.id, nickname: st.player.publicName, skinId });
-    for (const b of world.bots) if (b.worldId === worldId) players.push({ id: b.id, nickname: b.nickname, skinId: b.skinId });
+    if (inWorld(worldId).length) players.push({ id: st.player.id, nickname: server.publicName, skinId });
+    for (const b of world.bots) if (b.worldId === worldId) players.push({ id: b.id, nickname: nameOf(server, b.name), skinId: b.skinId });
     return players;
   }
 
@@ -182,13 +182,14 @@ export function install(server) {
 
   server.route('challenges', ({ query }) => F.challenges.filter((c) => !query.worldId || c.worldId === query.worldId).map((c) => challengeOut(server, c)));
 
+  // Entries keep a name seed (or `mine`), so the names read in the language of the moment.
   const board = (id) => {
     const lb = server.state.leaderboards;
-    lb[id] ??= M.challenges.seedTimes.map((timeMs) => ({ nickname: publicName(server), timeMs }));
+    lb[id] ??= M.challenges.seedTimes.map((timeMs) => ({ name: nameSeed(server), timeMs }));
     return lb[id];
   };
-  const boardOut = (id) => board(id).slice().sort((a, b) => a.timeMs - b.timeMs).slice(0, M.challenges.boardLength)
-    .map((e, i) => ({ rank: i + 1, nickname: e.nickname, timeMs: e.timeMs }));
+  const ranked = (id) => board(id).slice().sort((a, b) => a.timeMs - b.timeMs).slice(0, M.challenges.boardLength);
+  const boardOut = (id) => ranked(id).map((e, i) => ({ rank: i + 1, nickname: e.mine ? server.publicName : nameOf(server, e.name), timeMs: e.timeMs }));
 
   server.route('leaderboard', ({ params }) => boardOut(params.challengeId));
 
@@ -201,9 +202,10 @@ export function install(server) {
     const result = { accepted, timeMs, leaderboard: boardOut(c.id) };
     if (!accepted) return result;
     if (c.kind === 'RINGS') {
-      board(c.id).push({ nickname: server.state.player.publicName, timeMs, mine: true });
+      board(c.id).push({ timeMs, mine: true });
       result.leaderboard = boardOut(c.id);
-      result.rank = result.leaderboard.findIndex((e) => e.timeMs === timeMs && e.nickname === server.state.player.publicName) + 1 || undefined;
+      const at = ranked(c.id).findIndex((e) => e.mine && e.timeMs === timeMs);
+      result.rank = at >= 0 ? at + 1 : undefined;
     }
     if (!server.state.challenges.done[c.id]) {
       server.state.challenges.done[c.id] = true;
@@ -248,8 +250,8 @@ export function install(server) {
       const matchId = server.id('match');
       st.matches[matchId] = { settings: mm.settings };
       const humans = Math.min(mm.settings.humansPerTeam, M.matchmaking.found);
-      const players = [{ id: st.player.id, nickname: st.player.publicName, skinId: st.player.skinId, team: '' }];
-      for (let i = 1; i < humans * 2; i++) players.push({ id: `mm-${i}`, nickname: publicName(server), skinId: server.pick(M.bots.skins), team: '' });
+      const players = [{ id: st.player.id, nickname: server.publicName, skinId: st.player.skinId, team: '' }];
+      for (let i = 1; i < humans * 2; i++) players.push({ id: `mm-${i}`, nickname: nameOf(server, nameSeed(server)), skinId: server.pick(M.bots.skins), team: '' });
       server.emit(EVENTS.MATCH_FOUND, { matchId, settings: mm.settings, players });
     }
   });

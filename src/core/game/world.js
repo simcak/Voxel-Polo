@@ -40,11 +40,12 @@ export const worldPart = {
 
   /**
    * A new language from the pause menu: the server learns it (PATCH /me, texts of content come in it), then the page
-   * loads again in it; from the shared world it takes off again by itself.
+   * loads again in it; from the shared world it takes off again by itself. When the server cannot take it, nothing
+   * changes (the error is shown).
    */
   async switchLocale(locale) {
     if (locale === this.settings.locale) return;
-    if (this.online.status === 'online') await this.online.attempt(this.online.api.patchMe({ locale }));
+    if (this.online.status === 'online' && !(await this.online.attempt(this.online.api.patchMe({ locale })))) return;
     this.settings.locale = locale;
     saveSettings(this.settings);
     try {

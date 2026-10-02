@@ -74,7 +74,7 @@ export class Online {
     const kind = this.source.kind;
     this.api = createApi(source.request, { token: readTokens()[kind] ?? null, onUnauthorized: () => this.signedOut() });
     try {
-      this.signedIn(await this.api.me(undefined, { timeout: S.probeTimeout }));
+      await this.signedIn(await this.api.me(undefined, { timeout: S.probeTimeout }));
     } catch (err) {
       this.stores.player.set({ status: err.code === 'UNAUTHORIZED' ? 'login' : 'offline' });
     }
@@ -85,13 +85,18 @@ export class Online {
     const { token, player } = await this.api.guest({ nickname, locale });
     this.api.setToken(token);
     writeToken(this.source.kind, token);
-    this.signedIn(player);
+    await this.signedIn(player, locale);
     return player;
   }
 
-  signedIn(profile) {
-    this.stores.player.set({ status: 'online', profile, error: null });
-    this.realtime.use('world', { token: this.api.token });
+  /**
+   * Signed in. The server words content in the language of the profile: when the page speaks another one (picked
+   * offline, or on another device), the profile follows the page before anything is loaded.
+   */
+  async signedIn(profile, locale = this.game.settings.locale) {
+    const synced = profile.locale === locale ? profile : await this.attempt(this.api.patchMe({ locale }));
+    this.stores.player.set({ status: 'online', profile: synced ?? profile, error: null });
+    this.realtime.use('world', { token: this.api.token, locale });
     this.refreshWallet();
   }
 

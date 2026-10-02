@@ -9,7 +9,7 @@
 /**
  * @import {
  *   EmoteId, WorldId, WorldPlayer, Notification, Wallet, Auction, PlayerRestriction, InboxMessage, MatchSettings,
- *   Transaction, SkinId
+ *   Transaction, SkinId, Locale
  * } from './types.js'
  */
 
@@ -37,8 +37,11 @@ export const EVENTS = Object.freeze({
 
 // ---- client → server payloads ------------------------------------------------------------------------------------
 
-/** The first message: the token of POST /auth/guest. (`name` is the LAN display name, as in the LAN `hello`.) */
-/** @typedef {{ token?: string, name?: string }} HelloPayload */
+/**
+ * The first message: the token of POST /auth/guest and the language of the page (for what the server says before it
+ * knows the player, e.g. that the session expired). (`name` is the LAN display name, as in the LAN `hello`.)
+ */
+/** @typedef {{ token?: string, locale?: Locale, name?: string }} HelloPayload */
 /** @typedef {{ worldId: WorldId }} WorldJoinPayload */
 /** @typedef {{}} WorldLeavePayload */
 /** p: position, r: [yaw, pitch] in radians, v: velocity (m/s). At most REALTIME.moveHz. */

@@ -153,3 +153,16 @@ test('ONLINE matchmaking finds a match, its prize is taxed income', async () => 
   assert.equal(prize.netAmount, prize.grossAmount - prize.taxAmount);
   assert.equal(prize.amount, prize.netAmount);
 });
+
+test('generated names read in the language of the moment', async () => {
+  const { api } = await signedIn();
+  const { TEXTS } = await import('../config.js');
+  const words = (locale) => new Set(Object.values(TEXTS[locale].mock.nicknames).flat());
+  const inLocale = (name, locale) => name.split(' ').every((w) => words(locale).has(w));
+  const board = await api.leaderboard({ challengeId: 'krk-rings-wawel' });
+  assert.ok(board.length && board.every((e) => inLocale(e.nickname, 'en')));
+  await api.patchMe({ locale: 'cs' });
+  const again = await api.leaderboard({ challengeId: 'krk-rings-wawel' });
+  assert.ok(again.every((e) => inLocale(e.nickname, 'cs')));
+  assert.ok(inLocale((await api.me()).publicNickname, 'cs'));
+});

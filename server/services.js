@@ -1,7 +1,7 @@
 // @ts-check
 // Wires the services of the server into one context (the order follows their dependencies).
 import { SERVER_CONFIG } from './config.js';
-import { createLedger } from './economy/ledger.js';
+import { createLedger, wordText } from './economy/ledger.js';
 import { createOutcomes } from './economy/outcome.js';
 import { createEngine } from './dialogue/engine.js';
 import { ScriptedProvider } from './dialogue/ScriptedProvider.js';
@@ -22,7 +22,7 @@ import { createChallengeService } from './modules/challenges/service.js';
 import { createMapService } from './modules/map/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
-import { fill, localize } from './lib/text.js';
+import { localize } from './lib/text.js';
 
 const P = SERVER_CONFIG.player;
 
@@ -37,7 +37,11 @@ function providerOf(ctx) {
 }
 
 export function wireServices(ctx, { rnd = Math.random } = {}) {
-  ctx.describe = (key, locale, values) => fill(localize(ctx.texts.transactions[key], locale), values);
+  /**
+   * A ledger text (a key of texts.transactions or a localized content text): worded in `locale` now and again in the
+   * language of whoever reads it later.
+   */
+  ctx.describe = (template, locale, values = {}) => ({ template, values, text: wordText(ctx.texts, template, locale, values) });
   ctx.ledger = createLedger(ctx);
   ctx.inventory = createInventory(ctx.db);
   /** @returns {import('../shared/src/types.js').ItemRef} */

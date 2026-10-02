@@ -24,13 +24,15 @@ export function createDialogueService(ctx) {
     return { scenario, npc: content.index.npc.get(scenario.npcId) };
   }
 
-  /** @returns {DialogueSession} */
+  /** The session in its player's language (scripted lines are worded again, see engine.worded). @returns {DialogueSession} */
   function view(row) {
     const scenario = content.scenarios[row.scenario_id];
+    const { locale } = ctx.players.get(row.player_id);
     const state = { nodeId: row.node_id, messages: JSON.parse(row.messages) };
+    const messages = state.messages.map((m) => engine.worded(m, scenario, locale));
     /** @type {DialogueSession} */
-    const session = { id: row.id, npcId: row.npc_id, scenarioId: row.scenario_id, messages: state.messages, allowsFreeText: false, status: row.status };
-    if (row.status === 'ACTIVE') Object.assign(session, engine.pending(state, scenario, ctx.players.get(row.player_id).locale));
+    const session = { id: row.id, npcId: row.npc_id, scenarioId: row.scenario_id, messages, allowsFreeText: false, status: row.status };
+    if (row.status === 'ACTIVE') Object.assign(session, engine.pending(state, scenario, locale));
     if (row.outcome) session.outcome = JSON.parse(row.outcome);
     return session;
   }

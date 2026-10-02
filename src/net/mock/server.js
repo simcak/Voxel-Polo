@@ -7,6 +7,7 @@ import { EVENTS } from '../../../shared/src/events.js';
 import { DEFAULT_LOCALE, RESTRICTIONS, TAX_RATES } from '../../../shared/src/constants.js';
 import { fmt } from '../../core/format.js';
 import { STATE_VERSION, gameHours, seedState } from './state.js';
+import { nameOf } from './routes/profile.js';
 
 const M = CONFIG.mock;
 
@@ -219,13 +220,22 @@ export class MockServer {
     return this.state.taxes.taxDebt + this.state.taxes.lateFee;
   }
 
-  playerOut() {
-    const { publicName, ...player } = this.state.player;
-    return { ...player, publicNickname: publicName, taxDebt: this.taxDebt(), restrictions: this.restrictions() };
+  /** The generated name others see, in the current language. */
+  get publicName() {
+    const seed = this.state.player.publicSeed;
+    return seed ? nameOf(this, seed) : '';
   }
 
+  playerOut() {
+    const { publicSeed, ...player } = this.state.player;
+    return { ...player, publicNickname: this.publicName, taxDebt: this.taxDebt(), restrictions: this.restrictions() };
+  }
+
+  /** The game card carries the generated name in capitals without diacritics (like the server's). */
   walletOut() {
-    return { coins: this.state.player.coins, taxDebt: this.taxDebt(), restrictions: this.restrictions(), gameCard: { ...this.state.card } };
+    const name = this.publicName.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+    const gameCard = { ...this.state.card, ...(name ? { holder: name } : {}) };
+    return { coins: this.state.player.coins, taxDebt: this.taxDebt(), restrictions: this.restrictions(), gameCard };
   }
 
   txOut(tx) {

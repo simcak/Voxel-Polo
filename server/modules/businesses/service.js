@@ -48,8 +48,8 @@ export function createBusinessService(ctx) {
     const fees = roundCoins(idea.dailyFees * share);
     const ideaName = localize(idea.title, owner.locale);
     db.transaction(() => {
-      if (gross > 0) ctx.payIncome(owner.id, { gross, reasonCode: 'BUSINESS_REVENUE', description: ctx.describe('BUSINESS_REVENUE', owner.locale, { idea: ideaName }) });
-      if (fees > 0) ledger.apply(owner.id, { amount: -fees, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_FEES', owner.locale, { idea: ideaName }) });
+      if (gross > 0) ctx.payIncome(owner.id, { gross, reasonCode: 'BUSINESS_REVENUE', description: ctx.describe('BUSINESS_REVENUE', owner.locale, { idea: idea.title }) });
+      if (fees > 0) ledger.apply(owner.id, { amount: -fees, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_FEES', owner.locale, { idea: idea.title }) });
       repo.day(b.id, gross, clock.iso(dayEnd));
     })();
     const { tax } = taxIncome(gross);
@@ -75,7 +75,7 @@ export function createBusinessService(ctx) {
       const name = localize(idea.title, player.locale);
       db.transaction(() => {
         if (!repo.setIdea(id, ideaId, idea.dailyFees)) throw new AppError('CONFLICT', 'idea already chosen');
-        ledger.apply(player.id, { amount: -idea.startCost, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_START', player.locale, { idea: name }) });
+        ledger.apply(player.id, { amount: -idea.startCost, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_START', player.locale, { idea: idea.title }) });
       })();
       const outcome = outcomes.lesson('businessStart', player.locale, { coinsDelta: -idea.startCost }, { idea: name, startCost: idea.startCost, dailyFees: idea.dailyFees });
       return { business: toBusiness(repo.get(id, player.id)), outcome };

@@ -75,8 +75,7 @@ export function createChallengeService(ctx) {
     q.best.run(playerId, ch.id, timeMs, clock.iso());
     if (!first) return {};
     const player = players.get(playerId);
-    const label = localize(ch.label, player.locale);
-    const paid = ch.kind === 'LOGIC' ? null : ctx.payIncome(playerId, { gross: ch.reward, reasonCode: 'CHALLENGE_REWARD', description: ctx.describe('CHALLENGE_REWARD', player.locale, { label }) });
+    const paid = ch.kind === 'LOGIC' ? null : ctx.payIncome(playerId, { gross: ch.reward, reasonCode: 'CHALLENGE_REWARD', description: ctx.describe('CHALLENGE_REWARD', player.locale, { label: ch.label }) });
     bus.emit('challenge:completed', { playerId, challengeId: ch.id });
     if (!paid) return {};
     const money = { coinsDelta: paid.transaction.amount, grossAmount: paid.gross, taxAmount: paid.tax, netAmount: paid.net };

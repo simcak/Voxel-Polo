@@ -2,7 +2,7 @@
 // The realtime part of the open world on the hub: sign-in by token, the worlds, moves, emotes, the snapshot clock,
 // and what other modules announce (auctions to everybody in their city, restrictions and skins to the roster).
 import { EVENTS } from '../../shared/src/events.js';
-import { DEFAULT_LOCALE, REALTIME } from '../../shared/src/constants.js';
+import { DEFAULT_LOCALE, LOCALES, REALTIME } from '../../shared/src/constants.js';
 import { NET } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
 import { verifyToken } from '../plugins/auth.js';
@@ -25,8 +25,9 @@ export function registerWorld(hub, ctx, app) {
   hub.on(EVENTS.HELLO, (conn, msg) => {
     const playerId = verifyToken(app, msg.token);
     if (!playerId || !players.get(playerId)) {
+      // No player to ask: the page says which language it speaks.
       const n = texts.notifications.sessionExpired;
-      const locale = DEFAULT_LOCALE;
+      const locale = LOCALES.includes(msg.locale) ? msg.locale : DEFAULT_LOCALE;
       conn.send({ t: EVENTS.NOTIFICATION, notification: { kind: 'WARNING', title: localize(n.title, locale), body: localize(n.body, locale) } });
       return;
     }

@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cs from '../texts/cs.js';
 import en from '../texts/en.js';
 import { applyTexts } from '../texts/apply.js';
@@ -40,4 +43,16 @@ test('useLocale switches CONFIG texts and falls back to the default', () => {
   assert.equal(CONFIG.roles.striker.name, en.roles.striker.name);
   assert.equal(useLocale('xx'), CONFIG.locale.default);
   assert.equal(texts.playAgain, cs.ui.texts.playAgain);
+});
+
+// Texts the player reads live in src/texts/: Czech written straight into the code shows up in English mode.
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OWN_TEXTS = ['texts', 'test'];   // the texts themselves, and tests that feed Czech input on purpose
+const CZECH = /[ěščřžýáíéůúťďňĚŠČŘŽÝÁÍÉŮÚŤĎŇ]/;
+
+test('no Czech text in the code outside src/texts/', () => {
+  const files = readdirSync(SRC, { recursive: true }).filter((f) => /\.m?js$/.test(f) && !OWN_TEXTS.includes(f.split(/[\\/]/)[0]));
+  const found = files.flatMap((f) => readFileSync(join(SRC, f), 'utf8').split('\n')
+    .map((line, i) => (CZECH.test(line) ? `${relative(SRC, join(SRC, f))}:${i + 1}` : null)).filter(Boolean));
+  assert.deepEqual(found, []);
 });

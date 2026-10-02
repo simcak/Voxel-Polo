@@ -44,11 +44,12 @@ export function createCraftingService(ctx) {
       const r = content.index.recipe.get(recipeId);
       if (!r) throw new AppError('NOT_FOUND', `recipe ${recipeId}`);
       if (!workshopFor(player, r.locationSpecialization)) throw new AppError('CONFLICT', 'rent a place of this specialization');
-      const name = localize(content.index.item.get(r.outputItemId).name, player.locale);
+      const output = content.index.item.get(r.outputItemId).name;
+      const name = localize(output, player.locale);
       const transaction = db.transaction(() => {
         for (const input of r.inputs) inventory.take(player.id, input.itemId, input.qty);
         inventory.add(player.id, r.outputItemId, 1);
-        return ledger.apply(player.id, { amount: -r.cost, reasonCode: 'CRAFTING', description: ctx.describe('CRAFTING', player.locale, { item: name }) });
+        return ledger.apply(player.id, { amount: -r.cost, reasonCode: 'CRAFTING', description: ctx.describe('CRAFTING', player.locale, { item: output }) });
       })();
       return {
         item: item(r.outputItemId, inventory.qty(player.id, r.outputItemId), player.locale),

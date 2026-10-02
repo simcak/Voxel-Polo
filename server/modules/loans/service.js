@@ -82,7 +82,7 @@ export function createLoanService(ctx) {
       repo.pay(row.id, i.idx, part, clock.iso());
       rest -= part;
     }
-    const lender = localize(content.index.loan.get(row.offer_id.split(OFFER_SEPARATOR)[0]).lender, locale);
+    const { lender } = content.index.loan.get(row.offer_id.split(OFFER_SEPARATOR)[0]);
     ledger.apply(row.player_id, { amount: -amount, reasonCode: 'LOAN_REPAYMENT', description: ctx.describe('LOAN_REPAYMENT', locale, { lender }) });
     const open = repo.schedule(row.id).filter((x) => !x.paid_at);
     const late = open.some((i) => i.late_at);
@@ -109,11 +109,10 @@ export function createLoanService(ctx) {
       const plan = installmentsOf(t, amount);
       const id = newId('loan');
       const now = clock.now();
-      const lender = localize(t.lender, player.locale);
       db.transaction(() => {
         repo.insert(id, player.id, `${t.id}${OFFER_SEPARATOR}${amount}`, t.lenderType, amount, 'ACTIVE', clock.iso(now));
         plan.list.forEach((a, i) => repo.addInstallment(id, i, clock.iso(now + hours((i + 1) * t.paymentEveryDays * L.dayLengthHours)), a));
-        ledger.apply(player.id, { amount, reasonCode: 'LOAN_DISBURSED', description: ctx.describe('LOAN_DISBURSED', player.locale, { lender }) });
+        ledger.apply(player.id, { amount, reasonCode: 'LOAN_DISBURSED', description: ctx.describe('LOAN_DISBURSED', player.locale, { lender: t.lender }) });
       })();
       const values = {
         amount, installment: plan.each, totalRepay: plan.total, termDays: t.termDays, aprPercent: percent(t.apr),
