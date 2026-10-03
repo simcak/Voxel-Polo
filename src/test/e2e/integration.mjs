@@ -1,5 +1,5 @@
 // The integration checklist of docs/CLAUDE.md §8.5 with two browsers against the real server: npm run test:integration
-// (the production build, a fresh database). Each step reports on its own; the server's clock and match clock are
+// (the production build, a fresh database). Each step reports on its own; the server's clock and the arena's clock are
 // moved by the test where waiting for real time would take hours (auction end, ring flight, a whole match).
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
@@ -18,6 +18,9 @@ const QUICK_TARGET = 2;            // points of the fast-forwarded ONLINE match
 const SIM_STEP = 0.25;             // s per fast-forward tick of the server's match clock
 const MAX_STEPS = 20000;
 const STEPS_PER_YIELD = 40;        // fast-forward ticks between two breaths for the websockets
+const IN_ARENA = [0, 15, 0];       // world metres over the centre spot of the arena
+const SPAWN_FAR = 100;             // metres: back where the rider was, not at the main square
+const WAIT_STEP_MS = 50;
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 
 /** A flight at constant speed from the start through every ring, sampled at CHALLENGE_PROOF.sampleHz. */
@@ -40,6 +43,15 @@ function ringFlight(ch, speed = RING_SPEED) {
     samples.push([Math.round(t), b.x, b.y, b.z]);
   }
   return { timeMs: Math.round(t), ringTimesMs, samples };
+}
+
+/** Polls a condition of the server. */
+async function waitFor(fn, what) {
+  for (let t = 0; t < SEE_EACH_OTHER; t += WAIT_STEP_MS) {
+    if (fn()) return;
+    await wait(WAIT_STEP_MS);
+  }
+  throw new Error(`timed out: ${what}`);
 }
 
 const profile = (page) => page.evaluate(() => window.skyhoop.online.profile);
@@ -152,28 +164,53 @@ await step('ring challenge and the leaderboard', async () => {
   check(board.some((e) => e.nickname === a.publicNickname && e.timeMs === flight.timeMs), 'B sees A on the leaderboard');
 });
 
-await step('ONLINE matchmaking of both into one match, the prize with tax on the end screen', async () => {
+await step('the arena: both sign up, one match, a leave and a late join, the prize, back at the arena', async () => {
   const target = CONFIG.match.targetScore;
   CONFIG.match.targetScore = QUICK_TARGET; // the server's CONFIG: this process runs the server
   try {
-    for (const p of [A, B]) await p.evaluate(() => window.skyhoop.online.joinMatchmaking({ ...window.skyhoop.matchSettings(), humansPerTeam: 1 }));
-    for (const p of [A, B]) await p.waitForFunction(() => window.skyhoop.inLan && window.skyhoop.onlineMatch, null, { timeout: SEE_EACH_OTHER * 2 });
-    const mm = ctx.services.matchmaking;
-    const [match] = mm.matches;
-    check(match, 'one match on the server');
-    const ids = await Promise.all([A, B].map((p) => p.evaluate(() => window.skyhoop.onlineMatch.matchId)));
-    check(ids[0] === ids[1], 'both are in the same match');
-    for (let i = 0; i < MAX_STEPS && match.host.phase !== 'over'; i++) {
-      mm.tickMatches(SIM_STEP);
+    const world = ctx.hub.worlds.get('krakow');
+    for (const [p, who] of [[A, a], [B, b]]) {
+      // Flown into the arena (the server's record of the place, and the page's rider there).
+      world.place(who.id, { x: IN_ARENA[0], y: IN_ARENA[1], z: IN_ARENA[2] }, 0, 0);
+      await p.evaluate((at) => {
+        const r = window.skyhoop.ctx.player;
+        r.pos.set(...at);
+        r.vel.set(0, 0, 0);
+        window.__world = window.skyhoop.world;
+      }, IN_ARENA);
+      await p.waitForFunction(() => window.skyhoop.atArena && !document.querySelector('[data-arena]').hidden, null, { timeout: SEE_EACH_OTHER });
+      await p.evaluate(() => window.skyhoop.arenaEnter());
+    }
+    await waitFor(() => world.arena.seats.size === 2, 'both signed up');
+    world.arena.tick(SERVER_CONFIG.arena.startDelaySec, 0);
+    for (const p of [A, B]) await p.waitForFunction(() => window.skyhoop.inArenaMatch, null, { timeout: SEE_EACH_OTHER });
+    const ids = await Promise.all([A, B].map((p) => p.evaluate(() => window.skyhoop.playing.matchId)));
+    check(ids[0] && ids[0] === ids[1], 'both are in the same match');
+    await A.screenshot({ path: join(OUT, 'integration-arena-match.png') });
+
+    // B leaves (a bot flies on) and is back in the city where the rider was, then takes over a bot again.
+    await B.evaluate(() => window.skyhoop.leaveMatch());
+    await B.waitForFunction(() => window.skyhoop.sim.phase === 'roam' && !window.skyhoop.playing, null, { timeout: SEE_EACH_OTHER });
+    await waitFor(() => !world.arena.seats.has(b.id) && !world.members.get(b.id).busy, 'B is out of the match');
+    const spawn = world.region.spawnAt;
+    const back = world.members.get(b.id).p;
+    check(Math.hypot(back[0] - spawn.x, back[2] - spawn.z) > SPAWN_FAR, 'B is not back at the square');
+    await B.evaluate(() => window.skyhoop.arenaEnter());
+    await B.waitForFunction((id) => window.skyhoop.inArenaMatch && window.skyhoop.playing.matchId === id, ids[0], { timeout: SEE_EACH_OTHER });
+
+    for (let i = 0; i < MAX_STEPS && world.arena.phase === 'RUNNING'; i++) {
+      world.arena.tick(SIM_STEP, 0);
       if (i % STEPS_PER_YIELD === 0) await wait(0);
     }
-    check(match.host.phase === 'over', 'the match ends');
-    for (const p of [A, B]) await p.waitForFunction(() => window.skyhoop.onlineMatch?.prize, null, { timeout: SEE_EACH_OTHER * 2 });
-    for (const p of [A, B]) await p.waitForFunction(() => window.skyhoop.ui === 'over', null, { timeout: SEE_EACH_OTHER * 2 });
-    const prize = await A.evaluate(() => window.skyhoop.onlineMatch.prize);
-    check(prize.grossAmount - prize.taxAmount === prize.netAmount && prize.taxAmount > 0, 'gross, tax and net');
-    check(await A.isVisible('[data-end-prize]'), 'the end screen shows the prize');
-    await A.screenshot({ path: join(OUT, 'integration-online-prize.png') });
+    check(world.arena.phase === 'IDLE', 'the match ended');
+    for (const p of [A, B]) {
+      await p.waitForFunction(() => window.skyhoop.arenaResult?.prize && window.skyhoop.sim.phase === 'roam', null, { timeout: SEE_EACH_OTHER * 2 });
+      const [prize, atArena, same] = await p.evaluate(() => [window.skyhoop.arenaResult.prize, window.skyhoop.atArena, window.skyhoop.world === window.__world]);
+      check(prize.grossAmount - prize.taxAmount === prize.netAmount && prize.taxAmount > 0, 'gross, tax and net');
+      check(atArena, 'back in the city, at the arena');
+      check(same, 'the city was not built again');
+    }
+    await A.screenshot({ path: join(OUT, 'integration-arena-prize.png') });
   } finally {
     CONFIG.match.targetScore = target;
   }
@@ -183,43 +220,18 @@ await step('ONLINE matchmaking of both into one match, the prize with tax on the
 for (const p of [A, B]) await p.close();
 pages.length = 0;
 
-await step('LAN room with a host works as before', async () => {
-  const lanA = await openGame(browser, server.url);
-  const lanB = await openGame(browser, server.url);
-  pages.push(lanA.page, lanB.page);
-  for (const { page } of [lanA, lanB]) {
-    await page.evaluate(() => {
-      window.skyhoop.welcome.done();
-      window.skyhoop.pause = () => {};
-      window.skyhoop.joinLobby();
-    });
-    await page.waitForFunction(() => window.skyhoop.net?.lobby, null, { timeout: SEE_EACH_OTHER });
-  }
-  check(await lanA.page.evaluate(() => window.skyhoop.net.isHost), 'whoever comes first is the host');
-  check(!(await lanB.page.evaluate(() => window.skyhoop.net.isHost)), 'the second is not');
-  const teams = await lanA.page.evaluate(() => window.skyhoop.net.lobby.options.teams);
-  await lanA.page.evaluate((t) => window.skyhoop.net.setOptions({ arena: 'meadow', teams: t }), teams);
-  await lanA.page.evaluate((team) => window.skyhoop.net.claim({ team, role: 'striker', index: 0 }), teams[0]);
-  await lanB.page.evaluate((team) => window.skyhoop.net.claim({ team, role: 'striker', index: 0 }), teams[1]);
-  await lanA.page.waitForFunction(() => window.skyhoop.net.lobby.players.filter((p) => p.slot).length === 2, null, { timeout: SEE_EACH_OTHER });
-  await lanA.page.evaluate(() => window.skyhoop.net.start());
-  for (const { page } of [lanA, lanB]) await page.waitForFunction(() => window.skyhoop.inLan && window.skyhoop.ui === 'playing', null, { timeout: SEE_EACH_OTHER });
-  const before = await lanB.page.evaluate(() => window.skyhoop.sim.ctx.time);
-  await wait(SETTLE * 2);
-  check((await lanB.page.evaluate(() => window.skyhoop.sim.ctx.time)) > before, 'the match runs on the server and the page mirrors it');
-  check(!lanA.errors.length && !lanB.errors.length, `page errors: ${[...lanA.errors, ...lanB.errors].join(' | ')}`);
-});
-
-await step('dist/skyhoop.html by double-click plays SOLO offline', async () => {
+await step('dist/skyhoop.html by double-click: the city alone, practice in the arena', async () => {
   const { page, errors } = await openGame(browser, pathToFileURL(join(ROOT, 'dist', 'skyhoop.html')).href);
   pages.push(page);
   await page.waitForFunction(() => window.skyhoop.online.status === 'offline', null, { timeout: SEE_EACH_OTHER * 2 });
-  await page.evaluate(() => {
+  await page.evaluate((at) => {
     window.skyhoop.welcome.done();
     window.skyhoop.pause = () => {};
-    window.skyhoop.startMatch();
-  });
-  await page.waitForFunction(() => ['roam', 'countdown', 'play'].includes(window.skyhoop.sim.phase), null, { timeout: SEE_EACH_OTHER });
+    window.skyhoop.startWorld();
+    window.skyhoop.ctx.player.pos.set(...at);
+    window.skyhoop.arenaEnter(); // offline: Enter in the arena is a practice
+  }, IN_ARENA);
+  await page.waitForFunction(() => window.skyhoop.inPractice && ['countdown', 'play'].includes(window.skyhoop.sim.phase), null, { timeout: SEE_EACH_OTHER });
   const before = await page.evaluate(() => window.skyhoop.ctx.time);
   await wait(SETTLE * 2);
   check((await page.evaluate(() => window.skyhoop.ctx.time)) > before, 'the local game runs');

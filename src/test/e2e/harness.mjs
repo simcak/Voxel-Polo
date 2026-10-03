@@ -65,17 +65,21 @@ export async function openGame(browser, url) {
   return { page, errors };
 }
 
-/** Signs in through the API of the page and takes off over Kraków (the welcome is already done). */
-export async function intoWorld(page, { daytime = 'noon' } = {}) {
-  await page.evaluate(async (time) => {
+/**
+ * Signs in through the API of the page and takes off over Kraków (the welcome is already done). The sky of the shared
+ * world is the server's: with the mocks `daytime` sets theirs.
+ */
+export async function intoWorld(page, { daytime = 'noon', nickname = 'Tester' } = {}) {
+  await page.evaluate(async ([time, name]) => {
     const game = window.skyhoop;
     Object.assign(game.settings, { daytime: time, welcomed: true });
     game.welcome.done();
     await game.online.ready;
-    await game.online.login('Tester', game.settings.locale);
+    await game.online.login(name, game.settings.locale);
+    game.online.dev?.setDaytime(time);
     game.startWorld();
     game.pause = () => {}; // a headless page has no pointer lock to lose
-  }, daytime);
+  }, [daytime, nickname]);
   await page.waitForFunction(() => window.skyhoop.online.stores.world.get().pois.length > 0 && window.skyhoop.online.stores.wallet.get().wallet);
 }
 
