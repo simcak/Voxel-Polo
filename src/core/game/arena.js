@@ -52,6 +52,8 @@ export const arenaPart = {
   onArenaState(state) {
     if (state === this.lastArena) return;
     this.lastArena = state;
+    // Who plays which rider of the running match: names and skins (a latecomer takes over a bot).
+    if (this.inArenaMatch && state?.phase === 'RUNNING') for (const r of this.mirror.applySeats(state.seats)) this.buildView(r);
     if (state?.phase === 'GATHERING') this.arenaClock = { startsIn: state.startsIn, at: performance.now() };
     const seat = this.arenaSeat;
     if (this.online.source.kind === 'mock' && state?.phase === 'RUNNING' && seat && !this.playing && state.matchId !== this.standIn) {

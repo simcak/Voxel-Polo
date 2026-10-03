@@ -25,7 +25,7 @@ function farMarker() {
         g.fillRect(x, y, 1, 1);
       }));
     }),
-    sizeAttenuation: false, depthTest: false, transparent: true,
+    sizeAttenuation: false, depthTest: false, transparent: true, fog: false, // seen from afar: the fog must not swallow it
   });
   const sprite = new THREE.Sprite(markerMaterial);
   sprite.scale.set(W.marker.size, W.marker.size, 1);
@@ -106,6 +106,11 @@ export class WorldPlayers {
   positionOf(playerId, sampled) {
     if (playerId === this.myId || playerId === SELF) return this.ctx.player?.pos ?? null;
     return sampled.has(playerId) ? this.players.get(playerId)?.rider.pos ?? null : null;
+  }
+
+  /** Names over the other players shown whole (ui/NameTags.js): [{ id, name, pos }]. */
+  tags() {
+    return [...this.players].filter(([, p]) => p.view.objects[0].visible).map(([id, p]) => ({ id, name: p.info.nickname, pos: p.rider.pos }));
   }
 
   /** The other players where they are shown now (for the maps). */

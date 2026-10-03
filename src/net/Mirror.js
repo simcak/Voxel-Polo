@@ -88,6 +88,7 @@ export class Mirror {
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
       if (!mine) r.skin = skinOf(d.skinId);
+      r.human = !mine && d.owner !== null && d.owner !== undefined;
       if (d.at) r.placeAt(new THREE.Vector3(d.at[0], d.at[1], d.at[2]), d.at[3]);
       else r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
       return r;
@@ -106,6 +107,32 @@ export class Mirror {
     this.phaseTime = 0;
     pitch.setOpen(false);
     ctx.events.emit('sim:setup', { riders: ctx.riders });
+  }
+
+  /**
+   * Who plays which rider, from the arena's seats (riderId): people by their nickname and in their skin, bots by their
+   * place in the line-up. Returns the riders whose skin changed (their views are built again).
+   */
+  applySeats(seats) {
+    const bySeat = new Map(seats.filter((s) => Number.isInteger(s.riderId)).map((s) => [s.riderId, s]));
+    const changed = [];
+    for (const r of this.ctx.riders) {
+      if (r === this.ctx.player) continue;
+      const seat = bySeat.get(r.id);
+      r.name = seat ? seat.nickname : slotName(r.slot.role, r.slot.index);
+      r.human = !!seat;
+      const skin = seat ? skinOf(seat.skinId) : null;
+      if (r.skin !== skin) {
+        r.skin = skin;
+        changed.push(r);
+      }
+    }
+    return changed;
+  }
+
+  /** The people of the match but you, for the names over their riders. */
+  tags() {
+    return this.ctx.riders.filter((r) => r.human && r !== this.ctx.player).map((r) => ({ id: r.id, name: r.name, pos: r.pos }));
   }
 
   /** A player now controlled by someone else (or a bot) keeps showing up through snapshots. */

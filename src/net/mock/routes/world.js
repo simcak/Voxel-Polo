@@ -1,6 +1,7 @@
 // The shared world: who is in it (a few bots fly between the landmarks and send emotes), snapshots, emotes, places on
 // the map, challenges with their proofs and leaderboards. The arena of the city is routes/arena.js.
 import { CONFIG } from '../../../config.js';
+import { DayClock } from '../../../core/DayClock.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { checkRun } from '../../../../shared/src/challengeProof.js';
 import { EMOTES, REALTIME, RIDER_MODES } from '../../../../shared/src/constants.js';
@@ -60,7 +61,8 @@ export function verifyProof(server, c, { timeMs, proof }) {
 }
 
 export function install(server) {
-  const world = { peers: new Map(), bots: [], snapshotTimer: null, emoteAt: new Map() };
+  // The sky of the mock world runs like the server's: one time of day for everybody, in world:snapshot dt.
+  const world = { peers: new Map(), bots: [], snapshotTimer: null, emoteAt: new Map(), day: new DayClock(M.daytime) };
   server.world = world;
 
   const inWorld = (worldId) => [...world.peers].filter(([, w]) => w.worldId === worldId).map(([peer]) => peer);
@@ -105,6 +107,7 @@ export function install(server) {
   function snapshot() {
     const now = server.now();
     moveBots(1 / REALTIME.worldSnapshotHz);
+    world.day.advance(1 / REALTIME.worldSnapshotHz);
     for (const worldId of new Set([...world.peers.values()].map((w) => w.worldId))) {
       const peers = inWorld(worldId);
       const players = [];
@@ -119,7 +122,7 @@ export function install(server) {
           server.emit(EVENTS.EMOTE_RECEIVED, { playerId: b.id, emoteId: server.pick(EMOTES) }, peers);
         }
       }
-      server.emit(EVENTS.WORLD_SNAPSHOT, { at: now, players }, peers);
+      server.emit(EVENTS.WORLD_SNAPSHOT, { at: now, dt: world.day.time, players }, peers);
     }
   }
 

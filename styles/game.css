@@ -136,6 +136,12 @@ body {
 .stage__canvas.is-joystick { cursor: none; }
 
 .indicators { position: absolute; inset: 0; overflow: hidden; }
+/* Names over other players (src/ui/NameTags.js): a dark plate with light text reads over sky and city alike. */
+.nametags { position: absolute; inset: 0; overflow: hidden; }
+.nametag {
+  position: absolute; left: 0; top: 0; padding: 1px 6px; white-space: nowrap; pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 82%, transparent); color: var(--paper); font: 600 var(--fs-small) / 1.3 var(--font-read);
+}
 .indicator { position: absolute; left: 0; top: 0; width: 0; height: 0; --c: var(--ink); }
 .indicator::before {
   content: '';

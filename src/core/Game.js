@@ -42,6 +42,7 @@ import { mapApp } from '../ui/phone/MapApp.js';
 import { chatApp } from '../ui/phone/ChatApp.js';
 import { DialoguePanel } from '../ui/DialoguePanel.js';
 import { ArenaPanel } from '../ui/ArenaPanel.js';
+import { NameTags } from '../ui/NameTags.js';
 import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
 import { loansTab } from '../ui/phone/loansTab.js';
 import { shopPlace } from '../ui/ShopPlace.js';
@@ -127,6 +128,7 @@ export class Game {
     this.emoteWheel = new EmoteWheel(root, this);
     this.dialogue = new DialoguePanel(root, this);
     this.arenaPanel = new ArenaPanel(root, this);
+    this.nameTags = new NameTags(root);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
     this.place = null;                // the place of the city the player could enter now (Enter)
@@ -405,12 +407,18 @@ export class Game {
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
+    const tags = this.inArenaMatch ? [...this.worldPlayers.tags(), ...this.mirror.tags()] : this.worldPlayers.tags();
+    this.nameTags.update(ctx.camera, tags, this.hud.visible);
     this.renderer.render();
   }
 
-  /** The time of day: our own clock, or in a match of the server the server's (everyone sees the same sky). */
+  /**
+   * The time of day, one sky for everybody: a match's from the server, else the shared world's (its snapshots), else
+   * (riding the city alone, the menu) our own clock in the mode of the settings.
+   */
   dayTime(realDt) {
     if (this.inArenaMatch && this.mirror.dayTime !== null) return this.mirror.dayTime;
+    if (this.shared && this.online.dayTime !== null) return this.online.dayTime;
     this.dayClock.set(this.settings.daytime);
     this.dayClock.advance(realDt);
     return this.dayClock.time;

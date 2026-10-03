@@ -55,6 +55,8 @@ export function createMockBackend() {
         server.tick();
       },
       reportMatch: (matchId, result) => server.reportMatch(matchId, result),
+      /** The sky of the mock world: a mode of daylight.modes (screenshots, tests). */
+      setDaytime: (mode) => server.world.day.set(mode),
       reset: () => server.reset(),
     },
   };

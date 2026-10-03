@@ -8,6 +8,9 @@ export default {
   // Within `nearRadius` metres a whole rider on a scooter (their skin, the clothes of the roamer), further only a marker
   // (screen size, metres above them), beyond `farRadius` nothing.
   worldPlayers: { nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  // Names over the other players (and the people of a match): within `radius` metres, `lift` metres over the rider,
+  // the nearest `max` at once, fading out over the last `fade` share of the radius.
+  nameTags: { radius: 140, lift: 2.4, max: 12, fade: 0.3 },
   // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s), within
   // `radius` metres of the camera.
   // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).

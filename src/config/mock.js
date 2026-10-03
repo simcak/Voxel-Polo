@@ -34,5 +34,6 @@ export default {
     // made-up players who sign up `joinAfter` seconds after you and are ready `readyAfter` seconds later.
     arena: { startDelay: 10, readyDelay: 2, people: 2, joinAfter: [1.5, 4], readyAfter: [1, 3] },
     prize: { played: 60, win: 240, goal: 20 },             // gross prize of a match of the arena
+    daytime: 'cycle',                                      // the sky of the mock world (a mode of daylight.modes)
   },
 };
