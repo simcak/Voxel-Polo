@@ -271,9 +271,6 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    // The map of the city during free flight (bottom right, north up): `radius` metres round you on a canvas of `size`
-    // pixels, drawn from a picture of the whole map at `metresPerPixel`. Hills are shaded darker by `hillShade` per
-    // `hillStep` metres; colours of houses, landmarks, walls and the arena.
     // The map of the city (the HUD in free flight, the full map M and the phone's): one picture of the whole map at
     // `metresPerPixel`, its ground sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per
     // `hillStep` metres, at most `hillShadeMax`). The HUD shows `radius` metres round you on `size` px, north up (`north`
@@ -294,5 +291,7 @@ export default {
     fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
     // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
+    // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
+    settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },
   },
 };

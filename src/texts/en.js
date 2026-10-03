@@ -241,8 +241,6 @@ export default {
       fumble: 'FUMBLE',
       kickoffAttack: 'You attack the {other} goal',
       needComet: 'You need the Comet to pass or shoot',
-      playMatch: 'Play match',
-      playRoam: 'Fly to the arena',
       mapEdge: 'Edge of {city} · turn back',
       compass: '{name} · {distance}',
       metres: '{n} m',
@@ -352,12 +350,8 @@ export default {
     ],
     // Static texts of the page: index.html marks them with data-text="menu.solo" (paths under ui, see src/ui/i18n.js).
     menu: {
-      solo: 'Solo', soloSub: 'You and bots · training without coins', lan: 'LAN', lanSub: 'Friends on your network',
-      online: 'Online', onlineSub: 'Shared city · phone · economy', onlineOff: 'Needs a server (npm run lan)',
-      back: 'Back', soloTitle: 'Solo', lanTitle: 'LAN match', onlineTitle: 'Online world',
-      yourName: 'Your name', yourTeam: 'Your team', rivalTeam: 'Rival team', homeTeam: 'Home team', awayTeam: 'Away team',
-      yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', daytime: 'Time of day', detail: 'City detail',
-      places: 'Places', startLan: 'Start LAN match', howto: 'How to play', touchNote: 'Skyhoop is made for keyboard and mouse.',
+      city: 'City', play: 'Take off over {city}', playOffline: 'Take off over {city} (offline)',
+      settings: 'Settings', howto: 'How to play', touchNote: 'Skyhoop is made for keyboard and mouse.',
     },
     hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed', cruise: 'Cruise · {key}' },
     // Tips shown once when the game notices a problem.
@@ -368,8 +362,10 @@ export default {
       },
     },
     pause: {
-      title: 'Paused', sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail',
-      leaveMatch: 'Leave the match', resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',
+      title: 'Paused', leaveMatch: 'Leave the match', resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',
+    },
+    settings: {
+      sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail', daytime: 'Time of day',
       fontSize: 'Text size', theme: 'Colours', language: 'Language', languageNote: 'A new language reloads the game.',
       themes: { auto: 'System', light: 'Light', dark: 'Dark' },
     },
@@ -413,10 +409,8 @@ export default {
     },
     online: {
       connecting: 'Connecting to the city…',
-      offline: 'No server: you can play Solo. The economy, the phone and online matches need a server (npm run lan).',
+      offline: 'No server: you fly the city alone and practise in the arena against bots. The economy, the phone and matches with others need a server (npm run lan).',
       signedIn: 'Flying as {nickname}',
-      takeOff: 'Take off',
-      city: 'City',
       reloading: 'Switching the language…',
     },
     map: {
@@ -437,7 +431,7 @@ export default {
       title: 'Phone', open: 'Phone ({key})', close: 'Close the phone', back: 'Back', home: 'Home',
       balance: 'Balance', coins: '{n} coins',
       apps: { chat: 'Chat', inbox: 'Messages', quests: 'Quests', wallet: 'Wallet', map: 'Map', market: 'Market', crypto: 'Crypto' },
-      offlineTitle: 'Offline', offline: 'The economy, messages and quests run in the shared city on a server. Solo is training without coins: fly, try matches against bots, learn the controls.',
+      offlineTitle: 'Offline', offline: 'The economy, messages and quests run in the shared city on a server. Without it this is practice without coins: fly, try matches against bots, learn the controls.',
       loginTitle: 'Not signed in', login: 'Sign in on the Online page of the menu and take off into the city.',
       empty: 'Nothing here yet.', loading: 'Loading…', retry: 'Try again',
       unread: '{n} new',

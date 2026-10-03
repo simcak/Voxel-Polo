@@ -242,8 +242,6 @@ export default {
       fumble: 'ZAKOPNUTO',
       kickoffAttack: 'Útočíš na bránu týmu {other}',
       needComet: 'K přihrávce nebo střele potřebuješ Kometu',
-      playMatch: 'Hrát zápas',
-      playRoam: 'Letět do arény',
       mapEdge: 'Okraj města {city} · otoč to',
       compass: '{name} · {distance}',
       metres: '{n} m',
@@ -352,12 +350,8 @@ export default {
       ['arenaLeave', 'V aréně: odhlásit se ze sestavy'],
     ],
     menu: {
-      solo: 'Sólo', soloSub: 'Ty a boti · trénink bez coinů', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti',
-      online: 'Online', onlineSub: 'Sdílené město · telefon · ekonomika', onlineOff: 'Potřebuje server (npm run lan)',
-      back: 'Zpět', soloTitle: 'Sólo', lanTitle: 'Zápas v LAN', onlineTitle: 'Online svět',
-      yourName: 'Tvoje jméno', yourTeam: 'Tvůj tým', rivalTeam: 'Soupeř', homeTeam: 'Domácí', awayTeam: 'Hosté',
-      yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', daytime: 'Denní doba', detail: 'Detail města',
-      places: 'Místa', startLan: 'Spustit zápas v LAN', howto: 'Jak hrát', touchNote: 'Skyhoop je dělaný pro klávesnici a myš.',
+      city: 'Město', play: 'Vzlétnout nad městem {city}', playOffline: 'Vzlétnout nad městem {city} (offline)',
+      settings: 'Nastavení', howto: 'Jak hrát', touchNote: 'Skyhoop je dělaný pro klávesnici a myš.',
     },
     hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený', cruise: 'Tempomat · {key}' },
     // Tips shown once when the game notices a problem.
@@ -368,8 +362,10 @@ export default {
       },
     },
     pause: {
-      title: 'Pauza', sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města',
-      leaveMatch: 'Opustit zápas', resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',
+      title: 'Pauza', leaveMatch: 'Opustit zápas', resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',
+    },
+    settings: {
+      sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města', daytime: 'Denní doba',
       fontSize: 'Velikost písma', theme: 'Barvy', language: 'Jazyk', languageNote: 'Nový jazyk hru znovu načte.',
       themes: { auto: 'Podle systému', light: 'Světlé', dark: 'Tmavé' },
     },
@@ -413,10 +409,8 @@ export default {
     },
     online: {
       connecting: 'Připojuji se k městu…',
-      offline: 'Bez serveru: můžeš hrát Sólo. Ekonomika, telefon a online zápasy potřebují server (npm run lan).',
+      offline: 'Bez serveru: létáš nad městem sám a v aréně trénuješ s boty. Ekonomika, telefon a zápasy s ostatními potřebují server (npm run lan).',
       signedIn: 'Letíš jako {nickname}',
-      takeOff: 'Vzlétnout',
-      city: 'Město',
       reloading: 'Přepínám jazyk…',
     },
     map: {
@@ -437,7 +431,7 @@ export default {
       title: 'Telefon', open: 'Telefon ({key})', close: 'Zavřít telefon', back: 'Zpět', home: 'Domů',
       balance: 'Zůstatek', coins: '{n} coinů',
       apps: { chat: 'Chat', inbox: 'Zprávy', quests: 'Úkoly', wallet: 'Peněženka', map: 'Mapa', market: 'Trh', crypto: 'Krypto' },
-      offlineTitle: 'Offline', offline: 'Ekonomika, zprávy a úkoly běží ve sdíleném městě na serveru. Sólo je trénink bez coinů: létej, zkoušej zápasy s boty, uč se ovládání.',
+      offlineTitle: 'Offline', offline: 'Ekonomika, zprávy a úkoly běží ve sdíleném městě na serveru. Bez něj je to trénink bez coinů: létej, zkoušej zápasy s boty, uč se ovládání.',
       loginTitle: 'Nejsi přihlášený', login: 'Přihlas se v menu na stránce Online a vzlétni do města.',
       empty: 'Zatím tu nic není.', loading: 'Načítám…', retry: 'Zkusit znovu',
       unread: '{n} nových',

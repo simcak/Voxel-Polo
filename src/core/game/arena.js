@@ -76,7 +76,6 @@ export const arenaPart = {
   /** The role for the next match; signed up and waiting, the seat changes with it. */
   pickArenaRole(role) {
     this.arenaRole = role;
-    this.settings.role = role;
     const seat = this.arenaSeat;
     if (seat && seat.role !== role && this.arenaState.phase === 'GATHERING') this.online.arenaJoin(role);
   },

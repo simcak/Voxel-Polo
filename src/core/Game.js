@@ -134,7 +134,7 @@ export class Game {
     this.ui = 'menu';
     this.shared = false;              // riding around the shared world of the server (else the city offline)
     this.playing = null;              // a match of the arena: { kind: 'practice' | 'standIn' | 'server', matchId }
-    this.arenaRole = this.settings.role;
+    this.arenaRole = Object.keys(CONFIG.roles)[0]; // the role picked in the arena for the next match
     this.arenaResult = null;          // the last match, shown in the arena's panel for a while
     this.arenaClock = null;           // { startsIn, at }: the countdown of the line-up, counted down here
     this.lastCount = null;

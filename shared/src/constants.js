@@ -95,7 +95,6 @@ export const QUEST_KINDS = Object.freeze(['STORY', 'BUSINESS', 'CHALLENGE']);
 export const QUEST_STATUSES = Object.freeze(['AVAILABLE', 'ACTIVE', 'DONE']);
 export const CHALLENGE_KINDS = Object.freeze(['RINGS', 'DISCOVERY', 'LOGIC']);
 export const NOTIFICATION_KINDS = Object.freeze(['INFO', 'WARNING', 'REWARD', 'TAX', 'AUCTION', 'MATCH']);
-export const MATCH_MODES = Object.freeze(['SOLO', 'LAN', 'ONLINE']);
 
 /**
  * What a rider is doing, by index on the wire (player:move `m`, world:snapshot, the match protocol): on the scooter,
@@ -115,9 +114,6 @@ export const SKIN_IDS = Object.freeze(['DEFAULT', 'SUNSET', 'MINT', 'NIGHT', 'GO
 
 export const LOCALES = Object.freeze(['cs', 'en']);
 export const DEFAULT_LOCALE = 'cs';
-
-/** People per team in a LAN or ONLINE match (free places are played by bots). */
-export const HUMANS_PER_TEAM = Object.freeze({ min: 1, max: 6 });
 
 /** Realtime rates. The server drops what comes faster (rate limit). */
 export const REALTIME = Object.freeze({

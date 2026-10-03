@@ -54,7 +54,6 @@ body {
 .scoreboard__pts { min-width: 2.5ch; font-size: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 .scoreboard__clock { padding: 2px 10px; background: var(--ink); color: var(--paper); font-size: 18px; font-variant-numeric: tabular-nums; }
 .swatch { flex: none; display: grid; place-items: center; width: 18px; height: 18px; background: var(--team); box-shadow: 0 0 0 2px var(--ink); }
-.crest { flex: none; display: grid; place-items: center; width: 28px; height: 28px; background: var(--team); box-shadow: 0 0 0 2px var(--ink); }
 
 .hud__left {
   position: absolute;
@@ -436,10 +435,7 @@ body {
   color: var(--ink-soft);
 }
 .choices { display: grid; gap: 10px; }
-.choices--team { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.choices--team .choice { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 15px; text-align: center; }
 .choices--level { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
-.choices--role { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choices--size { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .choice {
   display: flex;
@@ -461,46 +457,7 @@ body {
   background: color-mix(in srgb, var(--accent) 30%, var(--paper));
   box-shadow: inset 0 0 0 3px var(--ink);
 }
-.choice:focus-visible, .btn:focus-visible, .howto summary:focus-visible, .mode:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
-.choice--role { align-items: flex-start; }
-.choice__text { display: flex; flex-direction: column; gap: 3px; }
-.choice__text strong { font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: uppercase; }
-.choice__text small { font-size: var(--fs-small); line-height: 1.35; color: var(--ink-soft); }
-
-/* Main menu: game modes, then the page of the picked mode */
-.modes { display: flex; flex-direction: column; gap: 10px; }
-.mode {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px;
-  border: 0; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  box-shadow: inset 0 0 0 3px var(--paper-shade);
-}
-.mode strong { font-family: var(--font-display); font-size: 20px; font-weight: 400; text-transform: uppercase; }
-.mode small { font-size: var(--fs-small); color: var(--ink-soft); }
-.mode:hover { box-shadow: inset 0 0 0 3px var(--ink); background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
-.mode:disabled { opacity: 0.45; cursor: default; background: var(--paper); box-shadow: inset 0 0 0 3px var(--paper-shade); }
-.pagehead { display: flex; align-items: center; gap: 14px; }
-.pagehead__title { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; }
-.btn--back { min-height: 36px; padding: 4px 12px; font-size: 18px; }
-
-/* LAN lobby */
-.lan__name { display: flex; align-items: center; gap: 10px; font-size: var(--fs-base); }
-.lan__name input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: 0; background: var(--paper); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 3px var(--paper-shade); }
-.lan__name input:focus-visible, .lan__slot:focus-visible { outline: 3px dashed var(--ink); outline-offset: 2px; }
-.lan__status, .lan__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
-.lan__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.lan__team { display: flex; flex-direction: column; gap: 6px; }
-.lan__team-name { padding: 4px 8px; color: var(--paper); background: var(--team); font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
-.lan__slot {
-  display: flex; justify-content: space-between; gap: 6px; min-height: 34px; padding: 6px 8px;
-  border: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-  box-shadow: inset 0 0 0 2px var(--paper-shade);
-}
-.lan__slot strong { font-weight: 600; color: var(--ink-soft); }
-.lan__slot:hover { box-shadow: inset 0 0 0 2px var(--ink-soft); }
-.lan__slot[aria-pressed='true'] { background: color-mix(in srgb, var(--team) 25%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
-.lan__slot[aria-pressed='true'] strong { color: var(--ink); }
-.lan__slot:disabled { cursor: default; opacity: 0.75; }
-
+.choice:focus-visible, .btn:focus-visible, .howto summary:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
 .btn {
   min-height: 48px;
   padding: 12px 18px;
@@ -536,6 +493,9 @@ body {
 .setting input[type='range'] { width: 170px; accent-color: var(--ink); }
 .setting--check { justify-content: flex-start; }
 .setting--check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.setting--choices { flex-direction: column; align-items: stretch; gap: 6px; }
+.setting--choices .choices { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.setting__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
 
 .screen__title { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; }
 
@@ -910,8 +870,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
   .hud__left { max-width: 190px; }
   .minimap { height: 88px; }
   .meter__bar { width: 140px; }
-  .choices--role { grid-template-columns: minmax(0, 1fr); }
-  .choices--size, .choices--team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices--size { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
