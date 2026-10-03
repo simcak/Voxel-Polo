@@ -64,9 +64,14 @@ export default {
       night: { name: 'Night' },
     },
   },
-  detail: {
-    levels: [{ name: 'Base' }, { name: 'High' }, { name: 'Ultra' }],
-    auto: { name: 'Auto' },
+  quality: {
+    levels: [
+      { name: 'Low', about: 'Half resolution, a shorter view, fewer fans and particles. For slow computers.' },
+      { name: 'Medium', about: 'Three quarters of the resolution, plain cities, a shorter view.' },
+      { name: 'High', about: 'Full resolution (sharper on fine screens), windows and doors of the houses around you.' },
+      { name: 'Ultra', about: 'The sharpest picture, city details far out, the longest view and other players from afar.' },
+    ],
+    auto: { name: 'Auto', about: 'The game picks the level by itself from how smoothly it runs.' },
   },
   arenas: {
     meadow: { name: 'Meadow' },
@@ -369,7 +374,7 @@ export default {
       title: 'Paused', leaveMatch: 'Leave the match', resume: 'Resume', quit: 'Quit to menu', controls: 'Controls',
     },
     settings: {
-      sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', detail: 'City detail', daytime: 'Time of day',
+      sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', quality: 'Graphics quality', daytime: 'Time of day',
       fontSize: 'Text size', theme: 'Colours', language: 'Language', languageNote: 'A new language reloads the game.',
       themes: { auto: 'System', light: 'Light', dark: 'Dark' },
     },

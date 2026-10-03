@@ -9,6 +9,7 @@ const color = new THREE.Color();
 class ParticlePool {
   constructor(scene, count, size) {
     this.count = count;
+    this.limit = count;            // slots in use (the graphics quality may use fewer)
     this.next = 0;
     this.pos = new Float32Array(count * 3).fill(-1000);
     this.vel = new Float32Array(count * 3);
@@ -26,8 +27,8 @@ class ParticlePool {
   }
 
   spawn(p, v, hex, life, gravity = 0, drag = 1) {
-    const i = this.next;
-    this.next = (this.next + 1) % this.count;
+    const i = this.next % this.limit;
+    this.next = (i + 1) % this.limit;
     this.pos.set([p.x, p.y, p.z], i * 3);
     this.vel.set([v.x, v.y, v.z], i * 3);
     color.set(hex);
@@ -69,6 +70,11 @@ export class Effects {
     this.coarse = new ParticlePool(scene, Math.ceil(n * 0.6), 0.32);
     this.fine = new ParticlePool(scene, Math.ceil(n * 0.4), 0.14);
     this.createSpeedLines(camera);
+  }
+
+  /** Uses this share of graphics.maxParticles (the graphics quality); particles beyond it just fade out. */
+  setLimit(share) {
+    for (const pool of [this.coarse, this.fine]) pool.limit = Math.max(1, Math.round(pool.count * share));
   }
 
   burst(p, colors, { count = 16, speed = 6, life = 0.8, gravity = -4, drag = 1.5 } = {}) {

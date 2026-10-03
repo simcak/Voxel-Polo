@@ -78,7 +78,21 @@ export class World {
   buildFog() {
     const sky = { fogNear: G.fogNear, fogFar: G.fogFar, ...this.arena.sky };
     this.scene.fog.near = sky.fogNear;
-    this.scene.fog.far = sky.fogFar * (1 + (this.pitch.scale - 1) * G.fogGrow);
+    this.fogFar = sky.fogFar * (1 + (this.pitch.scale - 1) * G.fogGrow);
+    this.scene.fog.far = this.fogFar;
+  }
+
+  /**
+   * The graphics quality (CONFIG.quality.levels): how far the camera and the fog reach, how many fans, stars and
+   * pollen are drawn. The city details follow `cityDetail` through update().
+   */
+  applyQuality(q, camera) {
+    this.scene.fog.far = this.fogFar * q.viewFar;
+    camera.far = (this.arena.view?.far ?? G.far) * q.viewFar;
+    camera.updateProjectionMatrix();
+    this.crowd.setShare(q.crowd);
+    this.daylight.stars.geometry.setDrawRange(0, Math.round(this.daylight.stars.geometry.attributes.position.count * q.stars));
+    this.pollenPoints.geometry.setDrawRange(0, Math.round((this.pollen.length / 3) * q.pollen));
   }
 
   /**

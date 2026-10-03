@@ -12,7 +12,7 @@ const defaults = () => ({
   name: CONFIG.ui.defaultName,   // the nickname of the login form
   arena: CONFIG.world.defaultArena, // the city
   daytime: CONFIG.daylight.default, // riding the city alone (the shared world has the server's sky)
-  detail: CONFIG.detail.default,
+  quality: CONFIG.quality.default,
   locale: CONFIG.locale.default,
   fontScale: CONFIG.ui.fontScale.default,
   theme: CONFIG.ui.themes.default,
@@ -29,10 +29,11 @@ export function loadSettings() {
     stored = {};
   }
   const s = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, k in stored && typeof stored[k] === typeof v ? stored[k] : v]));
+  if (!('quality' in stored) && stored.detail) s.quality = stored.detail === 'auto' ? 'auto' : CONFIG.quality.legacy[stored.detail] ?? base.quality;
   // Guard against values that no longer exist in CONFIG.
   if (!CONFIG.arenas[s.arena]?.roam) s.arena = base.arena;
   if (!CONFIG.daylight.modes[s.daytime]) s.daytime = base.daytime;
-  if (s.detail !== 'auto' && !CONFIG.detail.levels.some((l) => l.id === s.detail)) s.detail = base.detail;
+  if (s.quality !== 'auto' && !CONFIG.quality.levels.some((l) => l.id === s.quality)) s.quality = base.quality;
   if (!CONFIG.locale.available.includes(s.locale)) s.locale = base.locale;
   if (!CONFIG.ui.fontScale.steps.includes(s.fontScale)) s.fontScale = base.fontScale;
   if (!CONFIG.ui.themes.list.includes(s.theme)) s.theme = base.theme;

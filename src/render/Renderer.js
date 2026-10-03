@@ -14,13 +14,14 @@ export const DRAW_ORDER = { sky: -9, stars: -8.6, moon: -8.3, sun: -8, ground: -
 
 /**
  * Owns the WebGL renderer, scene, camera and lights (the light from the sky and the sun, which the world's Daylight
- * moves and recolours through the day). The scene is drawn at 1/pixelSize resolution and scaled up without smoothing,
- * which is what gives the 3D world its pixel-art look.
+ * moves and recolours through the day). The scene is drawn at `scale` (the graphics quality) / pixelSize pixels per
+ * CSS pixel and scaled to the screen without smoothing, which is what gives the 3D world its pixel-art look.
  */
 export class Renderer {
   constructor(container, pixelSize) {
     this.container = container;
     this.pixelSize = pixelSize;
+    this.scale = 1;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
@@ -46,16 +47,18 @@ export class Renderer {
     this.resize();
   }
 
-  setPixelSize(size) {
-    this.pixelSize = size;
+  /** Pixels drawn per CSS pixel (the graphics quality): fewer for speed, the screen's density for sharpness. */
+  setScale(scale) {
+    if (scale === this.scale) return;
+    this.scale = scale;
     this.resize();
   }
 
   resize() {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    const ps = Math.max(1, this.pixelSize);
-    this.renderer.setSize(Math.max(1, Math.floor(w / ps)), Math.max(1, Math.floor(h / ps)), false);
+    const k = this.scale / Math.max(1, this.pixelSize);
+    this.renderer.setSize(Math.max(1, Math.floor(w * k)), Math.max(1, Math.floor(h * k)), false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

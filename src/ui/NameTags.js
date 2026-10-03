@@ -16,11 +16,13 @@ export class NameTags {
   constructor(root) {
     this.layer = root.querySelector('[data-nametags]');
     this.pool = [];
+    this.reach = 1;               // × nameTags.radius (the graphics quality)
   }
 
   /** `tags`: [{ id, name, pos }] of who to name; `camera` the view; hidden when `shown` is false. */
   update(camera, tags, shown) {
-    const near = shown ? tags.map((t) => ({ ...t, d: t.pos.distanceTo(camera.position) })).filter((t) => t.d < NT.radius) : [];
+    const radius = NT.radius * this.reach;
+    const near = shown ? tags.map((t) => ({ ...t, d: t.pos.distanceTo(camera.position) })).filter((t) => t.d < radius) : [];
     near.sort((a, b) => a.d - b.d);
     const list = near.slice(0, NT.max);
     const w = this.layer.clientWidth;
@@ -34,7 +36,7 @@ export class NameTags {
       at.copy(t.pos).setY(t.pos.y + NT.lift).project(camera);
       if (node.textContent !== t.name) node.textContent = t.name;
       node.style.transform = `translate(${((at.x + 1) / 2) * w}px, ${((1 - at.y) / 2) * h}px) translate(-50%, -100%)`;
-      node.style.opacity = String(Math.min(1, (1 - t.d / NT.radius) / NT.fade));
+      node.style.opacity = String(Math.min(1, (1 - t.d / radius) / NT.fade));
     });
   }
 }

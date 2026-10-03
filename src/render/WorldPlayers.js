@@ -48,6 +48,7 @@ export class WorldPlayers {
     this.emotes = [];             // { playerId, sprite, left }
     this.clock = 0;
     this.variant = 0;
+    this.reach = 1;               // × how far players show whole (the graphics quality)
     online.events.on('world:snapshot', ({ players }) => this.buffer.push(this.clock, players));
     online.events.on('world:emote', ({ playerId, emoteId }) => this.emote(playerId, emoteId));
     online.stores.world.on((world) => this.roster(world.roster));
@@ -143,7 +144,7 @@ export class WorldPlayers {
         r.orient();
       }
       const d = s ? r.pos.distanceTo(cam) : Infinity;
-      const near = d < W.nearRadius;
+      const near = d < W.nearRadius * this.reach;
       for (const o of p.view.objects) o.visible = near; // the view hides what its rider does not show
       if (near) p.view.update(r, this.ctx, time, dt);
       p.marker.visible = !near && d < W.farRadius;

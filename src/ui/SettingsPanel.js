@@ -65,8 +65,12 @@ export class SettingsPanel {
       save();
     });
     this.refreshers.push(() => (invert.checked = s.invertY));
-    const D = CONFIG.detail;
+    const Q = CONFIG.quality;
     const locale = CONFIG.locale.current;
+    const levels = [{ id: 'auto', ...Q.auto }, ...Q.levels];
+    const about = el('p', { class: 'setting__note' });
+    const describe = () => (about.textContent = levels.find((l) => l.id === s.quality)?.about ?? '');
+    this.refreshers.push(describe);
     this.daytime = choices(T().daytime, Object.entries(CONFIG.daylight.modes).map(([id, m]) => ({ id, html: span(m.name) })), (id) => s.daytime === id, (id) => (s.daytime = id));
     this.node = el('div', { class: 'settings' },
       row(T().sensitivity, range(() => s.mouseSensitivity, (v) => (s.mouseSensitivity = v), R.sensitivity)),
@@ -75,7 +79,11 @@ export class SettingsPanel {
         s.volume = v;
         game.sfx.setVolume(v);
       }, R.volume)),
-      choices(T().detail, [{ id: 'auto', name: D.auto.name }, ...D.levels].map((l) => ({ id: l.id, html: span(l.name) })), (id) => s.detail === id, (id) => (s.detail = id)),
+      choices(T().quality, levels.map((l) => ({ id: l.id, html: span(l.name) })), (id) => s.quality === id, (id) => {
+        s.quality = id;
+        describe();
+      }),
+      about,
       this.daytime,
       choices(T().fontSize, CONFIG.ui.fontScale.steps.map((k) => ({ id: k, html: span(formatPercent(k, locale, 0)) })), (k) => s.fontScale === k, (k) => {
         s.fontScale = k;

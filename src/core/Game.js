@@ -398,11 +398,13 @@ export class Game {
     if (running && this.world) {
       this.updateGoalTints();
       const own = this.ui === 'playing' || this.ui === 'paused' || this.panelOpen ? p : null;
+      const quality = this.quality.update(realDt, this.settings.quality);
+      this.applyQuality(quality);
       this.world.update(realDt, ctx.camera, {
         dayTime: this.dayTime(realDt),
         shooterTeam: own?.hasComet ? p.team : null,
         focus: own?.pos ?? null,
-        detail: this.quality.update(realDt, this.settings.detail),
+        detail: quality.cityDetail,
       });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
@@ -431,6 +433,18 @@ export class Game {
       this.hud.banner(String(shown), 'count');
       this.sfx.play('countdown');
     }
+  }
+
+  /** A level of CONFIG.quality: resolution, view distance, crowd, particles, sky, other players (when it changes). */
+  applyQuality(q) {
+    if (q === this.shownQuality && this.world === this.qualityWorld) return;
+    this.shownQuality = q;
+    this.qualityWorld = this.world;
+    this.renderer.setScale(q.renderScale * Math.min(window.devicePixelRatio || 1, q.maxPixelRatio));
+    this.world.applyQuality(q, this.renderer.camera);
+    this.effects.setLimit(q.particles);
+    this.worldPlayers.reach = q.players;
+    this.nameTags.reach = q.players;
   }
 
   /** 0..1: how much of the wide view a warden gets (full over the water of his crease, fading out beyond it). */

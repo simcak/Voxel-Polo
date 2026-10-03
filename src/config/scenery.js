@@ -1,4 +1,4 @@
-// Day and night, the level of detail of the cities, scenery every arena shares.
+// Day and night, the graphics quality and the level of detail of the cities, scenery every arena shares.
 // A part of CONFIG (src/config.js); the same units and rules as there.
 export default {
   // ── Day and night ──────────────────────────────────────────────────────────
@@ -40,20 +40,31 @@ export default {
     windows: { color: '#ffcf7a', share: 0.5 }, // lit windows of the cities at night: colour, share of them lit
   },
 
-  // ── Details of the cities (level of detail) ────────────────────────────────
-  // The cities are built plain (the base level); close to the camera, and as far as the computer manages, their houses,
-  // walls and towers get windows, doors, shutters, cornices, chimneys, balconies and battlements. The world is cut into
-  // `chunk` metre squares; the details of a square are built when the camera comes within the level's `radius` (at most
-  // `budget` ms of building per frame) and dropped again beyond `radius × hysteresis`. 'auto' starts at level `start` and
-  // steps up while the frame rate stays above `up` (frames per second, averaged over `sample` seconds), down below `down`.
-  detail: {
+  // ── Graphics quality and the details of the cities (level of detail) ───────
+  // The cities are built plain; close to the camera (quality.*.cityDetail) their houses, walls and towers get windows,
+  // doors, shutters, cornices, chimneys, balconies and battlements.
+  // Graphics quality (the settings: menu and pause): a level of `levels`, or 'auto', which starts at level `auto.start`
+  // and steps up while the frame rate averaged over `auto.sample` s stays above `auto.up`, down below `auto.down`.
+  // A level: renderScale × min(devicePixelRatio, maxPixelRatio) is how many pixels the 3D world is drawn at per CSS
+  // pixel; cityDetail metres round the camera within which houses get windows and doors (0: none, see detail);
+  // viewFar × how far the camera and the fog reach; shares of the fans (crowd), of graphics.maxParticles (particles),
+  // of the stars and the pollen drawn; players × how far other players show whole (worldPlayers.nearRadius) and named
+  // (nameTags.radius). `legacy`: what older versions stored, as a level now.
+  quality: {
     levels: [
-      { id: 'base', radius: 0 },
-      { id: 'high', radius: 280 },
-      { id: 'ultra', radius: 520 },
+      { id: 'low', renderScale: 0.5, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6 },
+      { id: 'medium', renderScale: 0.75, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.8, crowd: 0.7, particles: 0.7, stars: 0.7, pollen: 0.6, players: 0.8 },
+      { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1 },
+      { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1.3 },
     ],
     default: 'auto',
-    auto: { start: 1, up: 55, down: 40, sample: 2.5 },
+    auto: { start: 2, up: 55, down: 40, sample: 2.5 },
+    legacy: { base: 'medium', high: 'high', ultra: 'ultra' },
+  },
+
+  // The details are built in squares of `chunk` metres when the camera comes within the radius (at most `budget` ms of
+  // building per frame) and dropped again beyond the radius × `hysteresis`.
+  detail: {
     chunk: 120,
     hysteresis: 1.25,
     budget: 3,

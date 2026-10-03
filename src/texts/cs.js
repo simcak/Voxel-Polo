@@ -65,9 +65,14 @@ export default {
       night: { name: 'Noc' },
     },
   },
-  detail: {
-    levels: [{ name: 'Základ' }, { name: 'Vysoký' }, { name: 'Ultra' }],
-    auto: { name: 'Auto' },
+  quality: {
+    levels: [
+      { name: 'Nízká', about: 'Poloviční rozlišení, kratší dohled, méně fanoušků a částic. Pro slabé počítače.' },
+      { name: 'Střední', about: 'Tři čtvrtiny rozlišení, města bez detailů, kratší dohled.' },
+      { name: 'Vysoká', about: 'Plné rozlišení (ostřejší na jemných displejích), okna a dveře domů kolem tebe.' },
+      { name: 'Ultra', about: 'Nejostřejší obraz, detaily měst do dálky, nejdelší dohled a ostatní hráči zdaleka.' },
+    ],
+    auto: { name: 'Auto', about: 'Hra si úroveň volí sama podle plynulosti.' },
   },
   arenas: {
     meadow: { name: 'Louka' },
@@ -369,7 +374,7 @@ export default {
       title: 'Pauza', leaveMatch: 'Opustit zápas', resume: 'Pokračovat', quit: 'Do menu', controls: 'Ovládání',
     },
     settings: {
-      sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', detail: 'Detail města', daytime: 'Denní doba',
+      sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', quality: 'Kvalita grafiky', daytime: 'Denní doba',
       fontSize: 'Velikost písma', theme: 'Barvy', language: 'Jazyk', languageNote: 'Nový jazyk hru znovu načte.',
       themes: { auto: 'Podle systému', light: 'Světlé', dark: 'Tmavé' },
     },
