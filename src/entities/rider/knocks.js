@@ -40,6 +40,13 @@ export const knocksPart = {
     this.speed = (this.speed + delta) * keep;
   },
 
+  /** A blow takes the speed at once: only `keep` of it is left. */
+  brakeBy(keep) {
+    this.report('brakeBy', keep);
+    this.speed *= keep;
+    this.vel.multiplyScalar(keep);
+  },
+
   /** A collision ends a ram; it counts as a hit (no clumsy miss afterwards). */
   endShove() {
     this.report('endShove');
@@ -77,7 +84,7 @@ export const knocksPart = {
 
   /** Applies an effect recorded by the server to this (local) rider. */
   applyEffect([name, args]) {
-    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'endShove', 'addRecover', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
+    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'brakeBy', 'endShove', 'addRecover', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
     if (!allowed.includes(name)) return;
     this[name](...args.map((a) => (Array.isArray(a) ? new THREE.Vector3(...a) : a)));
   },

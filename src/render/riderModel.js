@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { toon, pixelTexture } from './materials.js';
 import { mergeGeometries, paint } from '../world/geometry.js';
 import { createScooter } from './scooterModel.js';
+import { kitOf, roleConfig } from '../rules/kits.js';
 
 // Articulated voxel rider on a jet scooter. Faces +Z, origin = the seat, one unit = one metre.
 // Joints are plain Groups; RiderView poses them (see riderPoses.js). The boxes of one joint are merged into one mesh.
@@ -59,12 +60,6 @@ function numberTexture(number, ink, paper) {
   return numberTextures.get(key);
 }
 
-/** The kit a rider wears: wardens have their own colours, like goalies in football. */
-export function kitOf(team, role) {
-  const T = CONFIG.teams[team];
-  return role === 'warden' ? T.wardenKit : T;
-}
-
 /**
  * Builds one rider on his scooter. `number` is the jersey number, `variant` picks skin and hair, `scooterSkin` (a kit
  * of CONFIG.scooter.skins) paints the scooter instead of the team kit.
@@ -72,7 +67,7 @@ export function kitOf(team, role) {
  */
 export function createRiderModel({ team, role, number, variant = 0, scooterSkin = null }) {
   const kitColors = kitOf(team, role);
-  const R = CONFIG.roles[role];
+  const R = roleConfig(role);
   const kit = kitColors.color;
   const kitShade = kitColors.shade;
   const kitLight = kitColors.light;

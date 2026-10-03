@@ -4,7 +4,7 @@ import { CONFIG } from '../../config.js';
 import { FIXTURES as F } from './fixtures.js';
 
 const M = CONFIG.mock;
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 /** A duration of `hours` game hours in real milliseconds (mock time runs CONFIG.mock.timeScale times faster). */
 export const gameHours = (hours) => (hours * 3600e3) / M.timeScale;
@@ -16,13 +16,13 @@ export function seedState(now) {
     v: STATE_VERSION,
     seq: 0,
     token: null,
-    player: { ...P.player, publicName: null },
+    player: { ...P.player, publicSeed: null },
     card: { ...P.gameCard },
     inventory: Object.fromEntries(P.inventory.map((i) => [i.itemId, i.qty])),
     ledger: P.transactions.map((t) => ({ ...t, createdAt: new Date(now).toISOString() })),
     inbox: F.inbox.map((m) => ({
       id: m.id, fixtureId: m.id, kind: m.kind, sender: m.sender, subject: m.subject, body: m.body, mediaUrl: m.mediaUrl ?? null,
-      availableActions: m.availableActions, resolved: false, createdAt: new Date(now - m.minutesAgo * 60e3).toISOString(),
+      resolved: false, createdAt: new Date(now - m.minutesAgo * 60e3).toISOString(),
     })),
     quests: Object.fromEntries(F.quests.map((q) => [q.id, q.status])),
     dialogues: {},
@@ -45,7 +45,6 @@ export function seedState(now) {
     leaderboards: {},
     joinedAt: null,
     scamSent: false,
-    matchmaking: null,
-    matches: {},
+    arenas: {},                // worldId → the arena of that city (routes/arena.js)
   };
 }

@@ -7,11 +7,12 @@ import { install as installTalk, startScam } from './routes/talk.js';
 import { install as installMoney, setTaxDebt } from './routes/money.js';
 import { install as installMarket } from './routes/market.js';
 import { install as installWorld } from './routes/world.js';
+import { install as installArena } from './routes/arena.js';
 
 /** A mock server with every route installed (tests make their own with a seeded random and no storage). */
 export function createMockServer(options) {
   const server = new MockServer(options);
-  for (const install of [installProfile, installTalk, installMoney, installMarket, installWorld]) install(server);
+  for (const install of [installProfile, installTalk, installMoney, installMarket, installWorld, installArena]) install(server);
   return server;
 }
 
@@ -54,6 +55,8 @@ export function createMockBackend() {
         server.tick();
       },
       reportMatch: (matchId, result) => server.reportMatch(matchId, result),
+      /** The sky of the mock world: a mode of daylight.modes (screenshots, tests). */
+      setDaytime: (mode) => server.world.day.set(mode),
       reset: () => server.reset(),
     },
   };

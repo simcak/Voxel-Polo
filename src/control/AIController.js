@@ -30,7 +30,7 @@ export class AIController {
   }
 
   level() {
-    return AI.levels[this.ctx.settings.difficulty] ?? AI.levels.normal;
+    return AI.levels[this.ctx.difficulty] ?? AI.levels[CONFIG.ai.difficulty];
   }
 
   mem(rider) {
@@ -81,7 +81,7 @@ export class AIController {
   act(r, action) {
     const { ctx } = this;
     if (action.type === 'throw' && r.hasComet) throwAt(ctx, r, action.pos, action.vel, action.quality, action.quality, action.receiver);
-    else if (action.type === 'shove') r.startShove(to.copy(action.target.pos).addScaledVector(action.target.vel, CONFIG.shove.time / 2).sub(r.pos)); // meet him mid-ram
+    else if (action.type === 'shove') r.startShove(to.copy(action.target.pos).addScaledVector(action.target.vel, CONFIG.shove.time / 2).sub(r.pos), action.target); // meet him mid-ram
     else if (action.type === 'reach') r.startReach(action.target);
     else if (action.type === 'trick') ctx.tricks.start(r, action.key);
     else if (action.type === 'fire') fireMissile(ctx, r, action.target, 'bot');

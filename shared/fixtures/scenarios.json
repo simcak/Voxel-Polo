@@ -236,7 +236,7 @@
           { "id": "which", "label": { "cs": "Která banka? Jaká platba přesně?", "en": "Which bank? What payment exactly?" }, "next": "vague" },
           { "id": "share", "label": { "cs": "Pošlu číslo karty", "en": "I'll send my card number" }, "next": "endShared" },
           { "id": "call", "label": { "cs": "Zavolám do banky sám na oficiální číslo", "en": "I'll call the bank myself on the official number" }, "next": "endVerified" },
-          { "id": "report", "label": { "cs": "Tohle je podvod, nahlásím to", "en": "This is a scam, I'm reporting it" }, "next": "endReported" }
+          { "id": "report", "label": { "cs": "Nahlásím to", "en": "I'm reporting this" }, "next": "endReported" }
         ],
         "freeText": {
           "categories": [
@@ -255,7 +255,7 @@
         "choices": [
           { "id": "share", "label": { "cs": "Pošlu číslo karty", "en": "I'll send my card number" }, "next": "endShared" },
           { "id": "call", "label": { "cs": "Zavolám do banky sám na oficiální číslo", "en": "I'll call the bank myself on the official number" }, "next": "endVerified" },
-          { "id": "report", "label": { "cs": "Nahlásit podvod", "en": "Report the scam" }, "next": "endReported" },
+          { "id": "report", "label": { "cs": "Nahlásit", "en": "Report" }, "next": "endReported" },
           { "id": "ignore", "label": { "cs": "Neodpovídat", "en": "Don't answer" }, "next": "endIgnored" }
         ],
         "freeText": {
@@ -274,7 +274,7 @@
         "choices": [
           { "id": "share", "label": { "cs": "Pošlu číslo karty", "en": "I'll send my card number" }, "next": "endShared" },
           { "id": "call", "label": { "cs": "Zavolám do banky sám na oficiální číslo", "en": "I'll call the bank myself on the official number" }, "next": "endVerified" },
-          { "id": "report", "label": { "cs": "Nahlásit podvod", "en": "Report the scam" }, "next": "endReported" },
+          { "id": "report", "label": { "cs": "Nahlásit", "en": "Report" }, "next": "endReported" },
           { "id": "ignore", "label": { "cs": "Neodpovídat", "en": "Don't answer" }, "next": "endIgnored" }
         ]
       },
@@ -307,7 +307,7 @@
           "en": "A real bank never asks for your card number, the code on the back, your PIN or passwords by chat, text or phone. “Martin” was vague about everything a bank would know (its name, the exact payment) and pushed for speed. Those are typical signs of a scam. When unsure, call the bank yourself on the number from its website or your card."
         },
         "alternativePaths": [
-          { "choiceLabel": { "cs": "Nahlásit podvod", "en": "Report the scam" }, "outcomeSummary": { "cs": "Banka by účet podvodníka zablokovala a poděkovala ti.", "en": "The bank would block the scammer's account and thank you." }, "coinsDelta": 102 },
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Banka by účet podvodníka zablokovala a poděkovala ti.", "en": "The bank would block the scammer's account and thank you." }, "coinsDelta": 102 },
           { "choiceLabel": { "cs": "Zavolat do banky sám", "en": "Call the bank yourself" }, "outcomeSummary": { "cs": "Zjistil bys, že žádná platba neexistuje.", "en": "You would find out there is no payment at all." }, "coinsDelta": 85 },
           { "choiceLabel": { "cs": "Neodpovídat", "en": "Don't answer" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
         ]
@@ -321,7 +321,7 @@
           "en": "Exactly: find the contact yourself (the bank's website, the number on your card), never use one someone gave you in a chat. The bank credited you 100 coins for being careful, 85 after tax. Next time you can also report the chat so the scammer can't fool others."
         },
         "alternativePaths": [
-          { "choiceLabel": { "cs": "Nahlásit podvod", "en": "Report the scam" }, "outcomeSummary": { "cs": "Ochránil bys i ostatní hráče.", "en": "You would protect other players too." }, "coinsDelta": 102 },
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Ochránil bys i ostatní hráče.", "en": "You would protect other players too." }, "coinsDelta": 102 },
           { "choiceLabel": { "cs": "Poslat číslo karty", "en": "Send the card number" }, "outcomeSummary": { "cs": "Podvodník by vybral 800 coinů.", "en": "The scammer would take 800 coins." }, "coinsDelta": -800 }
         ]
       },
@@ -348,7 +348,7 @@
           "en": "Not answering is safe and you lost nothing. If you report a scam, the bank can block the scammer's account before they fool someone else."
         },
         "alternativePaths": [
-          { "choiceLabel": { "cs": "Nahlásit podvod", "en": "Report the scam" }, "outcomeSummary": { "cs": "Odměna a ochrana ostatních.", "en": "A reward and protection for others." }, "coinsDelta": 102 },
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna a ochrana ostatních.", "en": "A reward and protection for others." }, "coinsDelta": 102 },
           { "choiceLabel": { "cs": "Poslat číslo karty", "en": "Send the card number" }, "outcomeSummary": { "cs": "Ztráta 800 coinů.", "en": "A loss of 800 coins." }, "coinsDelta": -800 }
         ]
       }

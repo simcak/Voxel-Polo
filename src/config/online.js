@@ -5,9 +5,12 @@ import { API_PREFIX } from '../../shared/src/api.js';
 export default {
   // ── The open world: other players, emotes, places, restrictions, the map ──
   // Other players of the shared world: shown NET.interpDelay late (like a LAN match) from the last `keep` snapshots.
-  // Within `nearRadius` metres a whole rider on a scooter (their skin, the jersey of `team`), further only a marker
+  // Within `nearRadius` metres a whole rider on a scooter (their skin, the clothes of the roamer), further only a marker
   // (screen size, metres above them), beyond `farRadius` nothing.
-  worldPlayers: { team: 'bocal', nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  worldPlayers: { nearRadius: 260, farRadius: 3000, keep: 12, marker: { size: 0.016, lift: 3 } },
+  // Names over the other players (and the people of a match): within `radius` metres, `lift` metres over the rider,
+  // the nearest `max` at once, fading out over the last `fade` share of the radius.
+  nameTags: { radius: 140, lift: 2.4, max: 12, fade: 0.3 },
   // Emotes over a rider: shown `show` seconds, `size` of the screen, `lift` metres above, bobbing (metres, rad/s), within
   // `radius` metres of the camera.
   // The wheel (G): its radius in px, the centre that picks nothing (share of the radius).
@@ -36,16 +39,21 @@ export default {
   },
   // The map of the city (M): the whole plan fitted in the screen, zoomable (wheel, + and -), places as icons, the
   // price bands of DISTRICT_TIERS as rings round the arena, players as dots.
+  // Names on the maps are placed by priority (the arena, districts, places, landmarks) and left out where they would
+  // cover one already placed or an icon (`labelPad` px apart): districts from zoom 1, landmarks from `landmarkZoom`.
   fullMap: {
     zoom: { min: 1, max: 4, step: 1.25 },
     icon: 20,                   // px of a place's icon
+    font: { district: 16, label: 14, weight: 700 }, // px of the names (the readable font, ui.fontRead)
+    labelPad: 3,                // px of free space round a name
+    halo: 3,                    // px of the paper outline round a name
     playerDot: 5,               // px
     arrow: { length: 9, width: 6 },
     tierColors: { 3: '#e5534b', 2: '#f2b33d', 1: '#5aa962' },
     tierAlpha: 0.12,
     focusPulse: [14, 3],        // px and rad/s of the ring round a place shown from a quest
     labelGap: 4,                // px between an icon and its name
-    landmarkZoom: 2,            // names of the landmarks and places show from this zoom on
+    landmarkZoom: 2,            // names of the landmarks show from this zoom on
     tierDash: [6, 4],           // px: the dashed rings of the price bands…
     line: 2,                    // …their width, and of a highlighted house
     highlightLine: 3,
@@ -67,6 +75,9 @@ export default {
   chat: { typing: 0.7 },
   // Notifications (toasts): seconds on screen, how many at once.
   toasts: { life: 7, max: 4 },
+  // The panel of the arena (in it, or signed up): the result of the last match stays `resultSec` seconds after the
+  // way back; the line-up lists at most `seatsShown` people per team.
+  arenaPanel: { resultSec: 25, seatsShown: 6 },
   // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
   // Loans: the amount asked for at first and the step of its field.
   // Hours a scooter can be rented for in a scooter shop; the price an offer starts with (the player sets it).
@@ -92,7 +103,6 @@ export default {
     timeout: 6,                 // seconds before a REST call counts as failed
     probeTimeout: 2,            // seconds the first call may take before the game decides it is offline
     reconnect: [1, 15],         // seconds before the realtime connection tries again (doubling up to the second value)
-    lanRetry: 2,                // seconds before a LAN lobby without the shared connection tries again
     sessionKey: 'skyhoop.session.v1', // localStorage: the guest token
     autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
   },

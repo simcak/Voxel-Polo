@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
+  CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
   REASON_CODES, SHOP_SPECIALIZATIONS, SKIN_IDS, TAX_RATES, VERDICTS,
 } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
@@ -100,6 +100,13 @@ function validate(c) {
     if (!o.title || !o.explanation) fail(what, 'title and explanation are required');
   };
 
+  // Every action a kind offers has an outcome: the message's own, or the fallback lesson for scams / genuine ones.
+  const fallback = c.lessons.inboxFallback ?? {};
+  for (const [a, pair] of Object.entries(fallback)) {
+    oneOf('inbox fallback action', a, INBOX_ACTIONS);
+    for (const side of ['scam', 'genuine']) if (pair[side]) outcome(`inbox fallback ${a} ${side}`, pair[side]);
+  }
+
   for (const [id, s] of Object.entries(c.scenarios)) {
     const what = `scenario ${id}`;
     if (s.id !== id) fail(what, `id "${s.id}" differs from its key`);
@@ -121,12 +128,12 @@ function validate(c) {
 
   function inboxMessage(what, m) {
     oneOf(`${what} kind`, m.kind, INBOX_KINDS);
-    for (const a of m.availableActions ?? Object.keys(m.actions)) {
-      oneOf(`${what} action`, a, INBOX_ACTIONS);
-      if (!m.actions?.[a]) fail(what, `no outcome for action ${a}`);
-      else outcome(`${what} action ${a}`, m.actions[a]);
-    }
     if (typeof m.isScam !== 'boolean') fail(what, 'isScam must be true or false');
+    for (const a of Object.keys(m.actions ?? {})) oneOf(`${what} action`, a, INBOX_ACTIONS);
+    for (const a of INBOX_KIND_ACTIONS[m.kind] ?? []) {
+      if (m.actions?.[a]) outcome(`${what} action ${a}`, m.actions[a]);
+      else if (!fallback[a]?.[m.isScam ? 'scam' : 'genuine']) fail(what, `no outcome for action ${a}`);
+    }
   }
   for (const m of c.inbox) inboxMessage(`inbox ${m.id}`, m);
 

@@ -63,8 +63,23 @@ export class Crowd {
     }
     this.byTeam = Object.fromEntries(this.teams.map((t) => [t, this.fans.filter((f) => f.team === t)]));
     if (!this.fans.length) return;
+    // Instances in a shuffled order (the same on every load): drawing only the first of them (setShare) thins every
+    // stand evenly instead of emptying the last ones.
+    const order = this.fans.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(world.r(0, i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    this.fans.forEach((fan, i) => (fan.index = order[i]));
     this.buildAtlas();
     this.buildMeshes(world);
+  }
+
+  /** Draws this share of the fans (the graphics quality). */
+  setShare(share) {
+    if (!this.fans.length) return;
+    const count = Math.round(this.fans.length * share);
+    for (const mesh of [this.bodies, this.heads, this.cards]) mesh.count = count;
   }
 
   // ── Atlas: every mosaic and sign of both teams, drawn once ───────────────

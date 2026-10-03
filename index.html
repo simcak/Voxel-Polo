@@ -22,9 +22,11 @@
     <div class="hud__left">
       <div class="rolecard px-panel" data-rolecard></div>
       <div class="hints px-panel" data-hints></div>
+      <div class="arena px-panel" data-arena hidden aria-live="polite"></div>
     </div>
     <ul class="feed" data-feed></ul>
 
+    <div class="nametags" data-nametags></div>
     <div class="indicators" data-indicators></div>
     <div class="reticle" data-reticle><i></i><i></i><i></i><i></i><span class="reticle__badge" data-look hidden></span><span class="reticle__label" data-reticle-label hidden></span></div>
     <div class="banner" data-banner></div>
@@ -58,6 +60,7 @@
     <div class="meters">
       <div class="meter meter--charge" data-charge hidden><span class="meter__label" data-text="hud.power"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
       <div class="meter meter--boost" data-boost><span class="meter__label" data-text="hud.boost"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
+      <div class="hudtags"><span class="hudtag hudtag--slowed" data-slowed hidden data-text="hud.slowed"></span><span class="hudtag" data-cruise hidden></span></div>
       <div class="restriction px-panel" data-restriction hidden role="status"><span data-restriction-icon></span><span data-restriction-text></span><small data-restriction-hint></small></div>
     </div>
     <canvas class="minimap px-panel" data-minimap width="120" height="66"></canvas>
@@ -70,64 +73,18 @@
     <div class="menu px-panel">
       <h1 class="logo" data-title></h1>
       <p class="tagline" data-tagline></p>
-      <div class="modes" data-show="home">
-        <button type="button" class="mode" data-mode="solo" data-autofocus><strong data-text="menu.solo"></strong><small data-text="menu.soloSub"></small></button>
-        <button type="button" class="mode" data-mode="lan"><strong data-text="menu.lan"></strong><small data-lan-sub data-text="menu.lanSub"></small></button>
-        <button type="button" class="mode" data-mode="online"><strong data-text="menu.online"></strong><small data-online-sub data-text="menu.onlineSub"></small></button>
-      </div>
-      <div class="pagehead" data-show="solo lan online">
-        <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
-        <h2 class="pagehead__title" data-page-title></h2>
-      </div>
-      <p class="online__status" data-show="online" data-online-status role="status"></p>
-      <div class="online__login" data-show="online" data-online-login></div>
-      <fieldset class="group" data-show="online" data-online-cities>
-        <legend data-text="online.city"></legend>
+      <p class="online__status" data-online-status role="status"></p>
+      <fieldset class="group">
+        <legend data-text="menu.city"></legend>
         <div class="choices choices--size" data-city-choices></div>
       </fieldset>
-      <label class="lan__name" data-show="lan"><span data-text="menu.yourName"></span><input type="text" autocomplete="off" spellcheck="false" data-lan-name></label>
-      <p class="lan__status" data-show="lan-guest" data-lan-status></p>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend data-legend-solo="menu.yourTeam" data-legend-lan="menu.homeTeam"></legend>
-        <div class="choices choices--team" data-team-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend data-legend-solo="menu.rivalTeam" data-legend-lan="menu.awayTeam"></legend>
-        <div class="choices choices--team" data-rival-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo">
-        <legend data-text="menu.yourRole"></legend>
-        <div class="choices choices--role" data-role-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend data-text="menu.bots"></legend>
-        <div class="choices choices--level" data-level-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend data-text="menu.arena"></legend>
-        <div class="choices choices--size" data-arena-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan-host">
-        <legend data-text="menu.pitch"></legend>
-        <div class="choices choices--size" data-size-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan-host online">
-        <legend data-text="menu.daytime"></legend>
-        <div class="choices choices--size" data-daytime-choices></div>
-      </fieldset>
-      <fieldset class="group" data-show="solo lan online">
-        <legend data-text="menu.detail"></legend>
-        <div class="choices choices--size" data-detail-choices></div>
-      </fieldset>
-      <button type="button" class="btn btn--primary" data-show="solo" data-play></button>
-      <button type="button" class="btn btn--primary" data-show="online" data-take-off data-text="online.takeOff"></button>
-      <fieldset class="group" data-show="lan">
-        <legend data-text="menu.places"></legend>
-        <div class="lan__teams" data-lan-teams></div>
-      </fieldset>
-      <button type="button" class="btn btn--primary" data-show="lan-host" data-lan-start data-text="menu.startLan"></button>
-      <p class="lan__note" data-show="lan" data-lan-note></p>
-      <details class="howto" data-show="home">
+      <div class="online__login" data-online-login></div>
+      <button type="button" class="btn btn--primary" data-play data-autofocus></button>
+      <details class="howto">
+        <summary data-text="menu.settings"></summary>
+        <div data-menu-settings></div>
+      </details>
+      <details class="howto">
         <summary data-text="menu.howto"></summary>
         <p data-howto-intro></p>
         <div data-howto></div>
@@ -142,20 +99,12 @@
   <section id="pause" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">
       <h2 class="screen__title" data-text="pause.title"></h2>
-      <div class="settings">
-        <label class="setting" for="set-sens"><span data-text="pause.sensitivity"></span><input type="range" id="set-sens" min="0.03" max="0.35" step="0.01"></label>
-        <label class="setting setting--check" for="set-invert"><input type="checkbox" id="set-invert"><span data-text="pause.invert"></span></label>
-        <label class="setting" for="set-volume"><span data-text="pause.volume"></span><input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
-        <div class="setting"><span data-text="pause.detail"></span><div class="choices choices--size" data-pause-detail></div></div>
-        <div class="setting"><span data-text="pause.fontSize"></span><div class="choices choices--size" data-pause-font></div></div>
-        <div class="setting"><span data-text="pause.theme"></span><div class="choices choices--level" data-pause-theme></div></div>
-        <div class="setting"><span data-text="pause.language"></span><div class="choices choices--level" data-pause-language></div></div>
-        <p class="lan__note" data-text="pause.languageNote"></p>
-      </div>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-resume data-autofocus data-text="pause.resume"></button>
+        <button type="button" class="btn" data-leave-match hidden data-text="pause.leaveMatch"></button>
         <button type="button" class="btn" data-quit data-text="pause.quit"></button>
       </div>
+      <div data-pause-settings></div>
       <details class="howto" open>
         <summary data-guide-title></summary>
         <div data-guide></div>
@@ -167,55 +116,7 @@
     </div>
   </section>
 
-  <!-- Flown into the arena during the free flight: the match menu -->
-  <section id="arrival" class="screen screen--center" hidden>
-    <div class="menu px-panel">
-      <h2 class="screen__title" data-arrival-title></h2>
-      <p class="arrival__text" data-arrival-text></p>
-      <div class="arrival__setup" data-arrival-setup>
-        <div class="choices choices--size" data-arrival-modes role="radiogroup"></div>
-        <p class="lan__note" data-arrival-note></p>
-        <fieldset class="group" data-arrival-for="SOLO ONLINE">
-          <legend data-text="menu.pitch"></legend>
-          <div class="choices choices--size" data-arrival-sizes></div>
-        </fieldset>
-        <fieldset class="group" data-arrival-for="SOLO ONLINE">
-          <legend data-text="menu.bots"></legend>
-          <div class="choices choices--level" data-arrival-levels></div>
-        </fieldset>
-        <fieldset class="group" data-arrival-for="ONLINE">
-          <legend data-text="arrival.humans"></legend>
-          <div class="choices choices--humans" data-arrival-humans></div>
-        </fieldset>
-      </div>
-      <fieldset class="group" data-arrival-solo>
-        <legend data-text="menu.yourRole"></legend>
-        <div class="choices choices--role" data-arrival-roles></div>
-      </fieldset>
-      <ul class="arrival__people" data-arrival-people></ul>
-      <p class="lan__status" data-arrival-queue role="status" hidden></p>
-      <div class="actions">
-        <button type="button" class="btn btn--primary" data-arrival-start data-autofocus></button>
-        <button type="button" class="btn" data-arrival-fly></button>
-      </div>
-    </div>
-  </section>
 
-  <!-- End of match -->
-  <section id="end" class="screen screen--center" hidden>
-    <div class="menu menu--narrow px-panel">
-      <h2 class="screen__title end-title" data-end-title></h2>
-      <p class="end-reason" data-end-reason></p>
-      <p class="final" data-end-score></p>
-      <div class="prize" data-end-prize hidden role="status"></div>
-      <table class="stats" data-end-stats></table>
-      <div class="actions">
-        <button type="button" class="btn btn--primary" data-again data-autofocus></button>
-        <button type="button" class="btn" data-roam hidden></button>
-        <button type="button" class="btn" data-menu data-text="end.changeTeam"></button>
-      </div>
-    </div>
-  </section>
 
   <!-- The phone, key P (src/ui/phone/) -->
   <section id="phone" class="phone-layer" hidden></section>

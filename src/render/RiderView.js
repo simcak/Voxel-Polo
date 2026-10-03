@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { DEG, clamp, damp, dampFactor, lerp, pitchOf, wrapAngle, yawOf } from '../core/math.js';
-import { createRiderModel, kitOf } from './riderModel.js';
+import { createRiderModel } from './riderModel.js';
+import { kitOf, teamKit } from '../rules/kits.js';
 import { createScooter } from './scooterModel.js';
 import { ACTION_POSES, BASE_POSES, JOINTS, blendPose, copyPose } from './riderPoses.js';
 import { createShadow, placeShadow } from './models.js';
@@ -62,7 +63,7 @@ export class RiderView {
     this.bubble.visible = false;
     this.marker = rider.isPlayer && G.playerMarker > 0 ? playerMarker() : null;
     // A glowing ring (and for the player a light beam) marks a scooter lying on the grass.
-    const light = CONFIG.teams[rider.team].light;
+    const light = teamKit(rider.team).light;
     this.scooterRing = new THREE.Mesh(ringGeometry, glow(light, 0.8));
     if (rider.isPlayer) this.scooterRing.add(new THREE.Mesh(beamGeometry, glow(light, 0.35)));
     this.scooterRing.visible = false;

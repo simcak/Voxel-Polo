@@ -1,5 +1,5 @@
-// SKYHOOP server: serves the game to every computer on the local network (or the internet), referees LAN and ONLINE
-// matches and runs the shared open world with its economy. Start it with `npm run lan` from the repository root,
+// SKYHOOP server: serves the game to every computer on the local network (or the internet), runs the shared open world
+// with its economy and referees the matches of the arenas of its cities. Start it with `npm run lan` from the repository root,
 // then open the printed address in a browser on each computer. Logic lives in the modules (app.js and below).
 import { existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -30,9 +30,9 @@ const addresses = Object.values(networkInterfaces()).flat().filter((a) => a && a
 console.log('SKYHOOP server is running. Open one of these in a browser on each computer:');
 console.log(`  http://localhost:${port}   (this computer)`);
 for (const a of addresses) console.log(`  http://${a.address}:${port}`);
-console.log('LAN: the first player to choose LAN is the host: they pick the teams, bots, arena and pitch and start the match.');
+console.log('Everybody signs in with a nickname and flies the same city; the matches start in its arena (Enter there).');
 
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close().then(() => process.exit(0)));
 
-// For tests and tinkering from a Node REPL: the running server (its LAN room is server.ctx.hub.room).
+// For tests and tinkering from a Node REPL: the running server (its worlds are server.ctx.hub.worlds).
 export { server };

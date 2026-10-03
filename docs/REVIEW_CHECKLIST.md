@@ -17,7 +17,7 @@ npm --prefix shared run check       # typy kontraktu (tsc)
 npm --prefix server run check       # typy serveru (tsc)
 npm run test:e2e                    # scénáře v Chromiu proti mockům
 npm run test:e2e:server             # tytéž scénáře proti skutečnému serveru
-npm run test:integration            # integrační checklist §8.5: dva prohlížeče, LAN, ONLINE, offline dist/
+npm run test:integration            # integrační checklist §8.5: dva prohlížeče, zápas arény, offline dist/
 ```
 
 Doplňkové hledání:
@@ -143,3 +143,32 @@ data), E2E 8/8 proti mockům i serveru ✅, integrační checklist 9/9 ✅.
 - Ručně: průlet kruhy skutečným letem a ONLINE zápas dvou lidí v reálném čase (integrační test posouvá hodiny serveru).
 - `docs/contract-requests/backend-lan-rooms.md` (víc LAN místností) jen pro případ potřeby.
 - Drobná čísla v `Rider.remoteTick` (0.25 s) a `Rider.handPosition` (offset ruky), interní konstanty `Effects.js`.
+
+### 2026-10-03: otevřený svět a aréna v něm (větev `fix/open-world-arena`, docs/PLAN.md)
+
+**Výsledek:** build ✅, unit testy 58/58 a 65/65 ✅, lint ✅, review ✅ (jen `src/texts/*.js` nad 600 řádků: data),
+typy `shared` a `server` ✅, E2E 11/11 proti mockům i serveru ✅, integrační checklist 8/8 ✅, WebGL snímky obou
+měst ve dne i v noci ✅, hledání výpisů, nedodělků a `CONTRACT-REQUEST` čisté. Zápasy botů před a po změně
+střel a výpadů jsou vyrovnané stejně (rozdíl v šumu).
+
+**Změny:**
+- Opravy z hlášení hráčů (A1–A6): zásah střelou hned brzdí a nikdy nepostrčí dopředu, výpad platí z každé strany a
+  trvá, dokud nedoletí; tempomat a rada pro touchpad na Linuxu; žádná čeština v anglickém režimu (profil podle
+  stránky, texty účetnictví a dialogů ze serveru pro každého čtenáře, migrace `002_ledger_text_keys.sql`); čitelné
+  texty na světlém pozadí; telefon neprozradí podvod a ovládá se šipkami; čitelná mapa města (ostrá na každém
+  displeji, popisky bez překryvů, vlastní barvy).
+- Otevřený svět (B1–B8): město je hlavní místo, aréna jedno jeho místo na stejném hřišti. Každá aréna má pevný
+  zápas (`arenas.*.match`), ve městě je neutrální jezdec. Server: `ArenaHost` v každém `WorldHost` (sestava,
+  vyrovnání týmů, odpočet, pozdní příchod převezme bota, odchod předá bota, po zápase zůstáváš ve světě).
+  Prohlížeč: panel arény bez modálního okna, trénink v místě, minimální menu a jeden panel nastavení. Chůze, běh a
+  zaparkovaný skútr vidí ostatní (`RIDER_MODES`), jmenovky nad hráči, skiny a jména i v zápase, jedna obloha serveru
+  pro všechny.
+- Kvalita grafiky (C): úrovně low–ultra a auto mění rozlišení, detail měst, dohled, fanoušky, částice, hvězdy, pyl
+  a dosah ostatních hráčů.
+- Kontrakt: nové události a typy arény, `RIDER_MODES`, `INBOX_KIND_ACTIONS`; pryč `MATCH_FOUND`, `MATCH_MODES`,
+  matchmaking. `docs/contract-requests/backend-lan-rooms.md` je v `done/` (nahrazený arénou ve světě).
+- Drobnost: `dist` sdílený z `shared/src/challengeProof.js` místo kopie v mockách.
+
+**Otevřené:**
+- Ručně: zápas 2–4 lidí v reálných prohlížečích (sestava, připravení, pozdní příchod a odchod), touchpad na Linuxu.
+- Z minula: drobná čísla v `Rider.remoteTick` a `Rider.handPosition`, interní konstanty `Effects.js`.

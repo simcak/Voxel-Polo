@@ -11,7 +11,7 @@ export const SHAPES = {
   Transaction: S(['id', 'amount', 'type', 'reasonCode', 'description', 'createdAt'], ['grossAmount', 'taxAmount', 'netAmount']),
   DecisionOutcome: S(['coinsDelta', 'verdict', 'lessonId', 'title', 'explanation', 'alternativePaths'], ['grossAmount', 'taxAmount', 'netAmount']),
   AlternativePath: S(['choiceLabel', 'outcomeSummary', 'coinsDelta']),
-  DialogueSession: S(['id', 'npcId', 'scenarioId', 'messages', 'allowsFreeText', 'status'], ['pendingChoices', 'outcome']),
+  DialogueSession: S(['id', 'npcId', 'npcName', 'scenarioId', 'messages', 'allowsFreeText', 'status'], ['pendingChoices', 'outcome']),
   DialogueMessage: S(['id', 'from', 'text', 'createdAt']),
   DialogueChoice: S(['id', 'label']),
   InboxMessage: S(['id', 'kind', 'sender', 'subject', 'body', 'availableActions', 'resolved', 'createdAt'], ['mediaUrl', 'dialogueId']),
@@ -38,6 +38,8 @@ export const SHAPES = {
   Vec3: S(['x', 'y', 'z']),
   Notification: S(['kind', 'title', 'body'], ['refId']),
   WorldPlayer: S(['id', 'nickname', 'skinId']),
+  ArenaSeat: S(['playerId', 'nickname', 'skinId', 'team', 'role', 'index', 'ready'], ['riderId']),
+  ArenaState: S(['worldId', 'phase', 'seats'], ['startsIn', 'matchId', 'score']),
 };
 
 /** Fails unless `obj` has exactly the keys of `type` (required ones all present, nothing unknown). */

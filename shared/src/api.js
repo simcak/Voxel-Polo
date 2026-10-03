@@ -10,8 +10,7 @@
  * @import {
  *   Player, Locale, Wallet, Transaction, Quest, DialogueSession, InboxMessage, InboxAction, DecisionOutcome,
  *   LoanOffer, Loan, TaxState, ShopLocation, MarketOffer, Rental, ScooterRental, Auction, Business, BusinessIdea, CryptoAsset,
- *   CryptoHolding, CryptoSide, Recipe, InventoryItem, Challenge, ChallengeProof, LeaderboardEntry, MapPoi,
- *   MatchSettings
+ *   CryptoHolding, CryptoSide, Recipe, InventoryItem, Challenge, ChallengeProof, LeaderboardEntry, MapPoi
  * } from './types.js'
  */
 
@@ -68,8 +67,6 @@
  * @typedef {{ accepted: boolean, timeMs: number, rank?: number, transaction?: Transaction, outcome?: DecisionOutcome, leaderboard: LeaderboardEntry[] }} AttemptResult
  */
 
-/** @typedef {{ status: 'QUEUED' | 'IDLE', queued?: number }} MatchmakingStatus */
-
 // ---- The endpoints -----------------------------------------------------------------------------------------------
 
 /**
@@ -100,7 +97,7 @@
  *   challenges (?worldId): → Challenge[] · attempt: AttemptRequest → AttemptResult
  *   leaderboard: → LeaderboardEntry[]
  *   pois (?worldId): → MapPoi[]
- *   matchmakingJoin: MatchSettings → MatchmakingStatus · matchmakingLeave: → MatchmakingStatus
+ * (Matches of the arena go over the realtime connection: arena:join, arena:state, events.js.)
  */
 export const ENDPOINTS = Object.freeze({
   guest: { method: 'POST', path: '/auth/guest' },
@@ -156,9 +153,6 @@ export const ENDPOINTS = Object.freeze({
   leaderboard: { method: 'GET', path: '/leaderboards/:challengeId' },
 
   pois: { method: 'GET', path: '/map/pois', query: ['worldId'] },
-
-  matchmakingJoin: { method: 'POST', path: '/matchmaking/join' },
-  matchmakingLeave: { method: 'POST', path: '/matchmaking/leave' },
 });
 
 /** The prefix of every REST path. */

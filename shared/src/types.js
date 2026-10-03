@@ -99,6 +99,7 @@ export {};
  * @typedef {object} DialogueSession
  * @property {string} id
  * @property {string} npcId
+ * @property {string} npcName       the NPC's name in the player's language (never the id)
  * @property {string} scenarioId
  * @property {DialogueMessage[]} messages
  * @property {DialogueChoice[]} [pendingChoices]
@@ -119,7 +120,7 @@ export {};
  * @property {string} subject
  * @property {string} body
  * @property {string} [mediaUrl]
- * @property {InboxAction[]} availableActions
+ * @property {InboxAction[]} availableActions  by kind (INBOX_KIND_ACTIONS), never by whether it is a scam
  * @property {string} [dialogueId]  a chat (or video) that opened a DialogueSession: answer it there (GET /dialogues/:id);
  *   REPORT / IGNORE in availableActions end that dialogue
  * @property {boolean} resolved
@@ -292,13 +293,29 @@ export {};
  */
 
 /**
- * arenaId, pitchSize and difficulty are ids from src/config.js (arenas, pitch.sizes, ai.levels).
- * @typedef {object} MatchSettings
- * @property {'SOLO' | 'LAN' | 'ONLINE'} mode
- * @property {string} arenaId
- * @property {string} pitchSize
- * @property {string} difficulty
- * @property {1 | 2 | 3 | 4 | 5 | 6} humansPerTeam
+ * A place in the line-up of the arena of a city: who (the generated nickname and the skin others see), where (team,
+ * role and index of src/config.js lineup) and whether they are ready; `riderId` is their rider while a match runs.
+ * @typedef {object} ArenaSeat
+ * @property {string} playerId
+ * @property {string} nickname
+ * @property {SkinId} skinId
+ * @property {string} team
+ * @property {string} role
+ * @property {number} index
+ * @property {boolean} ready
+ * @property {number} [riderId]
+ */
+
+/**
+ * The arena of a city as everybody in that world sees it. `startsIn`: seconds until the match starts (GATHERING, as of
+ * sending); `matchId` and `score` (points per team, in the order of the arena's teams) while RUNNING.
+ * @typedef {object} ArenaState
+ * @property {WorldId} worldId
+ * @property {'IDLE' | 'GATHERING' | 'RUNNING'} phase
+ * @property {ArenaSeat[]} seats
+ * @property {number} [startsIn]
+ * @property {string} [matchId]
+ * @property {number[]} [score]
  */
 
 /**

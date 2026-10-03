@@ -27,6 +27,9 @@ body {
 }
 .px-icon { flex: none; image-rendering: pixelated; }
 
+/* Text straight over the sky or the city: an ink outline keeps it readable on any background. */
+:root { --outline: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink); }
+
 /* ── HUD ─────────────────────────────────────────────────────────────────── */
 .hud { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
 
@@ -51,7 +54,6 @@ body {
 .scoreboard__pts { min-width: 2.5ch; font-size: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 .scoreboard__clock { padding: 2px 10px; background: var(--ink); color: var(--paper); font-size: 18px; font-variant-numeric: tabular-nums; }
 .swatch { flex: none; display: grid; place-items: center; width: 18px; height: 18px; background: var(--team); box-shadow: 0 0 0 2px var(--ink); }
-.crest { flex: none; display: grid; place-items: center; width: 28px; height: 28px; background: var(--team); box-shadow: 0 0 0 2px var(--ink); }
 
 .hud__left {
   position: absolute;
@@ -126,14 +128,20 @@ body {
   background: var(--ink);
 }
 .reticle__label { top: calc(100% + 10px); }
-.reticle__label[data-kind='ram'] { background: var(--danger); }
+.reticle__label[data-kind='ram'] { background: var(--alert); }
 .reticle__label[data-kind='reach'] { background: var(--accent); color: var(--ink); }
-.reticle__label[data-kind='fire'] { background: var(--missile); }
+.reticle__label[data-kind='fire'] { background: var(--alert); }
 .reticle__label[data-kind='idle'] { opacity: 0.55; }
 .reticle__badge { bottom: calc(100% + 10px); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 .stage__canvas.is-joystick { cursor: none; }
 
 .indicators { position: absolute; inset: 0; overflow: hidden; }
+/* Names over other players (src/ui/NameTags.js): a dark plate with light text reads over sky and city alike. */
+.nametags { position: absolute; inset: 0; overflow: hidden; }
+.nametag {
+  position: absolute; left: 0; top: 0; padding: 1px 6px; white-space: nowrap; pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 82%, transparent); color: var(--paper); font: 600 var(--fs-small) / 1.3 var(--font-read);
+}
 .indicator { position: absolute; left: 0; top: 0; width: 0; height: 0; --c: var(--ink); }
 .indicator::before {
   content: '';
@@ -198,7 +206,7 @@ body {
   font-family: var(--font-display);
   font-size: clamp(36px, 7vw, 76px);
   color: var(--tone, var(--paper));
-  text-shadow: 4px 4px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
+  text-shadow: 4px 4px 0 var(--ink), var(--outline);
   opacity: 0;
 }
 .banner.is-shown { animation: banner 1.8s steps(14) both; }
@@ -210,7 +218,7 @@ body {
 }
 
 .popups { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
-.popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; animation: popup 1.2s steps(10) both; }
+.popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 3px 3px 0 var(--ink), var(--outline); white-space: nowrap; animation: popup 1.2s steps(10) both; }
 .popup--notice { font-family: var(--font-read); font-size: var(--fs-base); color: var(--paper); text-shadow: none; padding: 3px 10px; background: var(--ink); animation-duration: 1.8s; }
 @keyframes popup {
   0% { opacity: 0; transform: translateY(10px) scale(0.8); }
@@ -228,7 +236,7 @@ body {
   font-family: var(--font-display);
   font-size: 30px;
   color: var(--paper);
-  text-shadow: 3px 3px 0 var(--ink);
+  text-shadow: 3px 3px 0 var(--ink), var(--outline);
   opacity: 0;
 }
 .grade[data-quality='good'] { color: var(--highlight); }
@@ -272,6 +280,11 @@ body {
 .meter--boost .meter__fill { background: repeating-linear-gradient(90deg, var(--sky-top) 0 9px, var(--paper) 9px 11px); }
 .meter--boost.is-active .meter__fill { background: repeating-linear-gradient(90deg, var(--accent) 0 9px, var(--paper) 9px 11px); }
 .meter--charge .meter__fill { background: var(--comet); }
+/* Short states of the own rider under the meters (slowed by a missile, cruise held). */
+.hudtags { display: flex; gap: 8px; }
+.hudtags:not(:has(:not([hidden]))) { display: none; }
+.hudtag { padding: 2px 8px; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
+.hudtag--slowed { box-shadow: inset 4px 0 0 0 var(--danger); padding-left: 12px; }
 
 .minimap {
   position: absolute;
@@ -294,7 +307,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 12px;
-  background: var(--danger);
+  background: var(--alert);
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 13px;
@@ -305,7 +318,7 @@ body {
 /* Free flight: no score or pitch map yet; the city map, a compass to the arena and the name of the place below you. */
 .hud.is-roam .scoreboard,
 .hud.is-roam .minimap { display: none; }
-.citymap { display: none; }
+.citymap { display: none; image-rendering: auto; }
 .hud.is-roam .citymap { display: block; }
 .compass {
   position: absolute;
@@ -334,17 +347,13 @@ body {
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
-.arrival__text { margin: 0; }
-.arrival__people { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.arrival__people li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; background: var(--paper-shade); }
-.arrival__people li.is-here { background: color-mix(in srgb, var(--accent) 35%, var(--paper)); }
 .pullup {
   position: absolute;
   left: 50%;
   top: calc(50% - 90px);
   transform: translateX(-50%);
   padding: 4px 14px;
-  background: var(--danger);
+  background: var(--alert);
   color: var(--paper);
   font-family: var(--font-display);
   font-size: 18px;
@@ -432,10 +441,7 @@ body {
   color: var(--ink-soft);
 }
 .choices { display: grid; gap: 10px; }
-.choices--team { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.choices--team .choice { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 15px; text-align: center; }
 .choices--level { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
-.choices--role { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choices--size { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .choice {
   display: flex;
@@ -457,46 +463,7 @@ body {
   background: color-mix(in srgb, var(--accent) 30%, var(--paper));
   box-shadow: inset 0 0 0 3px var(--ink);
 }
-.choice:focus-visible, .btn:focus-visible, .howto summary:focus-visible, .mode:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
-.choice--role { align-items: flex-start; }
-.choice__text { display: flex; flex-direction: column; gap: 3px; }
-.choice__text strong { font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: uppercase; }
-.choice__text small { font-size: var(--fs-small); line-height: 1.35; color: var(--ink-soft); }
-
-/* Main menu: game modes, then the page of the picked mode */
-.modes { display: flex; flex-direction: column; gap: 10px; }
-.mode {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px;
-  border: 0; background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  box-shadow: inset 0 0 0 3px var(--paper-shade);
-}
-.mode strong { font-family: var(--font-display); font-size: 20px; font-weight: 400; text-transform: uppercase; }
-.mode small { font-size: var(--fs-small); color: var(--ink-soft); }
-.mode:hover { box-shadow: inset 0 0 0 3px var(--ink); background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
-.mode:disabled { opacity: 0.45; cursor: default; background: var(--paper); box-shadow: inset 0 0 0 3px var(--paper-shade); }
-.pagehead { display: flex; align-items: center; gap: 14px; }
-.pagehead__title { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; }
-.btn--back { min-height: 36px; padding: 4px 12px; font-size: 18px; }
-
-/* LAN lobby */
-.lan__name { display: flex; align-items: center; gap: 10px; font-size: var(--fs-base); }
-.lan__name input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: 0; background: var(--paper); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 3px var(--paper-shade); }
-.lan__name input:focus-visible, .lan__slot:focus-visible { outline: 3px dashed var(--ink); outline-offset: 2px; }
-.lan__status, .lan__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
-.lan__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.lan__team { display: flex; flex-direction: column; gap: 6px; }
-.lan__team-name { padding: 4px 8px; color: var(--paper); background: var(--team); font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
-.lan__slot {
-  display: flex; justify-content: space-between; gap: 6px; min-height: 34px; padding: 6px 8px;
-  border: 0; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-  box-shadow: inset 0 0 0 2px var(--paper-shade);
-}
-.lan__slot strong { font-weight: 600; color: var(--ink-soft); }
-.lan__slot:hover { box-shadow: inset 0 0 0 2px var(--ink-soft); }
-.lan__slot[aria-pressed='true'] { background: color-mix(in srgb, var(--team) 25%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
-.lan__slot[aria-pressed='true'] strong { color: var(--ink); }
-.lan__slot:disabled { cursor: default; opacity: 0.75; }
-
+.choice:focus-visible, .btn:focus-visible, .howto summary:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
 .btn {
   min-height: 48px;
   padding: 12px 18px;
@@ -532,16 +499,11 @@ body {
 .setting input[type='range'] { width: 170px; accent-color: var(--ink); }
 .setting--check { justify-content: flex-start; }
 .setting--check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.setting--choices { flex-direction: column; align-items: stretch; gap: 6px; }
+.setting--choices .choices { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.setting__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
 
 .screen__title { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; }
-.end-title { color: var(--team, var(--ink)); text-shadow: 3px 3px 0 var(--ink); font-size: clamp(28px, 6vw, 40px); text-wrap: balance; }
-.end-reason { margin: 0; color: var(--ink-soft); }
-.final { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
-.final__dash { color: var(--ink-soft); }
-.stats { width: 100%; border-collapse: collapse; font-size: var(--fs-base); }
-.stats th, .stats td { padding: 6px 0; border-bottom: 2px dotted var(--paper-shade); }
-.stats th { font-weight: 400; text-align: left; color: var(--ink-soft); }
-.stats td { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ── Reading UI: welcome, login, phone, dialogues, outcomes, shops ──────────
    A legible font (--font-read) at --fs-* sizes (× the player's font scale) and the light or dark reading colours
@@ -634,7 +596,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .fullmap__tools { display: flex; gap: 8px; }
 .fullmap__tools .ubtn { min-width: 44px; font-size: 20px; }
 .fullmap__body { position: relative; flex: 1; min-height: 200px; box-shadow: inset 0 0 0 2px var(--ui-border); }
-.fullmap__canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
+.fullmap__canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .fullmap__canvas:active { cursor: grabbing; }
 .fullmap__tip {
   position: absolute; left: 0; top: 0; padding: 4px 8px; pointer-events: none; white-space: nowrap;
@@ -661,7 +623,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .icon { display: inline-flex; flex: none; }
 .badge {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
-  background: var(--ui-bad); color: var(--device-on-dark); font: 700 13px/1 var(--font-read); box-shadow: 0 0 0 2px var(--ui-border);
+  background: var(--ui-bad); color: var(--ui-on-bad); font: 700 13px/1 var(--font-read); box-shadow: 0 0 0 2px var(--ui-border);
 }
 .chip-label { padding: 2px 8px; font-size: var(--fs-small); background: var(--ui-surface-alt); box-shadow: inset 0 0 0 1px var(--ui-border); white-space: nowrap; }
 .dot { width: 10px; height: 10px; background: var(--ui-link); box-shadow: 0 0 0 2px var(--ui-border); }
@@ -720,7 +682,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .phone__navbtn:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
 .phone__navbtn:disabled { opacity: 0.35; cursor: default; }
 .phone__notice { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0; text-align: center; }
-.phone__map { width: 100%; aspect-ratio: 1; image-rendering: pixelated; box-shadow: inset 0 0 0 2px var(--ui-border); }
+.phone__map { width: 100%; aspect-ratio: 1; box-shadow: inset 0 0 0 2px var(--ui-border); }
 .apptiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .apptile {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; cursor: pointer;
@@ -773,7 +735,11 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .video__badge { left: 6px; }
 .video__live { right: 6px; background: var(--device-live); }
 .video__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.video::after { content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; color: var(--device-on-dark); font: 700 var(--fs-small) var(--font-read); text-shadow: 0 1px 2px var(--device-screen); text-align: center; }
+.video::after {
+  content: attr(data-caption); position: absolute; left: 8px; right: 8px; bottom: 6px; padding: 2px 6px; text-align: center;
+  color: var(--device-on-dark); background: color-mix(in srgb, var(--device-screen) 72%, transparent); font: 700 var(--fs-small) var(--font-read);
+}
+.video:not([data-caption])::after, .video[data-caption='']::after { display: none; }
 
 /* Conversations */
 .chat { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
@@ -848,7 +814,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .challenge { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 14px; font-family: var(--font-display); font-size: 14px; }
 .challenge strong { font-weight: 400; text-transform: uppercase; }
 .challenge__time { font-variant-numeric: tabular-nums; }
-.challenge__count { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 96px; color: var(--accent); text-shadow: 4px 4px 0 var(--ink); }
+.challenge__count { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 96px; color: var(--accent); text-shadow: 4px 4px 0 var(--ink), var(--outline); }
 .leaderboard .is-mine th, .leaderboard .is-mine td { color: var(--ui-link); font-weight: 700; }
 
 /* The emote wheel */
@@ -859,16 +825,33 @@ textarea.field__input { resize: vertical; min-height: 80px; }
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 0; cursor: pointer; border-radius: 50%;
   background: var(--ui-surface); color: var(--ui-text); font: 700 12px var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border);
 }
-.wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
+.wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); color: var(--ui-on-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
 .wheel__hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; margin: 0; padding: 8px; text-align: center; background: var(--ui-surface); color: var(--ui-text); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border); }
 
-/* The menu in the arena and the prize */
-.arrival__setup { display: flex; flex-direction: column; gap: 14px; }
-.choices--humans { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.prize { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
-.prize strong { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
-.prize__net { font-family: var(--font-display); font-size: 26px; color: var(--ink); }
-.prize small { flex-basis: 100%; color: var(--ink-soft); font-family: var(--font-read); font-size: var(--fs-small); }
+/* The arena of the city (src/ui/ArenaPanel.js): on the HUD, its buttons take clicks when the mouse is free. */
+.arena { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font: var(--fs-small) / 1.35 var(--font-read); }
+.arena__title { margin: 0; font: 400 15px var(--font-display); text-transform: uppercase; }
+.arena__status { margin: 0; font-weight: 700; }
+.arena__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.arena__team { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: var(--paper-shade); box-shadow: inset 4px 0 0 0 var(--team); }
+.arena__teamname { font-family: var(--font-display); font-weight: 400; font-size: 12px; text-transform: uppercase; }
+.arena__team ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.arena__team li { display: flex; align-items: center; gap: 6px; }
+.arena__team li.is-mine { font-weight: 700; }
+.arena__team small, .arena__team li small { color: var(--ink-soft); }
+.arena__role { display: inline-flex; }
+.arena__roles, .arena__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.arena__btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; border: 0; cursor: pointer; pointer-events: auto;
+  background: var(--paper); color: var(--ink); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ink);
+}
+.arena__btn[aria-pressed='true'] { background: var(--accent); font-weight: 700; }
+.arena__btn kbd { font: 400 11px var(--font-display); padding: 1px 4px; background: var(--ink); color: var(--paper); }
+.arena__result { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); box-shadow: inset 0 0 0 2px var(--ink); }
+.arena__result strong { font: 400 14px var(--font-display); text-transform: uppercase; }
+.arena__result small { color: var(--ink-soft); }
+.arena__stats { border-collapse: collapse; }
+.arena__stats th { padding-right: 10px; text-align: left; font-weight: 400; color: var(--ink-soft); }
 
 /* DevPanel (development builds) */
 .devpanel { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--ui-surface); color: var(--ui-text); font-family: var(--font-read); box-shadow: inset 0 0 0 3px var(--ui-bad); }
@@ -879,7 +862,11 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 
 /* The Online page of the menu */
 .online__status { margin: 0; font-family: var(--font-read); font-size: var(--fs-base); line-height: 1.45; }
-.online__login .login { font-family: var(--font-read); font-size: var(--fs-base); --ui-surface-alt: var(--paper); }
+.online__login .login {
+  font-family: var(--font-read); font-size: var(--fs-base);
+  /* The menu is paper and ink in both themes: so is the form in it (dark-theme text would vanish on paper). */
+  --ui-surface-alt: var(--paper); --ui-text: var(--ink); --ui-text-soft: var(--ink-soft); --ui-border: var(--ink);
+}
 .is-off { display: none !important; }
 
 @media (max-width: 760px) {
@@ -889,8 +876,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
   .hud__left { max-width: 190px; }
   .minimap { height: 88px; }
   .meter__bar { width: 140px; }
-  .choices--role { grid-template-columns: minmax(0, 1fr); }
-  .choices--size, .choices--team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices--size { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

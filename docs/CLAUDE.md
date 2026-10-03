@@ -15,7 +15,7 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 > Soubor je `docs/CLAUDE.md` a obě větve ho čtou jako první. Navazuje na `docs/history/v7_MASTER_PROMPT.md`
 > (stav hry před touto fází) a `README.md` (spuštění a mapa configu).
 > **Fáze 8:** SKYHOOP se mění ze sportovní hry na vzdělávací multiplayer open world o finanční gramotnosti.
-> Zápas 6 na 6 v aréně zůstává, kolem něj vzniká živé město s ekonomikou.
+> Zápas 6 na 6 v aréně zůstává jako jedno místo živého města s ekonomikou.
 > Backend a frontend vznikají paralelně na dvou zařízeních (`feature/backend`, `feature/frontend`) a pak se
 > mergují do `main`. Všechno níže je navržené tak, aby merge proběhl bez konfliktů.
 
@@ -28,9 +28,9 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 | Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/skyhoop.html` (jeden soubor, hraje i offline) |
 | Jediný zdroj laditelných hodnot | `src/config.js` (skládá `CONFIG` z částí v `src/config/*.js`); `ui/theme.js` z něj plní CSS proměnné |
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
-| Volný let nad městem před zápasem (`roam`) | antický Řím (`arenas.colosseum`), renesanční Krakov (`arenas.krakow`). `world/Region.js` (fyzika města), `world/city/plan.js` (deterministický plán, `houses[]`, dominanty), `ui/CityMap.js` |
-| LAN s autoritativním serverem | `server/lan.mjs` + `server/realtime/MatchHost.js`, `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js`). Hostitel a sloty, pak roam, shromáždění v aréně a `begin` |
-| UI | DOM (`ui/Menus.js`, `ui/Hud.js`, menu příletu do arény `#arrival`), pixelové fonty |
+| Město jako hlavní místo hry (`roam`) | antický Řím (`arenas.colosseum`), renesanční Krakov (`arenas.krakow`). `world/Region.js` (fyzika města), `world/city/plan.js` (deterministický plán, `houses[]`, dominanty), `ui/CityMap.js`. Aréna je jedno místo města se stejným hřištěm (`Pitch.pitchFor`) |
+| Autoritativní server | `server/lan.mjs` + `server/realtime/` (`WorldHost` svět města, `ArenaHost` jeho aréna, `MatchHost` zápas), `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js` pro zápas). LAN je tentýž server v místní síti, hráči se přihlásí jako hosté |
+| UI | DOM (`ui/Menus.js` minimální menu, `ui/SettingsPanel.js`, `ui/Hud.js`, panel arény `ui/ArenaPanel.js`, jmenovky `ui/NameTags.js`), pixelové fonty |
 | Ověřování | headless zápasy botů (Simulation v Node), WebGL screenshoty v Playwright Chromiu (`window.skyhoop`) |
 
 **Nepřepisujeme.** Žádný React, žádná migrace do TypeScriptu, žádný nový engine. Pravidla sportu, fyzika
@@ -59,9 +59,11 @@ kolik hráč vydělal **před a po zdanění** a **co by se stalo, kdyby zvolil 
 **Jak do sebe zapadá sport a ekonomika:**
 - Město z volného letu je open world. Obchody, banky, NPC, aukce budov a výzvy stojí na skutečných místech
   plánu města.
-- Zápasy LAN a ONLINE rozhoduje server, proto vítězství a góly vyplácí prémii jako **zdaněný příjem**
-  (hrubá částka, daň a čistá částka na koncové obrazovce). SOLO zápas běží jen v prohlížeči. Je to trénink
-  bez coinů, protože výsledek nejde ověřit.
+- Zápasy arény rozhoduje server, proto vítězství a góly vyplácí prémii jako **zdaněný příjem**
+  (hrubá částka, daň a čistá částka v kartě výsledku panelu arény). Trénink v aréně (a hra bez serveru) běží
+  jen v prohlížeči. Je to trénink bez coinů, protože výsledek nejde ověřit.
+- Hra (zápas) není středem aplikace: hráči jsou ve světě, do arény přiletí, zahrají si, odletí a jsou dál ve
+  městě na místě, kde byli. Týmy a role existují jen v aréně, ve městě je každý neutrální jezdec (`CONFIG.roamer`).
 - Skiny z craftingu jsou vidět i v zápase, ale jsou jen kosmetické.
 - Omezení za nezaplacené daně `NO_BOOST` a `SLOWED` platí ve volném letu. V aréně mají všichni stejnou
   fyziku, aby to bylo fér vůči spoluhráčům. `NO_SKINS` platí všude.
@@ -71,17 +73,21 @@ kolik hráč vydělal **před a po zdanění** a **co by se stalo, kdyby zvolil 
 ## 2. Herní systémy (doména)
 
 ### 2.1 Svět, start a arény
-- **Start:** uvítací overlay (ovládání, telefon, cíl hry), pak přezdívka (guest login). Hráč se objeví nad
-  hlavním náměstím města (`roam.spawn`) ve sdíleném online světě. Každé město s `roam` je samostatný svět,
-  jeho `worldId` je id arény (`colosseum`, `krakow`). Meadow nemá město, je to jen aréna.
-- **Bez serveru** (`dist/skyhoop.html` dvojklikem nebo publikovaný artefakt) hra běží jako dnes: SOLO, volný
-  let a zápas s boty. Telefon ukáže „offline“ a ekonomika je vypnutá.
-- **Přílet do arény** otevře rozšířené menu `#arrival`. Nejdřív **SOLO / LAN / ONLINE**, pak nastavení:
-  velikost hřiště (`pitch.sizes`), obtížnost botů (`ai.levels`), počet lidí v týmu 1–6 a role. Volná místa hrají boti.
-  - SOLO je zápas v prohlížeči jako dnes.
-  - LAN je soukromá místnost s hostitelem a sloty jako dnes. Kdo zvolí LAN první, je hostitel.
-  - ONLINE je automatický matchmaking podle `MatchSettings`.
-  - LAN i ONLINE běží na serveru, ke kterému je stránka připojená (`npm run lan` v místní síti, nebo veřejný server).
+- **Start:** uvítací overlay (ovládání, telefon, cíl hry), pak přezdívka (guest login). Menu je minimální: město,
+  Vzlétnout, Nastavení, Jak hrát. Hráč se objeví nad hlavním náměstím města (`roam.spawn`) ve sdíleném online
+  světě. Každé město s `roam` je samostatný svět, jeho `worldId` je id arény (`colosseum`, `krakow`). Meadow nemá
+  město a v menu není (zůstává pro testy botů).
+- **Bez serveru** (`dist/skyhoop.html` dvojklikem nebo publikovaný artefakt) hráč létá nad městem sám a v aréně
+  trénuje s boty. Telefon ukáže „offline“ a ekonomika je vypnutá.
+- **Ve městě** se dá zaparkovat (B, nízko a pomalu), chodit a běhat (Shift); ostatní vidí chůzi i zaparkovaný
+  skútr. Nad ostatními hráči jsou jejich přezdívky, jejich skiny jsou vidět všude.
+- **Aréna města je jedna pro všechny** (`server/realtime/ArenaHost.js`). Zápas je pro arénu pevný
+  (`arenas.*.match`: týmy, velikost hřiště, obtížnost botů). V aréně se ukáže panel (`ui/ArenaPanel.js`, myš
+  nebere): 1/2/3 role, Enter přihlášení a pak připraven, 4 trénink s boty, 0 odhlášení. Týmy se vyrovnávají
+  samy, volná místa hrají boti. Odpočet `arena.startDelaySec` začne prvním přihlášením, když jsou všichni
+  připraveni, zkrátí se na `readyDelaySec`. Kdo přijde do běžícího zápasu, převezme bota; kdo odejde (Esc →
+  Opustit zápas), toho převezme bot. Po zápase (i po odchodu) je hráč dál ve městě tam, kde byl jeho jezdec.
+- **LAN** je tentýž server v místní síti (`npm run lan`), hráči se přihlásí jako hosté a hrají ve sdíleném městě.
 - **Klávesa M** otevře celou mapu (rozšíření `CityMap`) s popisky a legendou: obchody, crafting, banky,
   NPC a questy, aukce a logické úlohy, jejichž místa se mění v čase. Má filtry podle druhu.
 - **Výzvy:** kruhy („proleť oblouky Aqua Claudia za X s“), objevování dominant (stačí k nim doletět, jména
@@ -158,9 +164,9 @@ prodávat i pronajímat.
    neplatný Luhn), aby ji detektor odlišil. Volný text hráče se kontroluje funkcí `detectRealData` ze `shared/`.
    Vypadá-li jako skutečné číslo karty, IBAN, e-mail, telefon nebo adresa, backend ho odmítne a frontend
    hráče předem varuje.
-3. **Přezdívka je jediný text, který vidí ostatní.** ONLINE ostatní vidí jen vygenerovanou přezdívku
-   (dvojice slov ze `server/config.js`). Vlastní jméno se ukazuje jen v LAN, a to přes `cleanName`,
-   `detectRealData` a blocklist.
+3. **Přezdívka je jediný text, který vidí ostatní.** Ostatní (i v LAN) vidí vždy jen vygenerovanou přezdívku
+   (dvojice slov ze `server/config.js`). Vlastní jméno vidí jen hráč sám (`cleanName`, `detectRealData` a
+   blocklist hlídají i to).
 4. SLM má striktní systémový prompt: zůstává v roli NPC, nepíše nevhodný obsah, nežádá reálná data
    a má limit délky odpovědi. Výstup SLM se před zobrazením kontroluje.
 5. Ekonomika je **server-authoritative**. Klient nikdy sám nemění coiny, výsledky ani ceny.
@@ -274,7 +280,7 @@ DecisionOutcome {               // vrací se po KAŽDÉM vzdělávacím rozhodnu
   alternativePaths: { choiceLabel; outcomeSummary; coinsDelta }[];   // „co kdyby“
 }
 
-DialogueSession { id; npcId; scenarioId; messages: DialogueMessage[];
+DialogueSession { id; npcId; npcName; scenarioId; messages: DialogueMessage[];
                   pendingChoices?: DialogueChoice[]; allowsFreeText: boolean;
                   status: 'ACTIVE' | 'FINISHED'; outcome?: DecisionOutcome }
 DialogueMessage { id; from: 'NPC' | 'PLAYER' | 'SYSTEM'; text; createdAt }
@@ -282,7 +288,8 @@ DialogueChoice  { id; label }
 
 InboxMessage { id; kind: 'EMAIL' | 'SMS' | 'AD' | 'VIDEO_AD' | 'CHAT'; sender; subject; body; mediaUrl?;
                availableActions: InboxAction[]; resolved: boolean; createdAt }
-               // isScam a interní hodnocení existují JEN na serveru, v typu pro klienta nejsou
+               // isScam a interní hodnocení existují JEN na serveru, v typu pro klienta nejsou;
+               // availableActions podle druhu (INBOX_KIND_ACTIONS), nikdy podle toho, jestli je to podvod
 InboxAction = 'IGNORE' | 'REPORT' | 'REPLY' | 'CLICK_LINK' | 'SHARE_DATA' | 'INVEST'
 
 Quest { id; kind: 'STORY' | 'BUSINESS' | 'CHALLENGE'; title; summary; status: 'AVAILABLE' | 'ACTIVE' | 'DONE';
@@ -312,8 +319,8 @@ ChallengeProof { token; ringTimesMs: number[]; samples: [tMs, x, y, z][] }
 LeaderboardEntry { rank; nickname; timeMs }
 MapPoi       { id; worldId; kind: 'SHOP' | 'CRAFTING' | 'QUEST' | 'NPC' | 'LOGIC' | 'ARENA' | 'AUCTION' | 'BANK';
                label; position: Vec3; refId? }
-MatchSettings { mode: 'SOLO' | 'LAN' | 'ONLINE'; arenaId; pitchSize; difficulty; humansPerTeam: 1|2|3|4|5|6 }
-               // arenaId, pitchSize a difficulty jsou id z src/config.js (arenas, pitch.sizes, ai.levels)
+ArenaSeat    { playerId; nickname; skinId; team; role; index; ready: boolean; riderId? }
+ArenaState   { worldId; phase: 'IDLE' | 'GATHERING' | 'RUNNING'; seats: ArenaSeat[]; startsIn?; matchId?; score? }
 Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'; title; body; refId? }
 ```
 
@@ -333,22 +340,26 @@ Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'
 | Crafting | `GET /crafting/recipes?locationId=`, `POST /crafting/craft` {recipeId}, `GET /inventory`, `POST /inventory/equip` {itemId} |
 | Výzvy | `GET /challenges?worldId=`, `POST /challenges/:id/attempts` {timeMs, proof: ChallengeProof}, `GET /leaderboards/:challengeId` |
 | Mapa | `GET /map/pois?worldId=` |
-| Zápasy | `POST /matchmaking/join` {MatchSettings}, `POST /matchmaking/leave` (jen ONLINE, SOLO server nevolá) |
+| Zápasy | žádné REST: aréna jde po realtime (`arena:*`, §6.4) |
 
 ### 6.4 Realtime (`ws` na `/ws`)
-Zprávy jsou JSON `{ t: EVENTS.X, …payload }`, stejně jako dnešní LAN protokol (payload nemá klíč `t`).
+Zprávy jsou JSON `{ t: EVENTS.X, …payload }`, stejně jako protokol zápasu (payload nemá klíč `t`).
 Názvy jsou konstanty v `shared/src/events.js`, nikdy je nepiš jako stringy ručně. Frekvence jsou
 v `REALTIME` (`shared/src/constants.js`).
-- **Klient → server:** `hello` {token} (rozšíření dnešního `hello`), `world:join` {worldId}, `world:leave`,
-  `player:move` {p: [x,y,z], r: [yaw, pitch], v: [x,y,z]}, `emote:send` {emoteId}, `challenge:start` {challengeId}
+- **Klient → server:** `hello` {token, locale?}, `world:join` {worldId}, `world:leave`,
+  `player:move` {p: [x,y,z], r: [yaw, pitch], v: [x,y,z], m?: index do RIDER_MODES, s?: [x,y,z,yaw] skútru, když je
+  jezdec mimo něj}, `emote:send` {emoteId}, `challenge:start` {challengeId}, `arena:join` {role}, `arena:ready` {ready},
+  `arena:leave`
 - **Server → klient:** `world:roster` {players: {id, nickname, skinId}[]} (při změně),
-  `world:snapshot` {at, players: [id, x, y, z, yaw, pitch][]} (10–15 Hz), `emote:received` {playerId, emoteId},
+  `world:snapshot` {at, dt: denní doba světa, players: [id, x, y, z, yaw, pitch, mode (, sx, sy, sz, syaw)][]} (10–15 Hz,
+  hráči v zápase arény v něm nejsou), `emote:received` {playerId, emoteId},
   `notification` {Notification}, `wallet:updated` {Wallet}, `auction:updated` {Auction},
   `restrictions:updated` {restrictions}, `inbox:new` {InboxMessage}, `challenge:started` {challengeId, token, startedAt},
-  `match:found` {matchId, settings, players}, `match:prize` {matchId, transaction: Transaction}
-- **Zápas:** po `match:found` (ONLINE) nebo startu místnosti (LAN) běží zápas po stejném spojení
-  dnešním protokolem z `src/net/protocol.js` (`start`, `snap`, `state`, `cmd`, `end`). Ten patří hře,
-  není v `shared/` a backend ho jen používá.
+  `arena:state` {ArenaState} (po `world:join` a při změně), `match:prize` {matchId, transaction: Transaction}
+- **Zápas arény:** když běží (`arena:state` RUNNING), server pošle hráčům v sestavě `start` {setup, you, matchId} a zápas
+  běží po stejném spojení protokolem z `src/net/protocol.js` (`start`, `snap`, `state`, `cmd`, `end`). Ten patří hře,
+  není v `shared/` a backend ho jen používá. Hráč zůstává ve světě (busy) a po `end` nebo odchodu je zpět tam, kde
+  byl jeho jezdec.
 
 ---
 
@@ -382,11 +393,11 @@ Když tě uživatel požádá o „Fázi 0“, udělej přesně toto a nic víc 
 4. Kořenové skripty: `npm run lan` nainstaluje a spustí server (`npm --prefix server …`) a README odkáže
    na `server/README.md`. `npm run build`, commit `dist/`.
 5. Integrační checklist (dva prohlížeče proti `npm run lan`):
-   guest login → spawn nad Římem, druhý hráč vidí prvního → peněženka → dialog s Bobem → inbox scam
+   guest login → spawn nad městem, druhý hráč vidí prvního → peněženka → dialog s Bobem → inbox scam
    a nahlášení → nákup v obchodě s DPH → nezaplacená daň: bez boostu a pomaleji, po zaplacení zpět
-   → aukce budovy a vlastní podnik → výzva s kruhy a žebříček → emote mezi klienty → ONLINE matchmaking
-   obou do jednoho zápasu → prémie s daní na koncové obrazovce → LAN místnost s hostitelem funguje jako
-   dřív → `dist/skyhoop.html` dvojklikem hraje SOLO offline.
+   → aukce budovy a vlastní podnik → výzva s kruhy a žebříček → emote mezi klienty → oba v aréně Krakova se
+   přihlásí do jednoho zápasu → jeden odejde (zpět ve městě, kde byl jezdec) a převezme bota znovu → prémie s daní
+   v panelu arény → oba zpět v aréně bez nového načtení města → `dist/skyhoop.html` dvojklikem: město a trénink.
 6. Kontroly z v7 platí dál: zápasy botů ve 3 arénách × 5 velikostech × 3 obtížnostech, WebGL screenshoty
    obou měst (den i noc) s novými značkami.
 
@@ -395,7 +406,7 @@ Když tě uživatel požádá o „Fázi 0“, udělej přesně toto a nic víc 
 - Každá změna coinů má transakci a vzdělávací vysvětlení.
 - Žádný kód mimo vlastní složky větve. Žádná textová komunikace mezi hráči.
 - Žádná magická čísla: každá nová hodnota je v configu svého balíčku nebo v `shared/src/constants.js`.
-- Stávající hra funguje dál (SOLO, LAN, roam, zápasy botů).
+- Stávající hra funguje dál (město, aréna se zápasem i tréninkem, LAN přes server, zápasy botů).
 - README dané části popisuje spuštění a nové sekce configu.
 - Před merge projdi `docs/REVIEW_CHECKLIST.md` (příkazy, ruční kontrola, pravidla struktury a pojmenování)
   a zapiš výsledek do jeho historie.

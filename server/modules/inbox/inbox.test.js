@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
@@ -22,7 +23,8 @@ test('a new player finds the welcome messages; whether they are scams never leav
   assert.equal(dialogue.scenarioId, 'bank-scam', 'the chat that opens the bank scam points to its dialogue');
   assert.equal(dialogue.status, 'ACTIVE');
   assert.ok(dialogue.messages.some((m) => m.from === 'NPC'), 'the fake adviser has written');
-  assert.deepEqual(chat.availableActions, Object.keys(I.chatEndings));
+  assert.deepEqual(chat.availableActions, DIALOGUE_INBOX_ACTIONS);
+  for (const m of inbox.filter((x) => !x.dialogueId)) assert.deepEqual(m.availableActions, INBOX_KIND_ACTIONS[m.kind], `${m.sender}: the buttons of its kind`);
   const times = inbox.map((m) => m.createdAt);
   assert.deepEqual(times, [...times].sort().reverse(), 'newest first');
   await server.close();
@@ -34,7 +36,7 @@ test('an action gives its DecisionOutcome once; real data in a reply is refused'
   const prince = inbox.find((m) => m.availableActions.includes('SHARE_DATA'));
   const refused = await api('POST', `/inbox/${prince.id}/action`, { action: 'SHARE_DATA', payload: 'IBAN CZ65 0800 0000 1920 0014 5399' });
   assert.equal(refused.body.error.code, 'REAL_DATA_BLOCKED');
-  assert.equal((await api('POST', `/inbox/${prince.id}/action`, { action: 'INVEST' })).body.error.code, 'VALIDATION');
+  assert.equal((await api('POST', `/inbox/${prince.id}/action`, { action: 'DANCE' })).body.error.code, 'VALIDATION');
   const reported = (await api('POST', `/inbox/${prince.id}/action`, { action: 'REPORT' })).body.data;
   expectShape(reported, 'DecisionOutcome');
   assert.equal(reported.verdict, 'GOOD');
@@ -85,5 +87,18 @@ test('quests: accept an available one; unknown is NOT_FOUND', async () => {
   expectShape(accepted, 'Quest');
   assert.equal(accepted.status, 'ACTIVE');
   assert.equal((await api('POST', '/quests/nope/accept')).body.error.code, 'NOT_FOUND');
+  await server.close();
+});
+
+test('an action the template has no outcome for gets the lesson for a scam or a genuine message', async () => {
+  const { server, api } = await setup();
+  const { content } = server.ctx;
+  const inbox = (await api('GET', '/inbox')).body.data;
+  const template = (m) => server.ctx.services.inbox.templates.get(server.ctx.db.prepare('SELECT template_id FROM inbox_messages WHERE id = ?').pluck().get(m.id));
+  const genuine = inbox.find((m) => !m.dialogueId && !template(m).isScam && m.availableActions.some((a) => !template(m).actions[a]));
+  const action = genuine.availableActions.find((a) => !template(genuine).actions[a]);
+  const outcome = (await api('POST', `/inbox/${genuine.id}/action`, { action })).body.data;
+  expectShape(outcome, 'DecisionOutcome');
+  assert.equal(outcome.lessonId, content.lessons.inboxFallback[action].genuine.lessonId);
   await server.close();
 });

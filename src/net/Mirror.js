@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, lerp, vec3, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
-import { Pitch, arenaId, pitchScale } from '../world/Pitch.js';
+import { pitchFor } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
-import { NET, beaconState, packRider, unpackEvent, unpackRider } from './protocol.js';
+import { skinOf } from '../rules/restrictions.js';
+import { NET, beaconState, packRider, slotName, unpackEvent, unpackRider } from './protocol.js';
 
 const M = CONFIG.match;
 const FOUL = CONFIG.rules.foul;
@@ -57,7 +58,6 @@ export class Mirror {
     this.sendTimer = 0;
     this.send = null;         // (packedRider) → sends the own rider to the server
     this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time, shot }
-    this.arrived = new Set(); // free flight: ids of the people inside the arena
     this.dayTime = null;      // the time of day as the server keeps it
   }
 
@@ -69,23 +69,26 @@ export class Mirror {
     ctx.tricks = this.tricks;
   }
 
-  /** Builds the same line-up as the server (ids, numbers and order come from it). */
+  /**
+   * Builds the same line-up as the server (ids, numbers and order come from it), on the pitch the page has when it is
+   * that arena's already. Bots come without a name (each page names them in its language); others wear their skin.
+   */
   setup(setup, you, send) {
     this.activate();
     const { ctx } = this;
     this.send = send;
-    const scale = pitchScale(setup.pitchSize);
-    const arena = arenaId(setup.arena);
-    const p = ctx.pitch;
-    if (!p || p.scale !== scale || p.teams.join() !== setup.teams.join() || p.arena !== arena) ctx.pitch = new Pitch({ scale, teams: setup.teams, arena });
+    ctx.pitch = pitchFor(ctx.pitch, setup);
     const { pitch } = ctx;
     ctx.riders = setup.riders.map((d) => {
       const mine = d.owner === you;
       const count = CONFIG.lineup[d.role] ?? 1;
+      const name = mine ? CONFIG.ui.texts.playerName : d.name ?? slotName(d.slot.role, d.slot.index);
       const r = new Rider({
-        id: d.id, team: d.team, role: d.slot.role, index: d.slot.index, number: d.number, name: mine ? CONFIG.ui.texts.playerName : d.name,
+        id: d.id, team: d.team, role: d.slot.role, index: d.slot.index, number: d.number, name,
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
+      if (!mine) r.skin = skinOf(d.skinId);
+      r.human = !mine && d.owner !== null && d.owner !== undefined;
       if (d.at) r.placeAt(new THREE.Vector3(d.at[0], d.at[1], d.at[2]), d.at[3]);
       else r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
       return r;
@@ -100,18 +103,36 @@ export class Mirror {
     this.latest = null;
     this.clock = 0;
     this.penalty = null;
-    this.arrived.clear();
     this.phase = setup.phase ?? 'countdown';
     this.phaseTime = 0;
-    pitch.setOpen(this.phase === 'roam');
-    if (this.phase === 'roam' && ctx.player) ctx.player.speedFactor = pitch.region.cfg.roam.speed;
+    pitch.setOpen(false);
     ctx.events.emit('sim:setup', { riders: ctx.riders });
   }
 
-  /** Free flight, and every person is inside the arena (as the server last said). */
-  get gathered() {
-    const people = this.ctx.riders.filter((r) => r.owner !== null && r.owner !== undefined);
-    return this.phase === 'roam' && people.length > 0 && people.every((r) => this.arrived.has(r.id));
+  /**
+   * Who plays which rider, from the arena's seats (riderId): people by their nickname and in their skin, bots by their
+   * place in the line-up. Returns the riders whose skin changed (their views are built again).
+   */
+  applySeats(seats) {
+    const bySeat = new Map(seats.filter((s) => Number.isInteger(s.riderId)).map((s) => [s.riderId, s]));
+    const changed = [];
+    for (const r of this.ctx.riders) {
+      if (r === this.ctx.player) continue;
+      const seat = bySeat.get(r.id);
+      r.name = seat ? seat.nickname : slotName(r.slot.role, r.slot.index);
+      r.human = !!seat;
+      const skin = seat ? skinOf(seat.skinId) : null;
+      if (r.skin !== skin) {
+        r.skin = skin;
+        changed.push(r);
+      }
+    }
+    return changed;
+  }
+
+  /** The people of the match but you, for the names over their riders. */
+  tags() {
+    return this.ctx.riders.filter((r) => r.human && r !== this.ctx.player).map((r) => ({ id: r.id, name: r.name, pos: r.pos }));
   }
 
   /** A player now controlled by someone else (or a bot) keeps showing up through snapshots. */
@@ -156,7 +177,6 @@ export class Mirror {
     this.phaseTime = s.pt;
     if (s.dt !== undefined) this.dayTime = s.dt;
     if (s.ph !== this.phase) this.setPhase(s.ph);
-    this.arrived = new Set(s.ar ?? []);
 
     // Who holds what (the page needs these at once, for hints and the throw buttons)
     const holder = this.byId(s.c[6]);
@@ -183,7 +203,6 @@ export class Mirror {
   setPhase(phase) {
     const was = this.phase;
     this.phase = phase;
-    this.ctx.pitch.setOpen(phase === 'roam');
     if (was === 'countdown' && phase === 'play') this.ctx.player?.launchKickoff();
     this.ctx.events.emit('phase', { phase });
   }
@@ -290,6 +309,7 @@ export class Mirror {
       Object.assign(r.drift, ob.drift);
       r.turbo.time = ob.turbo;
       r.slow.time = ob.slow;
+      r.slow.factor = ob.slowFactor;
       syncAmmo(r, ob.ammo);
       r.scooterPos.set(...ob.scooterPos);
       r.scooterYaw = ob.scooterYaw;

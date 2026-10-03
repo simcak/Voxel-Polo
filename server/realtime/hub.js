@@ -1,15 +1,14 @@
 // @ts-check
-// The realtime hub: one websocket per page at NET.path on the same port as REST. On connect a page gets `welcome`
-// (as the LAN server always did). `hello { token }` signs it in as a player (world, notifications, matchmaking);
-// a LAN lobby message (`hello` without a token, `name`, `claim`, …) makes it a member of the LAN room.
-// Messages go by their `t`; anything unknown is dropped. The match protocol of the game rides the same connection.
+// The realtime hub: one websocket per page at NET.path on the same port as REST. `hello { token, locale }` signs a page
+// in as a player (world, arena, notifications). Messages go by their `t`; anything unknown is dropped. The match
+// protocol of the game (state, cmd) goes to the match of the arena the page plays in.
 import { WebSocketServer } from 'ws';
 import { NET } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
-import { LanRoom, LAN_MESSAGES } from './rooms.js';
 
 const R = SERVER_CONFIG.realtime;
 const OPEN = 1;
+const MATCH_MESSAGES = new Set(['state', 'cmd']);
 
 /** One page on the websocket. `id` is its number in the match protocol (`you`, rider owner). */
 export class Connection {
@@ -17,9 +16,7 @@ export class Connection {
     this.id = id;
     this.ws = ws;
     this.playerId = null;   // after hello { token }
-    this.lanName = null;    // the name of hello / name
-    this.room = null;       // the LAN room, once a member
-    this.match = null;      // an ONLINE match (matchmaking)
+    this.match = null;      // the arena whose match this page plays in
     this.world = null;      // the WorldHost the player flies in
     this.violations = [];   // times of dropped messages
   }
@@ -31,22 +28,20 @@ export class Connection {
 
 /**
  * @param {import('fastify').FastifyInstance} app
- * @param {any} ctx  the server context (app.js)
  * @param {{ handlers?: Record<string, (conn: Connection, msg: any) => void>, onClose?: (conn: Connection) => void }} [extra]
  */
-export function createHub(app, ctx, extra = {}) {
+export function createHub(app, extra = {}) {
   const wss = new WebSocketServer({ server: app.server, path: NET.path, maxPayload: R.maxPayloadBytes });
   /** @type {Map<number, Connection>} */
   const conns = new Map();
   let nextId = 1;
-  const room = new LanRoom({ onMatchOver: (host, owners, matchId) => ctx.onMatchOver?.(host, owners, matchId) });
   const handlers = { ...extra.handlers };
   const closers = extra.onClose ? [extra.onClose] : [];
+  const tickers = [];
 
   wss.on('connection', (ws) => {
     const conn = new Connection(nextId++, ws);
     conns.set(conn.id, conn);
-    conn.send({ t: 'welcome', you: conn.id });
     ws.on('message', (data) => {
       let msg;
       try {
@@ -58,29 +53,14 @@ export function createHub(app, ctx, extra = {}) {
     });
     ws.on('close', () => {
       conns.delete(conn.id);
-      room.remove(conn);
       for (const fn of closers) fn(conn);
     });
   });
 
   function dispatch(conn, msg) {
     if (hub.allow && !hub.allow(conn, msg)) return dropped(conn);
-    if (msg.t === 'hello' && msg.token !== undefined) {
-      handlers.hello?.(conn, msg);
-      return;
-    }
-    if (conn.match && (msg.t === 'state' || msg.t === 'cmd' || msg.t === 'leave')) {
-      conn.match.handle(conn, msg);
-      return;
-    }
-    if (LAN_MESSAGES.has(msg.t)) {
-      if (msg.t === 'hello' || msg.t === 'name') conn.lanName = msg.name ?? conn.lanName;
-      if (!room.has(conn) && !conn.match) room.join(conn);
-      room.handle(conn, msg);
-      return;
-    }
-    if (msg.t === 'state' || msg.t === 'cmd') {
-      room.handle(conn, msg);
+    if (MATCH_MESSAGES.has(msg.t)) {
+      if (conn.match) conn.match.handle(conn, msg);
       return;
     }
     const handler = handlers[msg.t];
@@ -99,7 +79,6 @@ export function createHub(app, ctx, extra = {}) {
 
   const hub = {
     wss,
-    room,
     conns,
     /** Set by the realtime modules: rate limits per message type. */
     allow: /** @type {null | ((conn: Connection, msg: any) => boolean)} */ (null),
@@ -118,7 +97,6 @@ export function createHub(app, ctx, extra = {}) {
       for (const c of hub.connectionsOf(playerId)) c.send({ t, ...payload });
     },
     tick(elapsed) {
-      room.tick(elapsed);
       for (const fn of tickers) fn(elapsed);
     },
     onTick(fn) {
@@ -129,6 +107,5 @@ export function createHub(app, ctx, extra = {}) {
       wss.close();
     },
   };
-  const tickers = [];
   return hub;
 }

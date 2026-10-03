@@ -1,6 +1,9 @@
 import { CONFIG } from '../config.js';
 
 const K = CONFIG.controls;
+const TH = K.touchpadHint;
+const MS = 1000;
+const IS_LINUX = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgentData?.platform || navigator.platform || '') && !/android/i.test(navigator.userAgent);
 
 /**
  * A printable character for the typing mini game. Symbols like & * [ ] { } \ # on Czech, German or
@@ -37,8 +40,12 @@ export class Input {
     this.mouse = { dx: 0, dy: 0, x: 0, y: 0, px: 0, py: 0, inside: false };
     this.lookFrom = { x: 0, y: 0 };   // cursor position when a look button went down (joystick look)
     this.locked = false;
-    this.lockErrors = 0;              // two refusals in a row → fall back to joystick steering
+    this.lockErrors = 0;              // two refusals of a click in a row → fall back to joystick steering
     this.lockPending = false;
+    this.lockByClick = false;         // the pending lock was asked for by a click (a key press may simply be refused)
+    this.lastGesture = 'key';         // 'key' | 'mouse': what the player did last
+    this.touchpad = { lastMove: -Infinity, since: null, steering: false, reported: false };
+    this.onTouchpadQuiet = null;      // called once when a Linux touchpad seems to go off while keys are held
     this.lockedAt = 0;
     this.captureKeys = false;         // true while a match runs: keys and clicks belong to the game
     this.textHandler = null;          // set while a typing challenge runs
@@ -54,6 +61,7 @@ export class Input {
 
   bindListeners() {
     window.addEventListener('keydown', (e) => {
+      this.lastGesture = 'key';
       if (isEditable(e.target)) return;
       if (this.textHandler && isTypedCharacter(e)) {
         e.preventDefault();
@@ -69,6 +77,7 @@ export class Input {
     window.addEventListener('blur', () => this.releaseAll());
 
     window.addEventListener('mousedown', (e) => {
+      this.lastGesture = 'mouse';
       if (!this.ownsEvent(e)) return;
       if (e.button === 1) e.preventDefault(); // no autoscroll on the middle button
       const ctrlClick = K.ctrlClickLook && e.button === 0 && (e.ctrlKey || e.metaKey);
@@ -95,6 +104,7 @@ export class Input {
       if (this.locked && performance.now() - this.lockedAt > 100) {
         this.mouse.dx += Math.max(-250, Math.min(250, e.movementX || 0));
         this.mouse.dy += Math.max(-250, Math.min(250, e.movementY || 0));
+        if (e.movementX || e.movementY) this.touchpad.lastMove = performance.now();
       }
       this.setCursor(e.clientX, e.clientY);
     });
@@ -135,10 +145,11 @@ export class Input {
     this.mouse.inside = false;
   }
 
+  /** Only a refused click counts towards joystick steering: a browser may refuse a lock asked for by a key press. */
   lockRefused() {
     if (!this.lockPending) return; // the promise and the event report the same refusal
     this.lockPending = false;
-    this.lockErrors++;
+    if (this.lockByClick) this.lockErrors++;
   }
 
   /** True when the mouse cannot be locked here, so the cursor steers like a joystick instead. */
@@ -154,6 +165,7 @@ export class Input {
   requestLock() {
     if (this.locked || !this.surface.requestPointerLock) return;
     this.lockPending = true;
+    this.lockByClick = this.lastGesture === 'mouse';
     try {
       const result = this.surface.requestPointerLock();
       if (result && typeof result.catch === 'function') result.catch(() => this.lockRefused());
@@ -227,7 +239,30 @@ export class Input {
     this.rawToLogical.clear();
   }
 
+  /**
+   * Linux turns a touchpad off while keys are held ("disable while typing"), so steering stops the moment W goes down.
+   * The mouse moved as the keys went down, then stayed still for touchpadHint.quietSec: onTouchpadQuiet, once.
+   */
+  watchTouchpad(now) {
+    const t = this.touchpad;
+    if (!IS_LINUX || t.reported || !this.locked) return;
+    if (!this.down.size) {
+      t.since = null;
+      return;
+    }
+    if (t.since === null) {
+      t.since = now;
+      t.steering = now - t.lastMove < TH.activeSec * MS;
+      return;
+    }
+    if (t.steering && now - t.lastMove > TH.quietSec * MS && now - t.since > TH.quietSec * MS) {
+      t.reported = true;
+      this.onTouchpadQuiet?.();
+    }
+  }
+
   endFrame() {
+    this.watchTouchpad(performance.now());
     this.pressed.clear();
     this.buttonsPressed.clear();
     this.buttonsReleased.clear();

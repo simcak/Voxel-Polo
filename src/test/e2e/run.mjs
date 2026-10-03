@@ -1,20 +1,44 @@
 // The scenarios of the frontend in Chromium: npm run test:e2e (against the mocks),
 // npm run test:e2e:server (the production build against the real server).
 import { join } from 'node:path';
-import { TAX_RATES } from '../../../shared/src/constants.js';
+import { RIDER_MODES, TAX_RATES } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../../server/config.js';
+import { CONFIG } from '../../config.js';
 import { OUT, check, intoWorld, keys, launch, openGame, startGameServer, startServer, wait } from './harness.mjs';
 
 const SETTLE = 900;              // ms for a REST answer and a redraw
 const TYPING = 2500;             // ms for an NPC line to be "typed"
 const ON_SERVER = process.argv.includes('--server');
 const HOUR_MS = 3600e3;
+const SKIN_ITEM = 'skin-dragon';   // shared/fixtures/items.json
+const SKIN = 'DRAGON';
 const FLY_SIM_SEC = 6;           // game seconds of full throttle: long enough to reach top speed
 const STEER_SIM_SEC = 1.5;       // game seconds of steering with the mouse
 const SIM_WAIT_MS = 120e3;       // a slow (software WebGL) page may need this long for those game seconds
 
 const outcomeOpen = (page) => page.evaluate(() => !document.querySelector('#outcome').hidden);
 const ui = (page) => page.evaluate(() => window.skyhoop.ui);
+const IN_ARENA = [0, 15, 0];     // world metres over the centre spot of the arena
+const WALK_SIM_SEC = 1.5;        // game seconds of running
+const BRAKE_SIM_SEC = 0.3;       // game seconds of braking before parking
+
+/** Puts the rider of the page at `at`, standing still, facing east. */
+const placeRider = (page, at) => page.evaluate((p) => {
+  const r = window.skyhoop.ctx.player;
+  r.pos.set(...p);
+  r.vel.set(0, 0, 0);
+  r.yaw = Math.PI / 2;
+  r.orient();
+}, at);
+const press = async (page, code) => {
+  await keys(page, 'keydown', code);
+  await keys(page, 'keyup', code);
+};
+/** Waits `seconds` of game time (a slow page runs the game slower). */
+const gameTime = async (page, seconds) => {
+  const t0 = await page.evaluate(() => window.skyhoop.ctx.time);
+  await page.waitForFunction(([t, d]) => window.skyhoop.ctx.time - t >= d, [t0, seconds], { timeout: SIM_WAIT_MS });
+};
 
 /** Hooks the scenarios need from the backend: the DevPanel of the mocks, or the services of the real server. */
 const backend = (server) => ({
@@ -39,7 +63,7 @@ const scenarios = {
     await page.waitForSelector('#welcome .login');
     await page.keyboard.type('Tester');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.skyhoop.mode === 'online' && window.skyhoop.sim.phase === 'roam');
+    await page.waitForFunction(() => window.skyhoop.shared && window.skyhoop.sim.phase === 'roam');
     await page.evaluate(() => (window.skyhoop.pause = () => {}));
     await wait(SETTLE);
     await page.keyboard.press('KeyP');
@@ -180,6 +204,88 @@ const scenarios = {
     check(await page.evaluate(() => window.skyhoop.worldPlayers.emotes.length > 0), 'the emote shows');
   },
 
+  /**
+   * In the arena its panel shows; 4 starts a practice without leaving anything: the page stays 'playing', the keys
+   * stay the game's and the world object is the same; when it is over the rider is back in the city, in the arena.
+   */
+  async arenaPractice(page) {
+    await intoWorld(page);
+    await page.evaluate(() => (window.__world = window.skyhoop.world));
+    await placeRider(page, IN_ARENA);
+    await page.waitForFunction(() => !document.querySelector('[data-arena]').hidden);
+    await page.screenshot({ path: join(OUT, 'e2e-arena-panel.png') });
+    await press(page, 'Digit4');
+    await page.waitForFunction(() => window.skyhoop.inPractice);
+    const during = await page.evaluate(() => [window.skyhoop.ui, window.skyhoop.input.captureKeys, window.skyhoop.world === window.__world]);
+    check(during[0] === 'playing' && during[1], `practice in the game itself (${during})`);
+    check(during[2], 'the world stays the same object');
+    await page.evaluate(() => window.skyhoop.localSim.setPhase('over'));
+    await page.waitForFunction(() => window.skyhoop.sim.phase === 'roam');
+    const after = await page.evaluate(() => [window.skyhoop.atArena, window.skyhoop.world === window.__world, window.skyhoop.arenaResult?.practice]);
+    check(after[0], 'back in the city, in the arena');
+    check(after[1], 'the city was not built again');
+    check(after[2], 'the result of the practice shows');
+  },
+
+  /** B parks low and slow, Shift runs, the world gets the mode and the scooter; next to the scooter B climbs on. */
+  async parkAndWalk(page) {
+    await intoWorld(page);
+    await keys(page, 'keydown', 'KeyS'); // braked to a hover, low over the square
+    await page.evaluate(() => {
+      const r = window.skyhoop.ctx.player;
+      r.pos.y = window.skyhoop.ctx.pitch.groundAt(r.pos) + 1;
+      r.vel.set(0, 0, 0);
+      r.speed = 0;
+    });
+    await gameTime(page, BRAKE_SIM_SEC);
+    await press(page, 'KeyB');
+    await keys(page, 'keyup', 'KeyS');
+    await page.waitForFunction(() => window.skyhoop.ctx.player.mode === 'walk', null, { timeout: SIM_WAIT_MS }); // B parks
+    const from = await page.evaluate(() => window.skyhoop.ctx.player.pos.toArray());
+    await keys(page, 'keydown', 'KeyW', 'ShiftLeft');
+    await gameTime(page, WALK_SIM_SEC);
+    await keys(page, 'keyup', 'KeyW', 'ShiftLeft');
+    const walked = await page.evaluate((f) => window.skyhoop.ctx.player.pos.distanceTo({ x: f[0], y: f[1], z: f[2] }), from);
+    check(walked > CONFIG.ground.walkSpeed * WALK_SIM_SEC, `ran ${walked.toFixed(1)} m`);
+    check((await page.evaluate(() => window.skyhoop.ctx.player.mode)) === 'walk', 'still on foot: walking past does not climb on');
+    if (!ON_SERVER) {
+      const seen = await page.evaluate(() => [...window.skyhoop.online.dev.server.world.peers.values()][0]);
+      check(seen.mode === RIDER_MODES.indexOf('walk') && seen.scooter, 'the world gets the mode and the parked scooter');
+    }
+    await page.evaluate(() => {
+      const r = window.skyhoop.ctx.player;
+      r.pos.set(r.scooterPos.x, r.pos.y, r.scooterPos.z);
+    });
+    await press(page, 'KeyB');
+    await page.waitForFunction(() => window.skyhoop.ctx.player.mode === 'fly', null, { timeout: SIM_WAIT_MS });
+  },
+
+  /**
+   * Somebody else's skin shows on their scooter: on the server a second page equips one and this page's rider of them
+   * wears it; the mocks' players are their bots.
+   */
+  async skinSeenByOthers(page, browser) {
+    await intoWorld(page);
+    if (!ON_SERVER) {
+      await page.waitForFunction(() => window.skyhoop.worldPlayers.players.size > 0);
+      const ok = await page.evaluate(() => [...window.skyhoop.worldPlayers.players.values()]
+        .every((p) => (p.info.skinId === 'DEFAULT' ? p.rider.skin === null : !!p.rider.skin)));
+      check(ok, 'every other player wears their skin');
+      return;
+    }
+    const other = await openGame(browser, server.url);
+    try {
+      await intoWorld(other.page, { nickname: 'Second' });
+      const id = await other.page.evaluate(() => window.skyhoop.online.profile.id);
+      server.ctx.inventory.add(id, SKIN_ITEM, 1);
+      await other.page.evaluate((item) => window.skyhoop.online.api.equip({ itemId: item }), SKIN_ITEM);
+      await page.waitForFunction(([pid, skin]) => window.skyhoop.worldPlayers.players.get(pid)?.info.skinId === skin, [id, SKIN], { timeout: SIM_WAIT_MS });
+      check(await page.evaluate((pid) => !!window.skyhoop.worldPlayers.players.get(pid).rider.skin, id), 'their rider wears the skin');
+    } finally {
+      await other.page.close();
+    }
+  },
+
   /** The whole way with the keyboard only: welcome, login, phone, a message, its outcome, back to flying. */
   async keyboardOnly(page) {
     await page.keyboard.press('Enter');
@@ -214,7 +320,7 @@ let failed = 0;
 for (const [name, run] of Object.entries(scenarios)) {
   const { page, errors } = await openGame(browser, server.url);
   try {
-    await run(page);
+    await run(page, browser);
     check(!errors.length, `page errors: ${errors.join(' | ')}`);
     console.log(`✔ ${name}`);
   } catch (err) {

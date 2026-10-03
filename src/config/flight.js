@@ -67,6 +67,9 @@ export default {
     bumpRecover: 0.12,          // …and after a light one
     cometKnockSpeed: 12,
     dodgeFactor: 0.35,          // bumps and rams hit this much softer during a barrel roll
+    // A deliberate ram (shove) is aimed: it counts with this weight from any direction (a chase from behind too) and
+    // knocks the Comet loose from `knockDv` (still never within rules.possession.secure of a catch).
+    ram: { weight: 1, knockDv: 5 },
   },
 
   // Ram a rival: the left mouse button when a rival is under the crosshair and close
@@ -75,7 +78,8 @@ export default {
     range: 10,
     cone: 22,                   // degrees around the crosshair
     speed: 34,
-    time: 0.3,
+    time: 0.3,                  // seconds a ram lasts at least…
+    maxTime: 0.8,               // …and at most: until it should reach its target (distance / closing speed)
     cooldown: 1.2,
     missRecover: 0.25,          // clumsy moment when the ram hits nothing
     lead: 0.15,                 // seconds ahead of the rival a player's ram aims
@@ -97,6 +101,10 @@ export default {
     cushion: 30,                // …with this much upward acceleration (m/s²) right above the grass
     dazeTime: 1.4,
     walkSpeed: 5.5,
+    runFactor: 1.8,             // running on foot (controls.keys.run) is this much faster than walking
+    // Parking in the city (controls.keys.park): low (at most maxHeight metres over the ground) and slow (maxSpeed m/s);
+    // back on within mountRadius metres of the scooter.
+    park: { maxHeight: 3.5, maxSpeed: 7, mountRadius: 3 },
     waterWalk: 0.55,            // walking speed multiplier in the shallow water of the crease
     splash: 6,                  // splashes per second while wading
     standHeight: 1.05,
@@ -132,6 +140,10 @@ export default {
     ctrlClickLook: false,
     passAssist: 14,             // degrees: a teammate this close to the crosshair gets an assisted pass
     joystickLook: { yaw: 160, pitch: 65 }, // degrees of look per full cursor sweep when the mouse is not locked
+    // Linux turns a touchpad off while keys are held ("disable while typing"): when the mouse was moving as keys went
+    // down and then stays still for `quietSec` while they are held, a tip explains the cruise key and the setting.
+    // `activeSec`: the mouse counts as moving when it moved this recently before the keys went down.
+    touchpadHint: { quietSec: 1.2, activeSec: 0.35 },
     // Which keys (actions below) move a rider: [backwards, forwards] of each axis. A role may set its own (roles.*.axes).
     axes: { throttle: ['back', 'forward'], strafe: ['left', 'right'], lift: ['down', 'up'] },
     keys: {
@@ -142,6 +154,7 @@ export default {
       up: ['ShiftLeft', 'ShiftRight'],
       down: ['KeyC', 'KeyX'],
       boost: ['Space'],
+      cruise: ['KeyH'],         // keeps the throttle on without holding it (the back key or a second press ends it)
       turnLeft: ['ArrowLeft'],
       turnRight: ['ArrowRight'],
       pitchUp: ['ArrowUp'],
@@ -158,7 +171,14 @@ export default {
       phone: ['KeyP'],
       map: ['KeyM'],
       emote: ['KeyG'],
-      interact: ['Enter'],
+      interact: ['Enter'],      // also: in the arena, sign up for the match, then ready / not ready
+      park: ['KeyB'],           // the city: park the scooter and walk; next to it, back on
+      run: ['ShiftLeft', 'ShiftRight'], // on foot: run
+      // The arena of the city (its panel): pick the role (one key per role, in the order of roles), practise against
+      // bots on your own, leave the line-up.
+      arenaRoles: ['Digit1', 'Digit2', 'Digit3'],
+      arenaPractice: ['Digit4'],
+      arenaLeave: ['Digit0'],
     },
   },
 };

@@ -4,6 +4,7 @@ import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
+import { isMatchRole, kitOf } from '../rules/kits.js';
 import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
 
 const UI = CONFIG.ui;
@@ -37,6 +38,8 @@ export class Hud {
       chargeFill: $('[data-charge] .meter__fill'),
       boost: $('[data-boost]'),
       boostFill: $('[data-boost] .meter__fill'),
+      slowed: $('[data-slowed]'),
+      cruise: $('[data-cruise]'),
       power: $('[data-power]'),
       powerFill: $('[data-power] .gauge__fill'),
       powerValue: $('[data-power-value]'),
@@ -118,13 +121,14 @@ export class Hud {
     this.roleCard();
   }
 
-  /** The player's role card; a gunner's shows the missiles on his rails. */
+  /** The player's role card (a match only: the city has no roles); a gunner's shows the missiles on his rails. */
   roleCard() {
     const p = this.ctx.player;
     this.ammo = null;
-    if (!p) return;
+    this.el.role.hidden = !p || !isMatchRole(p.role);
+    if (this.el.role.hidden) return;
     const role = CONFIG.roles[p.role];
-    const kit = p.role === 'warden' ? CONFIG.teams[p.team].wardenKit : CONFIG.teams[p.team];
+    const kit = kitOf(p.team, p.role);
     this.el.role.style.setProperty('--team', kit.color);
     this.el.role.innerHTML = `${pixelIcon(role.icon, 28)}<div><div class="rolecard__name"></div><div class="rolecard__team"></div></div>`;
     this.el.role.querySelector('.rolecard__name').textContent = `${role.name} · #${p.number}`;
@@ -202,8 +206,8 @@ export class Hud {
       if (kind === 'intercept') this.feed(fmt(TX.intercept, { name: rider.name }), rider.team);
     });
     events.on('knock', ({ rider }) => this.feed(fmt(TX.knock, { name: rider.name }), rider.team));
-    events.on('missile:hit', ({ rider, by }) => {
-      if (mine(rider) || mine(by) || rider.hasComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
+    events.on('missile:hit', ({ rider, by, hadComet }) => {
+      if (mine(rider) || mine(by) || hadComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
     });
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
@@ -337,6 +341,10 @@ export class Hud {
 
     E.boostFill.style.width = `${Math.round(p.boost * 100)}%`;
     E.boost.classList.toggle('is-active', p.boosting || p.turbo.time > 0);
+    E.slowed.hidden = p.slow.time <= 0;
+    const cruise = this.pc.cruise && p.mode === 'fly' ? fmt(UI.hud.cruise, { key: keysFor('cruise') }) : '';
+    E.cruise.hidden = !cruise;
+    if (cruise && E.cruise.textContent !== cruise) E.cruise.textContent = cruise;
     this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;

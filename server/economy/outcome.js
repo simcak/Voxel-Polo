@@ -49,7 +49,7 @@ export function createOutcomes(ctx) {
         const wouldPay = !!(def.grossAmount || def.coinsDelta);
         return present(def, locale, { coinsDelta: 0 }, values, wouldPay ? localize(ctx.texts.dialogue.replayNote, locale) : '');
       }
-      const description = fill(localize(def.title, locale), values);
+      const description = ctx.describe(def.title, locale, values);
       if (def.grossAmount) {
         const r = ctx.payIncome(player.id, { gross: def.grossAmount, reasonCode: def.reasonCode, description });
         return present(def, locale, { coinsDelta: r.transaction.amount, grossAmount: r.gross, taxAmount: r.tax, netAmount: r.net }, values);

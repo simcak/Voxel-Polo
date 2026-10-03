@@ -265,18 +265,27 @@ export function fireMissile(ctx, rider, target, kind) {
   return missile;
 }
 
-/** A missile hit `rider`: the Comet flies out of his hands (a word he types is lost), he is pushed away and slowed down. */
+/**
+ * A missile hit `rider`: the Comet flies out of his hands (a word he types is lost), a ram is over, he loses speed at
+ * once and stays slowed down. The blast throws him sideways and up, never forwards (a hit from behind must not help).
+ */
 export function missileHit(ctx, rider, missile) {
   const H = MS.hit;
-  tmp.subVectors(rider.pos, missile.pos).normalize();
+  const hadComet = rider.hasComet;
+  tmp.subVectors(rider.pos, missile.pos);
+  tmp.addScaledVector(rider.forward, -tmp.dot(rider.forward));
+  if (tmp.lengthSq() < 1e-6) tmp.set(0, 1, 0);
+  tmp.normalize();
   tmp.y = Math.max(tmp.y, H.lift);
   tmp.normalize();
   dropComet(ctx, rider);
   if (rider.claiming) loadMissile(ctx, rider, rider.claiming, false); // knocked out of the typing
+  rider.endShove();
+  rider.brakeBy(H.brake);
   rider.push(tmp, H.push);
   rider.slowBy(H.slow, H.slowTime);
   rider.addRecover(H.recover);
   rider.stats.hit++;
   missile.shooter.stats.hits++;
-  ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone() });
+  ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone(), hadComet });
 }

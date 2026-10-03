@@ -238,17 +238,18 @@ export default {
     paperShade: '#efe3cc',
     accent: '#f2b33d',
     danger: '#e5534b',
+    alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
     // Reading panels (phone, dialogues, outcomes, shops), WCAG AA contrast against `surface`. good / neutral / bad
     // colour the verdicts (always together with an icon and a word).
     light: {
       surface: '#fffaf0', surfaceAlt: '#f3e9d6', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a',
       accent: '#f2b33d', onAccent: '#1f1d2b', link: '#1f5fbf', focus: '#1f5fbf',
-      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
+      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', onBad: '#ffffff', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
     },
     dark: {
       surface: '#1f1d2b', surfaceAlt: '#2b2a3a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14',
       accent: '#f2b33d', onAccent: '#1f1d2b', link: '#8fc1ff', focus: '#8fc1ff',
-      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
+      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', onBad: '#1f1d2b', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
     },
   },
 
@@ -270,10 +271,18 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    // The map of the city during free flight (bottom right, north up): `radius` metres round you on a canvas of `size`
-    // pixels, drawn from a picture of the whole map at `metresPerPixel`. Hills are shaded darker by `hillShade` per
-    // `hillStep` metres; colours of houses, landmarks, walls and the arena.
-    cityMap: { size: 132, radius: 650, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.6, sample: 6, house: '#b9805c', landmark: '#fffaf0', wall: '#7a6c57', arena: '#f2b33d' },
+    // The map of the city (the HUD in free flight, the full map M and the phone's): one picture of the whole map at
+    // `metresPerPixel`, its ground sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per
+    // `hillStep` metres, at most `hillShadeMax`). The HUD shows `radius` metres round you on `size` px, north up (`north`
+    // px for its letter). Its own high-contrast colours, the same in every city: ground and town darker than the
+    // scenery, houses and landmarks with an edge, water filled, the arena strong.
+    cityMap: {
+      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, north: 12,
+      colors: {
+        ground: '#8eab5c', town: '#c7ad7b', plaza: '#ddd6c6', house: '#a2603e', houseEdge: '#5c3523', wall: '#5b4e3f',
+        landmark: '#f6eedc', landmarkEdge: '#2b2a3a', water: '#4e9fd3', waterEdge: '#2b6593', arena: '#e9a21b', arenaEdge: '#2b2a3a',
+      },
+    },
     // Everything that is read rather than glanced at (phone, dialogues, outcomes, panels, hints) uses a highly legible
     // font; the pixel fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16, the phone 15),
     // scaled by the player's font size (settings.fontScale, one of `steps`, in the pause menu).
@@ -282,5 +291,7 @@ export default {
     fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
     // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
+    // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
+    settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },
   },
 };

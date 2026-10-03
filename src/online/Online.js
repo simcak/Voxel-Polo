@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { EVENTS } from '../../shared/src/events.js';
-import { REALTIME } from '../../shared/src/constants.js';
+import { REALTIME, RIDER_MODES } from '../../shared/src/constants.js';
 import { createApi } from '../net/api.js';
 import { r2 } from '../net/protocol.js';
 import { Realtime } from '../net/realtime.js';
@@ -48,6 +48,7 @@ export class Online {
     this.pendingOutcomes = new Map(); // …and those waiting for the chat to show their last line
     this.myBids = new Map();        // auction id → the last bid this player placed (leading or outbid)
     this.moveTimer = 0;
+    this.dayTime = null;            // the time of day of the world, as its snapshots say
     this.stores.player.set({ source: this.source.kind, status: this.source.kind === 'offline' ? 'offline' : 'connecting' });
     this.ready = this.connect();
   }
@@ -74,7 +75,7 @@ export class Online {
     const kind = this.source.kind;
     this.api = createApi(source.request, { token: readTokens()[kind] ?? null, onUnauthorized: () => this.signedOut() });
     try {
-      this.signedIn(await this.api.me(undefined, { timeout: S.probeTimeout }));
+      await this.signedIn(await this.api.me(undefined, { timeout: S.probeTimeout }));
     } catch (err) {
       this.stores.player.set({ status: err.code === 'UNAUTHORIZED' ? 'login' : 'offline' });
     }
@@ -85,13 +86,18 @@ export class Online {
     const { token, player } = await this.api.guest({ nickname, locale });
     this.api.setToken(token);
     writeToken(this.source.kind, token);
-    this.signedIn(player);
+    await this.signedIn(player, locale);
     return player;
   }
 
-  signedIn(profile) {
-    this.stores.player.set({ status: 'online', profile, error: null });
-    this.realtime.use('world', { token: this.api.token });
+  /**
+   * Signed in. The server words content in the language of the profile: when the page speaks another one (picked
+   * offline, or on another device), the profile follows the page before anything is loaded.
+   */
+  async signedIn(profile, locale = this.game.settings.locale) {
+    const synced = profile.locale === locale ? profile : await this.attempt(this.api.patchMe({ locale }));
+    this.stores.player.set({ status: 'online', profile: synced ?? profile, error: null });
+    this.realtime.use('world', { token: this.api.token, locale });
     this.refreshWallet();
   }
 
@@ -156,25 +162,29 @@ export class Online {
     await this.game.outcome.show(outcome);
   }
 
-  // ── ONLINE matchmaking ────────────────────────────────────────────────
+  // ── The arena of the city ──────────────────────────────────────────────
 
-  async joinMatchmaking(settings) {
-    const status = await this.attempt(this.api.matchmakingJoin(settings));
-    if (status) this.stores.world.set({ matchmaking: status.status === 'QUEUED' ? status : null });
+  /** Signs up for the line-up as `role` (again: another role); during a match it takes over a bot. */
+  arenaJoin(role) {
+    this.realtime.send(EVENTS.ARENA_JOIN, { role });
   }
 
-  async leaveMatchmaking() {
-    await this.attempt(this.api.matchmakingLeave());
-    this.stores.world.set({ matchmaking: null });
+  arenaReady(ready) {
+    this.realtime.send(EVENTS.ARENA_READY, { ready });
+  }
+
+  /** Out of the line-up, or out of the running match (a bot takes over). */
+  arenaLeave() {
+    this.realtime.send(EVENTS.ARENA_LEAVE);
   }
 
   // ── Dialogues with NPCs ───────────────────────────────────────────────
 
-  /** A thread of the chat for a session: its title is the NPC's name as the city shows it. */
+  /** A thread of the chat for a session: its title is the NPC's name as the city (or the server) says it. */
   addThread(session, title) {
     const { sessions, threads } = this.stores.dialogue.get();
     const known = threads.find((t) => t.id === session.id);
-    const name = title ?? known?.title ?? this.npcName(session.npcId);
+    const name = title ?? known?.title ?? session.npcName ?? this.npcName(session.npcId);
     this.stores.dialogue.set({
       sessions: { ...sessions, [session.id]: session },
       threads: [{ id: session.id, npcId: session.npcId, title: name }, ...threads.filter((t) => t.id !== session.id)],
@@ -191,10 +201,11 @@ export class Online {
     this.showOutcome(outcome);
   }
 
+  /** The name of an NPC as the player knows it: its place in the city, a conversation with it; never its id. */
   npcName(npcId) {
     return this.stores.world.get().pois.find((p) => p.kind === 'NPC' && p.refId === npcId)?.label
-      ?? this.stores.inbox.get().messages.find((m) => m.dialogueId && this.stores.dialogue.get().sessions[m.dialogueId]?.npcId === npcId)?.sender
-      ?? npcId;
+      ?? Object.values(this.stores.dialogue.get().sessions).find((s) => s.npcId === npcId)?.npcName
+      ?? CONFIG.ui.chat.unknownSender;
   }
 
   /** Starts (or goes on with) the conversation of an NPC or a scenario. */
@@ -273,7 +284,11 @@ export class Online {
     const rt = this.realtime;
     const world = this.stores.world;
     rt.on(EVENTS.WORLD_ROSTER, ({ players }) => world.set({ roster: players }));
-    rt.on(EVENTS.WORLD_SNAPSHOT, (snap) => this.events.emit('world:snapshot', snap));
+    rt.on(EVENTS.WORLD_SNAPSHOT, (snap) => {
+      this.dayTime = snap.dt;
+      this.events.emit('world:snapshot', snap);
+    });
+    rt.on(EVENTS.ARENA_STATE, (state) => world.set({ arena: state }));
     rt.on(EVENTS.EMOTE_RECEIVED, (e) => this.events.emit('world:emote', e));
     rt.on(EVENTS.WALLET_UPDATED, ({ wallet }) => {
       this.stores.wallet.set({ wallet });
@@ -288,10 +303,6 @@ export class Online {
       this.events.emit('online:notification', { notification });
       this.afterMoney();
     });
-    rt.on(EVENTS.MATCH_FOUND, (found) => {
-      world.set({ matchmaking: null });
-      this.events.emit('online:matchFound', found);
-    });
     rt.on(EVENTS.MATCH_PRIZE, (prize) => {
       this.events.emit('online:matchPrize', prize);
       this.afterMoney();
@@ -302,31 +313,37 @@ export class Online {
     });
   }
 
-  /** The world we should be in: flying over a city of the shared world while signed in. */
+  /**
+   * The world we should be in: the city of the shared world while signed in, whatever happens in it (riding around,
+   * a match of its arena: the player stays a member of the world).
+   */
   wantedWorld() {
     const g = this.game;
-    const flying = g.mode === 'online' && g.sim === g.localSim && g.sim.phase === 'roam' && !!g.ctx.player;
-    return this.status === 'online' && flying ? g.ctx.pitch.arena : null;
+    return this.status === 'online' && g.shared && g.ctx.pitch?.region ? g.ctx.pitch.arena : null;
   }
 
-  /** Every frame: joins and leaves the world as the game goes, and sends our flight at REALTIME.moveHz. */
+  /** Every frame: joins and leaves the world as the game goes, and sends our own flight at REALTIME.moveHz. */
   update(dt) {
     const want = this.wantedWorld();
     if (want !== this.worldId) {
       if (this.worldId) this.realtime.send(EVENTS.WORLD_LEAVE);
       this.worldId = want;
-      this.stores.world.set({ worldId: want, roster: [] });
+      this.dayTime = null;
+      this.stores.world.set({ worldId: want, roster: [], arena: null });
       if (want) {
         this.realtime.send(EVENTS.WORLD_JOIN, { worldId: want });
         this.loadWorld(want);
       }
     }
-    if (!this.worldId) return;
+    const g = this.game;
+    if (!this.worldId || g.sim !== g.localSim || !g.ctx.player) return; // a match of the server moves our rider there
     this.moveTimer -= dt;
     if (this.moveTimer > 0) return;
     this.moveTimer = 1 / REALTIME.moveHz;
-    const p = this.game.ctx.player;
-    this.realtime.send(EVENTS.PLAYER_MOVE, { p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: [r2(p.yaw), r2(p.pitch)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)] });
+    const p = g.ctx.player;
+    const move = { p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: [r2(p.yaw), r2(p.pitch)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)], m: RIDER_MODES.indexOf(p.mode) };
+    if (p.mode !== 'fly') move.s = [r2(p.scooterPos.x), r2(p.scooterPos.y), r2(p.scooterPos.z), r2(p.scooterYaw)]; // others see where it stands
+    this.realtime.send(EVENTS.PLAYER_MOVE, move);
   }
 
   signedOut() {

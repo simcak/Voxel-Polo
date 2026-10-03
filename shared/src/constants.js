@@ -75,6 +75,18 @@ export const SHOP_SPECIALIZATIONS = Object.freeze(['SCOOTER', 'ENGINE', 'SKIN', 
 export const LENDER_TYPES = Object.freeze(['FAMILY', 'FRIEND', 'BANK', 'NON_BANK']);
 export const INBOX_ACTIONS = Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK', 'SHARE_DATA', 'INVEST']);
 export const INBOX_KINDS = Object.freeze(['EMAIL', 'SMS', 'AD', 'VIDEO_AD', 'CHAT']);
+/**
+ * What a message offers, by its kind and in the order of INBOX_ACTIONS: the same for a scam and a genuine one, so the
+ * buttons never give it away. A message that opened a dialogue offers DIALOGUE_INBOX_ACTIONS (the rest is the chat).
+ */
+export const INBOX_KIND_ACTIONS = Object.freeze({
+  EMAIL: Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK', 'SHARE_DATA', 'INVEST']),
+  SMS: Object.freeze(['IGNORE', 'REPORT', 'REPLY', 'CLICK_LINK']),
+  AD: Object.freeze(['IGNORE', 'REPORT', 'CLICK_LINK']),
+  VIDEO_AD: Object.freeze(['IGNORE', 'REPORT', 'CLICK_LINK', 'INVEST']),
+  CHAT: Object.freeze(['IGNORE', 'REPORT']),
+});
+export const DIALOGUE_INBOX_ACTIONS = Object.freeze(['IGNORE', 'REPORT']);
 export const POI_KINDS = Object.freeze(['SHOP', 'CRAFTING', 'QUEST', 'NPC', 'LOGIC', 'ARENA', 'AUCTION', 'BANK']);
 export const ITEM_KINDS = Object.freeze(['SCOOTER', 'PART', 'SKIN', 'CLOTHING']);
 export const TRANSACTION_TYPES = Object.freeze(['INCOME', 'PURCHASE', 'TAX', 'FEE', 'LOAN', 'INVESTMENT', 'REWARD', 'PENALTY']);
@@ -83,7 +95,18 @@ export const QUEST_KINDS = Object.freeze(['STORY', 'BUSINESS', 'CHALLENGE']);
 export const QUEST_STATUSES = Object.freeze(['AVAILABLE', 'ACTIVE', 'DONE']);
 export const CHALLENGE_KINDS = Object.freeze(['RINGS', 'DISCOVERY', 'LOGIC']);
 export const NOTIFICATION_KINDS = Object.freeze(['INFO', 'WARNING', 'REWARD', 'TAX', 'AUCTION', 'MATCH']);
-export const MATCH_MODES = Object.freeze(['SOLO', 'LAN', 'ONLINE']);
+
+/**
+ * What a rider is doing, by index on the wire (player:move `m`, world:snapshot, the match protocol): on the scooter,
+ * fallen off and dazed, on foot (walking to it or away from a parked one), climbing back on, sitting out a foul.
+ */
+export const RIDER_MODES = Object.freeze(['fly', 'down', 'walk', 'mount', 'bench']);
+
+/**
+ * The arena of a city (ArenaState.phase): nobody signed up · people sign up and a countdown runs · a match is on
+ * (latecomers take over a bot, leavers hand theirs to one).
+ */
+export const ARENA_PHASES = Object.freeze(['IDLE', 'GATHERING', 'RUNNING']);
 export const CRYPTO_SIDES = Object.freeze(['BUY', 'SELL']);
 
 /** Scooter skins. The colours of each one are in src/config.js (scooter.skins[skinId]). */
@@ -91,9 +114,6 @@ export const SKIN_IDS = Object.freeze(['DEFAULT', 'SUNSET', 'MINT', 'NIGHT', 'GO
 
 export const LOCALES = Object.freeze(['cs', 'en']);
 export const DEFAULT_LOCALE = 'cs';
-
-/** People per team in a LAN or ONLINE match (free places are played by bots). */
-export const HUMANS_PER_TEAM = Object.freeze({ min: 1, max: 6 });
 
 /** Realtime rates. The server drops what comes faster (rate limit). */
 export const REALTIME = Object.freeze({

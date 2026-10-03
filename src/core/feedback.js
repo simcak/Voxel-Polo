@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { teamKit } from '../rules/kits.js';
 
 const P = CONFIG.palette;
 const FB = CONFIG.feedback;
@@ -74,7 +75,7 @@ export function bindFeedback(game) {
     effects.burst(fouler.pos, [P.paper, P.paperShade], B.foulBench); // arrives on the bench
   });
   events.on('rider:unbenched', ({ rider }) => {
-    effects.burst(rider.pos, [CONFIG.teams[rider.team].light, P.paper], B.unbenched);
+    effects.burst(rider.pos, [teamKit(rider.team).light, P.paper], B.unbenched);
     if (mine(rider)) sfx.play('go');
   });
   events.on('notice', () => sfx.play('notice'));

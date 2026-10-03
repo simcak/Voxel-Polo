@@ -5,8 +5,11 @@ export default {
   // An arena is everything around the pitch. Sizes are metres at pitch scale 1 (they grow with the pitch).
   // Add one: an entry here, a scenery module in src/world/arenas/ and a line in src/world/arenas/index.js.
   // sky (optional) recolours the sky and the fog, orbit is the camera flying around behind the menu.
+  // match: the match its arena plays, the same for everybody (teams of `teams`, a size of pitch.sizes, a level of
+  // ai.levels). An arena with a city (roam) keeps pitch.defaultSize: the city and its auctions are built at it.
   arenas: {
     meadow: {
+      match: { teams: ['supernova', 'eclipse'], pitchSize: 'standard', difficulty: 'normal' },
       orbit: { radius: 165, height: 62, look: 14, squash: 0.85 },
       // Ground: flat inside `flat` (half-axes), hills rising between hills.from and hills.full (× flat).
       // The lake: the ground dips `depth` metres between shore[1] and shore[0] (squared × its ellipse), water at `level`.
@@ -44,6 +47,7 @@ export default {
     // arches, the velarium awning over the top rows. Every ring grows out from the flight area. Around it ancient Rome
     // to fly over before the match (like Kraków, see roam): the seven hills, the Tiber, the Forum, the Circus Maximus.
     colosseum: {
+      match: { teams: ['aurora', 'eclipse'], pitchSize: 'standard', difficulty: 'normal' },
       sky: { top: '#5eaee8', horizon: '#fbe9c9', fog: '#f6e7c8', fogNear: 400, fogFar: 2700 },
       orbit: { radius: 330, height: 150, look: 18, squash: 0.8 },
       view: { far: 4600 },      // camera far plane: the city is a few kilometres wide
@@ -234,6 +238,7 @@ export default {
     // match menu opens once you fly into the arena (on the LAN once everybody has gathered there). The arena grows
     // with the pitch like every arena; the city does not (city sizes and places are real metres, see roam and city).
     krakow: {
+      match: { teams: ['supernova', 'bocal'], pitchSize: 'standard', difficulty: 'normal' },
       sky: { top: '#6fb4e6', horizon: '#fdf0d8', fog: '#f1e9d7', fogNear: 400, fogFar: 2700 },
       orbit: { radius: 360, height: 170, look: 20, squash: 0.85 },
       view: { far: 4600 },      // camera far plane: the city is a few kilometres wide

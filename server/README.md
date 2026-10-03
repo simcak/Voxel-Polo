@@ -1,7 +1,7 @@
 # SKYHOOP server
 
-Jeden server pro LAN i ONLINE: servíruje hru (`dist/skyhoop.html`), rozhoduje zápasy LAN a ONLINE, drží sdílený
-open world (Krakov, Řím) a jeho ekonomiku. REST API je pod `/api`, realtime na `/ws` a obojí běží na stejném portu.
+Jeden server pro místní síť i internet: servíruje hru (`dist/skyhoop.html`), drží sdílený open world (Krakov, Řím)
+a jeho ekonomiku a rozhoduje zápasy arény každého města. REST API je pod `/api`, realtime na `/ws` a obojí běží na stejném portu.
 Kontrakt s hrou je v `shared/` (typy, `ENDPOINTS`, `EVENTS`, konstanty). Server ho jen čte.
 
 ## 1. Spuštění
@@ -43,14 +43,14 @@ npm --prefix server start
 | Složka | Co dělá |
 | --- | --- |
 | `lan.mjs` | vstupní bod: `.env`, jednorázová instalace balíčků, start, výpis adres |
-| `app.js`, `services.js` | Fastify a ws na jednom portu, stránka hry s meta tagem `skyhoop-lan`, propojení služeb a hodiny zápasů |
+| `app.js`, `services.js` | Fastify a ws na jednom portu, stránka hry s meta tagem `skyhoop-lan`, propojení služeb a hodiny světů (`server.tickHz`) |
 | `config.js` | **jediný zdroj laditelných hodnot serveru** (viz mapa níže) |
-| `realtime/MatchHost.js` | zápas na serveru (Simulation hry). API se nemění, používají ho LAN místnost i matchmaking |
+| `realtime/MatchHost.js` | zápas na serveru (Simulation hry), používá ho aréna (`ArenaHost.js`) |
 | `plugins/` | obálka `ApiResponse` a `ERROR_CODES`, guest JWT, rate limit REST |
-| `economy/` | `ledger.js` (jediné místo, kde se mění coiny), `pricing.js` (DPH, daň, zaokrouhlení), `outcome.js` (`DecisionOutcome`) |
+| `economy/` | `ledger.js` (jediné místo, kde se mění coiny; texty řádků se skládají v jazyce čtenáře), `pricing.js` (DPH, daň, zaokrouhlení), `outcome.js` (`DecisionOutcome`), `prizes.js` (prémie za zápas arény) |
 | `dialogue/` | scénářový engine, `ScriptedProvider`, `OllamaProvider`, `ResilientProvider`, `safety.js`, `realDataGuard.js` |
 | `modules/<oblast>/` | REST oblasti: `routes.js`, `service.js`, `repository.js` (kde je potřeba), testy |
-| `realtime/` | `hub.js` (spojení, `hello`, směrování, limity), `WorldHost.js` (svět jednoho města), `rooms.js` (LAN místnost), `matchLoop.js` |
+| `realtime/` | `hub.js` (spojení, `hello`, směrování, limity), `world.js` (zprávy světa a arény), `WorldHost.js` (svět jednoho města: pohyb, chůze, denní doba), `ArenaHost.js` (aréna města: sestava, odpočet, zápas, prémie), `matchLoop.js` |
 | `jobs/` | cron: aukce, podniky, splatnost daní, splátky půjček, ceny krypta, rotace logických úloh, inbox, doplnění zboží |
 | `db/` | SQLite, migrace `migrations/NNN_*.sql`, seed ze `shared/fixtures` |
 | `content/` | `loader.js` a obsah navíc k fixtures (hlavně Krakov): scénáře, NPC, inbox, obchody, výzvy, questy, texty serveru |
@@ -69,16 +69,23 @@ server nenastartuje a vypíše přesný seznam problémů. Nový scénář, zpr�
   a prodej na trhu (`taxes.liableReasons`) zakládají daňový dluh se splatností. Po splatnosti platí
   `NO_BOOST`, `NO_SKINS` a `SLOWED`, penále `LATE_FEE_RATE` a `restrictions:updated`. `POST /taxes/pay` vše zruší.
 - **Žádná textová komunikace mezi hráči.** Realtime přeposílá jen emoty z `EMOTES`. Nabídky a podniky nemají volný
-  text. Ostatní ONLINE vidí jen vygenerovanou přezdívku.
+  text. Ostatní vidí vždy jen vygenerovanou přezdívku.
 - **Žádné skutečné osobní údaje.** Každý volný text projde `realDataGuard` (obal `detectRealData`). Herní karta
   `SKY-…` projde. `isScam`, `isOfficialBranch` a prodejce nabídky klient nikdy nedostane.
 - **O výsledku scénáře rozhoduje engine** podle kategorie odpovědi, nikdy text modelu. Model jen přeformuluje
   repliku a zařadí odpověď. Selže-li, nebo `safety.js` repliku odmítne, nastoupí skript.
 
-### LAN
-Dnešní klient funguje beze změny. Po připojení přijde `welcome`, zpráva lobby (`hello` bez tokenu, `name`,
-`claim`, …) udělá ze spojení člena LAN místnosti a kdo je první, je hostitel. Pak běží `start`, roam,
-shromáždění v aréně, `begin` a zápas. Přihlášení hosté (`hello {token}`) dostanou po zápase LAN i ONLINE prémii.
+### Aréna města (a LAN)
+Každý svět (město) má jednu arénu (`realtime/ArenaHost.js`), LAN je tentýž server v místní síti, kam se hráči
+přihlásí jako hosté. Kdo je v aréně, pošle `arena:join {role}` a dostane místo v týmu s méně lidmi (role, je-li
+volná, jinak první volné místo). První místo spustí odpočet `arena.startDelaySec`, když jsou všichni připraveni
+(`arena:ready`), zkrátí se na `readyDelaySec`. Při startu hrají jen ti, kdo jsou v aréně, zbytek hrají boti; zápas
+(`MatchHost`, pevné nastavení `arenas.*.match` ze `src/config.js`) běží po stejném spojení protokolem hry
+(`start {setup, you, matchId}`, `snap`, `state`, `cmd`, `end`). Kdo se přihlásí do běžícího zápasu, převezme bota,
+kdo pošle `arena:leave` nebo zavře stránku, toho převezme bot. Hráči zůstávají ve svém světě (`busy`: nejsou ve
+`world:snapshot`, jejich pohyb se nebere) a po odchodu nebo konci je `WorldHost.place` vrátí tam, kde byl jejich
+jezdec. Po konci zápasu přijde jednou zdaněná prémie (`match:prize` a notifikace `MATCH`), po `returnAfterSec` `end`
+a aréna je zase volná. Stav jde všem ve světě jako `arena:state`.
 
 ### Zpráva v telefonu, která otevírá dialog
 Bankovní podvod (chat) a krypto deepfake (video) přichází telefonem. Když zpráva dorazí, server založí dialog
@@ -97,15 +104,17 @@ v `shared/src/constants.js`.
 
 | Sekce | Co ovládá |
 | --- | --- |
-| `server` | port, adresa, stránka hry a meta tag LAN, automatická instalace balíčků (`autoInstall`), logování |
+| `server` | port, adresa, stránka hry a meta tag LAN, automatická instalace balíčků (`autoInstall`), logování, hodiny světů (`tickHz`) |
 | `env` | výchozí hodnoty `.env` (cesta k DB, CORS, SLM provider, Ollama) |
 | `auth`, `db`, `rateLimit` | platnost guest tokenu, timeout SQLite, limit REST požadavků na hráče |
 | `ledger` | důvody, které smí jít pod nulu (`allowNegative`), počet vracených transakcí |
 | `pricing` | krok zaokrouhlení coinů |
-| `player` | startovní coiny, level, startovní inventář, platnost herní karty, náhradní LAN jméno |
+| `player` | startovní coiny, level, startovní inventář, platnost herní karty |
 | `nicknames` | slova vygenerovaných přezdívek (`cs` podle rodu, `en`), blocklist vlastních jmen |
-| `lan`, `match` | hodiny zápasu, návrat do lobby po konci, krok simulace, frekvence snapshotů |
-| `realtime` | tolerance rate limitu, kolik zahozených zpráv zavře spojení, kontrola pohybu (`move`: rychlost, hranice, strop, terén) |
+| `world` | denní doba světů (režim `daytime` ze `src/config.js daylight.modes`, přesnost `dayDigits`) |
+| `arena` | odpočet po prvním přihlášení (`startDelaySec`) a po připravenosti všech (`readyDelaySec`), návrat po konci (`returnAfterSec`), prémie (`prize`: výhra, remíza, prohra, gól) |
+| `match` | krok simulace, frekvence snapshotů, dohánění zpožděného ticku |
+| `realtime` | tolerance rate limitu, kolik zahozených zpráv zavře spojení, kontrola pohybu (`move`: rychlost, hranice, strop, terén, chodec na zemi `footTolerance`) |
 | `taxes` | co se daní později (`liableReasons`), splatnost, interval penále, cron |
 | `loans` | rozsah částek, délka „dne“ půjčky ve skutečných hodinách, rok 360 dní, sankce podle věřitele, max. půjček |
 | `market` | poplatek trhu, limity nabídek a cen, délka pronájmu, tolerance míst, DPH nabídek hráčů a pronájmu skútru, cena hodiny skútru (`scooterHourShare`), doplnění zboží |
@@ -114,21 +123,22 @@ v `shared/src/constants.js`.
 | `crypto` | poplatek, krok ceny, délka historie, propady (`crash`), přesnost |
 | `crafting` | výroba jen s pronájmem, nebo i na oficiální pobočce |
 | `challenges` | limity důkazu (počet kruhů a vzorků), platnost tokenu, délka žebříčku, poloměr přítomnosti u logické úlohy. Tolerance ověření průletu jsou sdílené: `CHALLENGE_PROOF` ve `shared/src/constants.js` |
-| `matchmaking` | čekání na lidi, než přijdou boti (`maxWaitSec`), prémie (`prize`: výhra, remíza, prohra, gól) |
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
-| `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`) |
+| `content` | slova, která by prozradila podvod před rozhodnutím (`giveawayWords`; hlídá test obsahu) |
+| `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`). Akce zprávy určuje její druh (`INBOX_KIND_ACTIONS` ve `shared/`), akce bez vlastního výsledku dostane lekci `inboxFallback` |
 
 **Nejčastější úpravy**
 - **Rychlejší aukce na zkoušku:** `auctions.intervalHours` a `auctions.durationHours`.
 - **Méně přísné daně:** `taxes.dueHours`, `taxes.lateFeeEveryHours`. Sazby jsou ve `shared` (`TAX_RATES`, `LATE_FEE_RATE`).
 - **Půjčky v čase hry:** `loans.dayLengthHours` (1 = den půjčky trvá hodinu).
-- **Vyšší prémie za zápas:** `matchmaking.prize`.
+- **Vyšší prémie za zápas:** `arena.prize`.
+- **Kratší čekání v aréně:** `arena.startDelaySec`, `arena.readyDelaySec`; jiný zápas arény (týmy, hřiště, boti) je `arenas.*.match` ve `src/config/arenas.js`.
 
 ## 4. Testy a kontroly
 
 ```bash
 npm --prefix server install  # i vývojové balíčky (typescript); npm run lan instaluje jen ty pro běh
-npm --prefix server test     # node --test: unit, integrační (Fastify inject), realtime se dvěma ws klienty, regrese LAN a zápasu botů
+npm --prefix server test     # node --test: unit, integrační (Fastify inject), realtime se dvěma ws klienty, aréna (sestava, zápas, odchod, prémie) a zápas botů
 npm --prefix server run check    # tsc --noEmit nad soubory s // @ts-check
 ```
 

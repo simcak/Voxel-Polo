@@ -42,6 +42,7 @@ export class PlayerController {
     this.lookAnchor = null;
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
+    this.cruise = false;                 // the throttle stays on without holding its key (controls.keys.cruise)
     ctx.events.on('beacon:claim', ({ rider, beacon }) => rider === ctx.player && this.startLoading(beacon));
     ctx.events.on('missile:fire', ({ rider, missile }) => rider === ctx.player && missile && this.cam.track(missile, MS.cameraFollow));
   }
@@ -63,6 +64,7 @@ export class PlayerController {
     this.primary = null;
     this.lookAnchor = null;
     this.power.time = 0;
+    this.cruise = false;
   }
 
   /** Stops any typed action (pause, stun, fall, goal). A beacon being loaded is lost. */
@@ -94,7 +96,7 @@ export class PlayerController {
   clearIntent() {
     const i = this.ctx.player.intent;
     i.yaw = i.pitch = i.throttle = i.strafe = i.lift = 0;
-    i.boost = i.reverse = false;
+    i.boost = i.reverse = i.run = false;
   }
 
   /** No control this frame (menu, end screen, paused LAN match). */
@@ -170,13 +172,17 @@ export class PlayerController {
 
     this.clearIntent();
     if (r.frozen) return; // standing still through a penalty shot
+    const city = this.ctx.pitch.open; // riding around the city: parking and running are for there
     if (r.mode === 'walk') {
       i.yaw = yaw;
       i.pitch = pitch;
       i.throttle = input.axis('back', 'forward');
       i.strafe = input.axis('left', 'right');
+      i.run = city && input.isDown('run');
+      if (city && input.wasPressed('park')) r.unpark();
       return;
     }
+    if (city && input.wasPressed('park') && r.park(this.ctx.pitch)) return;
     if (!r.ready) return;
     i.yaw = r.upsideDown ? -yaw : yaw; // on your back, the mouse still turns the way the screen does
     i.pitch = pitch;                   // (the rider scales both down while coasting, flight.recoverTurn)
@@ -192,7 +198,9 @@ export class PlayerController {
     if (!r.controllable) return;
 
     const axes = this.axes;
-    i.throttle = input.axis(...axes.throttle);
+    if (input.wasPressed('cruise')) this.cruise = !this.cruise;
+    if (input.isDown(axes.throttle[0])) this.cruise = false; // braking ends the cruise
+    i.throttle = this.cruise ? 1 : input.axis(...axes.throttle);
     i.reverse = i.throttle < 0; // wardens fly backwards once stopped
     i.strafe = input.axis(...axes.strafe);
     i.lift = input.axis(...axes.lift);
@@ -269,7 +277,7 @@ export class PlayerController {
     if (plan.kind === 'fire') {
       this.command('fire', { target: plan.target.id });
     } else if (plan.kind === 'ram') {
-      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, CONFIG.shove.lead).sub(r.pos));
+      r.startShove(tmp.copy(plan.target.pos).addScaledVector(plan.target.vel, CONFIG.shove.lead).sub(r.pos), plan.target);
     } else if (plan.kind === 'reach') {
       r.startReach(ctx.comet.pos);
     }
@@ -473,16 +481,14 @@ export class PlayerController {
     return lines.slice(0, 3);
   }
 
-  /** Free flight: the way to the arena; on the LAN also how many have gathered there. */
+  /** Riding around the city: the way to the arena; parking low and slow, on foot running and the way back on. */
   roamHints(r) {
-    const { ctx } = this;
-    const R = ctx.pitch.region.cfg.roam;
-    const vars = { city: R.city, arena: R.arenaLabel };
-    if (!ctx.remote) return [{ key: 'roam', vars }];
-    const people = ctx.riders.filter((x) => x.owner !== null && x.owner !== undefined);
-    const here = people.filter((x) => ctx.sim.arrived?.has(x.id)).length;
-    const key = !ctx.pitch.inArena(r.pos) ? 'roam' : ctx.sim.gathered ? 'roamReady' : 'roamWait';
-    return [{ key, vars }, { key: 'gathering', vars: { here, total: people.length } }];
+    const R = this.ctx.pitch.region.cfg.roam;
+    const lines = [{ key: 'roam', vars: { city: R.city, arena: R.arenaLabel } }];
+    if (r.mode === 'walk' && r.parked) lines.unshift({ key: 'parked' });
+    else if (r.mode === 'walk' || r.mode === 'down') lines.unshift({ key: 'fallen' });
+    else if (r.canPark(this.ctx.pitch)) lines.push({ key: 'park' });
+    return lines;
   }
 
   get chargeLevel() {

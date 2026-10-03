@@ -9,19 +9,17 @@ const STEP = 1 / M.stepHz;
 const TRICKS = CONFIG.tricks.list;
 
 /**
- * One LAN or ONLINE match on the server. The Simulation is the referee: bots, balls, collisions, rules and the
+ * One match of an arena on the server. The Simulation is the referee: bots, balls, collisions, rules and the
  * score all live here. Every human rider is 'remote': its browser flies it and sends its state,
  * this copies that state in, simulates everything around it and sends back what happened to it
- * (knocks, stuns, the bench) as effects.
- * `roam`: an arena with free flight starts with everybody over the city; the match itself is a new MatchHost
- * once they have all flown into the arena (see lan.mjs).
+ * (knocks, stuns, the bench) as effects. `humans`: [{ team, role, index, name, owner, skinId }].
  */
 export class MatchHost {
-  constructor({ teams, pitchSize, arena, difficulty, humans, roam = false }) {
+  constructor({ teams, pitchSize, arena, difficulty, humans }) {
     this.options = { teams, pitchSize, arena, difficulty };
-    this.ctx = { settings: { difficulty } };
+    this.ctx = {};
     this.sim = new Simulation(this.ctx);
-    this.sim.setup({ teams, pitchSize, arena, humans: humans.map((h) => ({ ...h, controller: 'remote' })), roam: roam && 'city' });
+    this.sim.setup({ teams, pitchSize, arena, difficulty, humans: humans.map((h) => ({ ...h, controller: 'remote' })) });
     for (const r of this.ctx.riders) if (r.controller === 'remote') r.outbox = [];
     this.pending = [];                      // events waiting for the next snapshot: { ev, skip }
     for (const type of FORWARDED_EVENTS) {
@@ -44,31 +42,31 @@ export class MatchHost {
     return this.ctx.riders.find((r) => r.owner === owner && r.controller === 'remote') ?? null;
   }
 
-  /** What a joining page needs to build the same line-up (ids and order match the server; roles and places as they are now). */
+  /**
+   * What a joining page needs to build the same line-up (ids and order match the server; roles and places as they are
+   * now). Bots have no name: every page names them in its own language.
+   */
   setupMessage() {
     return {
       ...this.options,
       phase: this.sim.phase,
       riders: this.ctx.riders.map((r) => ({
-        id: r.id, team: r.team, slot: r.slot, role: r.role, index: r.index, number: r.number, name: r.name, owner: r.owner,
+        id: r.id, team: r.team, slot: r.slot, role: r.role, index: r.index, number: r.number, owner: r.owner,
+        name: r.controller === 'ai' ? null : r.name, skinId: r.controller === 'ai' ? null : r.skinId ?? null,
         at: [r2(r.pos.x), r2(r.pos.y), r2(r.pos.z), r2(r.yaw)],
       })),
     };
   }
 
-  /** Free flight: everybody has flown into the arena, so the host may start the match. */
-  get gathered() {
-    return this.sim.gathered;
-  }
-
   /** A player takes over a bot mid-match (or joins with the match). */
-  join(owner, name, team, role, index) {
+  join(owner, name, team, role, index, skinId = null) {
     if (this.riderOf(owner)) return this.riderOf(owner);
     const r = this.ctx.riders.find((x) => x.team === team && x.slot.role === role && x.slot.index === index && x.controller === 'ai');
     if (!r) return null;
     r.controller = 'remote';
     r.owner = owner;
     r.name = name;
+    r.skinId = skinId;
     r.outbox = [];
     r.shield = false;
     return r;
@@ -156,7 +154,6 @@ export class MatchHost {
       cl: m.clock,
       sc: ctx.pitch.teams.map((t) => m.score[t]),
       ov: m.over ? { winner: m.winner, reason: m.reason } : null,
-      ar: sim.phase === 'roam' ? [...sim.arrived].map((r) => r.id) : undefined,
       r: ctx.riders.map(packRider),
       ...packBalls(ctx),
     };

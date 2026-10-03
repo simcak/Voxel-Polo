@@ -92,10 +92,9 @@ export function createMarketService(ctx) {
       if (group.reduce((sum, o) => sum + o.stock, 0) < qty) throw new AppError('CONFLICT', 'not enough in stock');
       const item = content.index.item.get(first.item_id);
       const price = priceOfQty(priceBreakdown(first.base_price, first.vat_kind, first.fees), qty);
-      const name = localize(item.name, player.locale);
       const transaction = db.transaction(() => {
         const entries = [
-          { playerId: player.id, amount: -price.basePrice, reasonCode: 'PURCHASE', description: ctx.describe('PURCHASE', player.locale, { item: name }) },
+          { playerId: player.id, amount: -price.basePrice, reasonCode: 'PURCHASE', description: ctx.describe('PURCHASE', player.locale, { item: item.name }) },
           { playerId: player.id, amount: -price.vatAmount, reasonCode: 'VAT', description: ctx.describe('VAT', player.locale) },
         ];
         if (price.fees) entries.push({ playerId: player.id, amount: -price.fees, reasonCode: 'MARKET_FEE', description: ctx.describe('MARKET_FEE', player.locale) });
@@ -108,7 +107,7 @@ export function createMarketService(ctx) {
           left -= part;
           if (o.seller_id) {
             const seller = ctx.players.get(o.seller_id);
-            ctx.payIncome(o.seller_id, { gross: o.base_price * part, reasonCode: 'SALE', description: ctx.describe('SALE', seller.locale, { item: localize(item.name, seller.locale) }) });
+            ctx.payIncome(o.seller_id, { gross: o.base_price * part, reasonCode: 'SALE', description: ctx.describe('SALE', seller.locale, { item: item.name }) });
           }
         }
         ctx.inventory.add(player.id, first.item_id, qty);
@@ -132,7 +131,7 @@ export function createMarketService(ctx) {
       const price = priceBreakdown(perHour * rentHours, /** @type {keyof typeof import('../../../shared/src/constants.js').TAX_RATES} */ (M.vat));
       const name = localize(item.name, player.locale);
       db.transaction(() => ledger.applyMany([
-        { playerId: player.id, amount: -price.basePrice, reasonCode: 'PURCHASE', description: ctx.describe('SCOOTER_RENT', player.locale, { item: name, hours: rentHours }) },
+        { playerId: player.id, amount: -price.basePrice, reasonCode: 'PURCHASE', description: ctx.describe('SCOOTER_RENT', player.locale, { item: item.name, hours: rentHours }) },
         { playerId: player.id, amount: -price.vatAmount, reasonCode: 'VAT', description: ctx.describe('VAT', player.locale) },
       ]))();
       const values = { item: name, hours: rentHours, total: price.total, buy: item.basePrice, breakEven: Math.ceil(item.basePrice / perHour) };
@@ -149,7 +148,7 @@ export function createMarketService(ctx) {
       const endsAt = clock.iso(from + hours(M.rentDays * DAY_HOURS));
       const place = localize(shop.name, player.locale);
       db.transaction(() => {
-        ledger.apply(player.id, { amount: -amount, reasonCode: 'RENT', description: ctx.describe('RENT', player.locale, { place }) });
+        ledger.apply(player.id, { amount: -amount, reasonCode: 'RENT', description: ctx.describe('RENT', player.locale, { place: shop.name }) });
         repo.rent(player.id, locationId, shop.rentPerDay, endsAt);
       })();
       const outcome = outcomes.lesson('rent', player.locale, { coinsDelta: -amount }, { place, rentPerDay: shop.rentPerDay });

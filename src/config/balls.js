@@ -64,9 +64,10 @@ export default {
       player: { radius: [12, 3], grip: 0.6 },
       bot: { radius: [150, 90], grip: null },
     },
-    // A hit knocks the Comet loose and slows the rider down (no stun): top speed and boost × slow for slowTime seconds,
-    // pushed away (m/s, at least `lift` of it upwards) and coasting for `recover` seconds.
-    hit: { slow: 0.5, slowTime: 2.2, push: 6, lift: 0.25, recover: 0.25 },
+    // A hit knocks the Comet loose and slows the rider down (no stun): at once only `brake` of the speed is left, then
+    // top speed and boost × slow for slowTime seconds; pushed sideways (m/s, at least `lift` of it upwards, never
+    // forwards) and coasting for `recover` seconds. A ram is over.
+    hit: { slow: 0.5, slowTime: 2.2, brake: 0.45, push: 6, lift: 0.25, recover: 0.25 },
     cameraFollow: 1.2,          // seconds the camera follows a missile you fired
     trail: 0.35,                // seconds the smoke behind a missile lingers
     alarm: { range: 30, stray: 0.4 }, // the warning grows within this many metres of a missile chasing you (stray: × for one chasing someone else)

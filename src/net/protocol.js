@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { RIDER_MODES } from '../../shared/src/constants.js';
 
 // Wire format shared by the LAN server (Node) and the page. Plain JSON, numbers rounded.
 // Riders travel as flat arrays (see RIDER), everything that points at a rider or a missile uses ids, a beacon its index.
@@ -11,7 +12,7 @@ export const NET = {
   maxExtrapolate: 0.2,        // seconds balls are predicted ahead of the last snapshot
 };
 
-const MODES = ['fly', 'down', 'walk', 'mount', 'bench'];
+const MODES = RIDER_MODES;
 const TRICKS = Object.keys(CONFIG.tricks.list);
 const BEACON_STATES = ['hidden', 'free', 'claimed'];
 export const r2 = (v) => Math.round(v * 100) / 100;
@@ -20,7 +21,7 @@ const vec = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 // ── Riders ────────────────────────────────────────────────────────────────
 // [id, x,y,z, vx,vy,vz, yaw, pitch, speed, mode, flags, trick, trickT, drift, stun, recover, protected,
 //  scooterX, scooterY, scooterZ, scooterYaw, modeTime, charge, animThrow, animCatch, animCheer, ammo,
-//  shove, reach, turnRate, invuln, boost, turbo, slow]
+//  shove, reach, turnRate, invuln, boost, turbo, slow, slowFactor]
 const FLAG = { boosting: 1, shield: 2, atHalfLine: 4 };
 
 export function packRider(r) {
@@ -32,7 +33,7 @@ export function packRider(r) {
     trick, r2(r.trick?.t ?? 0), drift, r2(r.stun), r2(r.recover), r2(r.protectedTime),
     ...vec(r.scooterPos), r2(r.scooterYaw), r2(r.modeTime), r2(r.charge01),
     r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r.ammo.length, r2(r.shoveTime), r2(r.reachTime),
-    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), r2(r.slow.time),
+    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), r2(r.slow.time), r2(r.slow.factor),
   ];
 }
 
@@ -53,7 +54,7 @@ export function unpackRider(a) {
   o.drift = { active: drift !== 0, dir: Math.sign(drift), stage: Math.max(0, Math.abs(drift) - 1) };
   Object.assign(o, { stun: n(), recover: n(), protectedTime: n(), scooterPos: v3(), scooterYaw: n(), modeTime: n(), charge01: n() });
   o.anim = { throw: n(), catch: n(), cheer: n() };
-  Object.assign(o, { ammo: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n(), slow: n() });
+  Object.assign(o, { ammo: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n(), slow: n(), slowFactor: n() });
   return o;
 }
 
@@ -125,6 +126,21 @@ export function teamSlots() {
     for (let index = 0; index < count; index++) slots.push({ role, index });
   }
   return slots;
+}
+
+/**
+ * Where a player who wants `role` sits in the line-up of an arena: on the team with fewer people (the first one on a
+ * tie), in that role when a place of it is free there, else in the first free place of that team; null when every
+ * place is taken. The server's arena and the mocks seat people the same way.
+ * @param {{ team: string, role: string, index: number }[]} seats @param {string[]} teams @param {string} role
+ */
+export function pickSeat(seats, teams, role) {
+  const people = (team) => seats.filter((s) => s.team === team).length;
+  for (const team of [...teams].sort((a, b) => people(a) - people(b))) {
+    const free = teamSlots().filter((slot) => !seats.some((s) => s.team === team && s.role === slot.role && s.index === slot.index));
+    if (free.length) return { team, ...(free.find((slot) => slot.role === role) ?? free[0]) };
+  }
+  return null;
 }
 
 export const slotName = (role, index) => {

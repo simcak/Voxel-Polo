@@ -7,10 +7,16 @@ import { EVENTS } from '../../shared/src/events.js';
 import { SERVER_CONFIG } from '../config.js';
 import { AppError } from '../plugins/errors.js';
 import { newId } from '../lib/ids.js';
+import { fill, localize } from '../lib/text.js';
 
 /** @typedef {import('../../shared/src/types.js').Transaction} Transaction */
 /**
- * @typedef {{ amount: number, reasonCode: string, description: string, type?: string,
+ * A text of the ledger: its template (a key of `texts.transactions`, or a localized content text { cs, en }) and its
+ * placeholder values (plain or localized), worded in `text` for the language it was written in.
+ * @typedef {{ template: string | Record<string, string>, values: Record<string, any>, text: string }} LedgerText
+ */
+/**
+ * @typedef {{ amount: number, reasonCode: string, description: string | LedgerText, type?: string,
  *   grossAmount?: number, taxAmount?: number, netAmount?: number }} LedgerEntry
  */
 
@@ -48,20 +54,30 @@ export const REASON_TYPES = Object.freeze({
 
 const ALLOW_NEGATIVE = new Set(SERVER_CONFIG.ledger.allowNegative);
 
-/** A transaction row as the shared type (optional amounts only when set). */
-export function toTransaction(row) {
+/** A ledger text in `locale`: `template` is a key of texts.transactions or a localized text; values may be localized. */
+export function wordText(texts, template, locale, values = {}) {
+  const text = typeof template === 'string' ? texts.transactions[template] : template;
+  return fill(localize(text, locale), Object.fromEntries(Object.entries(values).map(([k, v]) => [k, localize(v, locale)])));
+}
+
+/**
+ * A transaction row as the shared type (optional amounts only when set), worded in the reader's `locale`; a line
+ * written before the text keys keeps its text.
+ */
+export function toTransaction(row, texts, locale) {
+  const description = row.text_template ? wordText(texts, JSON.parse(row.text_template), locale, JSON.parse(row.text_values)) : row.description;
   /** @type {Transaction} */
-  const tx = { id: row.id, amount: row.amount, type: row.type, reasonCode: row.reason_code, description: row.description, createdAt: row.created_at };
+  const tx = { id: row.id, amount: row.amount, type: row.type, reasonCode: row.reason_code, description, createdAt: row.created_at };
   if (row.gross_amount !== null) tx.grossAmount = row.gross_amount;
   if (row.tax_amount !== null) tx.taxAmount = row.tax_amount;
   if (row.net_amount !== null) tx.netAmount = row.net_amount;
   return tx;
 }
 
-export function createLedger({ db, clock, players, notify }) {
+export function createLedger({ db, clock, players, notify, texts }) {
   const q = {
     insert: db.prepare(`INSERT INTO transactions (id, player_id, amount, type, reason_code, gross_amount, tax_amount,
-      net_amount, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+      net_amount, description, text_template, text_values, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     coins: db.prepare('SELECT coins FROM players WHERE id = ?').pluck(),
     add: db.prepare('UPDATE players SET coins = coins + ? WHERE id = ?'),
     byId: db.prepare('SELECT * FROM transactions WHERE id = ?'),
@@ -89,11 +105,12 @@ export function createLedger({ db, clock, players, notify }) {
     if (coins === undefined) throw new AppError('NOT_FOUND', `player ${playerId}`);
     if (e.amount < 0 && coins + e.amount < 0 && !ALLOW_NEGATIVE.has(e.reasonCode)) throw new AppError('INSUFFICIENT_FUNDS');
     const id = newId('tx');
+    const d = typeof e.description === 'string' ? null : e.description;
     q.insert.run(id, playerId, e.amount, type, e.reasonCode, e.grossAmount ?? null, e.taxAmount ?? null, e.netAmount ?? null,
-      e.description, clock.iso());
+      d ? d.text : e.description, d && JSON.stringify(d.template), d && JSON.stringify(d.values), clock.iso());
     q.add.run(e.amount, playerId);
     walletChanged(playerId);
-    return toTransaction(q.byId.get(id));
+    return toTransaction(q.byId.get(id), texts, players.get(playerId).locale);
   }
 
   const applyMany = db.transaction((/** @type {({ playerId: string } & LedgerEntry)[]} */ entries) =>

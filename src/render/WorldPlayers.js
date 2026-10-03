@@ -25,7 +25,7 @@ function farMarker() {
         g.fillRect(x, y, 1, 1);
       }));
     }),
-    sizeAttenuation: false, depthTest: false, transparent: true,
+    sizeAttenuation: false, depthTest: false, transparent: true, fog: false, // seen from afar: the fog must not swallow it
   });
   const sprite = new THREE.Sprite(markerMaterial);
   sprite.scale.set(W.marker.size, W.marker.size, 1);
@@ -48,6 +48,7 @@ export class WorldPlayers {
     this.emotes = [];             // { playerId, sprite, left }
     this.clock = 0;
     this.variant = 0;
+    this.reach = 1;               // × how far players show whole (the graphics quality)
     online.events.on('world:snapshot', ({ players }) => this.buffer.push(this.clock, players));
     online.events.on('world:emote', ({ playerId, emoteId }) => this.emote(playerId, emoteId));
     online.stores.world.on((world) => this.roster(world.roster));
@@ -66,7 +67,8 @@ export class WorldPlayers {
   }
 
   add(info) {
-    const rider = new Rider({ id: this.variant++, team: W.team, role: 'striker', index: 0, number: 0, name: info.nickname });
+    const R = CONFIG.roamer;
+    const rider = new Rider({ id: this.variant++, team: R.team, role: R.role, index: 0, number: 0, name: info.nickname });
     rider.skin = skinOf(info.skinId);
     const view = new RiderView(rider);
     const marker = farMarker();
@@ -107,6 +109,11 @@ export class WorldPlayers {
     return sampled.has(playerId) ? this.players.get(playerId)?.rider.pos ?? null : null;
   }
 
+  /** Names over the other players shown whole (ui/NameTags.js): [{ id, name, pos }]. */
+  tags() {
+    return [...this.players].filter(([, p]) => p.view.objects[0].visible).map(([id, p]) => ({ id, name: p.info.nickname, pos: p.rider.pos }));
+  }
+
   /** The other players where they are shown now (for the maps). */
   positions() {
     return [...this.players.values()].filter((p) => p.marker.visible || p.view.objects[0].visible).map((p) => p.rider.pos);
@@ -129,10 +136,15 @@ export class WorldPlayers {
         r.yaw = s.yaw;
         r.pitch = s.pitch;
         r.speed = r.vel.length();
+        r.mode = s.mode; // walking players walk, their parked scooter stands where they left it
+        if (s.scooter) {
+          r.scooterPos.set(s.scooter[0], s.scooter[1], s.scooter[2]);
+          r.scooterYaw = s.scooter[3];
+        }
         r.orient();
       }
       const d = s ? r.pos.distanceTo(cam) : Infinity;
-      const near = d < W.nearRadius;
+      const near = d < W.nearRadius * this.reach;
       for (const o of p.view.objects) o.visible = near; // the view hides what its rider does not show
       if (near) p.view.update(r, this.ctx, time, dt);
       p.marker.visible = !near && d < W.farRadius;

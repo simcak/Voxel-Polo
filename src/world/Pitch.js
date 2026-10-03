@@ -27,6 +27,30 @@ export function matchTeams(team, rival) {
 }
 
 /**
+ * The match an arena plays (CONFIG.arenas.*.match), valid ids filled in: { arena, teams, pitchSize, difficulty }.
+ * Everybody plays it the same: in the city, on the server, behind the menu.
+ */
+export function arenaMatch(id) {
+  const arena = arenaId(id);
+  const m = CONFIG.arenas[arena].match ?? {};
+  const pitchSize = PC.sizes.some((s) => s.id === m.pitchSize) ? m.pitchSize : PC.defaultSize;
+  const difficulty = CONFIG.ai.levels[m.difficulty] ? m.difficulty : CONFIG.ai.difficulty;
+  return { arena, teams: matchTeams(m.teams?.[0], m.teams?.[1]), pitchSize, difficulty };
+}
+
+/**
+ * The pitch for an arena, size and teams: `current` when it is that one already (the world and the city around it
+ * stay as they are), else a new one.
+ */
+export function pitchFor(current, { arena, pitchSize, teams }) {
+  const scale = pitchScale(pitchSize);
+  const pair = matchTeams(teams?.[0], teams?.[1]);
+  const place = arenaId(arena);
+  if (current && current.scale === scale && current.teams.join() === pair.join() && current.arena === place) return current;
+  return new Pitch({ scale, teams: pair, arena: place });
+}
+
+/**
  * The playing field as data for one pitch size, pair of teams and arena: the flight area, the two floating
  * goals, the shallow water of the creases, the penalty boxes and the kickoff spots. Nothing here renders;
  * physics, rules, AI and the world all read their numbers from this object (it also runs on the LAN server).

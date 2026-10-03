@@ -7,6 +7,9 @@ import { setTaxDebt } from '../net/mock/routes/money.js';
 import { createApi } from '../net/api.js';
 import { EVENTS } from '../../shared/src/events.js';
 import { TAX_RATES } from '../../shared/src/constants.js';
+import { CONFIG } from '../config.js';
+
+const PEOPLE = CONFIG.mock.arena.people;
 
 /** A seeded mock (no storage, a fixed random) and the API on top of it, signed in. */
 async function signedIn() {
@@ -137,19 +140,49 @@ test('a ring flight proof: a real flight counts, a teleport does not', async () 
   assert.equal(verifyProof(server, c, { timeMs: t, proof: { token: 'stolen', ringTimesMs, samples } }), false);
 });
 
-test('ONLINE matchmaking finds a match, its prize is taxed income', async () => {
-  const { server, api } = await signedIn();
+test('the arena: sign up, made-up people join, the countdown, then the prize of the stand-in match', async () => {
+  const { server } = await signedIn();
   const sent = [];
   const peer = { send: (m) => sent.push(m) };
   server.attach(peer);
   server.receive(peer, { t: EVENTS.HELLO, token: server.state.token });
-  await api.matchmakingJoin({ mode: 'ONLINE', arenaId: 'krakow', pitchSize: 'standard', difficulty: 'normal', humansPerTeam: 2 });
-  server.state.matchmaking.at = 0;
-  server.tick();
-  const found = sent.find((m) => m.t === EVENTS.MATCH_FOUND);
-  assert.ok(found);
-  server.reportMatch(found.matchId, { won: true, goals: 1 });
-  const prize = sent.find((m) => m.t === EVENTS.MATCH_PRIZE).transaction;
-  assert.equal(prize.netAmount, prize.grossAmount - prize.taxAmount);
-  assert.equal(prize.amount, prize.netAmount);
+  server.receive(peer, { t: EVENTS.WORLD_JOIN, worldId: 'krakow' });
+  await Promise.resolve();
+  const last = () => sent.filter((m) => m.t === EVENTS.ARENA_STATE).at(-1);
+  try {
+    assert.equal(last().phase, 'IDLE', 'world:join brings the arena');
+    server.receive(peer, { t: EVENTS.ARENA_JOIN, role: 'warden' });
+    await Promise.resolve();
+    assert.equal(last().phase, 'GATHERING');
+    assert.equal(last().seats[0].role, 'warden');
+    const arena = server.state.arenas.krakow;
+    for (const w of arena.waiting) w.joinAt = w.readyAt = 0;
+    arena.startsAt = 0;
+    server.tick();
+    const running = last();
+    assert.equal(running.phase, 'RUNNING');
+    assert.ok(running.matchId);
+    assert.equal(running.seats.length, 1 + PEOPLE, 'the made-up people signed up');
+    server.reportMatch(running.matchId, { won: true, goals: 1 });
+    const prize = sent.find((m) => m.t === EVENTS.MATCH_PRIZE).transaction;
+    assert.equal(prize.netAmount, prize.grossAmount - prize.taxAmount);
+    assert.equal(prize.amount, prize.netAmount);
+    assert.ok(sent.some((m) => m.t === EVENTS.NOTIFICATION && m.notification.kind === 'MATCH'));
+    assert.equal(last().phase, 'IDLE');
+  } finally {
+    server.receive(peer, { t: EVENTS.WORLD_LEAVE });
+  }
+});
+
+test('generated names read in the language of the moment', async () => {
+  const { api } = await signedIn();
+  const { TEXTS } = await import('../config.js');
+  const words = (locale) => new Set(Object.values(TEXTS[locale].mock.nicknames).flat());
+  const inLocale = (name, locale) => name.split(' ').every((w) => words(locale).has(w));
+  const board = await api.leaderboard({ challengeId: 'krk-rings-wawel' });
+  assert.ok(board.length && board.every((e) => inLocale(e.nickname, 'en')));
+  await api.patchMe({ locale: 'cs' });
+  const again = await api.leaderboard({ challengeId: 'krk-rings-wawel' });
+  assert.ok(again.every((e) => inLocale(e.nickname, 'cs')));
+  assert.ok(inLocale((await api.me()).publicNickname, 'cs'));
 });

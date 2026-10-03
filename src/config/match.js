@@ -80,6 +80,16 @@ export default {
   // How many riders of each role a team fields.
   lineup: { striker: 3, warden: 1, gunner: 2 },
 
+  // Riding around the city: nobody's team and no role (those are for the arena). `team` and `role` are ids no team or
+  // role has; `profile` stands in for the role's numbers (see roles), `kit` for the team's colours (a skin paints
+  // the scooter over it).
+  roamer: {
+    team: 'world',
+    role: 'rider',
+    profile: { speed: 1, turn: 1, catchRadius: 0, mass: 1 },
+    kit: { color: '#4d5a7a', shade: '#353f57', light: '#d3dcf0' },
+  },
+
   // ── Roles ──────────────────────────────────────────────────────────────────
   // speed/turn multiply the flight values. catchRadius 0 = cannot hold the Comet.
   // mass matters in collisions. Optional per-role overrides:

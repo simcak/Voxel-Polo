@@ -1,17 +1,19 @@
 // The shared world: who is in it (a few bots fly between the landmarks and send emotes), snapshots, emotes, places on
-// the map, challenges with their proofs and leaderboards, and ONLINE matchmaking with the prize after a match.
+// the map, challenges with their proofs and leaderboards. The arena of the city is routes/arena.js.
 import { CONFIG } from '../../../config.js';
+import { DayClock } from '../../../core/DayClock.js';
 import { EVENTS } from '../../../../shared/src/events.js';
-import { checkRun } from '../../../../shared/src/challengeProof.js';
-import { EMOTES, REALTIME } from '../../../../shared/src/constants.js';
+import { checkRun, dist } from '../../../../shared/src/challengeProof.js';
+import { EMOTES, REALTIME, RIDER_MODES } from '../../../../shared/src/constants.js';
 import { maxRoamSpeed } from '../../../rules/restrictions.js';
 import { r2 } from '../../protocol.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F } from '../fixtures.js';
-import { publicName } from './profile.js';
+import { nameOf, nameSeed } from './profile.js';
 
 const M = CONFIG.mock;
 const MS = 1000;
+const FLYING = RIDER_MODES.indexOf('fly');
 
 /** Where bots fly: the landmarks of a city (world metres, at a height over every roof). */
 function waypoints(worldId) {
@@ -32,8 +34,6 @@ function challengeOut(server, c) {
   }
   return out;
 }
-
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /**
  * Checks a flight against its challenge: a RINGS flight exactly like the server (shared checkRun: the run token it
@@ -59,7 +59,8 @@ export function verifyProof(server, c, { timeMs, proof }) {
 }
 
 export function install(server) {
-  const world = { peers: new Map(), bots: [], snapshotTimer: null, emoteAt: new Map() };
+  // The sky of the mock world runs like the server's: one time of day for everybody, in world:snapshot dt.
+  const world = { peers: new Map(), bots: [], snapshotTimer: null, emoteAt: new Map(), day: new DayClock(M.daytime) };
   server.world = world;
 
   const inWorld = (worldId) => [...world.peers].filter(([, w]) => w.worldId === worldId).map(([peer]) => peer);
@@ -70,7 +71,7 @@ export function install(server) {
     for (let i = 0; i < M.bots.count; i++) {
       const from = server.pick(points);
       world.bots.push({
-        id: `bot-${worldId}-${i}`, worldId, nickname: publicName(server), skinId: server.pick(M.bots.skins),
+        id: `bot-${worldId}-${i}`, worldId, name: nameSeed(server), skinId: server.pick(M.bots.skins),
         pos: { x: from.x, y: server.between(M.bots.height), z: from.z }, to: server.pick(points), speed: server.between(M.bots.speed),
         yaw: 0, emoteAt: server.now() + server.between(M.bots.emoteEvery) * MS,
       });
@@ -81,8 +82,8 @@ export function install(server) {
     const st = server.state;
     const players = [];
     const skinId = server.restrictions().includes('NO_SKINS') ? 'DEFAULT' : st.player.skinId;
-    if (inWorld(worldId).length) players.push({ id: st.player.id, nickname: st.player.publicName, skinId });
-    for (const b of world.bots) if (b.worldId === worldId) players.push({ id: b.id, nickname: b.nickname, skinId: b.skinId });
+    if (inWorld(worldId).length) players.push({ id: st.player.id, nickname: server.publicName, skinId });
+    for (const b of world.bots) if (b.worldId === worldId) players.push({ id: b.id, nickname: nameOf(server, b.name), skinId: b.skinId });
     return players;
   }
 
@@ -104,19 +105,22 @@ export function install(server) {
   function snapshot() {
     const now = server.now();
     moveBots(1 / REALTIME.worldSnapshotHz);
+    world.day.advance(1 / REALTIME.worldSnapshotHz);
     for (const worldId of new Set([...world.peers.values()].map((w) => w.worldId))) {
       const peers = inWorld(worldId);
       const players = [];
-      for (const [, w] of world.peers) if (w.worldId === worldId && w.pos) players.push([server.state.player.id, ...w.pos.map(r2), r2(w.rot[0]), r2(w.rot[1])]);
+      for (const [, w] of world.peers) {
+        if (w.worldId === worldId && w.pos) players.push([server.state.player.id, ...w.pos.map(r2), r2(w.rot[0]), r2(w.rot[1]), w.mode, ...(w.scooter ?? [])]);
+      }
       for (const b of world.bots) {
         if (b.worldId !== worldId) continue;
-        players.push([b.id, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), 0]);
+        players.push([b.id, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), 0, FLYING]);
         if (now > b.emoteAt) {
           b.emoteAt = now + server.between(M.bots.emoteEvery) * MS;
           server.emit(EVENTS.EMOTE_RECEIVED, { playerId: b.id, emoteId: server.pick(EMOTES) }, peers);
         }
       }
-      server.emit(EVENTS.WORLD_SNAPSHOT, { at: now, players }, peers);
+      server.emit(EVENTS.WORLD_SNAPSHOT, { at: now, dt: world.day.time, players }, peers);
     }
   }
 
@@ -138,16 +142,19 @@ export function install(server) {
     server.state.joinedAt ??= server.now();
     spawnBots(worldId);
     server.emit(EVENTS.WORLD_ROSTER, { players: roster(worldId) }, inWorld(worldId));
+    server.arenaState?.(peer, worldId);
     world.snapshotTimer ??= setInterval(snapshot, MS / REALTIME.worldSnapshotHz);
   });
   server.on(EVENTS.WORLD_LEAVE, (peer) => leave(peer));
   server.on('disconnect', (peer) => leave(peer));
 
-  server.on(EVENTS.PLAYER_MOVE, (peer, { p, r }) => {
+  server.on(EVENTS.PLAYER_MOVE, (peer, { p, r, m, s }) => {
     const w = world.peers.get(peer);
     if (!w || !Array.isArray(p) || p.length !== 3) return;
     w.pos = p.map(Number);
     w.rot = Array.isArray(r) ? r.map(Number) : [0, 0];
+    w.mode = RIDER_MODES[m] ? m : FLYING;
+    w.scooter = w.mode !== FLYING && Array.isArray(s) && s.length === 4 ? s.map(r2) : null;
   });
 
   server.on(EVENTS.EMOTE_SEND, (peer, { emoteId }) => {
@@ -182,13 +189,14 @@ export function install(server) {
 
   server.route('challenges', ({ query }) => F.challenges.filter((c) => !query.worldId || c.worldId === query.worldId).map((c) => challengeOut(server, c)));
 
+  // Entries keep a name seed (or `mine`), so the names read in the language of the moment.
   const board = (id) => {
     const lb = server.state.leaderboards;
-    lb[id] ??= M.challenges.seedTimes.map((timeMs) => ({ nickname: publicName(server), timeMs }));
+    lb[id] ??= M.challenges.seedTimes.map((timeMs) => ({ name: nameSeed(server), timeMs }));
     return lb[id];
   };
-  const boardOut = (id) => board(id).slice().sort((a, b) => a.timeMs - b.timeMs).slice(0, M.challenges.boardLength)
-    .map((e, i) => ({ rank: i + 1, nickname: e.nickname, timeMs: e.timeMs }));
+  const ranked = (id) => board(id).slice().sort((a, b) => a.timeMs - b.timeMs).slice(0, M.challenges.boardLength);
+  const boardOut = (id) => ranked(id).map((e, i) => ({ rank: i + 1, nickname: e.mine ? server.publicName : nameOf(server, e.name), timeMs: e.timeMs }));
 
   server.route('leaderboard', ({ params }) => boardOut(params.challengeId));
 
@@ -201,9 +209,10 @@ export function install(server) {
     const result = { accepted, timeMs, leaderboard: boardOut(c.id) };
     if (!accepted) return result;
     if (c.kind === 'RINGS') {
-      board(c.id).push({ nickname: server.state.player.publicName, timeMs, mine: true });
+      board(c.id).push({ timeMs, mine: true });
       result.leaderboard = boardOut(c.id);
-      result.rank = result.leaderboard.findIndex((e) => e.timeMs === timeMs && e.nickname === server.state.player.publicName) + 1 || undefined;
+      const at = ranked(c.id).findIndex((e) => e.mine && e.timeMs === timeMs);
+      result.rank = at >= 0 ? at + 1 : undefined;
     }
     if (!server.state.challenges.done[c.id]) {
       server.state.challenges.done[c.id] = true;
@@ -223,18 +232,6 @@ export function install(server) {
     if (c && s.outcome?.verdict === 'GOOD') server.state.challenges.done[c.id] = true;
   });
 
-  // ── Matchmaking ──
-  server.route('matchmakingJoin', ({ body }) => {
-    if (body.mode !== 'ONLINE' || !CONFIG.arenas[body.arenaId]) throw new MockError('VALIDATION', 'settings');
-    server.state.matchmaking = { settings: { ...body }, at: server.now() + M.matchmaking.wait * MS };
-    return { status: 'QUEUED', queued: 1 };
-  });
-
-  server.route('matchmakingLeave', () => {
-    server.state.matchmaking = null;
-    return { status: 'IDLE' };
-  });
-
   server.onTick((now) => {
     const st = server.state;
     const logic = F.challenges.find((c) => c.kind === 'LOGIC');
@@ -242,26 +239,5 @@ export function install(server) {
       st.challenges.logicIndex += 1;
       st.challenges.logicUntil = now + server.hours(logic.activeHours);
     }
-    const mm = st.matchmaking;
-    if (mm && now > mm.at) {
-      st.matchmaking = null;
-      const matchId = server.id('match');
-      st.matches[matchId] = { settings: mm.settings };
-      const humans = Math.min(mm.settings.humansPerTeam, M.matchmaking.found);
-      const players = [{ id: st.player.id, nickname: st.player.publicName, skinId: st.player.skinId, team: '' }];
-      for (let i = 1; i < humans * 2; i++) players.push({ id: `mm-${i}`, nickname: publicName(server), skinId: server.pick(M.bots.skins), team: '' });
-      server.emit(EVENTS.MATCH_FOUND, { matchId, settings: mm.settings, players });
-    }
   });
-
-  /** The local match standing in for the server's ended: the prize is taxed income, like the server would pay. */
-  server.reportMatch = (matchId, { won, goals }) => {
-    if (!server.state.matches[matchId]) return;
-    delete server.state.matches[matchId];
-    const P = M.prize;
-    const amounts = server.taxed(P.played + (won ? P.win : 0) + goals * P.goal);
-    const tx = server.book({ amount: amounts.netAmount, type: 'INCOME', reasonCode: 'MATCH_PRIZE', description: server.both('txPrize'), ...amounts });
-    server.emit(EVENTS.MATCH_PRIZE, { matchId, transaction: server.txOut(tx) });
-    server.save();
-  };
 }

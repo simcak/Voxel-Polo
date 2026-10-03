@@ -1,6 +1,6 @@
 // @ts-check
 // The server: Fastify (REST under /api) and the realtime websocket on one port, the game page at `/` (with the meta
-// tag that tells it a server is behind it) and the match clock of LAN rooms and ONLINE matches.
+// tag that tells it a server is behind it) and the clock of the worlds and the matches of their arenas.
 import Fastify, { LogController } from 'fastify';
 import cors from '@fastify/cors';
 import { randomBytes } from 'node:crypto';
@@ -32,7 +32,6 @@ import loanRoutes from './modules/loans/routes.js';
 import marketRoutes from './modules/market/routes.js';
 import auctionRoutes from './modules/auctions/routes.js';
 import businessRoutes from './modules/businesses/routes.js';
-import matchmakingRoutes from './modules/matchmaking/routes.js';
 import cryptoRoutes from './modules/crypto/routes.js';
 import craftingRoutes from './modules/crafting/routes.js';
 import challengeRoutes from './modules/challenges/routes.js';
@@ -41,7 +40,7 @@ import mapRoutes from './modules/map/routes.js';
 /** Every REST module (each registers its routes from ENDPOINTS). */
 const ROUTES = [
   playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes, marketRoutes, auctionRoutes,
-  businessRoutes, matchmakingRoutes, cryptoRoutes, craftingRoutes, challengeRoutes, mapRoutes,
+  businessRoutes, cryptoRoutes, craftingRoutes, challengeRoutes, mapRoutes,
 ];
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,7 +77,6 @@ export async function createServer(options = {}) {
     services: /** @type {Record<string, any>} */ ({}),
     /** Events between the modules (synchronous): player:created, scenario:finished, … */
     bus: new EventEmitter(),
-    onMatchOver: /** @type {null | ((host: any, owners: Map<number, any>) => void)} */ (null),
     hub: /** @type {any} */ (null),
     /** A realtime message to one player, sent once the current database transaction is over. */
     notify: (playerId, t, payload) => queueMicrotask(() => ctx.hub?.sendToPlayer(playerId, t, payload)),
@@ -110,26 +108,15 @@ export async function createServer(options = {}) {
   }, { prefix: API_PREFIX });
 
   await app.ready();
-  ctx.hub = createHub(app, ctx);
+  ctx.hub = createHub(app);
   registerWorld(ctx.hub, ctx, app);
-  const mm = ctx.services.matchmaking;
-  let sinceQueue = 0;
-  ctx.hub.onTick((elapsed) => {
-    mm.tickMatches(elapsed);
-    sinceQueue += elapsed;
-    if (sinceQueue * MS >= C.matchmaking.tickMs) {
-      sinceQueue = 0;
-      mm.tick();
-    }
-  });
-  ctx.hub.onClose((conn) => mm.closed(conn));
 
   let timer = null;
   let stopJobs = () => {};
   return {
     app,
     ctx,
-    /** Starts listening and the match clock. */
+    /** Starts listening and the clock of the worlds. */
     async listen(port = Number(env.PORT) || C.server.port, host = C.server.host) {
       await app.listen({ port, host });
       if (options.jobs !== false) stopJobs = startJobs(ctx);
@@ -138,7 +125,7 @@ export async function createServer(options = {}) {
         const now = performance.now();
         ctx.hub.tick((now - last) / MS);
         last = now;
-      }, MS / C.lan.tickHz);
+      }, MS / C.server.tickHz);
       return app.server.address();
     },
     async close() {

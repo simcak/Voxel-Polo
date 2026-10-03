@@ -21,15 +21,15 @@ export const chatApp = () => {
     const { threads, sessions } = online.stores.dialogue.get();
     const started = new Set(threads.map((t) => t.npcId));
     const people = online.stores.world.get().quests.filter((q) => q.npcId && q.status === 'ACTIVE' && !started.has(q.npcId));
-    const row = (label, sub, fn, alert) => {
-      const b = el('button', { type: 'button', class: 'inbox__item' }, icon('npc', 24),
+    const row = (key, label, sub, fn, alert) => {
+      const b = el('button', { type: 'button', class: 'inbox__item', 'data-focus-key': key }, icon('npc', 24),
         el('span', { class: 'inbox__text' }, el('strong', {}, label), el('span', {}, sub)), alert ? el('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
       b.addEventListener('click', fn);
       return el('li', {}, b);
     };
     const items = [
-      ...threads.map((t) => row(t.title, sessions[t.id]?.messages.at(-1)?.text ?? '', () => show({ dialogueId: t.id }), waiting(sessions[t.id]))),
-      ...people.map((q) => row(online.npcName(q.npcId), q.title, () => show({ npcId: q.npcId }), true)),
+      ...threads.map((t) => row(t.id, t.title, sessions[t.id]?.messages.at(-1)?.text ?? '', () => show({ dialogueId: t.id }), waiting(sessions[t.id]))),
+      ...people.map((q) => row(q.id, online.npcName(q.npcId), q.title, () => show({ npcId: q.npcId }), true)),
     ];
     view.replaceChildren(items.length ? el('ul', { class: 'inbox', 'aria-label': T.threads }, ...items) : el('p', {}, T.empty));
   };

@@ -1,8 +1,9 @@
 // @ts-check
-// The realtime part of the open world on the hub: sign-in by token, the worlds, moves, emotes, the snapshot clock,
-// and what other modules announce (auctions to everybody in their city, restrictions and skins to the roster).
+// The realtime part of the open world on the hub: sign-in by token, the worlds, moves, emotes, the arena of each city,
+// the clock of the worlds and their snapshots, and what other modules announce (auctions to everybody in their city,
+// restrictions and skins to the roster).
 import { EVENTS } from '../../shared/src/events.js';
-import { DEFAULT_LOCALE, REALTIME } from '../../shared/src/constants.js';
+import { DEFAULT_LOCALE, LOCALES, REALTIME } from '../../shared/src/constants.js';
 import { NET } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
 import { verifyToken } from '../plugins/auth.js';
@@ -16,7 +17,7 @@ export function registerWorld(hub, ctx, app) {
   /** @type {Map<string, WorldHost>} */
   const worlds = new Map();
   const worldOf = (id) => {
-    if (!worlds.has(id)) worlds.set(id, new WorldHost(id));
+    if (!worlds.has(id)) worlds.set(id, new WorldHost(id, { payPrizes: ctx.payPrizes }));
     return worlds.get(id);
   };
   hub.worlds = worlds;
@@ -25,14 +26,14 @@ export function registerWorld(hub, ctx, app) {
   hub.on(EVENTS.HELLO, (conn, msg) => {
     const playerId = verifyToken(app, msg.token);
     if (!playerId || !players.get(playerId)) {
+      // No player to ask: the page says which language it speaks.
       const n = texts.notifications.sessionExpired;
-      const locale = DEFAULT_LOCALE;
+      const locale = LOCALES.includes(msg.locale) ? msg.locale : DEFAULT_LOCALE;
       conn.send({ t: EVENTS.NOTIFICATION, notification: { kind: 'WARNING', title: localize(n.title, locale), body: localize(n.body, locale) } });
       return;
     }
     if (conn.playerId && conn.playerId !== playerId) conn.world?.leave(conn);
     conn.playerId = playerId;
-    if (msg.name !== undefined) conn.lanName = msg.name;
   });
 
   const signedIn = (fn) => (conn, msg) => conn.playerId && fn(conn, msg);
@@ -53,11 +54,17 @@ export function registerWorld(hub, ctx, app) {
     const started = ctx.services.challenges.start(conn.playerId, msg.challengeId);
     if (started) conn.send({ t: EVENTS.CHALLENGE_STARTED, ...started });
   }));
+  // The arena of the city the player flies in.
+  const inArena = (fn) => signedIn((conn, msg) => conn.world && fn(conn.world.arena, conn, msg));
+  hub.on(EVENTS.ARENA_JOIN, inArena((arena, conn, msg) => arena.join(conn, msg.role)));
+  hub.on(EVENTS.ARENA_READY, inArena((arena, conn, msg) => arena.ready(conn, msg.ready)));
+  hub.on(EVENTS.ARENA_LEAVE, inArena((arena, conn) => arena.leave(conn)));
   hub.onClose((conn) => conn.world?.leave(conn));
 
-  // The snapshot clock of every world.
+  // The clock of every world (time of day, the arena and its match), and the snapshots.
   let since = 0;
   hub.onTick((elapsed) => {
+    for (const w of worlds.values()) w.tick(elapsed);
     since += elapsed;
     if (since < 1 / REALTIME.worldSnapshotHz) return;
     since = 0;
