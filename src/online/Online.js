@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { EVENTS } from '../../shared/src/events.js';
-import { REALTIME } from '../../shared/src/constants.js';
+import { REALTIME, RIDER_MODES } from '../../shared/src/constants.js';
 import { createApi } from '../net/api.js';
 import { r2 } from '../net/protocol.js';
 import { Realtime } from '../net/realtime.js';
@@ -341,7 +341,9 @@ export class Online {
     if (this.moveTimer > 0) return;
     this.moveTimer = 1 / REALTIME.moveHz;
     const p = g.ctx.player;
-    this.realtime.send(EVENTS.PLAYER_MOVE, { p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: [r2(p.yaw), r2(p.pitch)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)] });
+    const move = { p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: [r2(p.yaw), r2(p.pitch)], v: [r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)], m: RIDER_MODES.indexOf(p.mode) };
+    if (p.mode !== 'fly') move.s = [r2(p.scooterPos.x), r2(p.scooterPos.y), r2(p.scooterPos.z), r2(p.scooterYaw)]; // others see where it stands
+    this.realtime.send(EVENTS.PLAYER_MOVE, move);
   }
 
   signedOut() {

@@ -120,6 +120,7 @@ export const SERVER_CONFIG = {
       boundsTolerance: 0.02,          // share of the roam ellipse beyond its edge
       ceilingTolerance: 5,            // metres above roam.ceiling
       groundTolerance: 3,             // metres below the terrain (water, a fall)
+      footTolerance: 1.5,             // metres a walker may be off the ground (+ ground.standHeight of src/config.js)
     },
   },
 

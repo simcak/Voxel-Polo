@@ -11,7 +11,7 @@ const PO = CONFIG.poi;
 const MC = CONFIG.ui.cityMap.colors;
 const P = CONFIG.palette;
 /** The colours of the map picture and its markers, explained under it (legend key → colour). */
-const LEGEND = { town: MC.town, house: MC.house, landmark: MC.landmark, water: MC.water, arena: MC.arena, you: P.highlight, players: P.marker };
+const LEGEND = { town: MC.town, house: MC.house, landmark: MC.landmark, water: MC.water, arena: MC.arena, you: P.highlight, scooter: P.wood, players: P.marker };
 
 /**
  * The map of the city (key M, a panel of the open world): the whole plan fitted to the screen, zoom with the wheel or
@@ -189,6 +189,7 @@ export class FullMap {
       kinds: this.kinds,
       auctions: mine ? world.auctions : [],
       me: p && { pos: p.pos, forward: p.forward },
+      scooter: p && p.mode !== 'fly' ? p.scooterPos : null,
       others: mine ? worldPlayers.positions() : [],
       focus: this.focus,
       tiers: this.tiers,

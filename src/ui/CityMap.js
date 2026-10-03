@@ -82,6 +82,7 @@ export class CityMap {
       arrow(g, S / 2 + dx * t, S / 2 + dz * t, dx, dz, MC.arena);
     }
     for (const pos of this.others?.() ?? []) dot(g, ...at(pos.x, pos.z), DOT, P.marker);
+    if (p.mode !== 'fly') dot(g, ...at(p.scooterPos.x, p.scooterPos.z), DOT, P.wood); // your scooter, parked or fallen
     north(g, S);
     arrow(g, S / 2, S / 2, p.forward.x, p.forward.z, P.highlight);
   }

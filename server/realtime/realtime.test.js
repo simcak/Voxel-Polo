@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENTS } from '../../shared/src/events.js';
 import { REALTIME, RIDER_MODES } from '../../shared/src/constants.js';
+import { CONFIG } from '../../src/config.js';
 import { createTestServer, guest, wsClient, waitUntil } from '../test/helpers.js';
 import { expectShapes } from '../test/shapes.js';
 
@@ -61,6 +62,30 @@ test('an impossible move (teleport, out of the map) is dropped', async () => {
   ca.close();
   cb.close();
   await server.close();
+});
+
+test('a walker stands on the ground (in the air it is dropped); others see the mode and the parked scooter', async () => {
+  const { server, b, ca, cb } = await twoPlayers();
+  try {
+    await ca.waitFor(EVENTS.WORLD_ROSTER, (m) => m.players.length === 2);
+    const region = server.ctx.hub.worlds.get('krakow').region;
+    const at = region.spawnAt;
+    const ground = region.heightAt(at.x, at.z);
+    const WALK = RIDER_MODES.indexOf('walk');
+    const scooter = [at.x + 2, ground, at.z, 0.5];
+    cb.send({ t: EVENTS.PLAYER_MOVE, p: [at.x, ground + CONFIG.ground.standHeight, at.z], r: [0, 0], v: [0, 0, 0], m: WALK, s: scooter });
+    const snap = await ca.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.players.some((x) => x[0] === b.player.id && x[6] === WALK));
+    const mine = snap.players.find((x) => x[0] === b.player.id);
+    assert.deepEqual(mine.slice(7), scooter.map((v) => Math.round(v * 100) / 100), 'the parked scooter');
+    const AIR = 20; // metres over the ground: nobody walks there
+    cb.send({ t: EVENTS.PLAYER_MOVE, p: [at.x + 1, ground + AIR, at.z], r: [0, 0], v: [0, 0, 0], m: WALK, s: scooter });
+    await pause(SETTLE_MS);
+    assert.equal(server.ctx.hub.positionOf(b.player.id, 'krakow')[1], ground + CONFIG.ground.standHeight, 'walking in the air is dropped');
+  } finally {
+    ca.close();
+    cb.close();
+    await server.close();
+  }
 });
 
 test('emotes: only the whitelist, one per cooldown; unknown messages and text are dropped', async () => {

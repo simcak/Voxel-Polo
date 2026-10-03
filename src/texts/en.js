@@ -291,6 +291,8 @@ export default {
       penaltyKeep: 'Penalty shot against you · save it!',
       penaltyWatch: 'Penalty shot · {name} shoots',
       roam: 'Free flight over {city} · the arrow shows the way to {arena}',
+      park: '{park} · park the scooter and walk',
+      parked: 'On foot · {run} run · {park} next to the scooter climbs back on',
     },
     howto: [
       'Throw the red Comet through the rival goal, the big floating <=>, from outside the shallow water in front of it (from the water it bounces off). The nearer the middle, the more points: only the one holding the Comet sees the rings. The frames and the penalty benches are solid.',
@@ -347,6 +349,8 @@ export default {
       ['arenaRoles', 'In the arena: pick your role for the match'],
       ['arenaPractice', 'In the arena: practice with bots (no coins)'],
       ['arenaLeave', 'In the arena: leave the line-up'],
+      ['park', 'In the city: park the scooter (low and slow) and walk · next to it, back on'],
+      ['run', 'On foot: run'],
     ],
     // Static texts of the page: index.html marks them with data-text="menu.solo" (paths under ui, see src/ui/i18n.js).
     menu: {
@@ -415,12 +419,12 @@ export default {
     },
     map: {
       title: 'Map · {city}',
-      north: 'N', legendTitle: 'What the map shows', legend: { town: 'Town', house: 'Houses', landmark: 'Landmarks', water: 'Water', arena: 'Arena', you: 'You', players: 'Other players' },
+      north: 'N', legendTitle: 'What the map shows', legend: { town: 'Town', house: 'Houses', landmark: 'Landmarks', water: 'Water', arena: 'Arena', you: 'You', scooter: 'Your scooter', players: 'Other players' },
       zoomIn: 'Zoom in', zoomOut: 'Zoom out', close: 'Close the map', centre: 'Back to me',
       filters: 'Show on the map',
       kinds: { SHOP: 'Shops', CRAFTING: 'Workshops', QUEST: 'Challenges', NPC: 'People', LOGIC: 'Puzzles', ARENA: 'Arena', AUCTION: 'Auctions', BANK: 'Banks' },
       tiers: 'Price bands', tier: 'Band {tier}', tierHint: 'Closer to the arena means dearer rent and buildings.',
-      you: 'You', players: 'Other players', moving: 'moves around the city every few hours',
+      you: 'You', scooter: 'Your scooter', players: 'Other players', moving: 'moves around the city every few hours',
       hint: 'Wheel or + and − zoom, drag to move, arrows pan, Esc or {key} closes.',
     },
     poi: {

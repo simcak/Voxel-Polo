@@ -41,3 +41,16 @@ test('only `keep` snapshots stay', () => {
   for (let i = 0; i < 10; i++) buf.push(i, []);
   assert.equal(buf.snaps.length, 3);
 });
+
+test('what a player does and where the scooter stands come from the newer snapshot', () => {
+  const buf = new SnapshotBuffer({ delay: 0, keep: 8 });
+  buf.push(0, [['a', 0, 50, 0, 0, 0, 0]]);
+  buf.push(1, [['a', 2, 1, 0, 0, 0, 2, 5, 0, 6, 1.5]]);
+  const s = buf.sample(0.5).get('a');
+  assert.equal(s.mode, 'walk');
+  assert.deepEqual(s.scooter, [5, 0, 6, 1.5]);
+  buf.push(2, [['a', 2, 9, 0, 0, 0, 0]]);
+  const flying = buf.sample(2).get('a');
+  assert.equal(flying.mode, 'fly');
+  assert.equal(flying.scooter, null);
+});

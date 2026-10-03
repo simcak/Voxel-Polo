@@ -130,6 +130,11 @@ export class WorldPlayers {
         r.yaw = s.yaw;
         r.pitch = s.pitch;
         r.speed = r.vel.length();
+        r.mode = s.mode; // walking players walk, their parked scooter stands where they left it
+        if (s.scooter) {
+          r.scooterPos.set(s.scooter[0], s.scooter[1], s.scooter[2]);
+          r.scooterYaw = s.scooter[3];
+        }
         r.orient();
       }
       const d = s ? r.pos.distanceTo(cam) : Infinity;

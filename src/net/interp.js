@@ -1,3 +1,4 @@
+import { RIDER_MODES } from '../../shared/src/constants.js';
 import { lerp, wrapAngle } from '../core/math.js';
 
 /**
@@ -12,7 +13,7 @@ export class SnapshotBuffer {
     this.snaps = [];             // { at, players: Map(id → [x, y, z, yaw, pitch]) }
   }
 
-  /** A world:snapshot arrived at local time `at`: players [id, x, y, z, yaw, pitch][]. */
+  /** A world:snapshot arrived at local time `at`: players [id, x, y, z, yaw, pitch, mode (, sx, sy, sz, syaw)][]. */
   push(at, players) {
     this.snaps.push({ at, players: new Map(players.map(([id, ...rest]) => [id, rest])) });
     if (this.snaps.length > this.keep) this.snaps.shift();
@@ -23,8 +24,9 @@ export class SnapshotBuffer {
   }
 
   /**
-   * Where everybody is at local time `now`: Map(id → { x, y, z, yaw, pitch }). A player missing from the newer of the
-   * two snapshots has left; one only in the newer has just come and stands there.
+   * Where everybody is at local time `now`: Map(id → { x, y, z, yaw, pitch, mode, scooter }). A player missing from the
+   * newer of the two snapshots has left; one only in the newer has just come and stands there. What they do (mode) and
+   * where their scooter stands ([x, y, z, yaw] while off it, else null) are the newer snapshot's.
    */
   sample(now) {
     const out = new Map();
@@ -45,6 +47,8 @@ export class SnapshotBuffer {
         z: lerp(na[2], nb[2], k),
         yaw: na[3] + wrapAngle(nb[3] - na[3]) * k,
         pitch: lerp(na[4], nb[4], k),
+        mode: RIDER_MODES[nb[5]] ?? RIDER_MODES[0],
+        scooter: nb.length > 6 ? nb.slice(6, 10) : null,
       });
     }
     return out;

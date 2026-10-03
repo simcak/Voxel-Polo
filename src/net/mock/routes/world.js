@@ -3,7 +3,7 @@
 import { CONFIG } from '../../../config.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { checkRun } from '../../../../shared/src/challengeProof.js';
-import { EMOTES, REALTIME } from '../../../../shared/src/constants.js';
+import { EMOTES, REALTIME, RIDER_MODES } from '../../../../shared/src/constants.js';
 import { maxRoamSpeed } from '../../../rules/restrictions.js';
 import { r2 } from '../../protocol.js';
 import { MockError } from '../server.js';
@@ -12,6 +12,7 @@ import { nameOf, nameSeed } from './profile.js';
 
 const M = CONFIG.mock;
 const MS = 1000;
+const FLYING = RIDER_MODES.indexOf('fly');
 
 /** Where bots fly: the landmarks of a city (world metres, at a height over every roof). */
 function waypoints(worldId) {
@@ -107,10 +108,12 @@ export function install(server) {
     for (const worldId of new Set([...world.peers.values()].map((w) => w.worldId))) {
       const peers = inWorld(worldId);
       const players = [];
-      for (const [, w] of world.peers) if (w.worldId === worldId && w.pos) players.push([server.state.player.id, ...w.pos.map(r2), r2(w.rot[0]), r2(w.rot[1])]);
+      for (const [, w] of world.peers) {
+        if (w.worldId === worldId && w.pos) players.push([server.state.player.id, ...w.pos.map(r2), r2(w.rot[0]), r2(w.rot[1]), w.mode, ...(w.scooter ?? [])]);
+      }
       for (const b of world.bots) {
         if (b.worldId !== worldId) continue;
-        players.push([b.id, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), 0]);
+        players.push([b.id, r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.yaw), 0, FLYING]);
         if (now > b.emoteAt) {
           b.emoteAt = now + server.between(M.bots.emoteEvery) * MS;
           server.emit(EVENTS.EMOTE_RECEIVED, { playerId: b.id, emoteId: server.pick(EMOTES) }, peers);
@@ -144,11 +147,13 @@ export function install(server) {
   server.on(EVENTS.WORLD_LEAVE, (peer) => leave(peer));
   server.on('disconnect', (peer) => leave(peer));
 
-  server.on(EVENTS.PLAYER_MOVE, (peer, { p, r }) => {
+  server.on(EVENTS.PLAYER_MOVE, (peer, { p, r, m, s }) => {
     const w = world.peers.get(peer);
     if (!w || !Array.isArray(p) || p.length !== 3) return;
     w.pos = p.map(Number);
     w.rot = Array.isArray(r) ? r.map(Number) : [0, 0];
+    w.mode = RIDER_MODES[m] ? m : FLYING;
+    w.scooter = w.mode !== FLYING && Array.isArray(s) && s.length === 4 ? s.map(r2) : null;
   });
 
   server.on(EVENTS.EMOTE_SEND, (peer, { emoteId }) => {

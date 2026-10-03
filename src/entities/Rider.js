@@ -22,7 +22,7 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  * A player or bot. Controllers fill `intent`; the rider turns it into motion.
  * The same rules run for everyone, so AI and player play the same game.
  *
- * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot to the scooter
+ * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot (to the scooter, or away from a parked one)
  *       'mount' climbing back on · 'bench' sitting out a foul
  * controller: 'ai' | 'local' (the player in this browser) | 'remote' (a LAN player, see Simulation)
  */
@@ -52,6 +52,7 @@ export class Rider {
     this.modeTime = 0;
     this.scooterPos = new THREE.Vector3();
     this.scooterYaw = 0;
+    this.parked = false;              // the scooter stands where it was parked: walking does not climb back on
     this.benchSpot = new THREE.Vector3();
     this.benchTrip = { from: new THREE.Vector3(), time: 0, t: 0, yaw: 0 }; // flying to the bench after a foul
     this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
@@ -85,7 +86,7 @@ export class Rider {
     this.anim = { throw: 0, catch: 0, cheer: 0 };  // one-shot animation timers read by RiderView
     this.charge01 = 0;                // aimed-throw wind-up, set by the player controller
     this.turnRate = 0;
-    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false };
+    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false, run: false };
     this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, loaded: 0, fired: 0, hits: 0, hit: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
@@ -182,6 +183,7 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.mode = 'fly';
+    this.parked = false;
     this.stun = this.recover = this.invuln = this.protectedTime = this.stall = 0;
     this.reachTime = this.shoveTime = this.slow.time = 0;
     this.turbo.time = 0;

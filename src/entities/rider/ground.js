@@ -1,5 +1,5 @@
-// A rider off the scooter or near the ground: the cushion over the ground, falling off, walking back, taking off,
-// the trip to the bench after a foul.
+// A rider off the scooter or near the ground: the cushion over the ground, falling off, parking and walking (running),
+// climbing back on, taking off, the trip to the bench after a foul.
 // A part of Rider (entities/Rider.js adds these members to its prototype).
 
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ const F = CONFIG.flight;
 const G = CONFIG.ground;
 const PH = CONFIG.physics;
 const FOUL = CONFIG.rules.foul;
+const PARK = G.park;
 const flat = new THREE.Vector3();
 
 export const groundPart = {
@@ -22,9 +23,42 @@ export const groundPart = {
     this.vel.y = Math.min(0, this.vel.y + G.cushion * k * dt);
   },
 
+  /** Low and slow enough over the ground to park the scooter. */
+  canPark(pitch) {
+    return this.ready && this.pos.y - pitch.groundAt(this.pos) <= PARK.maxHeight && this.vel.length() <= PARK.maxSpeed;
+  },
+
+  /** Parks the scooter on the ground below and walks on: it stays there until you climb back on (unpark). */
+  park(pitch) {
+    if (!this.canPark(pitch)) return false;
+    const floor = pitch.groundAt(this.pos);
+    this.scooterPos.set(this.pos.x, floor, this.pos.z);
+    pitch.clearFlat(this.scooterPos, G.pickupRadius);
+    this.scooterPos.y = pitch.groundAt(this.scooterPos);
+    this.scooterYaw = this.yaw;
+    this.endDrift(false);
+    Object.assign(this, { mode: 'walk', modeTime: 0, parked: true, speed: 0, pitch: 0, trick: null });
+    this.trickRotation.set(0, 0, 0);
+    this.vel.set(0, 0, 0);
+    this.pos.y = floor + G.standHeight;
+    this.events.emit('rider:parked', { rider: this });
+    return true;
+  },
+
+  /** Next to the parked scooter: climb back on. */
+  unpark() {
+    if (this.mode !== 'walk' || !this.parked) return false;
+    if (Math.hypot(this.scooterPos.x - this.pos.x, this.scooterPos.z - this.pos.z) > PARK.mountRadius) return false;
+    this.parked = false;
+    this.mode = 'mount';
+    this.modeTime = G.mountTime;
+    this.vel.set(0, 0, 0);
+    return true;
+  },
+
   updateWalk(dt, pitch) {
     const i = this.intent;
-    const speed = G.walkSpeed * (pitch.inWater(this.pos) ? G.waterWalk : 1);
+    const speed = G.walkSpeed * (pitch.inWater(this.pos) ? G.waterWalk : 1) * (i.run ? G.runFactor : 1);
     flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(i.throttle).addScaledVector(this.right, i.strafe);
     if (flat.lengthSq() > 1) flat.normalize();
     this.vel.lerp(flat.multiplyScalar(speed), dampFactor(10, dt));
@@ -34,7 +68,7 @@ export const groundPart = {
     this.pos.y = pitch.groundAt(this.pos) + G.standHeight;
     const dx = this.scooterPos.x - this.pos.x;
     const dz = this.scooterPos.z - this.pos.z;
-    if (dx * dx + dz * dz < G.pickupRadius ** 2) {
+    if (!this.parked && dx * dx + dz * dz < G.pickupRadius ** 2) {
       this.mode = 'mount';
       this.modeTime = G.mountTime;
       this.vel.set(0, 0, 0);
@@ -100,6 +134,7 @@ export const groundPart = {
     this.scooterYaw = rand(0, Math.PI * 2);
     this.mode = 'down';
     this.modeTime = G.dazeTime;
+    this.parked = false;
     this.stun = this.recover = this.shoveTime = this.reachTime = 0;
     this.shield = false;
     this.trick = null;

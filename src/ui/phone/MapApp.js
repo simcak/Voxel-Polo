@@ -32,6 +32,7 @@ export const mapApp = () => {
       drawMap(g, { width: size, height: size, center: { x: p.pos.x, z: p.pos.z }, scale, zoom: CONFIG.phone.mapZoom }, {
         region, worldId: game.ctx.pitch.arena, pois: mine ? world.pois : [], kinds: new Set(Object.keys(CONFIG.poi.kinds)),
         auctions: mine ? world.auctions : [], me: { pos: p.pos, forward: p.forward }, others: mine ? game.worldPlayers.positions() : [],
+        scooter: p.mode !== 'fly' ? p.scooterPos : null,
         focus: null, tiers: false, time: performance.now() / 1000, names: { districts: false, landmarks: false, places: true },
       });
     },

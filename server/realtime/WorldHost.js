@@ -7,6 +7,7 @@
 // one they stay members, but busy (out of the snapshots, their moves ignored).
 import { EMOTES, RIDER_MODES } from '../../shared/src/constants.js';
 import { EVENTS } from '../../shared/src/events.js';
+import { CONFIG } from '../../src/config.js';
 import { DayClock } from '../../src/core/DayClock.js';
 import { r2 } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
@@ -23,10 +24,12 @@ import { dayStamp } from './matchLoop.js';
  */
 
 const MV = SERVER_CONFIG.realtime.move;
+const G = CONFIG.ground;
 /** The look without a skin item (SKIN_IDS). */
 export const DEFAULT_SKIN = 'DEFAULT';
 const MS = 1000;
 const FLYING = RIDER_MODES.indexOf('fly');
+const WALKING = RIDER_MODES.indexOf('walk');
 
 const isVec = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
 
@@ -105,25 +108,35 @@ export class WorldHost {
     m.scooter = null;
   }
 
+  /** On the ground of the city or in the air over it, inside the map and under the ceiling. */
+  possible(x, y, z) {
+    const R = this.region;
+    return inBounds(R, { x, z }, MV.boundsTolerance) && y <= R.ceiling + MV.ceilingTolerance && y >= R.heightAt(x, z) - MV.groundTolerance;
+  }
+
   /**
-   * player:move { p, r, v, m?, s? }: stored when it is possible, dropped otherwise (and always while busy).
+   * player:move { p, r, v, m?, s? }: stored when it is possible, dropped otherwise (and always while busy). A walker
+   * stands on the ground and moves at running speed at most; a scooter they are off stands on the ground of the map.
    * @returns {number[] | null} the accepted position
    */
   move(conn, msg, now) {
     const m = this.members.get(conn.playerId);
     if (!m || m.conn !== conn || m.busy || !isVec(msg.p, 3) || !isVec(msg.r, 2) || !isVec(msg.v, 3)) return null;
     const [x, y, z] = msg.p;
-    const R = this.region;
-    if (!inBounds(R, { x, z }, MV.boundsTolerance) || y > R.ceiling + MV.ceilingTolerance || y < R.heightAt(x, z) - MV.groundTolerance) return null;
+    const mode = msg.m === undefined ? FLYING : msg.m;
+    if (!Number.isInteger(mode) || !RIDER_MODES[mode] || !this.possible(x, y, z)) return null;
+    const walking = mode === WALKING;
+    if (walking && Math.abs(y - G.standHeight - this.region.heightAt(x, z)) > MV.footTolerance) return null;
     if (m.placed) {
       const dt = (now - m.at) / MS;
-      const reach = maxRoamSpeed(this.worldId, m.restrictions) * (1 + MV.speedTolerance) * dt + MV.slackMeters;
-      if (Math.hypot(x - m.p[0], y - m.p[1], z - m.p[2]) > reach) return null;
+      const top = walking && m.mode === WALKING ? G.walkSpeed * G.runFactor : maxRoamSpeed(this.worldId, m.restrictions);
+      if (Math.hypot(x - m.p[0], y - m.p[1], z - m.p[2]) > top * (1 + MV.speedTolerance) * dt + MV.slackMeters) return null;
     }
     m.p = [x, y, z];
     m.r = [msg.r[0], msg.r[1]];
-    m.mode = Number.isInteger(msg.m) && RIDER_MODES[msg.m] ? msg.m : FLYING;
-    m.scooter = m.mode !== FLYING && isVec(msg.s, 4) ? msg.s : null;
+    m.mode = mode;
+    const s = msg.s;
+    m.scooter = mode !== FLYING && isVec(s, 4) && this.possible(s[0], s[1], s[2]) ? s : null;
     m.at = now;
     m.placed = true;
     return m.p;

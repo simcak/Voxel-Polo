@@ -292,6 +292,8 @@ export default {
       penaltyKeep: 'Trestné střílení proti tobě · chyť to!',
       penaltyWatch: 'Trestné střílení · střílí {name}',
       roam: 'Volný let nad městem {city} · šipka ukazuje cestu do arény {arena}',
+      park: '{park} · zaparkovat skútr a jít pěšky',
+      parked: 'Pěšky · {run} běh · {park} u skútru zpátky na něj',
     },
     howto: [
       'Hoď červenou Kometu soupeřovou bránou, velkým vznášejícím se <=>, zpoza mělké vody před ní (z vody se odrazí). Čím blíž středu, tím víc bodů: kruhy vidí jen ten, kdo drží Kometu. Rámy a trestné lavice jsou pevné.',
@@ -348,6 +350,8 @@ export default {
       ['arenaRoles', 'V aréně: výběr role pro zápas'],
       ['arenaPractice', 'V aréně: trénink s boty (bez coinů)'],
       ['arenaLeave', 'V aréně: odhlásit se ze sestavy'],
+      ['park', 'Ve městě: zaparkovat skútr (nízko a pomalu) a jít pěšky · u skútru zpátky na něj'],
+      ['run', 'Pěšky: běh'],
     ],
     menu: {
       city: 'Město', play: 'Vzlétnout nad městem {city}', playOffline: 'Vzlétnout nad městem {city} (offline)',
@@ -415,12 +419,12 @@ export default {
     },
     map: {
       title: 'Mapa · {city}',
-      north: 'S', legendTitle: 'Co je na mapě', legend: { town: 'Město', house: 'Domy', landmark: 'Památky', water: 'Voda', arena: 'Aréna', you: 'Ty', players: 'Ostatní hráči' },
+      north: 'S', legendTitle: 'Co je na mapě', legend: { town: 'Město', house: 'Domy', landmark: 'Památky', water: 'Voda', arena: 'Aréna', you: 'Ty', scooter: 'Tvůj skútr', players: 'Ostatní hráči' },
       zoomIn: 'Přiblížit', zoomOut: 'Oddálit', close: 'Zavřít mapu', centre: 'Zpět na mě',
       filters: 'Co ukázat na mapě',
       kinds: { SHOP: 'Obchody', CRAFTING: 'Dílny', QUEST: 'Výzvy', NPC: 'Lidé', LOGIC: 'Hádanky', ARENA: 'Aréna', AUCTION: 'Aukce', BANK: 'Banky' },
       tiers: 'Pásma cen', tier: 'Pásmo {tier}', tierHint: 'Blíž k aréně je dražší nájem i budovy.',
-      you: 'Ty', players: 'Ostatní hráči', moving: 'po pár hodinách se stěhuje jinam',
+      you: 'Ty', scooter: 'Tvůj skútr', players: 'Ostatní hráči', moving: 'po pár hodinách se stěhuje jinam',
       hint: 'Kolečko nebo + a − přiblíží, táhni myší, šipky posunou, Esc nebo {key} zavře.',
     },
     poi: {
