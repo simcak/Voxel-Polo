@@ -10,8 +10,8 @@ import { CHALLENGE_PROOF as P } from './constants.js';
 const MS = 1000;
 const SAMPLE_LENGTH = 4;
 
-/** @param {Vec3} a @param {Vec3} b */
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** The distance of two points. @param {Vec3} a @param {Vec3} b */
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** @param {number[]} s @returns {Vec3} */
 const point = (s) => ({ x: s[1], y: s[2], z: s[3] });
 

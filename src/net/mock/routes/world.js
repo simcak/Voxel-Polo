@@ -3,7 +3,7 @@
 import { CONFIG } from '../../../config.js';
 import { DayClock } from '../../../core/DayClock.js';
 import { EVENTS } from '../../../../shared/src/events.js';
-import { checkRun } from '../../../../shared/src/challengeProof.js';
+import { checkRun, dist } from '../../../../shared/src/challengeProof.js';
 import { EMOTES, REALTIME, RIDER_MODES } from '../../../../shared/src/constants.js';
 import { maxRoamSpeed } from '../../../rules/restrictions.js';
 import { r2 } from '../../protocol.js';
@@ -34,8 +34,6 @@ function challengeOut(server, c) {
   }
   return out;
 }
-
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /**
  * Checks a flight against its challenge: a RINGS flight exactly like the server (shared checkRun: the run token it
