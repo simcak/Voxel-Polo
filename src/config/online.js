@@ -72,6 +72,9 @@ export default {
   chat: { typing: 0.7 },
   // Notifications (toasts): seconds on screen, how many at once.
   toasts: { life: 7, max: 4 },
+  // The panel of the arena (in it, or signed up): the result of the last match stays `resultSec` seconds after the
+  // way back; the line-up lists at most `seatsShown` people per team.
+  arenaPanel: { resultSec: 25, seatsShown: 6 },
   // The money UI: seconds the coins of an outcome count up (none with reduced motion), transactions shown.
   // Loans: the amount asked for at first and the step of its field.
   // Hours a scooter can be rented for in a scooter shop; the price an offer starts with (the player sets it).
@@ -97,7 +100,6 @@ export default {
     timeout: 6,                 // seconds before a REST call counts as failed
     probeTimeout: 2,            // seconds the first call may take before the game decides it is offline
     reconnect: [1, 15],         // seconds before the realtime connection tries again (doubling up to the second value)
-    lanRetry: 2,                // seconds before a LAN lobby without the shared connection tries again
     sessionKey: 'skyhoop.session.v1', // localStorage: the guest token
     autostartKey: 'skyhoop.autostart', // sessionStorage: take off right after a reload for a new language
   },

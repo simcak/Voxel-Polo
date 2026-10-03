@@ -342,10 +342,6 @@ body {
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
-.arrival__text { margin: 0; }
-.arrival__people { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.arrival__people li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; background: var(--paper-shade); }
-.arrival__people li.is-here { background: color-mix(in srgb, var(--accent) 35%, var(--paper)); }
 .pullup {
   position: absolute;
   left: 50%;
@@ -542,14 +538,6 @@ body {
 .setting--check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
 
 .screen__title { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; }
-.end-title { color: var(--team, var(--ink)); text-shadow: 3px 3px 0 var(--ink); font-size: clamp(28px, 6vw, 40px); text-wrap: balance; }
-.end-reason { margin: 0; color: var(--ink-soft); }
-.final { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
-.final__dash { color: var(--ink-soft); }
-.stats { width: 100%; border-collapse: collapse; font-size: var(--fs-base); }
-.stats th, .stats td { padding: 6px 0; border-bottom: 2px dotted var(--paper-shade); }
-.stats th { font-weight: 400; text-align: left; color: var(--ink-soft); }
-.stats td { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ── Reading UI: welcome, login, phone, dialogues, outcomes, shops ──────────
    A legible font (--font-read) at --fs-* sizes (× the player's font scale) and the light or dark reading colours
@@ -874,13 +862,30 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .wheel__item.is-picked, .wheel__item:focus-visible { background: var(--ui-accent); color: var(--ui-on-accent); outline: 3px solid var(--ui-focus); transform: translate(calc(-50% + var(--x) * var(--r)), calc(-50% + var(--y) * var(--r))) scale(1.15); }
 .wheel__hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; margin: 0; padding: 8px; text-align: center; background: var(--ui-surface); color: var(--ui-text); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ui-border); }
 
-/* The menu in the arena and the prize */
-.arrival__setup { display: flex; flex-direction: column; gap: 14px; }
-.choices--humans { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.prize { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
-.prize strong { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
-.prize__net { font-family: var(--font-display); font-size: 26px; color: var(--ink); }
-.prize small { flex-basis: 100%; color: var(--ink-soft); font-family: var(--font-read); font-size: var(--fs-small); }
+/* The arena of the city (src/ui/ArenaPanel.js): on the HUD, its buttons take clicks when the mouse is free. */
+.arena { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font: var(--fs-small) / 1.35 var(--font-read); }
+.arena__title { margin: 0; font: 400 15px var(--font-display); text-transform: uppercase; }
+.arena__status { margin: 0; font-weight: 700; }
+.arena__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.arena__team { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: var(--paper-shade); box-shadow: inset 4px 0 0 0 var(--team); }
+.arena__teamname { font-family: var(--font-display); font-weight: 400; font-size: 12px; text-transform: uppercase; }
+.arena__team ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.arena__team li { display: flex; align-items: center; gap: 6px; }
+.arena__team li.is-mine { font-weight: 700; }
+.arena__team small, .arena__team li small { color: var(--ink-soft); }
+.arena__role { display: inline-flex; }
+.arena__roles, .arena__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.arena__btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; border: 0; cursor: pointer; pointer-events: auto;
+  background: var(--paper); color: var(--ink); font: var(--fs-small) var(--font-read); box-shadow: inset 0 0 0 2px var(--ink);
+}
+.arena__btn[aria-pressed='true'] { background: var(--accent); font-weight: 700; }
+.arena__btn kbd { font: 400 11px var(--font-display); padding: 1px 4px; background: var(--ink); color: var(--paper); }
+.arena__result { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); box-shadow: inset 0 0 0 2px var(--ink); }
+.arena__result strong { font: 400 14px var(--font-display); text-transform: uppercase; }
+.arena__result small { color: var(--ink-soft); }
+.arena__stats { border-collapse: collapse; }
+.arena__stats th { padding-right: 10px; text-align: left; font-weight: 400; color: var(--ink-soft); }
 
 /* DevPanel (development builds) */
 .devpanel { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--ui-surface); color: var(--ui-text); font-family: var(--font-read); box-shadow: inset 0 0 0 3px var(--ui-bad); }

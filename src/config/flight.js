@@ -167,7 +167,12 @@ export default {
       phone: ['KeyP'],
       map: ['KeyM'],
       emote: ['KeyG'],
-      interact: ['Enter'],
+      interact: ['Enter'],      // also: in the arena, sign up for the match, then ready / not ready
+      // The arena of the city (its panel): pick the role (one key per role, in the order of roles), practise against
+      // bots on your own, leave the line-up.
+      arenaRoles: ['Digit1', 'Digit2', 'Digit3'],
+      arenaPractice: ['Digit4'],
+      arenaLeave: ['Digit0'],
     },
   },
 };

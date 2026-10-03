@@ -45,7 +45,6 @@ export function seedState(now) {
     leaderboards: {},
     joinedAt: null,
     scamSent: false,
-    matchmaking: null,
-    matches: {},
+    arenas: {},                // worldId → the arena of that city (routes/arena.js)
   };
 }

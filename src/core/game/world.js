@@ -1,4 +1,5 @@
-// The online world of the page: taking off into the shared city, the language, the places, toasts of the online part.
+// The world of the page: taking off into the city (shared when signed in, alone offline), the language, the places,
+// toasts of the online part.
 // A part of Game (core/Game.js adds these members to its prototype).
 
 import { CONFIG } from '../../config.js';
@@ -8,12 +9,19 @@ import { flightLimits } from '../../rules/restrictions.js';
 import { refreshCountdowns } from '../../ui/money.js';
 
 export const worldPart = {
-  /** Takes off over the city of the shared world (signed in only): its square, then the phone, shops and the arena. */
+  /**
+   * Takes off over the city: the shared world when signed in (the phone, shops, other players, the arena's matches),
+   * the city alone offline (its arena offers practice). With a server but nobody signed in, the login comes first.
+   */
   startWorld() {
-    if (this.online.status !== 'online') return;
+    const status = this.online.status;
+    if (status === 'login' || status === 'connecting') {
+      this.menus.focusLogin?.();
+      return;
+    }
     if (!CONFIG.arenas[this.settings.arena]?.roam) this.settings.arena = CONFIG.world.defaultArena;
-    this.welcome.open && this.welcome.done();
-    this.mode = 'online';
+    if (this.welcome.open) this.welcome.done();
+    this.shared = status === 'online';
     this.startRoam();
   },
 
@@ -49,7 +57,7 @@ export const worldPart = {
     this.settings.locale = locale;
     saveSettings(this.settings);
     try {
-      if (this.mode === 'online') sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
+      if (this.shared) sessionStorage.setItem(CONFIG.server.autostartKey, 'world');
     } catch {
       // without storage the player takes off from the menu
     }
@@ -68,33 +76,38 @@ export const worldPart = {
     if (flag === 'world') this.startWorld();
   },
 
-  /** The open world around the player: other players, the places, the one to enter, the map and the restrictions. */
+  /**
+   * The world around the player: other players (also while a match of the arena is on), and while riding around the
+   * places, the one to enter, the rings, the map, the restrictions and the arena's panel.
+   */
   updateWorld(dt) {
     const { ctx } = this;
     const p = ctx.player;
-    const shared = this.mode === 'online' && this.sim === this.localSim && this.sim.phase === 'roam' && !!ctx.pitch.region;
     const world = this.online.stores.world.get();
-    const here = shared && world.worldId === ctx.pitch.arena;
+    const here = this.shared && !!ctx.pitch.region && world.worldId === ctx.pitch.arena && this.ui !== 'menu';
+    const roaming = here && this.sim === this.localSim && this.sim.phase === 'roam';
     const time = performance.now() / 1000;
     this.worldPlayers.update(dt, time, here);
-    this.pois.set(here ? world.pois : [], here ? world.auctions : [], here ? ctx.pitch.region : null, ctx.pitch.arena);
-    this.pois.update(time, ctx.camera, here);
-    this.rings.set(here ? world.challenges : []);
-    this.challenges.update(dt, here && (this.ui === 'playing' || this.panelOpen));
+    this.pois.set(roaming ? world.pois : [], roaming ? world.auctions : [], roaming ? ctx.pitch.region : null, ctx.pitch.arena);
+    this.pois.update(time, ctx.camera, roaming);
+    this.rings.set(roaming ? world.challenges : []);
+    this.challenges.update(dt, roaming && (this.ui === 'playing' || this.panelOpen));
     const run = this.challenges.status();
-    this.rings.update(time, run && { challengeId: this.challenges.run.challengeId, next: run.rings }, here);
+    this.rings.update(time, run && { challengeId: this.challenges.run.challengeId, next: run.rings }, roaming);
     this.hud.challenge(run && {
       label: run.label, countdown: run.countdown,
       time: fmt(CONFIG.ui.challenge.time, { time: formatSeconds(run.clock, CONFIG.locale.current), limit: formatSeconds(run.limit, CONFIG.locale.current) }),
       rings: fmt(CONFIG.ui.challenge.rings, { n: run.rings, of: run.of }),
     });
-    if (p) p.limits = shared ? flightLimits(this.online.restrictions) : null; // the arena ignores them
-    this.place = here && p && this.ui === 'playing' ? this.pois.nearest(p.pos, 0) : null; // any speed: the prompt says to slow down
+    if (p) p.limits = roaming ? flightLimits(this.online.restrictions) : null; // the arena's matches ignore them
+    // Any speed: the prompt says to slow down. In the arena Enter is the arena's (its panel).
+    this.place = roaming && p && this.ui === 'playing' && !this.atArena ? this.pois.nearest(p.pos, 0) : null;
     this.hud.prompt(this.place, !!this.place && !this.placeReachable());
     if (this.ui === 'map') this.fullMap.update(time);
     if (this.ui === 'phone') this.phone.update();
     if (this.ui === 'shop') refreshCountdowns(this.placePanel.node);
     this.hud.phoneShown(this.roaming && this.online.status === 'online');
+    this.updateArena();
   },
 
   /** Messages, notifications and errors of the online part as toasts; a toast opens what it is about. */
@@ -107,7 +120,6 @@ export const worldPart = {
       this.toasts.show(notification, target);
     });
     events.on('world:interact', ({ poi }) => this.interact(poi));
-    events.on('online:matchFound', (found) => this.onMatchFound(found));
     events.on('online:matchPrize', (prize) => this.onMatchPrize(prize));
     events.on('online:error', ({ error }) => this.toasts.show({ kind: 'WARNING', title: CONFIG.ui.errors[error.code] ?? CONFIG.ui.errors.INTERNAL }));
     this.online.stores.inbox.on(() => this.hud.phoneBadge(this.phoneBadge()));

@@ -2,13 +2,13 @@ import { CONFIG } from '../config.js';
 import { EVENTS } from '../../shared/src/events.js';
 
 // Messages of the match protocol of the game (net/protocol.js): they go to NetClient, the rest are world events.
-const MATCH_MESSAGES = new Set(['welcome', 'lobby', 'start', 'snap', 'end']);
+const MATCH_MESSAGES = new Set(['start', 'snap', 'end']);
 const OPEN = 1;                  // WebSocket.OPEN (the mock socket uses the same number)
 
 /**
  * The page's one realtime connection (docs/CLAUDE.md §6.4). It opens while somebody uses it (the world after the
- * guest login, a LAN lobby, a match) and closes when nobody does. Its first message is `hello` with the token (and the
- * LAN name). World events of shared/src/events.js go to `on(EVENTS.X, fn)`, the match protocol to `onMatch(fn)`
+ * guest login) and closes when nobody does. Its first message is `hello` with the token and the language. World
+ * events of shared/src/events.js go to `on(EVENTS.X, fn)`, the match protocol of the arena to `onMatch(fn)`
  * (NetClient). While it is in use it reconnects after a pause that doubles (CONFIG.server.reconnect).
  */
 export class Realtime {
@@ -28,7 +28,7 @@ export class Realtime {
     return !!this.openSocket;
   }
 
-  /** Starts using the connection for `user` ('world', 'lan'…); `hello` adds fields to the first message. */
+  /** Starts using the connection for `user` ('world'); `hello` adds fields to the first message. */
   use(user, hello = {}) {
     if (!this.openSocket) return;
     const changed = Object.entries(hello).some(([k, v]) => this.hello[k] !== v);

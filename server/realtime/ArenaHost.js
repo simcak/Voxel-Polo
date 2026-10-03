@@ -8,7 +8,7 @@
 import { ARENA_PHASES } from '../../shared/src/constants.js';
 import { EVENTS } from '../../shared/src/events.js';
 import { CONFIG } from '../../src/config.js';
-import { teamSlots } from '../../src/net/protocol.js';
+import { pickSeat } from '../../src/net/protocol.js';
 import { arenaMatch } from '../../src/world/Pitch.js';
 import { SERVER_CONFIG } from '../config.js';
 import { newId } from '../lib/ids.js';
@@ -21,20 +21,6 @@ import { tickMatch } from './matchLoop.js';
 
 const A = SERVER_CONFIG.arena;
 const [IDLE, GATHERING, RUNNING] = ARENA_PHASES;
-
-/**
- * Where a player who wants `role` sits: on the team with fewer people (the first one on a tie), in that role when a
- * place of it is free there, else in the first free place of that team; null when every place is taken.
- * @param {{ team: string, role: string, index: number }[]} seats @param {string[]} teams @param {string} role
- */
-export function pickSeat(seats, teams, role) {
-  const people = (team) => seats.filter((s) => s.team === team).length;
-  for (const team of [...teams].sort((a, b) => people(a) - people(b))) {
-    const free = teamSlots().filter((slot) => !seats.some((s) => s.team === team && s.role === slot.role && s.index === slot.index));
-    if (free.length) return { team, ...(free.find((slot) => slot.role === role) ?? free[0]) };
-  }
-  return null;
-}
 
 export class ArenaHost {
   /**

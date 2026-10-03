@@ -1,5 +1,5 @@
 // The shared world: who is in it (a few bots fly between the landmarks and send emotes), snapshots, emotes, places on
-// the map, challenges with their proofs and leaderboards, and ONLINE matchmaking with the prize after a match.
+// the map, challenges with their proofs and leaderboards. The arena of the city is routes/arena.js.
 import { CONFIG } from '../../../config.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { checkRun } from '../../../../shared/src/challengeProof.js';
@@ -138,6 +138,7 @@ export function install(server) {
     server.state.joinedAt ??= server.now();
     spawnBots(worldId);
     server.emit(EVENTS.WORLD_ROSTER, { players: roster(worldId) }, inWorld(worldId));
+    server.arenaState?.(peer, worldId);
     world.snapshotTimer ??= setInterval(snapshot, MS / REALTIME.worldSnapshotHz);
   });
   server.on(EVENTS.WORLD_LEAVE, (peer) => leave(peer));
@@ -225,18 +226,6 @@ export function install(server) {
     if (c && s.outcome?.verdict === 'GOOD') server.state.challenges.done[c.id] = true;
   });
 
-  // ── Matchmaking ──
-  server.route('matchmakingJoin', ({ body }) => {
-    if (body.mode !== 'ONLINE' || !CONFIG.arenas[body.arenaId]) throw new MockError('VALIDATION', 'settings');
-    server.state.matchmaking = { settings: { ...body }, at: server.now() + M.matchmaking.wait * MS };
-    return { status: 'QUEUED', queued: 1 };
-  });
-
-  server.route('matchmakingLeave', () => {
-    server.state.matchmaking = null;
-    return { status: 'IDLE' };
-  });
-
   server.onTick((now) => {
     const st = server.state;
     const logic = F.challenges.find((c) => c.kind === 'LOGIC');
@@ -244,26 +233,5 @@ export function install(server) {
       st.challenges.logicIndex += 1;
       st.challenges.logicUntil = now + server.hours(logic.activeHours);
     }
-    const mm = st.matchmaking;
-    if (mm && now > mm.at) {
-      st.matchmaking = null;
-      const matchId = server.id('match');
-      st.matches[matchId] = { settings: mm.settings };
-      const humans = Math.min(mm.settings.humansPerTeam, M.matchmaking.found);
-      const players = [{ id: st.player.id, nickname: server.publicName, skinId: st.player.skinId, team: '' }];
-      for (let i = 1; i < humans * 2; i++) players.push({ id: `mm-${i}`, nickname: nameOf(server, nameSeed(server)), skinId: server.pick(M.bots.skins), team: '' });
-      server.emit(EVENTS.MATCH_FOUND, { matchId, settings: mm.settings, players });
-    }
   });
-
-  /** The local match standing in for the server's ended: the prize is taxed income, like the server would pay. */
-  server.reportMatch = (matchId, { won, goals }) => {
-    if (!server.state.matches[matchId]) return;
-    delete server.state.matches[matchId];
-    const P = M.prize;
-    const amounts = server.taxed(P.played + (won ? P.win : 0) + goals * P.goal);
-    const tx = server.book({ amount: amounts.netAmount, type: 'INCOME', reasonCode: 'MATCH_PRIZE', description: server.both('txPrize'), ...amounts });
-    server.emit(EVENTS.MATCH_PRIZE, { matchId, transaction: server.txOut(tx) });
-    server.save();
-  };
 }

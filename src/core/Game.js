@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
 import { bindFeedback } from './feedback.js';
-import { arrivalPart } from './game/arrival.js';
-import { lanPart } from './game/lan.js';
+import { arenaPart } from './game/arena.js';
 import { panelsPart } from './game/panels.js';
 import { worldPart } from './game/world.js';
 import { Input } from './Input.js';
@@ -28,6 +27,7 @@ import { Menus } from '../ui/Menus.js';
 import { keysFor } from '../ui/text.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
+import { NetClient } from '../net/NetClient.js';
 import { Online } from '../online/Online.js';
 import { Welcome } from '../ui/Welcome.js';
 import { FullMap } from '../ui/FullMap.js';
@@ -41,6 +41,7 @@ import { inboxApp } from '../ui/phone/InboxApp.js';
 import { mapApp } from '../ui/phone/MapApp.js';
 import { chatApp } from '../ui/phone/ChatApp.js';
 import { DialoguePanel } from '../ui/DialoguePanel.js';
+import { ArenaPanel } from '../ui/ArenaPanel.js';
 import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
 import { loansTab } from '../ui/phone/loansTab.js';
 import { shopPlace } from '../ui/ShopPlace.js';
@@ -63,7 +64,7 @@ const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
 const SC = CONFIG.scooter;
 const MS = CONFIG.missiles;
-const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or the free flight before it) is on
+const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while riding around or a match is on
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
 const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
@@ -71,9 +72,10 @@ const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
- * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'arrival' (flown into the arena during the
- * free flight: the match menu) · 'over' (end screen) · a panel of the open world: 'phone', 'map', 'shop', 'dialogue'.
- * The Simulation (local play) or a LAN mirror (see net/) owns the game state in `ctx`.
+ * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · a panel of the open world: 'phone', 'map',
+ * 'shop', 'dialogue', 'outcome'. Riding around the city and the matches of its arena are both 'playing': a match only
+ * changes who owns the game state in `ctx`, the local Simulation (riding around, practice) or the Mirror of a match
+ * the server runs (net/).
  */
 export class Game {
   constructor(root) {
@@ -105,7 +107,8 @@ export class Game {
     // Ball commands of the player: run here in single-player (a LAN client sends them to the server instead).
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
     this.localCommand = ctx.command;
-    this.mirror = new Mirror(ctx);        // a LAN match, when this page came from the LAN server
+    this.mirror = new Mirror(ctx);        // a match of the arena the server runs
+    this.net = null;                      // its channel on the realtime connection (once the source is known)
     this.online = new Online(this);       // the economy and the shared world (a server, the mocks, or offline)
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
@@ -123,26 +126,34 @@ export class Game {
     this.challenges = new ChallengeRun(this);
     this.emoteWheel = new EmoteWheel(root, this);
     this.dialogue = new DialoguePanel(root, this);
+    this.arenaPanel = new ArenaPanel(root, this);
     this.bindOnline();
     this.hud.cityMap.others = () => this.worldPlayers.positions();
     this.place = null;                // the place of the city the player could enter now (Enter)
     this.online.stores.player.on(() => this.refreshPlayerSkin());
     this.ui = 'menu';
-    this.mode = 'solo';               // 'solo' (offline training) · 'online' (the shared world) · 'lan'
-    this.onlineMatch = null;          // an ONLINE match found by the server: { matchId, settings, prize }
+    this.shared = false;              // riding around the shared world of the server (else the city offline)
+    this.playing = null;              // a match of the arena: { kind: 'practice' | 'standIn' | 'server', matchId }
+    this.arenaRole = this.settings.role;
+    this.arenaResult = null;          // the last match, shown in the arena's panel for a while
+    this.arenaClock = null;           // { startsIn, at }: the countdown of the line-up, counted down here
     this.lastCount = null;
 
     this.events.on('sim:setup', () => this.onSetup());
     this.events.on('phase', ({ phase }) => this.onPhase(phase));
     this.events.on('demo:restart', () => this.ui === 'menu' && this.startDemo());
-    this.events.on('ui:key', ({ code }) => CONFIG.controls.keys.interact.includes(code) && this.enterPlace());
+    this.events.on('ui:key', ({ code, wheel }) => this.arenaKey(code, wheel) || (CONFIG.controls.keys.interact.includes(code) && this.enterPlace()));
     this.bindPlayerEvents();
     bindFeedback(this);
     this.bindInput();
     this.startDemo();
     this.menus.show('menu');
     this.welcome.showIfFirst();
-    this.online.ready.then(() => this.autostart());
+    this.online.ready.then(() => {
+      this.net = new NetClient(this.online.realtime);
+      this.connectMatches();
+      this.autostart();
+    });
     // The DevPanel of the mocks: a development build only (dist/ drops it as dead code).
     if (typeof __MOCKS__ !== 'undefined' && __MOCKS__) import('../ui/DevPanel.js').then(({ DevPanel }) => (this.devPanel = new DevPanel(root, this)));
     this.last = performance.now();
@@ -157,26 +168,9 @@ export class Game {
     this.localSim.setup({ ...arenaMatch(this.settings.arena), demo: true });
   }
 
-  /** The menu's Play: riding around the city of the arena (an arena without a city plays its match at once). */
-  startMatch() {
-    this.mode = 'solo';
-    if (CONFIG.arenas[this.settings.arena]?.roam) this.startRoam();
-    else this.beginMatch();
-  }
-
-  /** A local match of the arena, right away, in the role picked. */
-  beginMatch() {
-    this.sfx.unlock();
-    saveSettings(this.settings);
-    this.useSim(this.localSim);
-    const match = arenaMatch(this.settings.arena);
-    this.localSim.setup({ ...match, humans: [{ team: match.teams[0], role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }] });
-    this.enterPlay();
-  }
-
-  /** Riding around the city: from its square, or on from `at` { pos, yaw, pitch, vel } (after a match). */
+  /** Riding around the city: from its square, or on from `at` { pos, yaw, pitch, vel }. */
   startRoam(at = null) {
-    this.onlineMatch = null;
+    this.playing = null;
     this.sfx.unlock();
     saveSettings(this.settings);
     this.useSim(this.localSim);
@@ -184,20 +178,14 @@ export class Game {
     this.enterPlay();
   }
 
-  /** End screen "Play again": a new local match, or back to the lobby after a LAN match. */
-  playAgain() {
-    if (this.inLan) this.quitToMenu(true); // keep your place for the next LAN match
-    else this.beginMatch();
-  }
-
-  /** Switches between the local simulation and a LAN mirror. */
+  /** Switches between the local simulation and the mirror of a match of the server. */
   useSim(sim) {
     if (this.sim !== sim) this.sim.active = false;
     this.sim = sim;
     sim.activate();
   }
 
-  /** Common part of starting a local or LAN match: HUD on, menus off, mouse captured. */
+  /** Riding around or a match begins: HUD on, menus and panels off, mouse captured. */
   enterPlay() {
     this.dropPanel();
     this.playerControl.reset();
@@ -259,13 +247,13 @@ export class Game {
   }
 
   onPhase(phase) {
+    if (phase === 'over') this.matchOver();
     if (this.ui !== 'playing' && this.ui !== 'paused') return;
     if (phase === 'play' && this.lastCount !== 'go') {
       this.lastCount = 'go';
       this.hud.banner(TX.go, 'go');
       this.sfx.play('whistle');
     }
-    if (phase === 'over') this.finish();
   }
 
   pause() {
@@ -288,34 +276,20 @@ export class Game {
     this.input.requestLock();
   }
 
-  /** Back to the menu. From a LAN match this gives your place to a bot unless `keepSlot`. */
-  quitToMenu(keepSlot = false) {
-    this.mode = 'solo';
+  /** Back to the menu: out of the line-up or the match first (a bot takes over), out of the world. */
+  quitToMenu() {
+    if (this.arenaSeat || (this.playing && this.playing.kind !== 'practice')) this.online.arenaLeave();
+    this.playing = null;
+    this.ctx.remote = false;
+    this.ctx.command = this.localCommand;
+    this.shared = false;
     this.dropPanel();
     this.input.exitLock();
     this.input.captureKeys = false;
     this.hud.hide();
     this.ui = 'menu';
-    this.leaveLan(keepSlot);
     this.startDemo();
     this.menus.show('menu');
-  }
-
-  /** End screen; the player's rider joins the bots for the fly-around behind it. */
-  finish() {
-    const { ctx } = this;
-    this.dropPanel();
-    // The mocks ran an ONLINE match here in their place: they pay its prize like the server would.
-    if (this.onlineMatch && this.online.source.kind === 'mock' && ctx.player) {
-      this.online.dev?.reportMatch(this.onlineMatch.matchId, { won: ctx.match.winner === ctx.player.team, goals: ctx.player.stats.goals });
-    }
-    this.ui = 'over';
-    this.input.exitLock();
-    this.input.captureKeys = false;
-    this.hud.hide();
-    this.menus.showEnd(ctx.match, ctx.player);
-    if (ctx.player && this.sim === this.localSim) ctx.player.controller = 'ai';
-    ctx.player = null;
   }
 
   // ── Event wiring ─────────────────────────────────────────────────────────
@@ -353,12 +327,12 @@ export class Game {
         else if (this.panelOpen) {
           if (!this.panels[this.ui].onEscape?.()) this.closePanel();
         } else if (this.ui === 'playing') this.pause();
-        else if (this.ui === 'arrival') this.keepFlying();
         else if (this.ui === 'paused' && performance.now() - this.pausedAt > RESUME_GUARD_MS) this.resume();
         return;
       }
+      const wheel = this.emoteWheel.open; // a digit picks an emote then, not a role in the arena
       for (const kind of ['phone', 'map']) if (K[kind].includes(code)) this.togglePanel(kind);
-      this.events.emit('ui:key', { code, roaming: this.roaming, ui: this.ui });
+      this.events.emit('ui:key', { code, roaming: this.roaming, ui: this.ui, wheel });
     };
     // Any click during a match (re)locks the mouse; the HUD never blocks it.
     window.addEventListener('mousedown', () => {
@@ -378,7 +352,7 @@ export class Game {
     this.input.endFrame();
   }
 
-  /** Single-player only: optional slow motion while typing (a LAN match never slows down for one player). */
+  /** In this page only: optional slow motion while typing (a match of the server never slows down for one player). */
   typingScale() {
     return this.ctx.typing.active && CONFIG.typing.slowMo < 1 && this.sim === this.localSim ? CONFIG.typing.slowMo : 1;
   }
@@ -386,15 +360,15 @@ export class Game {
   tick(realDt) {
     const { ctx, sim } = this;
     const p = ctx.player;
-    // A LAN match goes on while you look at the pause menu (or the match menu in the arena); a local one waits.
-    const running = (this.ui !== 'paused' && this.ui !== 'arrival') || sim !== this.localSim;
+    // A match of the server goes on while you look at the pause menu; a local one waits.
+    const running = this.ui !== 'paused' || sim !== this.localSim;
     const steering = this.ui === 'playing' && !!p;
     if (running) {
       this.emoteWheel.update(); // takes the mouse while picking, so the scooter does not turn
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
-      else if (p && (this.ui === 'arrival' || this.panelOpen)) this.playerControl.hover();
+      else if (p && this.panelOpen) this.playerControl.hover();
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
@@ -402,14 +376,12 @@ export class Game {
     this.online.update(realDt);
     this.updateWorld(realDt);
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
-    this.watchArrival();
-    if (this.ui === 'arrival') this.menus.updateArrival();
 
     const speed = p ? p.vel.length() : 0;
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
       const pen = sim.penalty;
-      if ((['playing', 'paused', 'arrival'].includes(this.ui) || this.panelOpen) && p && ACTIVE.includes(sim.phase)) {
+      if ((['playing', 'paused'].includes(this.ui) || this.panelOpen) && p && ACTIVE.includes(sim.phase)) {
         if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
         else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {
@@ -436,9 +408,9 @@ export class Game {
     this.renderer.render();
   }
 
-  /** The time of day: our own clock, or on the LAN the server's (everyone sees the same sky). */
+  /** The time of day: our own clock, or in a match of the server the server's (everyone sees the same sky). */
   dayTime(realDt) {
-    if (this.inLan && this.mirror.dayTime !== null) return this.mirror.dayTime;
+    if (this.inArenaMatch && this.mirror.dayTime !== null) return this.mirror.dayTime;
     this.dayClock.set(this.settings.daytime);
     this.dayClock.advance(realDt);
     return this.dayClock.time;
@@ -521,5 +493,5 @@ export class Game {
   }
 }
 
-// The rest of the page, by responsibility (core/game/): the online world, arriving in the arena, LAN, panels.
-for (const part of [worldPart, arrivalPart, lanPart, panelsPart]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+// The rest of the page, by responsibility (core/game/): the online world, the arena, panels.
+for (const part of [worldPart, arenaPart, panelsPart]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

@@ -30,7 +30,9 @@ export default {
     // Challenges: top speed of a DISCOVERY flight (m/s; a RINGS proof is checked like on the server, shared
     // CHALLENGE_PROOF), the leaderboard.
     challenges: { maxSpeed: 90, boardLength: 10, seedTimes: [38500, 44200, 51800], discoveryQuest: 'quest-dragon' },
-    matchmaking: { wait: 4, found: 1 },                    // seconds to match:found; people per team found
-    prize: { played: 60, win: 240, goal: 20 },             // gross prize of an ONLINE / LAN match
+    // The arena of a city: the countdown after the first seat (seconds; once all are ready `readyDelay`), and `people`
+    // made-up players who sign up `joinAfter` seconds after you and are ready `readyAfter` seconds later.
+    arena: { startDelay: 10, readyDelay: 2, people: 2, joinAfter: [1.5, 4], readyAfter: [1, 3] },
+    prize: { played: 60, win: 240, goal: 20 },             // gross prize of a match of the arena
   },
 };

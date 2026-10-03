@@ -39,7 +39,7 @@ const scenarios = {
     await page.waitForSelector('#welcome .login');
     await page.keyboard.type('Tester');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.skyhoop.mode === 'online' && window.skyhoop.sim.phase === 'roam');
+    await page.waitForFunction(() => window.skyhoop.shared && window.skyhoop.sim.phase === 'roam');
     await page.evaluate(() => (window.skyhoop.pause = () => {}));
     await wait(SETTLE);
     await page.keyboard.press('KeyP');

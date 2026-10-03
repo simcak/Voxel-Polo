@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { ARENA_PHASES } from '../../shared/src/constants.js';
 import { EVENTS } from '../../shared/src/events.js';
 import { CONFIG } from '../../src/config.js';
+import { pickSeat } from '../../src/net/protocol.js';
 import { arenaMatch } from '../../src/world/Pitch.js';
 import { SERVER_CONFIG } from '../config.js';
 import { createTestServer, guest, waitUntil, wsClient } from '../test/helpers.js';
 import { expectShape } from '../test/shapes.js';
 import { MatchHost } from './MatchHost.js';
-import { pickSeat } from './ArenaHost.js';
 
 const [IDLE, GATHERING, RUNNING] = ARENA_PHASES;
 const A = SERVER_CONFIG.arena;
