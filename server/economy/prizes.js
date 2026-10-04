@@ -26,6 +26,7 @@ export function createPrizes(ctx) {
         const { transaction, tax, net } = ctx.payIncome(playerId, { gross, reasonCode: 'MATCH_PRIZE', description: ctx.describe('MATCH_PRIZE', locale) });
         done.run(transaction.id, matchId, playerId);
         ctx.notify(playerId, EVENTS.MATCH_PRIZE, { matchId, transaction });
+        if (r.won) ctx.bus.emit('match:won', { playerId, matchId });
         const n = texts.notifications.matchPrize;
         ctx.notify(playerId, EVENTS.NOTIFICATION, { notification: { kind: 'MATCH', title: localize(n.title, locale), body: fill(localize(n.body, locale), { gross, tax, net }), refId: matchId } });
       })();

@@ -6,8 +6,6 @@ import cors from '@fastify/cors';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { API_PREFIX } from '../shared/src/api.js';
 import { SERVER_CONFIG } from './config.js';
 import { openDb } from './db/db.js';
@@ -36,24 +34,26 @@ import cryptoRoutes from './modules/crypto/routes.js';
 import craftingRoutes from './modules/crafting/routes.js';
 import challengeRoutes from './modules/challenges/routes.js';
 import mapRoutes from './modules/map/routes.js';
+import badgeRoutes, { registerBadgeMeta } from './modules/badges/routes.js';
+import { chainOf } from './chain/index.js';
+import { ROOT, fromRoot } from './lib/paths.js';
 
 /** Every REST module (each registers its routes from ENDPOINTS). */
 const ROUTES = [
   playerRoutes, walletRoutes, questRoutes, dialogueRoutes, inboxRoutes, taxRoutes, loanRoutes, marketRoutes, auctionRoutes,
-  businessRoutes, cryptoRoutes, craftingRoutes, challengeRoutes, mapRoutes,
+  businessRoutes, cryptoRoutes, craftingRoutes, challengeRoutes, mapRoutes, badgeRoutes,
 ];
 
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+export { ROOT };
 const C = SERVER_CONFIG;
 const MS = 1000;
 
-/** A path of .env or config: absolute, or relative to the repository root. */
-const fromRoot = (path) => (isAbsolute(path) ? path : join(ROOT, path));
 
 /**
  * Builds the whole server without listening.
  * @param {{ dbPath?: string, env?: Record<string, string | undefined>, logger?: boolean | object, jobs?: boolean,
- *   clock?: ReturnType<typeof createClock>, rnd?: () => number }} [options]
+ *   clock?: ReturnType<typeof createClock>, rnd?: () => number, chain?: any }} [options]
+ *   chain: where badges are minted (tests pass a fake one; by default chain/index.js decides)
  */
 export async function createServer(options = {}) {
   const env = options.env ?? process.env;
@@ -78,6 +78,8 @@ export async function createServer(options = {}) {
     /** Events between the modules (synchronous): player:created, scenario:finished, … */
     bus: new EventEmitter(),
     hub: /** @type {any} */ (null),
+    /** Where badges are minted (chain/index.js). */
+    chain: options.chain ?? await chainOf(env, app.log),
     /** A realtime message to one player, sent once the current database transaction is over. */
     notify: (playerId, t, payload) => queueMicrotask(() => ctx.hub?.sendToPlayer(playerId, t, payload)),
   };
@@ -100,6 +102,7 @@ export async function createServer(options = {}) {
     const html = readFileSync(page, 'utf8').replace('<head>', `<head>${C.server.lanMetaTag}`);
     return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(html);
   });
+  registerBadgeMeta(app, ctx);
 
   await app.register(async (api) => {
     registerRateLimit(api);

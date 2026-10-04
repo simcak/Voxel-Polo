@@ -213,11 +213,29 @@ export const SERVER_CONFIG = {
     // Words that give away a scam before the decision (lower case, without diacritics, matched inside words): never in
     // what the player sees first (senders, NPC names, places on the map, choices, quests). The lesson comes after.
     giveawayWords: ['fake', 'scam', 'fraud', 'phishing', 'podvod', 'falesn'],
+    badgeSymbolMax: 10,               // the symbol of a token on Solana (Token-2022 metadata) is at most this long
+  },
+
+  badges: {
+    // Badges are minted on Solana (SOLANA_CLUSTER of shared/) once `chain:setup` made their mints and a paying key;
+    // without them they are earned in the game and wait (PENDING) for the chain.
+    rpcUrl: 'https://api.devnet.solana.com', // when SOLANA_RPC_URL is not set in .env
+    explorer: 'https://explorer.solana.com',
+    mintsFile: 'server/data/badgeMints.json', // the mint of every badge (npm --prefix server run chain:setup), from the repository root
+    payerFile: 'server/data/solanaPayer.json',// the paying key made by chain:setup, when SOLANA_PAYER_SECRET is not set
+    publicUrl: 'http://localhost:8080',       // where wallets fetch the metadata of a badge, when PUBLIC_URL is not set
+    metaPath: '/badges/meta',                 // GET <metaPath>/:id.json and :id.svg (outside /api: wallets fetch them)
+    mintEverySec: 15,                         // the worker sends what waits this often…
+    batch: 10,                                // …at most this many mints at once
+    maxAttempts: 5,                           // a mint that failed this often stays FAILED
+    setupAirdropSol: 1,                       // chain:setup asks the devnet faucet for this much when the payer is short
+    setupMinSol: 0.2,
+    confirm: 'confirmed',                     // commitment of the transactions
   },
 
   inbox: {
     // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
-    welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement'],
+    welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement', 'inbox-airdrop'],
     welcomeScenarios: ['bank-scam'],
     // A chat (or video) that opened a dialogue: these actions end it at these nodes (offered when the scenario has them).
     chatEndings: { REPORT: 'endReported', IGNORE: 'endIgnored' },

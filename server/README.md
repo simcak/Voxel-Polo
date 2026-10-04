@@ -37,6 +37,23 @@ npm --prefix server start
 | `CORS_ORIGIN` | `http://localhost:5173` | vývojový frontend (`npm run dev`) |
 | `SLM_PROVIDER` | `scripted` | `scripted`, nebo `ollama` (se skriptovanou zálohou) |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | `http://127.0.0.1:11434`, `qwen2.5:3b` | Ollama běží zvlášť (`ollama serve` nebo `docker-compose.yml`) |
+| `SOLANA_PAYER_SECRET` | `server/data/solanaPayer.json` | klíč, který platí minty odznaků (JSON pole 64 bajtů); bez něj ho `chain:setup` vytvoří |
+| `SOLANA_CUSTODY_SECRET` | tajemství plátce | z něj se odvozují adresy hráčů. Později ho neměň |
+| `SOLANA_RPC_URL` | `https://api.devnet.solana.com` | RPC devnetu |
+| `PUBLIC_URL` | `http://localhost:8080` | veřejná adresa serveru, odkud peněženky berou obrázky odznaků (zapíše se do mintu při `chain:setup`) |
+
+### Odznaky na Solaně
+
+```bash
+npm --prefix server run chain:setup   # klíč plátce, devnet SOL z faucetu, jeden mint na odznak (server/data/badgeMints.json)
+npm run lan                           # server pak mintuje získané odznaky každých badges.mintEverySec s
+```
+
+Když faucet odmítne (devnet ho často omezuje), skript vypíše adresu plátce: pošli na ni devnet SOL z
+https://faucet.solana.com a spusť ho znovu. Další spuštění přidá jen chybějící minty. Bez mintů a klíče server běží
+dál a odznaky jsou `PENDING`. Každý odznak je Token-2022 mint s `NonTransferable` a metadaty (`/badges/meta/:id.json`
+a `.svg` na serveru); hráč drží jeden token na adrese, kterou server odvozuje z `SOLANA_CUSTODY_SECRET` a id hráče.
+`POST /api/badges/claim` pošle kopie na veřejnou adresu rodiče nebo učitele.
 
 ## 2. Co kde je
 
@@ -125,6 +142,7 @@ v `shared/src/constants.js`.
 | `challenges` | limity důkazu (počet kruhů a vzorků), platnost tokenu, délka žebříčku, poloměr přítomnosti u logické úlohy. Tolerance ověření průletu jsou sdílené: `CHALLENGE_PROOF` ve `shared/src/constants.js` |
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
 | `content` | slova, která by prozradila podvod před rozhodnutím (`giveawayWords`; hlídá test obsahu) |
+| `badges` | RPC a explorer, soubory mintů a klíče plátce, veřejná adresa metadat, worker (`mintEverySec`, `batch`, `maxAttempts`), airdrop při `chain:setup` |
 | `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`). Akce zprávy určuje její druh (`INBOX_KIND_ACTIONS` ve `shared/`), akce bez vlastního výsledku dostane lekci `inboxFallback` |
 
 **Nejčastější úpravy**

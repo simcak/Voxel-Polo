@@ -53,7 +53,7 @@ export function createDialogueService(ctx) {
         outcome: outcome && JSON.stringify(outcome), updated_at: now };
       if (fromNode === null) repo.insert(next);
       else if (!repo.update({ ...next, from_node: fromNode })) throw new AppError('CONFLICT', 'the dialogue moved on');
-      if (end) bus.emit('scenario:finished', { playerId: player.id, scenario, outcomeKey: end.outcomeKey, followUp: end.followUp });
+      if (end) bus.emit('scenario:finished', { playerId: player.id, scenario, scenarioId: scenario.id, outcomeKey: end.outcomeKey, followUp: end.followUp });
     })();
     return view(repo.get(row.id, player.id));
   }

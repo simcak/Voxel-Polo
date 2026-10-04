@@ -77,6 +77,7 @@ export function createBusinessService(ctx) {
         if (!repo.setIdea(id, ideaId, idea.dailyFees)) throw new AppError('CONFLICT', 'idea already chosen');
         ledger.apply(player.id, { amount: -idea.startCost, reasonCode: 'BUSINESS_FEES', description: ctx.describe('BUSINESS_START', player.locale, { idea: idea.title }) });
       })();
+      ctx.bus.emit('business:started', { playerId: player.id, ideaId });
       const outcome = outcomes.lesson('businessStart', player.locale, { coinsDelta: -idea.startCost }, { idea: name, startCost: idea.startCost, dailyFees: idea.dailyFees });
       return { business: toBusiness(repo.get(id, player.id)), outcome };
     },

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
+  BADGE_IDS, CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
   REASON_CODES, SHOP_SPECIALIZATIONS, SKIN_IDS, TAX_RATES, VERDICTS,
 } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
@@ -66,6 +66,7 @@ export function loadContent() {
     auctions: fx('auctions'),
     pois: joinLists('poi', fx('pois'), own('pois')),
     crypto: { ...crypto, assets: joinLists('crypto asset', crypto.assets, own('crypto', [])) },
+    badges: joinLists('badge', fx('badges'), own('badges')),
   };
   const index = {
     npc: byId(content.npcs),
@@ -79,6 +80,7 @@ export function loadContent() {
     shop: byId(content.shops),
     offer: byId(content.offers),
     asset: byId(content.crypto.assets),
+    badge: byId(content.badges),
   };
   const all = { ...content, index };
   validate(all);
@@ -136,6 +138,13 @@ function validate(c) {
     }
   }
   for (const m of c.inbox) inboxMessage(`inbox ${m.id}`, m);
+
+  for (const b of c.badges) {
+    oneOf(`badge ${b.id}`, b.id, BADGE_IDS);
+    if (!b.trigger?.event) fail(`badge ${b.id}`, 'a trigger needs an event');
+    if (!b.symbol || b.symbol.length > SERVER_CONFIG.content.badgeSymbolMax) fail(`badge ${b.id}`, `symbol of 1 to ${SERVER_CONFIG.content.badgeSymbolMax} characters`);
+  }
+  for (const id of BADGE_IDS) if (!c.index.badge.has(id)) fail(`badge ${id}`, 'missing in the content');
 
   for (const n of c.npcs) {
     if (n.scenarioId && !c.scenarios[n.scenarioId]) fail(`npc ${n.id}`, `unknown scenario ${n.scenarioId}`);

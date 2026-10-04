@@ -15,6 +15,7 @@ const JOBS = {
   restock: [C.market.restockCron, (ctx) => ctx.services.market.restock()],
   crypto: [C.crypto.cron, (ctx) => ctx.services.crypto.tick()],
   challenges: [C.challenges.rotationCron, (ctx) => ctx.services.challenges.rotate()],
+  badges: [`*/${C.badges.mintEverySec} * * * * *`, (ctx) => ctx.services.badges.mintPending()],
 };
 
 /** Starts every job; returns a function that stops them. */

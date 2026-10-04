@@ -11,9 +11,9 @@ const SEED = 42;
 const WAIT_STEP_MS = 10;
 const WAIT_LIMIT_MS = 3000;
 
-/** A server with an in-memory database, no cron jobs and a clock tests can move. */
-export async function createTestServer({ listen = false, clock = createClock() } = {}) {
-  const server = await createServer({ dbPath: MEMORY, logger: false, jobs: false, clock, rnd: seeded(SEED), env: { JWT_SECRET: TEST_SECRET } });
+/** A server with an in-memory database, no cron jobs and a clock tests can move (and a fake chain of badges). */
+export async function createTestServer({ listen = false, clock = createClock(), chain = undefined } = {}) {
+  const server = await createServer({ dbPath: MEMORY, logger: false, jobs: false, clock, rnd: seeded(SEED), env: { JWT_SECRET: TEST_SECRET }, chain });
   if (listen) await server.listen(0, '127.0.0.1');
   return server;
 }
