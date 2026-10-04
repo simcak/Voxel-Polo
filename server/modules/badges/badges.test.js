@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BADGE_IDS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { NOT_GENUINE, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
+import { NOT_GENUINE, mintedTo, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
+import { isSolanaAddress, isSolanaSignature } from '../../../shared/src/realData.js';
 import { NO_CHAIN } from '../../chain/index.js';
 import { createSampleChain, sampleData } from '../../chain/sample.js';
 import { apiAs, createTestServer, guest } from '../../test/helpers.js';
@@ -157,7 +158,9 @@ test('the transaction of a minted badge as a story, fetched from the chain once'
   assert.deepEqual(tx.steps, [{ program: 'ATA', action: 'createIdempotent' }, { program: 'TOKEN_2022', action: 'mintTo' }]);
   await api('GET', '/badges/DRAINER_DODGER/transaction');
   assert.equal(chain.lookups, 1);
-  assert.match((await api('GET', '/badges')).body.data.verifyUrl, /\/verify$/);
+  const book = (await api('GET', '/badges')).body.data;
+  assert.match(book.verifyUrl, /\/verify$/);
+  assert.equal(book.sample, undefined, 'a real chain has real links');
   await server.close();
 });
 
@@ -187,6 +190,15 @@ test('the sample chain: badges mint at once, the page asks canned answers and sa
   const rpc = async (method, params) => (await server.app.inject({ method: 'POST', url: `${V}/sample-rpc`, payload: { jsonrpc: '2.0', id: 1, method, params } })).json();
   assert.equal((await rpc('getTokenAccountsByOwner', [SAMPLE.owner])).result.value.length, SAMPLE.tokenAccounts.length);
   assert.deepEqual((await rpc('getTokenAccountsByOwner', [OWNER])).result.value, []);
+  assert.equal(mintedTo((await rpc('getTransaction', [SAMPLE.signature])).result), SAMPLE.owner, 'a transaction id leads to the address');
+  assert.equal((await rpc('getTransaction', [OWNER])).result, null);
   assert.ok((await rpc('sendTransaction', [])).error);
+  assert.equal((await api('GET', '/badges')).body.data.sample, true, 'the game marks the sample links');
   await server.close();
+});
+
+test('an address and a transaction id are told apart', () => {
+  assert.deepEqual([isSolanaAddress(SAMPLE.owner), isSolanaSignature(SAMPLE.owner)], [true, false]);
+  assert.deepEqual([isSolanaAddress(SAMPLE.signature), isSolanaSignature(SAMPLE.signature)], [false, true]);
+  assert.equal(mintedTo({}), null);
 });

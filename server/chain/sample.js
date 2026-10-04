@@ -26,13 +26,15 @@ export function createSampleChain() {
   };
 }
 
-/** A JSON-RPC answer of the sample chain to the two calls of the verify page. @param {any} body */
+/** A JSON-RPC answer of the sample chain to the calls of the verify page. @param {any} body */
 export function sampleRpc(body) {
   const data = sampleData();
   const [first] = body?.params ?? [];
   const value = body?.method === 'getTokenAccountsByOwner' ? (first === data.owner ? data.tokenAccounts : [])
     : body?.method === 'getMultipleAccounts' ? first.map((m) => data.mints[m] ?? null)
       : undefined;
+  // getTransaction answers the transaction itself (null when unknown), the other two a { context, value }.
+  if (body?.method === 'getTransaction') return { jsonrpc: '2.0', id: body.id, result: first === data.signature ? data.transaction : null };
   if (value === undefined) return { jsonrpc: '2.0', id: body?.id ?? null, error: { code: METHOD_NOT_FOUND, message: 'Method not found' } };
   return { jsonrpc: '2.0', id: body.id, result: { context: { slot: data.transaction.slot }, value } };
 }

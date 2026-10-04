@@ -58,8 +58,8 @@ ${config.issuer ? `<p class="issuer">${escapeHtml(T.issuer)}: <code>${escapeHtml
 </main>
 <script id="config" type="application/json">${scriptJson(config)}</script>
 <script type="module">
-import { mintsOf, mintsRequest, tokenAccountsRequest, verifiedBadges } from '${B.verifyPath}/solanaRead.js';
-import { isSolanaAddress } from '${B.verifyPath}/realData.js';
+import { mintedTo, mintsOf, mintsRequest, tokenAccountsRequest, transactionRequest, verifiedBadges } from '${B.verifyPath}/solanaRead.js';
+import { isSolanaAddress, isSolanaSignature } from '${B.verifyPath}/realData.js';
 const C = JSON.parse(document.getElementById('config').textContent);
 const T = C.texts;
 const form = document.querySelector('form');
@@ -70,7 +70,7 @@ async function rpc(body) {
   const res = await fetch(C.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const json = await res.json();
   if (json.error) throw new Error(json.error.message);
-  return json.result.value;
+  return json.result;
 }
 function item(b) {
   const li = document.createElement('li');
@@ -79,28 +79,41 @@ function item(b) {
   name.textContent = (b.genuine ? '✔ ' : '✘ ') + (b.name || b.mint) + (b.symbol ? ' (' + b.symbol + ')' : '');
   const why = document.createElement('div');
   why.textContent = b.genuine ? T.genuine : T.reasons[b.reason];
-  const link = document.createElement('a');
-  link.href = C.explorer + '/address/' + b.mint + '?cluster=' + C.cluster;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.textContent = T.explorer;
   const mint = document.createElement('small');
   mint.textContent = b.mint + ' · ';
-  mint.append(link);
+  if (C.sample) mint.append(T.sampleLink); // made-up addresses: the real explorer does not know them
+  else {
+    const link = document.createElement('a');
+    link.href = C.explorer + '/address/' + b.mint + '?cluster=' + C.cluster;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = T.explorer;
+    mint.append(link);
+  }
   li.append(name, why, mint);
   return li;
 }
-async function check(address) {
+// A transaction id instead of an address: the badges of the address it minted to.
+async function addressOf(input) {
+  if (isSolanaAddress(input)) return { address: input, note: '' };
+  if (!isSolanaSignature(input)) return null;
+  const address = mintedTo(await rpc(transactionRequest(input)));
+  return address ? { address, note: fill(T.txFound, { address }) + ' ' } : { address: null, note: T.txNotFound };
+}
+async function check(input) {
   list.replaceChildren();
-  if (!isSolanaAddress(address)) return (status.textContent = T.invalid);
   status.textContent = T.checking;
   try {
-    const accounts = await rpc(tokenAccountsRequest(address));
+    const found = await addressOf(input);
+    if (!found) return (status.textContent = T.invalid);
+    if (!found.address) return (status.textContent = found.note);
+    const accounts = (await rpc(tokenAccountsRequest(found.address))).value;
     const mints = mintsOf(accounts);
-    const badges = verifiedBadges(accounts, mints.length ? await rpc(mintsRequest(mints)) : [], C.issuer);
-    status.textContent = badges.length ? fill(T.summary, { n: badges.filter((b) => b.genuine).length, total: badges.length }) : T.none;
+    const badges = verifiedBadges(accounts, mints.length ? (await rpc(mintsRequest(mints))).value : [], C.issuer);
+    status.textContent = found.note + (badges.length ? fill(T.summary, { n: badges.filter((b) => b.genuine).length, total: badges.length }) : T.none);
     list.replaceChildren(...badges.map(item));
-    history.replaceState(null, '', '?address=' + encodeURIComponent(address) + '&lang=' + C.lang);
+    form.address.value = found.address;
+    history.replaceState(null, '', '?address=' + encodeURIComponent(found.address) + '&lang=' + C.lang);
   } catch {
     status.textContent = T.error;
   }
