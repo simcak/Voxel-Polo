@@ -457,7 +457,7 @@ export default {
       claimNote: 'A grown-up can get copies of your badges in their own Solana wallet (devnet). Type only its public address here, never a recovery phrase or password.',
       claimLabel: 'Wallet address', claimButton: 'Send copies', claimInvalid: 'That is not a Solana address.',
       claimedTo: 'Copies go to {address}',
-      address: 'Your badge address: {address}', verify: 'Verify on Solana', story: 'How did it get there?',
+      address: 'Your badge address (select it to copy):', sampleLink: 'Sample: not on the real Solana', verify: 'Verify on Solana', story: 'How did it get there?',
       tx: {
         payerTitle: 'Who paid', payer: 'The game paid the fee ({payer}). You paid nothing, and you never need a wallet for badges.',
         feeTitle: 'The fee', fee: '{lamports} lamports = {sol} SOL. A lamport is the smallest piece of a SOL. This is a test network, so it is worth nothing; on the real one it would be a fraction of a cent.',
