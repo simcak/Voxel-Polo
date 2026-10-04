@@ -132,15 +132,15 @@ const scenarios = {
     const verify = await page.context().browser().newPage();
     await verify.goto(new URL(`${verifyUrl}?address=${owner}&lang=en`, page.url()).href);
     await verify.waitForSelector('li.genuine');
-    check(await verify.isVisible('li:not(.genuine)'), 'a token of someone else is told apart');
+    check((await verify.locator('li').count()) === 1, 'only the genuine badges of the address, nothing else on it');
     await verify.screenshot({ path: join(OUT, 'e2e-verify.png') });
-    // A transaction id works too: it leads to the address it minted to.
+    // A transaction id works too: just the one badge it minted.
     const signature = await page.evaluate(() => window.skyhoop.online.stores.badges.get().earned[0].signature);
     await verify.goto(new URL(`${verifyUrl}?lang=en`, page.url()).href);
     await verify.fill('#address', signature);
     await verify.click('button[type=submit]');
     await verify.waitForSelector('li.genuine');
-    check((await verify.inputValue('#address')) === owner, 'the address the transaction minted to');
+    check((await verify.locator('li').count()) === 1 && (await verify.inputValue('#address')) === signature, 'the badge of that transaction only');
     await verify.close();
   },
 

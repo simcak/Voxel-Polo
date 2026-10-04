@@ -126,7 +126,9 @@ await step('unpaid tax: no boost and slower, paid: back', async () => {
   await A.waitForFunction(() => window.skyhoop.online.restrictions.length > 0, null, { timeout: SEE_EACH_OTHER });
   const restrictions = await A.evaluate(() => window.skyhoop.online.restrictions);
   check(restrictions.includes('NO_BOOST') && restrictions.includes('SLOWED'), `restrictions ${restrictions}`);
-  check(await A.evaluate(() => document.querySelector('[data-boost]').classList.contains('is-locked')), 'the boost meter is locked');
+  // The HUD draws the restriction on its next frame.
+  const locked = await A.waitForFunction(() => document.querySelector('[data-boost]').classList.contains('is-locked'), null, { timeout: SEE_EACH_OTHER }).then(() => true, () => false);
+  check(locked, 'the boost meter is locked');
   await A.waitForFunction(() => { const l = window.skyhoop.ctx.player.limits; return l?.noBoost && l.speed < 1; }, null, { timeout: SEE_EACH_OTHER });
   await call(A, 'payTaxes');
   await A.evaluate(() => window.skyhoop.online.refreshWallet());
