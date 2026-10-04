@@ -108,6 +108,8 @@ export const BADGE_IDS = Object.freeze([
 export const BADGE_STATUSES = Object.freeze(['PENDING', 'MINTED', 'FAILED']);
 /** The Solana cluster the badges live on: a test network, the tokens are worth nothing. */
 export const SOLANA_CLUSTER = 'devnet';
+/** The token program of the badges: Token-2022 (its extensions make a token non-transferable and carry its name). */
+export const SOLANA_TOKEN_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 
 /**
  * What a rider is doing, by index on the wire (player:move `m`, world:snapshot, the match protocol): on the scooter,

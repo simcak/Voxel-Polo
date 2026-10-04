@@ -349,3 +349,18 @@ export {};
  * @property {string} [signature]
  * @property {string} [claimedTo]
  */
+
+/**
+ * The transaction that minted a badge, as a story: who paid the fee (the game), how much (lamports, 10⁻⁹ SOL), when
+ * (slot: the network's clock; blockTime: Unix seconds) and what each step did (the program and its parsed action,
+ * e.g. ATA createIdempotent, TOKEN_2022 mintTo).
+ * @typedef {object} BadgeTransaction
+ * @property {string} signature
+ * @property {number} slot
+ * @property {number | null} blockTime
+ * @property {number} feeLamports
+ * @property {string} feePayer
+ * @property {string} owner
+ * @property {string} mint
+ * @property {{ program: 'SYSTEM' | 'ATA' | 'TOKEN_2022' | 'OTHER', action: string }[]} steps
+ */
