@@ -71,7 +71,8 @@
 /**
  * Every badge there is and those the player earned. `verifyUrl`: the page that checks an address's badges on Solana
  * itself (append `?address=…&lang=…`), when the server has a chain; relative to the server's address unless PUBLIC_URL is set.
- * @typedef {{ defs: BadgeDef[], earned: Badge[], verifyUrl?: string }} BadgeBook
+ * `sample`: the chain is the sample one (made-up signatures and addresses the real explorer does not know).
+ * @typedef {{ defs: BadgeDef[], earned: Badge[], verifyUrl?: string, sample?: boolean }} BadgeBook
  */
 /**
  * A copy of every minted badge to a Solana address of a parent or teacher (isSolanaAddress). The badges are
