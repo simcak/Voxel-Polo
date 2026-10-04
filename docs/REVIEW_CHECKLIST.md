@@ -193,7 +193,11 @@ typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integračn�
   typy), `allowScripts` pro `better-sqlite3` (npm 12 blokuje instalační skripty).
 
 **Otevřené:**
-- Ručně: `chain:setup` a mint na skutečném devnetu. Faucet devnetu při vývoji odmítl airdrop, mint proti síti
-  tedy ověřený není (jen typy a testy s falešným blockchainem).
-- `PUBLIC_URL` musí být veřejná adresa serveru ještě před `chain:setup`, jinak obrázky odznaků v peněženkách chybí.
+- **Před Demo Day (7. 10.): mint na skutečném Solana devnetu není ověřený.** Faucet devnetu při vývoji odmítl
+  airdrop, ověřené jsou jen typy a testy s falešným blockchainem. Postup:
+  1. V `server/.env` nastav `PUBLIC_URL` na veřejnou adresu serveru (zapíše se do mintů, bez ní chybí obrázky
+     odznaků v peněženkách).
+  2. `npm --prefix server run chain:setup` (když faucet odmítne, pošli devnet SOL na vypsanou adresu přes
+     https://faucet.solana.com a spusť znovu).
+  3. `npm run lan`, nahlas „airdrop“ v telefonu: odznak do ~15 s ukáže „Na blockchainu Solana“ a odkaz do Exploreru.
 
