@@ -71,7 +71,7 @@ export function createBadgeService(ctx) {
 
   /** @returns {import('../../../shared/src/api.js').BadgeBook} */
   const book = (player) => {
-    const b = { defs: defs(player.locale), earned: q.list.all(player.id).map(out) };
+    const b = { defs: defs(player.locale), earned: q.list.all(player.id).map(out), ...(chain.sample ? { sample: true } : {}) };
     // Relative without PUBLIC_URL: the game came from this server, so its own address is the right one.
     return chain.issuer ? { ...b, verifyUrl: `${ctx.env.PUBLIC_URL ?? ''}${B.verifyPath}` } : b;
   };

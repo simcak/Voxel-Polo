@@ -122,6 +122,7 @@ const scenarios = {
     await page.screenshot({ path: join(OUT, 'e2e-badge-story.png') });
     await page.click('.phone__navbtn >> nth=0');
     await page.waitForSelector('.badge-card--minted');
+    check(!(await page.isVisible('.badge-card a[href*="explorer"]')), 'sample signatures do not lead to the real explorer');
 
     // The server checks nothing itself: the verify page asks "Solana" (here the sample chain) for the address.
     const verifyUrl = await page.evaluate(() => window.skyhoop.online.stores.badges.get().verifyUrl);
@@ -133,6 +134,13 @@ const scenarios = {
     await verify.waitForSelector('li.genuine');
     check(await verify.isVisible('li:not(.genuine)'), 'a token of someone else is told apart');
     await verify.screenshot({ path: join(OUT, 'e2e-verify.png') });
+    // A transaction id works too: it leads to the address it minted to.
+    const signature = await page.evaluate(() => window.skyhoop.online.stores.badges.get().earned[0].signature);
+    await verify.goto(new URL(`${verifyUrl}?lang=en`, page.url()).href);
+    await verify.fill('#address', signature);
+    await verify.click('button[type=submit]');
+    await verify.waitForSelector('li.genuine');
+    check((await verify.inputValue('#address')) === owner, 'the address the transaction minted to');
     await verify.close();
   },
 

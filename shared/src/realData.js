@@ -39,6 +39,7 @@ function seedPhrase(/** @type {string} */ text) {
 
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const SOLANA_KEY_BYTES = 32;
+const SOLANA_SIGNATURE_BYTES = 64;
 const BYTE = 256;
 
 /** The bytes of a base58 text (Bitcoin alphabet), or null when it is not one. */
@@ -65,6 +66,11 @@ export function base58Bytes(/** @type {string} */ text) {
 /** A public address on Solana (a base58 public key of 32 bytes): where a parent's wallet gets copies of badges. */
 export function isSolanaAddress(/** @type {unknown} */ text) {
   return typeof text === 'string' && text.length > 0 && base58Bytes(text)?.length === SOLANA_KEY_BYTES;
+}
+
+/** The id of a Solana transaction (its first signature: base58 of 64 bytes). People paste it where an address belongs. */
+export function isSolanaSignature(/** @type {unknown} */ text) {
+  return typeof text === 'string' && text.length > 0 && base58Bytes(text)?.length === SOLANA_SIGNATURE_BYTES;
 }
 
 /** Luhn checksum of a string of digits (what real payment cards pass). */

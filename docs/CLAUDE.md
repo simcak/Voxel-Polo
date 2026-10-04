@@ -363,7 +363,7 @@ BadgeTransaction { signature; slot; blockTime; feeLamports; feePayer; owner; min
 | Crafting | `GET /crafting/recipes?locationId=`, `POST /crafting/craft` {recipeId}, `GET /inventory`, `POST /inventory/equip` {itemId} |
 | Výzvy | `GET /challenges?worldId=`, `POST /challenges/:id/attempts` {timeMs, proof: ChallengeProof}, `GET /leaderboards/:challengeId` |
 | Mapa | `GET /map/pois?worldId=` |
-| Odznaky | `GET /badges` → {defs, earned, verifyUrl?}, `POST /badges/claim` {address} (kopie do peněženky rodiče), `GET /badges/:badgeId/transaction` → BadgeTransaction |
+| Odznaky | `GET /badges` → {defs, earned, verifyUrl?, sample?}, `POST /badges/claim` {address} (kopie do peněženky rodiče), `GET /badges/:badgeId/transaction` → BadgeTransaction |
 | Zápasy | žádné REST: aréna jde po realtime (`arena:*`, §6.4) |
 
 ### 6.4 Realtime (`ws` na `/ws`)

@@ -25,6 +25,20 @@ export const tokenAccountsRequest = (/** @type {string} */ owner) =>
 /** The mints of those accounts, in the order of `mints`. */
 export const mintsRequest = (/** @type {string[]} */ mints) => rpc('getMultipleAccounts', [mints, { encoding: 'jsonParsed' }]);
 
+/** One transaction by its signature (its id). */
+export const transactionRequest = (/** @type {string} */ signature) =>
+  rpc('getTransaction', [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }]);
+
+/**
+ * Whom a transaction minted a badge to: the wallet whose token account it created (getTransaction → result), or null
+ * when it minted nothing to anybody.
+ * @param {any} tx
+ */
+export function mintedTo(tx) {
+  const created = (tx?.transaction?.message?.instructions ?? []).find((/** @type {any} */ ix) => ix.parsed?.type === 'createIdempotent');
+  return created?.parsed.info.wallet ?? null;
+}
+
 /** The mints an owner holds (getTokenAccountsByOwner → result.value), each once. @param {any[]} accounts */
 export const mintsOf = (accounts) => [...new Set(accounts.map((a) => a.account.data.parsed.info.mint))];
 

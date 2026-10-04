@@ -457,7 +457,7 @@ export default {
       claimNote: 'Dospělý může dostat kopie tvých odznaků do své Solana peněženky (devnet). Napiš sem jen její veřejnou adresu, nikdy obnovovací frázi ani heslo.',
       claimLabel: 'Adresa peněženky', claimButton: 'Poslat kopie', claimInvalid: 'Tohle není adresa na Solaně.',
       claimedTo: 'Kopie jdou na {address}',
-      address: 'Adresa tvých odznaků: {address}', verify: 'Ověřit na Solaně', story: 'Jak se tam dostal?',
+      address: 'Adresa tvých odznaků (označ ji a zkopíruj):', sampleLink: 'Ukázka: na skutečné Solaně není', verify: 'Ověřit na Solaně', story: 'Jak se tam dostal?',
       tx: {
         payerTitle: 'Kdo platil', payer: 'Poplatek zaplatila hra ({payer}). Ty jsi neplatil nic a na odznaky peněženku nikdy nepotřebuješ.',
         feeTitle: 'Poplatek', fee: '{lamports} lamportů = {sol} SOL. Lamport je nejmenší kousek SOL. Tohle je testovací síť, takže nemá žádnou hodnotu; na skutečné by to byl zlomek haléře.',

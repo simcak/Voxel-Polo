@@ -343,8 +343,8 @@
       "en": "Issuer (the game's key)"
     },
     "label": {
-      "cs": "Adresa na Solaně",
-      "en": "Solana address"
+      "cs": "Adresa na Solaně nebo ID transakce",
+      "en": "Solana address or transaction ID"
     },
     "button": {
       "cs": "Ověřit",
@@ -389,8 +389,8 @@
       "en": "on Explorer"
     },
     "invalid": {
-      "cs": "Tohle není adresa na Solaně.",
-      "en": "That is not a Solana address."
+      "cs": "Tohle není adresa ani ID transakce na Solaně.",
+      "en": "That is neither a Solana address nor a transaction ID."
     },
     "error": {
       "cs": "Solana neodpověděla. Zkus to za chvíli.",
@@ -403,6 +403,18 @@
     "sample": {
       "cs": "UKÁZKOVÁ DATA: tahle stránka teď nemluví se skutečnou Solanou, ale s ukázkovými odpověďmi serveru (SOLANA_SAMPLE=1).",
       "en": "SAMPLE DATA: this page is not talking to the real Solana now, but to canned answers of the server (SOLANA_SAMPLE=1)."
+    },
+    "txFound": {
+      "cs": "Transakce vyrazila odznak na adresu {address}.",
+      "en": "The transaction minted a badge to {address}."
+    },
+    "txNotFound": {
+      "cs": "Tuhle transakci Solana nezná, nebo nevyrazila žádný odznak.",
+      "en": "Solana does not know this transaction, or it minted no badge."
+    },
+    "sampleLink": {
+      "cs": "ukázka, na skutečné Solaně není",
+      "en": "sample, not on the real Solana"
     }
   }
 }

@@ -13,10 +13,15 @@ const short = (address) => {
 
 const explorerLink = (signature) => `${CONFIG.badges.explorer}/tx/${signature}?cluster=${SOLANA_CLUSTER}`;
 
+/** A transaction on the explorer; on the sample chain only a note (the real explorer does not know made-up ones). */
+const explorerButton = (signature, sample) => (sample
+  ? el('span', { class: 'chip-label' }, CONFIG.ui.badges.sampleLink)
+  : el('a', { class: 'ubtn ubtn--small', href: explorerLink(signature), target: '_blank', rel: 'noopener' }, CONFIG.ui.badges.explorer));
+
 const step = (title, ...body) => el('li', { class: 'quest' }, el('strong', {}, title), ...body);
 
 /** The minting transaction of a badge as a story: who paid, the fee, when, what happened, the signature. */
-function story(tx) {
+function story(tx, sample) {
   const T = CONFIG.ui.badges.tx;
   const B = CONFIG.badges;
   const locale = CONFIG.locale.current;
@@ -27,7 +32,7 @@ function story(tx) {
     step(T.whenTitle, el('p', {}, fmt(T.when, { time, slot: formatNumber(tx.slot, locale) }))),
     step(T.stepsTitle, el('ol', {}, ...tx.steps.map((s) => el('li', {}, `${T.programs[s.program]}: ${T.steps[s.action] ?? T.steps.unknown}`)))),
     step(T.signatureTitle, el('p', { class: 'badge-story__signature' }, fmt(T.signature, { signature: tx.signature })),
-      el('a', { class: 'ubtn ubtn--small', href: explorerLink(tx.signature), target: '_blank', rel: 'noopener' }, CONFIG.ui.badges.explorer)),
+      explorerButton(tx.signature, sample)),
     el('li', { class: 'note note--good' }, T.lesson));
 }
 
@@ -43,15 +48,14 @@ export const badgesApp = () => {
   let invalid = false;
   let shown = null; // the transaction story on screen: { badgeId, tx }
 
-  const card = (def, badge) => {
+  const card = (def, badge, sample) => {
     const T = CONFIG.ui.badges;
     const status = badge?.status ?? 'LOCKED';
     return el('li', { class: `quest badge-card badge-card--${status.toLowerCase()}` },
       el('div', { class: 'quest__head' }, icon('badge', 24), el('strong', {}, def.name), el('span', { class: 'chip-label' }, T.status[status])),
       el('p', {}, def.description),
       badge ? el('p', { class: 'field__hint' }, fmt(T.earnedAt, { date: when(badge.earnedAt) })) : null,
-      badge?.signature ? el('div', { class: 'quest__actions' }, storyButton(badge.badgeId),
-        el('a', { class: 'ubtn ubtn--small', href: explorerLink(badge.signature), target: '_blank', rel: 'noopener' }, T.explorer)) : null);
+      badge?.signature ? el('div', { class: 'quest__actions' }, storyButton(badge.badgeId), explorerButton(badge.signature, sample)) : null);
   };
 
   const storyButton = (badgeId) => {
@@ -72,7 +76,8 @@ export const badgesApp = () => {
     if (!owner) return null;
     const T = CONFIG.ui.badges;
     const verify = book.verifyUrl ? el('a', { class: 'ubtn ubtn--small', href: `${book.verifyUrl}?address=${owner}&lang=${CONFIG.locale.current}`, target: '_blank', rel: 'noopener' }, T.verify) : null;
-    return el('div', { class: 'quest__actions' }, el('span', { class: 'field__hint' }, fmt(T.address, { address: short(owner) })), verify);
+    return el('div', { class: 'field' }, el('span', { class: 'field__hint' }, T.address),
+      el('code', { class: 'badge-address', tabindex: '0', 'data-focus-key': 'badge-address' }, owner), verify);
   };
 
   const claimForm = (earned) => {
@@ -103,7 +108,7 @@ export const badgesApp = () => {
     const book = phone.game.online.stores.badges.get();
     const { defs, earned } = book;
     if (shown) {
-      view.replaceChildren(el('h3', { class: 'sheet__subtitle' }, defs.find((d) => d.id === shown.badgeId)?.name ?? ''), story(shown.tx));
+      view.replaceChildren(el('h3', { class: 'sheet__subtitle' }, defs.find((d) => d.id === shown.badgeId)?.name ?? ''), story(shown.tx, book.sample));
       return;
     }
     if (!defs.length) {
@@ -115,7 +120,7 @@ export const badgesApp = () => {
       el('p', { class: 'field__hint' }, T.intro),
       el('h3', { class: 'sheet__subtitle' }, fmt(T.progress, { n: earned.length, total: defs.length })),
       ownerLine(book),
-      el('ul', { class: 'quests' }, ...[...defs].sort((a, b) => byId.has(b.id) - byId.has(a.id)).map((d) => card(d, byId.get(d.id)))),
+      el('ul', { class: 'quests' }, ...[...defs].sort((a, b) => byId.has(b.id) - byId.has(a.id)).map((d) => card(d, byId.get(d.id), book.sample))),
       earned.length ? claimForm(earned) : null);
   };
 

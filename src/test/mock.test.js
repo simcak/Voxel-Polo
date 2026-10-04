@@ -207,6 +207,7 @@ test('badges: the transaction story only for a minted badge; the demo badge mint
   mintDemoBadges(server);
   const [badge] = (await api.badges()).earned;
   assert.deepEqual([badge.badgeId, badge.status], ['DRAINER_DODGER', 'MINTED']);
+  assert.equal((await api.badges()).sample, true, 'made-up signatures: no explorer links');
   const tx = await api.badgeTransaction({ badgeId: badge.badgeId });
   assert.equal(tx.signature, badge.signature);
   assert.deepEqual(tx.steps.map((s) => s.action), ['createIdempotent', 'mintTo']);

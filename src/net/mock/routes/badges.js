@@ -23,6 +23,7 @@ function book(server) {
   return {
     defs: F.badges.map((d) => ({ id: d.id, name: server.loc(d.name), description: server.loc(d.description) })),
     earned: Object.entries(earnedOf(server)).map(([id, b]) => badgeOut(id, b)),
+    sample: true, // the demo badge's signature is made up
   };
 }
 
