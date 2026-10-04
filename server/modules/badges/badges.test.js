@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BADGE_IDS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { NOT_GENUINE, mintedTo, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
+import { NOT_GENUINE, mintedBadge, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
 import { isSolanaAddress, isSolanaSignature } from '../../../shared/src/realData.js';
 import { NO_CHAIN } from '../../chain/index.js';
 import { createSampleChain, sampleData } from '../../chain/sample.js';
@@ -133,10 +133,12 @@ test('the metadata of a badge for wallets: JSON and a picture, no token needed',
 test('verify: genuine only when the game issued it, it cannot move and the address holds it', () => {
   const accounts = SAMPLE.tokenAccounts;
   const mints = mintsOf(accounts).map((m) => SAMPLE.mints[m]);
-  const [badge, foreign] = verifiedBadges(accounts, mints, SAMPLE.issuer);
+  const [badge] = verifiedBadges(accounts, mints, SAMPLE.issuer);
   assert.deepEqual([badge.name, badge.genuine, badge.reason], ['Key Keeper', true, undefined]);
-  assert.equal(foreign.reason, 'OTHER_ISSUER');
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  const foreign = clone(mints);
+  foreign[0].data.parsed.info.mintAuthority = OWNER;
+  assert.equal(verifiedBadges(accounts, foreign, SAMPLE.issuer)[0].reason, 'OTHER_ISSUER');
   const movable = clone(mints);
   movable[0].data.parsed.info.extensions = movable[0].data.parsed.info.extensions.filter((e) => e.extension !== 'nonTransferable');
   assert.equal(verifiedBadges(accounts, movable, SAMPLE.issuer)[0].reason, 'TRANSFERABLE');
@@ -180,19 +182,41 @@ test('the verify page: the issuer, the shared scripts it runs; without a chain i
   await none.server.close();
 });
 
-test('the sample chain: badges mint at once, the page asks canned answers and says so', async () => {
+test('the sample chain: one badge, verified; another one, both verified, each with its own transaction', async () => {
   const { server, api } = await setup(createSampleChain());
+  const V = SERVER_CONFIG.badges.verifyPath;
+  const rpc = async (method, params) => (await server.app.inject({ method: 'POST', url: `${V}/sample-rpc`, payload: { jsonrpc: '2.0', id: 1, method, params } })).json();
+  /** What the verify page finds for an address: the names of its genuine badges. */
+  const verify = async (owner) => {
+    const accounts = (await rpc('getTokenAccountsByOwner', [owner])).result.value;
+    const mints = mintsOf(accounts);
+    return verifiedBadges(accounts, mints.length ? (await rpc('getMultipleAccounts', [mints])).result.value : [], SAMPLE.issuer)
+      .filter((b) => b.genuine).map((b) => b.name);
+  };
+  const inbox = (await api('GET', '/inbox')).body.data;
+
   await api('POST', `/inbox/${(await airdrop(api)).id}/action`, { action: 'REPORT' });
   await server.ctx.services.badges.mintPending();
-  assert.equal((await api('GET', '/badges/DRAINER_DODGER/transaction')).body.data.signature, SAMPLE.signature);
-  const V = SERVER_CONFIG.badges.verifyPath;
-  assert.ok((await server.app.inject({ method: 'GET', url: `${V}?lang=en` })).body.includes('class="banner">SAMPLE DATA'));
-  const rpc = async (method, params) => (await server.app.inject({ method: 'POST', url: `${V}/sample-rpc`, payload: { jsonrpc: '2.0', id: 1, method, params } })).json();
-  assert.equal((await rpc('getTokenAccountsByOwner', [SAMPLE.owner])).result.value.length, SAMPLE.tokenAccounts.length);
-  assert.deepEqual((await rpc('getTokenAccountsByOwner', [OWNER])).result.value, []);
-  assert.equal(mintedTo((await rpc('getTransaction', [SAMPLE.signature])).result), SAMPLE.owner, 'a transaction id leads to the address');
+  const owner = (await api('GET', '/badges')).body.data.earned[0].owner;
+  assert.deepEqual(await verify(owner), ['Key Keeper']);
+
+  const prince = inbox.find((m) => m.subject.startsWith('DŮVĚRNÉ'));
+  await api('POST', `/inbox/${prince.id}/action`, { action: 'REPORT' });
+  await server.ctx.services.badges.mintPending();
+  const earned = (await api('GET', '/badges')).body.data.earned;
+  assert.equal(earned.length, 2);
+  assert.deepEqual((await verify(owner)).sort(), ['Key Keeper', 'Scam Spotter']);
+
+  const stories = await Promise.all(earned.map(async (b) => (await api('GET', `/badges/${b.badgeId}/transaction`)).body.data));
+  assert.notEqual(stories[0].signature, stories[1].signature, 'a transaction of its own');
+  assert.notEqual(stories[0].mint, stories[1].mint, 'a mint of its own');
+  for (const [b, tx] of earned.map((b, i) => [b, stories[i]])) {
+    assert.deepEqual(mintedBadge((await rpc('getTransaction', [b.signature])).result), { owner, mint: tx.mint }, 'its id leads to that badge');
+  }
+  assert.deepEqual(await verify(OWNER), [], 'nothing on an address that got no badge');
   assert.equal((await rpc('getTransaction', [OWNER])).result, null);
   assert.ok((await rpc('sendTransaction', [])).error);
+  assert.ok((await server.app.inject({ method: 'GET', url: `${V}?lang=en` })).body.includes('class="banner">SAMPLE DATA'));
   assert.equal((await api('GET', '/badges')).body.data.sample, true, 'the game marks the sample links');
   await server.close();
 });
@@ -200,5 +224,5 @@ test('the sample chain: badges mint at once, the page asks canned answers and sa
 test('an address and a transaction id are told apart', () => {
   assert.deepEqual([isSolanaAddress(SAMPLE.owner), isSolanaSignature(SAMPLE.owner)], [true, false]);
   assert.deepEqual([isSolanaAddress(SAMPLE.signature), isSolanaSignature(SAMPLE.signature)], [false, true]);
-  assert.equal(mintedTo({}), null);
+  assert.equal(mintedBadge({}), null);
 });

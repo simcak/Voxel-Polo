@@ -59,13 +59,16 @@ a `.svg` na serveru); hráč drží jeden token na adrese, kterou server odvozuj
 **Ověření bez důvěry k serveru:** `GET /verify?address=…&lang=cs|en` je stránka pro rodiče a učitele. Server jí dá jen klíč
 vydavatele (`issuer`) a sdílené skripty (`/verify/solanaRead.js`). Odznaky adresy si stránka zjistí přímo z RPC Solany
 v prohlížeči. Pravý je token, který vydal klíč hry, má `NonTransferable` a adresa ho drží (`shared/src/solanaRead.js`).
-Místo adresy jde vložit i ID transakce: stránka najde adresu, na kterou transakce odznak vyrazila. Na ukázkovém
+Stránka ukáže jen to, na co se ptáš: u adresy jen její pravé odznaky SKYHOOP (jiné tokeny na adrese neřeší), u ID
+transakce jen ten jeden odznak, který transakce vyrazila. Na ukázkovém
 blockchainu stránka ani hra neodkazují do Exploreru (ukázková ID tam nejsou), jen to napíšou.
 **Příběh transakce:** `GET /api/badges/:badgeId/transaction` vrátí mint odznaku vysvětlený pro dítě (kdo platil, poplatek,
 slot, kroky), z RPC jen jednou (transakce se nemění).
 
-**Bez peněz na devnetu** (faucet chce GitHub účet): `SOLANA_SAMPLE=1 npm run lan`. Odznaky se „vyrazí“ hned s ukázkovou
-transakcí, stránka `/verify` se ptá ukázkových odpovědí serveru a má banner UKÁZKOVÁ DATA. Na Solanu nejde nic.
+**Bez peněz na devnetu** (faucet chce GitHub účet): `SOLANA_SAMPLE=1 npm run lan`. Odznaky se „vyrazí“ hned: každý má
+vlastní vymyšlený mint, každý hráč vlastní adresu a každý mint vlastní transakci (stejné při každém běhu). Stránka
+`/verify` se ptá ukázkových odpovědí serveru, které vychází z vyražených odznaků v databázi, a má banner UKÁZKOVÁ DATA.
+Na Solanu nejde nic.
 
 ## 2. Co kde je
 

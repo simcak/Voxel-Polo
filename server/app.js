@@ -84,6 +84,7 @@ export async function createServer(options = {}) {
     /** A realtime message to one player, sent once the current database transaction is over. */
     notify: (playerId, t, payload) => queueMicrotask(() => ctx.hub?.sendToPlayer(playerId, t, payload)),
   };
+  ctx.chain.attach?.(ctx); // the sample chain answers from what was minted
   wireServices(ctx, { rnd: options.rnd });
   seed(ctx);
 
