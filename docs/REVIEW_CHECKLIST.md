@@ -216,3 +216,19 @@ checklist 8/8 ✅.
 - Nic na skutečné síti: stránka `/verify` proti skutečnému RPC devnetu a `getParsedTransaction` jsou ověřené jen
   na připravených odpovědích ve stejném tvaru.
 
+### 2026-10-04: ověření odznaků srozumitelněji (větev `fix/badge-verify-ux`, hlášení uživatele)
+
+**Výsledek:** build ✅, unit testy 61/61 a 76/76 ✅, lint ✅, review ✅, typy `shared` a `server` ✅, E2E 12/12 proti
+mockům i serveru ✅, integrační checklist 8/8 ✅.
+
+**Změny:**
+- Telefon ukazuje celou adresu odznaků (dá se označit a zkopírovat), ne zkrácenou.
+- `/verify` bere i ID transakce (`isSolanaSignature`, `transactionRequest`, `mintedTo`): ověří adresu, na kterou
+  transakce odznak vyrazila. Na nesmysl odpoví, že to není adresa ani ID transakce.
+- Ukázkový blockchain (`BadgeBook.sample`, mocky i `SOLANA_SAMPLE=1`): místo odkazů do Exploreru, který ukázková
+  ID nezná, je poznámka „Ukázka: na skutečné Solaně není“; totéž na stránce `/verify`.
+
+**Otevřené:**
+- `src/test/serverModules.test.js` „a bot match runs headless and both teams score“ občas spadne: náhodný zápas botů,
+  kde jeden tým nedá gól. Nesouvisí s odznaky, starší nestabilita.
+
