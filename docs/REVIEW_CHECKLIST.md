@@ -172,3 +172,28 @@ střel a výpadů jsou vyrovnané stejně (rozdíl v šumu).
 **Otevřené:**
 - Ručně: zápas 2–4 lidí v reálných prohlížečích (sestava, připravení, pozdní příchod a odchod), touchpad na Linuxu.
 - Z minula: drobná čísla v `Rider.remoteTick` a `Rider.handPosition`, interní konstanty `Effects.js`.
+
+### 2026-10-04: odznaky na Solaně (větev `feat/solana-badges`, SolanaCZE Build Station)
+
+**Výsledek:** build ✅, unit testy 60/60 a 71/71 ✅, lint ✅, review ✅ (jen `src/texts/*.js` nad 600 řádků: data),
+typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integrační checklist 8/8 ✅.
+
+**Změny:**
+- Odznaky (`BADGE_IDS`, `shared/fixtures/badges.json`): získané dobrým rozhodnutím podle událostí busu serveru
+  (`outcome:settled`, `scenario:finished`, `taxes:paid`, `business:started`, `auction:won`, `challenge:completed`,
+  `match:won`), stejná pravidla v mocích (`shared/src/badges.js`). Kontrakt: `GET /badges`, `POST /badges/claim`,
+  `badge:updated`, notifikace `BADGE`.
+- Server: `modules/badges` (tabulka `badges`, migrace `003_badges.sql`), worker mintů po `badges.mintEverySec`,
+  `chain/` (Token-2022 `NonTransferable` s metadaty, custodial adresy z tajemství, `chain:setup`), metadata pro
+  peněženky `/badges/meta/:id.json|svg`. Bez blockchainu odznaky čekají (`PENDING`).
+- Hra: aplikace Odznaky v telefonu (stav, odkaz na Solana Explorer, kopie do peněženky rodiče), toast odznaku.
+- Nový scam `inbox-airdrop` (vykradač peněženek, obnovovací fráze) a `detectRealData` hlásí obnovovací frázi
+  (`SEED_PHRASE`).
+- `server/package.json`: `@solana/web3.js`, `@solana/spl-token(-metadata)`, `@types/ws@8` (web3.js by vytáhl staré
+  typy), `allowScripts` pro `better-sqlite3` (npm 12 blokuje instalační skripty).
+
+**Otevřené:**
+- Ručně: `chain:setup` a mint na skutečném devnetu. Faucet devnetu při vývoji odmítl airdrop, mint proti síti
+  tedy ověřený není (jen typy a testy s falešným blockchainem).
+- `PUBLIC_URL` musí být veřejná adresa serveru ještě před `chain:setup`, jinak obrázky odznaků v peněženkách chybí.
+

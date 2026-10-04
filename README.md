@@ -457,6 +457,12 @@ Výchozí je `server.mocks: false` (vývojový build mluví se serverem). `npm r
 
 **Mocky** pokrývají všechny endpointy a realtime zprávy kontraktu nad `shared/fixtures`: scénáře Boba a bankovního podvodu (stavový automat, volný text podle klíčových slov), inbox s výsledky akcí, DPH a daně s penále a omezeními (zrychlený čas `mock.timeScale`), půjčky se splátkovým kalendářem, trh, pronájmy, aukce s přihazujícími boty, podniky, crafting, krypto, výzvy s kontrolou důkazu, žebříčky, boty nad městem s emoty a oblohou a arénu (sestava, vymyšlení lidé, odpočet; zápas si stránka zahraje sama v místě a mocky zaplatí prémii). Stav si pamatují v localStorage (`skyhoop.mock.v1`). **DevPanel** (F9, jen ve vývoji): coiny, podvodný chat, daňový dluh (i po splatnosti), konec aukce, posun času, nová data. Z konzole navíc `skyhoop.online.dev.setDaytime('night')`.
 
+**Odznaky na Solaně:** dobrá rozhodnutí (nahlášený podvod, rada Bobovi, zaplacené daně, výhra v aréně…) dávají
+odznaky v aplikaci telefonu Odznaky. Server je mintuje jako nepřenosné tokeny (Token-2022 `NonTransferable`) na
+Solana devnetu, hráč peněženku nepotřebuje a rodič nebo učitel si může nechat poslat kopie na svou adresu. Co odznak
+získá, je v `shared/fixtures/badges.json`; nastavení blockchainu je v [server/README.md](server/README.md#odznaky-na-solaně).
+V mocích odznaky zůstávají `PENDING` (blockchain mají jen na serveru). Odkaz na explorer je `badges` v `src/config/online.js`.
+
 **Návrhy změn kontraktu** jsou v `docs/contract-requests/` (promítnuté v `done/`); dočasná místa v kódu, která na ně čekají, najde `grep -rn "CONTRACT-REQUEST" src server`.
 
 ## 11. Testy a kontroly
