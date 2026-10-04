@@ -16,10 +16,11 @@ import quests from '../../../shared/fixtures/quests.json' with { type: 'json' };
 import recipes from '../../../shared/fixtures/recipes.json' with { type: 'json' };
 import scenarios from '../../../shared/fixtures/scenarios.json' with { type: 'json' };
 import shops from '../../../shared/fixtures/shops.json' with { type: 'json' };
+import solanaSample from '../../../shared/fixtures/solanaSample.json' with { type: 'json' };
 
 export const FIXTURES = {
   auctions, badges, businessIdeas, challenges, crypto, inbox, items, lessons, loanOffers, npcs, offers, player, pois, quests, recipes,
-  scenarios, shops,
+  scenarios, shops, solanaSample,
 };
 
 export const itemById = (id) => items.find((i) => i.itemId === id);

@@ -457,6 +457,17 @@ export default {
       claimNote: 'Dospělý může dostat kopie tvých odznaků do své Solana peněženky (devnet). Napiš sem jen její veřejnou adresu, nikdy obnovovací frázi ani heslo.',
       claimLabel: 'Adresa peněženky', claimButton: 'Poslat kopie', claimInvalid: 'Tohle není adresa na Solaně.',
       claimedTo: 'Kopie jdou na {address}',
+      address: 'Adresa tvých odznaků: {address}', verify: 'Ověřit na Solaně', story: 'Jak se tam dostal?',
+      tx: {
+        payerTitle: 'Kdo platil', payer: 'Poplatek zaplatila hra ({payer}). Ty jsi neplatil nic a na odznaky peněženku nikdy nepotřebuješ.',
+        feeTitle: 'Poplatek', fee: '{lamports} lamportů = {sol} SOL. Lamport je nejmenší kousek SOL. Tohle je testovací síť, takže nemá žádnou hodnotu; na skutečné by to byl zlomek haléře.',
+        whenTitle: 'Kdy', when: '{time}, ve slotu {slot}: sloty jsou hodiny sítě, nový zhruba každou půlsekundu.',
+        stepsTitle: 'Co se stalo',
+        steps: { createIdempotent: 'založil ti tokenový účet: schránku na tvé adrese pro tenhle odznak', mintTo: 'vyrazil do ní 1 odznak. Nejde ho nikdy poslat dál, prodat ani vzít', unknown: 'udělal ještě jeden krok' },
+        programs: { SYSTEM: 'Systémový program', ATA: 'Program tokenových účtů', TOKEN_2022: 'Program Token-2022', OTHER: 'Jiný program' },
+        signatureTitle: 'Podpis', signature: 'Jedinečný otisk téhle transakce. Kdokoli na světě si ji podle něj najde: {signature}',
+        lesson: 'Tenhle záznam nikdo nevrátí ani nezmění. Proto se taky na blockchainu nikdy nevrátí peníze poslané podvodníkovi.',
+      },
     },
     wallet: {
       card: 'Herní karta', cardNote: 'Jen herní peníze.',
@@ -611,7 +622,7 @@ export default {
     },
     dev: {
       title: 'DevPanel (jen mocky)', coins: '+{n} coinů', scam: 'Napíše falešný poradce', taxDue: 'Daň {n}, splatná později', taxOverdue: 'Daň {n} po splatnosti',
-      endAuction: 'Ukončit aukci', advance: 'Čas +{h} h', reset: 'Vymazat data mocku', close: 'Zavřít',
+      endAuction: 'Ukončit aukci', demoBadge: 'Vyrazit ukázkový odznak (ukázková data)', advance: 'Čas +{h} h', reset: 'Vymazat data mocku', close: 'Zavřít',
     },
     defaultName: 'Hráč',
   },

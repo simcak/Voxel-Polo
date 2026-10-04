@@ -4,6 +4,7 @@ import { createMockServer } from '../net/mock/index.js';
 import { classify, normalize } from '../net/mock/routes/talk.js';
 import { verifyProof } from '../net/mock/routes/world.js';
 import { setTaxDebt } from '../net/mock/routes/money.js';
+import { mintDemoBadges } from '../net/mock/routes/badges.js';
 import { createApi } from '../net/api.js';
 import { EVENTS } from '../../shared/src/events.js';
 import { BADGE_IDS, TAX_RATES } from '../../shared/src/constants.js';
@@ -198,4 +199,15 @@ test('badges: reporting the airdrop earns one (it waits for the chain), a claim 
   await assert.rejects(api.claimBadges({ address: 'my seed phrase' }), (e) => e.code === 'VALIDATION');
   const parent = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
   assert.equal((await api.claimBadges({ address: parent })).earned[0].claimedTo, parent);
+});
+
+test('badges: the transaction story only for a minted badge; the demo badge mints with the sample data', async () => {
+  const { server, api } = await signedIn();
+  await assert.rejects(api.badgeTransaction({ badgeId: 'DRAINER_DODGER' }), (e) => e.code === 'NOT_FOUND');
+  mintDemoBadges(server);
+  const [badge] = (await api.badges()).earned;
+  assert.deepEqual([badge.badgeId, badge.status], ['DRAINER_DODGER', 'MINTED']);
+  const tx = await api.badgeTransaction({ badgeId: badge.badgeId });
+  assert.equal(tx.signature, badge.signature);
+  assert.deepEqual(tx.steps.map((s) => s.action), ['createIdempotent', 'mintTo']);
 });

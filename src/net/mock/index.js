@@ -8,7 +8,7 @@ import { install as installMoney, setTaxDebt } from './routes/money.js';
 import { install as installMarket } from './routes/market.js';
 import { install as installWorld } from './routes/world.js';
 import { install as installArena } from './routes/arena.js';
-import { install as installBadges } from './routes/badges.js';
+import { install as installBadges, mintDemoBadges } from './routes/badges.js';
 
 /** A mock server with every route installed (tests make their own with a seeded random and no storage). */
 export function createMockServer(options) {
@@ -27,6 +27,10 @@ export function createMockBackend() {
       server,
       addCoins(amount) {
         server.book({ amount, type: 'REWARD', reasonCode: 'QUEST_REWARD', description: server.both('txDev') });
+        server.save();
+      },
+      mintDemoBadges() {
+        mintDemoBadges(server);
         server.save();
       },
       triggerScam() {

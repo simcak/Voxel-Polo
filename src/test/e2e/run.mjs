@@ -53,6 +53,11 @@ const backend = (server) => ({
     ctx.clock.advance((T.dueHours + 1) * HOUR_MS);
     ctx.services.taxes.checkOverdue();
   },
+  /** Earned badges onto the chain: the demo badge of the mocks, the worker of the server (on its sample chain). */
+  async mintBadges(page) {
+    if (!ON_SERVER) return page.evaluate(() => window.skyhoop.online.dev.mintDemoBadges());
+    return server.ctx.services.badges.mintPending();
+  },
 });
 
 const scenarios = {
@@ -108,6 +113,27 @@ const scenarios = {
     await page.waitForSelector('.badge-card--pending, .badge-card--minted');
     check(await page.isVisible('.badge-card:has-text("Strážce klíčů")'), 'the badge of the airdrop is listed');
     await page.screenshot({ path: join(OUT, 'e2e-badge.png') });
+
+    // On the chain: the story of its transaction, Back to the list.
+    await hooks.mintBadges(page);
+    await page.click('[data-focus-key="story-DRAINER_DODGER"]');
+    await page.waitForSelector('.badge-story__signature');
+    check(await page.isVisible('.phone__screen li:has-text("Program Token-2022")'), 'the steps of the transaction, in words');
+    await page.screenshot({ path: join(OUT, 'e2e-badge-story.png') });
+    await page.click('.phone__navbtn >> nth=0');
+    await page.waitForSelector('.badge-card--minted');
+
+    // The server checks nothing itself: the verify page asks "Solana" (here the sample chain) for the address.
+    const verifyUrl = await page.evaluate(() => window.skyhoop.online.stores.badges.get().verifyUrl);
+    check(!!verifyUrl === ON_SERVER, 'a verify page only where a server with a chain is');
+    if (!ON_SERVER) return;
+    const owner = await page.evaluate(() => window.skyhoop.online.stores.badges.get().earned[0].owner);
+    const verify = await page.context().browser().newPage();
+    await verify.goto(new URL(`${verifyUrl}?address=${owner}&lang=en`, page.url()).href);
+    await verify.waitForSelector('li.genuine');
+    check(await verify.isVisible('li:not(.genuine)'), 'a token of someone else is told apart');
+    await verify.screenshot({ path: join(OUT, 'e2e-verify.png') });
+    await verify.close();
   },
 
   /** A purchase shows price + VAT + fees = total and costs exactly the total. */
