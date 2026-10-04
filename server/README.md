@@ -65,8 +65,10 @@ blockchainu stránka ani hra neodkazují do Exploreru (ukázková ID tam nejsou)
 **Příběh transakce:** `GET /api/badges/:badgeId/transaction` vrátí mint odznaku vysvětlený pro dítě (kdo platil, poplatek,
 slot, kroky), z RPC jen jednou (transakce se nemění).
 
-**Bez peněz na devnetu** (faucet chce GitHub účet): `SOLANA_SAMPLE=1 npm run lan`. Odznaky se „vyrazí“ hned s ukázkovou
-transakcí, stránka `/verify` se ptá ukázkových odpovědí serveru a má banner UKÁZKOVÁ DATA. Na Solanu nejde nic.
+**Bez peněz na devnetu** (faucet chce GitHub účet): `SOLANA_SAMPLE=1 npm run lan`. Odznaky se „vyrazí“ hned: každý má
+vlastní vymyšlený mint, každý hráč vlastní adresu a každý mint vlastní transakci (stejné při každém běhu). Stránka
+`/verify` se ptá ukázkových odpovědí serveru, které vychází z vyražených odznaků v databázi, a má banner UKÁZKOVÁ DATA.
+Na Solanu nejde nic.
 
 ## 2. Co kde je
 

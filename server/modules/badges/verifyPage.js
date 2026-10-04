@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { CONFIG } from '../../../src/config.js';
 import { DEFAULT_LOCALE, LOCALES, SOLANA_CLUSTER } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { sampleRpc } from '../../chain/sample.js';
 import { fromRoot } from '../../lib/paths.js';
 import { localize } from '../../lib/text.js';
 
@@ -153,5 +152,5 @@ export function registerVerifyPage(app, ctx) {
     return reply.type('text/javascript; charset=utf-8').send(readFileSync(fromRoot(`shared/src/${file}`), 'utf8'));
   });
 
-  if (chain.sample) app.post(`${B.verifyPath}/sample-rpc`, async (request) => sampleRpc(request.body));
+  if (chain.sample) app.post(`${B.verifyPath}/sample-rpc`, async (request) => chain.rpc(request.body));
 }
