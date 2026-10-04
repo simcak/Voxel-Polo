@@ -141,6 +141,21 @@ const scenarios = {
     await verify.click('button[type=submit]');
     await verify.waitForSelector('li.genuine');
     check((await verify.locator('li').count()) === 1 && (await verify.inputValue('#address')) === signature, 'the badge of that transaction only');
+
+    // Another badge: the same address now verifies both.
+    await page.evaluate(async () => {
+      const online = window.skyhoop.online;
+      await online.refreshInbox();
+      const prince = online.stores.inbox.get().messages.find((m) => m.subject.startsWith('DŮVĚRNÉ'));
+      online.inboxAction(prince.id, 'REPORT'); // resolves once its outcome is closed: below
+    });
+    await page.waitForSelector('#outcome .outcome');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.skyhoop.online.stores.badges.get().earned.length === 2);
+    await hooks.mintBadges(page);
+    await verify.goto(new URL(`${verifyUrl}?address=${owner}&lang=en`, page.url()).href);
+    await verify.waitForFunction(() => document.querySelectorAll('li.genuine').length === 2);
+    await verify.screenshot({ path: join(OUT, 'e2e-verify-two.png') });
     await verify.close();
   },
 
