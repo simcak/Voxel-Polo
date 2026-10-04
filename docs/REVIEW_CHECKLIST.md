@@ -193,11 +193,26 @@ typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integračn�
   typy), `allowScripts` pro `better-sqlite3` (npm 12 blokuje instalační skripty).
 
 **Otevřené:**
-- **Před Demo Day (7. 10.): mint na skutečném Solana devnetu není ověřený.** Faucet devnetu při vývoji odmítl
-  airdrop, ověřené jsou jen typy a testy s falešným blockchainem. Postup:
-  1. V `server/.env` nastav `PUBLIC_URL` na veřejnou adresu serveru (zapíše se do mintů, bez ní chybí obrázky
-     odznaků v peněženkách).
-  2. `npm --prefix server run chain:setup` (když faucet odmítne, pošli devnet SOL na vypsanou adresu přes
-     https://faucet.solana.com a spusť znovu).
-  3. `npm run lan`, nahlas „airdrop“ v telefonu: odznak do ~15 s ukáže „Na blockchainu Solana“ a odkaz do Exploreru.
+- Mint na skutečném Solana devnetu není ověřený a ověřovat se nebude (rozhodnutí 4. 10.): faucet devnetu chce
+  veřejný GitHub účet s aktivitou. Celý tok ukazuje ukázkový blockchain (`SOLANA_SAMPLE=1`, viz další záznam).
+
+### 2026-10-04: ověření odznaků bez serveru a příběh transakce (větev `feat/solana-verify`)
+
+**Výsledek:** build ✅, unit testy 61/61 a 75/75 ✅, lint ✅, review ✅ (jen `src/texts/*.js` nad 600 řádků: data),
+typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅ (server na ukázkovém blockchainu), integrační
+checklist 8/8 ✅.
+
+**Změny:**
+- Stránka `/verify` pro rodiče a učitele: odznaky adresy přímo z RPC Solany v prohlížeči, pravost podle klíče
+  vydavatele, `NonTransferable` a držení (`shared/src/solanaRead.js`, sdílené se serverem i mocky).
+- `GET /api/badges/:badgeId/transaction` a v telefonu příběh transakce odznaku (kdo platil, poplatek, slot, kroky,
+  podpis, lekce o nevratnosti). `BadgeBook.verifyUrl`, odkaz „Ověřit na Solaně“ s adresou odznaků.
+- Ukázkový blockchain `SOLANA_SAMPLE=1` (`server/chain/sample.js`, `shared/fixtures/solanaSample.json`) pro demo bez
+  peněz na devnetu a pro e2e; stránka má banner UKÁZKOVÁ DATA. DevPanel mocků: „Vyrazit ukázkový odznak“.
+- Opravené dva nestabilní testy arény (`server/realtime/arena.test.js`): snapshot z doby před zápasem a jezdec, který
+  letí dál mezi zprávou o odchodu a jejím zpracováním.
+
+**Otevřené:**
+- Nic na skutečné síti: stránka `/verify` proti skutečnému RPC devnetu a `getParsedTransaction` jsou ověřené jen
+  na připravených odpovědích ve stejném tvaru.
 
