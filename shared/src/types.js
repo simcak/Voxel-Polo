@@ -320,7 +320,7 @@ export {};
 
 /**
  * @typedef {object} Notification
- * @property {'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'} kind
+ * @property {'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH' | 'BADGE'} kind
  * @property {string} title
  * @property {string} body
  * @property {string} [refId]
@@ -328,3 +328,24 @@ export {};
 
 /** A player in a world as the others see them: the generated nickname and the skin. */
 /** @typedef {{ id: string, nickname: string, skinId: SkinId }} WorldPlayer */
+
+/** @typedef {'SCAM_SPOTTER' | 'BANK_GUARD' | 'WISE_BORROWER' | 'TAX_PAYER' | 'FIRST_BUSINESS' | 'AUCTION_WINNER' | 'RING_MASTER' | 'ARENA_WINNER' | 'DRAINER_DODGER'} BadgeId */
+/** @typedef {'PENDING' | 'MINTED' | 'FAILED'} BadgeStatus */
+
+/**
+ * A badge as the player reads it (in their language): what it is for, and `mint`, the address of its token on Solana
+ * (SOLANA_CLUSTER) once the server set the chain up.
+ * @typedef {{ id: BadgeId, name: string, description: string, mint?: string }} BadgeDef
+ */
+
+/**
+ * A badge a player earned. The server mints it to an address it keeps for the player (no wallet needed); `signature`
+ * is the minting transaction once MINTED. `claimedTo`: a wallet of a parent or teacher that got a copy.
+ * @typedef {object} Badge
+ * @property {BadgeId} badgeId
+ * @property {string} earnedAt
+ * @property {BadgeStatus} status
+ * @property {string} [owner]
+ * @property {string} [signature]
+ * @property {string} [claimedTo]
+ */

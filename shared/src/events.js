@@ -9,7 +9,7 @@
 /**
  * @import {
  *   EmoteId, WorldId, WorldPlayer, Notification, Wallet, Auction, PlayerRestriction, InboxMessage,
- *   Transaction, Locale, ArenaState
+ *   Transaction, Locale, ArenaState, Badge
  * } from './types.js'
  */
 
@@ -36,6 +36,7 @@ export const EVENTS = Object.freeze({
   CHALLENGE_STARTED: 'challenge:started',
   MATCH_PRIZE: 'match:prize',
   ARENA_STATE: 'arena:state',
+  BADGE_UPDATED: 'badge:updated',
 });
 
 // ---- client → server payloads ------------------------------------------------------------------------------------
@@ -90,3 +91,5 @@ export const EVENTS = Object.freeze({
 /** @typedef {{ matchId: string, transaction: Transaction }} MatchPrizePayload */
 /** The arena of the world: after world:join and whenever it changes. */
 /** @typedef {ArenaState} ArenaStatePayload */
+/** A badge was earned (PENDING) or its token reached the chain (MINTED, with the signature). */
+/** @typedef {{ badge: Badge }} BadgeUpdatedPayload */
