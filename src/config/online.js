@@ -65,9 +65,11 @@ export default {
   // The deepfake ad plays in `video` (pixels, scaled up): the lips lag `lipLag` s behind the words, the face ghosts by
   // `ghost` pixels, and a frame glitches with `glitch` chance; words of the caption come every `wordTime` s.
   phone: {
-    apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'map'], mapZoom: 3, clock: 24,
+    apps: ['chat', 'inbox', 'quests', 'wallet', 'market', 'crypto', 'badges', 'map'], mapZoom: 3, clock: 24,
     video: { width: 96, height: 54, fps: 12, lipLag: 0.45, ghost: 1, ghostAlpha: 0.35, glitch: 0.06, wordTime: 0.42, blink: 3.1, blinkTime: 0.12 },
   },
+  // Badges (phone app): where a minted one is shown, how much of an address shows (characters at each end).
+  badges: { explorer: 'https://explorer.solana.com', addressEnds: 4 },
   // The crypto chart (a line of one asset): seconds between refreshes, its height (px), padding for the axes (px),
   // the dash of your average buy price, how many points the table view lists, the step of the amount field.
   cryptoChart: { poll: 5, height: 180, pad: [10, 12, 22, 44], dash: [5, 4], line: 2, marker: 4, table: 12, qty: 1, qtyStep: 0.1 },

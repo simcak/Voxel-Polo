@@ -1,5 +1,6 @@
 // The sample data of the shared contract (shared/fixtures), as the mock server's content. Development only.
 import auctions from '../../../shared/fixtures/auctions.json' with { type: 'json' };
+import badges from '../../../shared/fixtures/badges.json' with { type: 'json' };
 import businessIdeas from '../../../shared/fixtures/businessIdeas.json' with { type: 'json' };
 import challenges from '../../../shared/fixtures/challenges.json' with { type: 'json' };
 import crypto from '../../../shared/fixtures/crypto.json' with { type: 'json' };
@@ -17,7 +18,7 @@ import scenarios from '../../../shared/fixtures/scenarios.json' with { type: 'js
 import shops from '../../../shared/fixtures/shops.json' with { type: 'json' };
 
 export const FIXTURES = {
-  auctions, businessIdeas, challenges, crypto, inbox, items, lessons, loanOffers, npcs, offers, player, pois, quests, recipes,
+  auctions, badges, businessIdeas, challenges, crypto, inbox, items, lessons, loanOffers, npcs, offers, player, pois, quests, recipes,
   scenarios, shops,
 };
 

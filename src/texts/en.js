@@ -197,6 +197,7 @@ export default {
       noteOutbidTitle: 'Outbid', noteOutbidBody: '{label}: somebody bid {bid}.', noteWonTitle: 'Auction won', noteWonBody: '{label} is yours: pick a business idea.',
       noteLostTitle: 'Auction lost', noteLostBody: '{label}: not enough coins to pay the bid.', noteSoldTitle: 'Sold: {item}', noteSoldBody: 'For {price}. Remember the income in your tax return.',
       noteBusinessTitle: '{idea}: the day so far', noteBusinessBody: 'Revenue {revenue}, fees {fees}.', noteLeaseTitle: 'The lease ended', noteLeaseBody: '{label} goes to the next auction.',
+      badgeTitle: 'New badge: {name}', badgeBody: '{description}',
     },
     nicknames: {
       first: ['Swift', 'Blue', 'Quiet', 'Golden', 'Brave', 'Lucky', 'Silver', 'Happy', 'Clever', 'Wild'],
@@ -409,7 +410,7 @@ export default {
       submit: 'Fly into the city',
       working: 'Signing in…',
       realData: 'This looks like real personal data ({kinds}). Never type your real name, phone, e-mail, address or card into a game.',
-      kinds: { CARD: 'a card number', IBAN: 'an account number', EMAIL: 'an e-mail', PHONE: 'a phone number', ADDRESS: 'an address' },
+      kinds: { CARD: 'a card number', IBAN: 'an account number', EMAIL: 'an e-mail', PHONE: 'a phone number', ADDRESS: 'an address', SEED_PHRASE: 'a wallet recovery phrase' },
       errors: {
         VALIDATION: 'A nickname has {min} to {max} characters.',
         REAL_DATA_BLOCKED: 'The server refused it: it looks like real personal data. Pick a made-up nickname.',
@@ -439,12 +440,23 @@ export default {
     phone: {
       title: 'Phone', open: 'Phone ({key})', close: 'Close the phone', back: 'Back', home: 'Home',
       balance: 'Balance', coins: '{n} coins',
-      apps: { chat: 'Chat', inbox: 'Messages', quests: 'Quests', wallet: 'Wallet', map: 'Map', market: 'Market', crypto: 'Crypto' },
+      apps: { chat: 'Chat', inbox: 'Messages', quests: 'Quests', wallet: 'Wallet', map: 'Map', market: 'Market', crypto: 'Crypto', badges: 'Badges' },
       offlineTitle: 'Offline', offline: 'The economy, messages and quests run in the shared city on a server. Without it this is practice without coins: fly, try matches against bots, learn the controls.',
       loginTitle: 'Not signed in', login: 'Sign in on the Online page of the menu and take off into the city.',
       empty: 'Nothing here yet.', loading: 'Loading…', retry: 'Try again',
       unread: '{n} new',
       fullMap: 'Big map',
+    },
+    badges: {
+      intro: 'Badges show what you have learned. Each one is a token on Solana devnet, a test network: it is worth nothing, and nobody can sell it or give it away.',
+      progress: '{n} of {total} earned',
+      status: { LOCKED: 'Not earned yet', PENDING: 'Earned · on its way to the chain', MINTED: 'On the Solana chain', FAILED: 'Earned · the chain will be tried again' },
+      earnedAt: 'Earned {date}',
+      explorer: 'See it on Solana Explorer',
+      claimTitle: 'For a parent or teacher',
+      claimNote: 'A grown-up can get copies of your badges in their own Solana wallet (devnet). Type only its public address here, never a recovery phrase or password.',
+      claimLabel: 'Wallet address', claimButton: 'Send copies', claimInvalid: 'That is not a Solana address.',
+      claimedTo: 'Copies go to {address}',
     },
     wallet: {
       card: 'Game card', cardNote: 'Play money only.',

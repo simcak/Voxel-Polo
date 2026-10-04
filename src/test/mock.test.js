@@ -6,7 +6,7 @@ import { verifyProof } from '../net/mock/routes/world.js';
 import { setTaxDebt } from '../net/mock/routes/money.js';
 import { createApi } from '../net/api.js';
 import { EVENTS } from '../../shared/src/events.js';
-import { TAX_RATES } from '../../shared/src/constants.js';
+import { BADGE_IDS, TAX_RATES } from '../../shared/src/constants.js';
 import { CONFIG } from '../config.js';
 
 const PEOPLE = CONFIG.mock.arena.people;
@@ -185,4 +185,17 @@ test('generated names read in the language of the moment', async () => {
   const again = await api.leaderboard({ challengeId: 'krk-rings-wawel' });
   assert.ok(again.every((e) => inLocale(e.nickname, 'cs')));
   assert.ok(inLocale((await api.me()).publicNickname, 'cs'));
+});
+
+test('badges: reporting the airdrop earns one (it waits for the chain), a claim needs a Solana address', async () => {
+  const { api } = await signedIn();
+  assert.deepEqual((await api.badges()).earned, []);
+  const airdrop = (await api.inbox()).find((m) => m.id === 'inbox-airdrop');
+  await api.inboxAction({ id: airdrop.id, action: 'REPORT' });
+  const { defs, earned } = await api.badges();
+  assert.deepEqual(defs.map((d) => d.id), [...BADGE_IDS]);
+  assert.deepEqual(earned.map((b) => [b.badgeId, b.status]), [['DRAINER_DODGER', 'PENDING']]);
+  await assert.rejects(api.claimBadges({ address: 'my seed phrase' }), (e) => e.code === 'VALIDATION');
+  const parent = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+  assert.equal((await api.claimBadges({ address: parent })).earned[0].claimedTo, parent);
 });

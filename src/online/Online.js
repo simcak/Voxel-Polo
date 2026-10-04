@@ -149,6 +149,18 @@ export class Online {
     if (await this.attempt(this.api.acceptQuest({ id }))) this.refreshQuests();
   }
 
+  async refreshBadges() {
+    const book = await this.attempt(this.api.badges());
+    if (book) this.stores.badges.set(book);
+  }
+
+  /** Copies of the badges for the wallet of a parent or teacher (a public Solana address). */
+  async claimBadges(address) {
+    const book = await this.attempt(this.api.claimBadges({ address }));
+    if (book) this.stores.badges.set(book);
+    return book;
+  }
+
   /** After coins changed: the wallet, its history and the quests (a decision can finish one). */
   afterMoney() {
     this.refreshWallet();
@@ -306,6 +318,10 @@ export class Online {
     rt.on(EVENTS.MATCH_PRIZE, (prize) => {
       this.events.emit('online:matchPrize', prize);
       this.afterMoney();
+    });
+    rt.on(EVENTS.BADGE_UPDATED, ({ badge }) => {
+      const badges = this.stores.badges;
+      badges.set({ earned: [...badges.get().earned.filter((b) => b.badgeId !== badge.badgeId), badge] });
     });
     rt.on(EVENTS.AUCTION_UPDATED, ({ auction }) => {
       const list = world.get().auctions.filter((a) => a.id !== auction.id);

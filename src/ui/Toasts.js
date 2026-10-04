@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { icon } from './money.js';
 import { el } from './text.js';
 
-const KIND_ICON = { INFO: 'info', WARNING: 'warning', REWARD: 'coin', TAX: 'tax', AUCTION: 'auction', MATCH: 'trophy' };
+const KIND_ICON = { INFO: 'info', WARNING: 'warning', REWARD: 'coin', TAX: 'tax', AUCTION: 'auction', MATCH: 'trophy', BADGE: 'badge' };
 
 /**
  * Notifications in the corner (also during a match, when the phone stays shut): the server's `notification` events,

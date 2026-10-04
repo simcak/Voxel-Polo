@@ -116,7 +116,7 @@ export const worldPart = {
     const open = (app, data) => () => (this.roaming ? this.openPanel('phone', { app, data }) : null);
     events.on('online:message', ({ message }) => this.toasts.show({ kind: 'INFO', title: message.sender, body: message.subject }, open('inbox', { messageId: message.id })));
     events.on('online:notification', ({ notification }) => {
-      const target = { TAX: open('wallet', { tab: 'taxes' }), AUCTION: open('market', { tab: 'auctions' }), REWARD: open('wallet') }[notification.kind] ?? null;
+      const target = { TAX: open('wallet', { tab: 'taxes' }), AUCTION: open('market', { tab: 'auctions' }), REWARD: open('wallet'), BADGE: open('badges') }[notification.kind] ?? null;
       this.toasts.show(notification, target);
     });
     events.on('world:interact', ({ poi }) => this.interact(poi));

@@ -59,6 +59,7 @@ const ICONS = {
   arena: icon('Xgw', ['........', '..XXXX..', '.XggggX.', 'XggwwggX', 'XggwwggX', '.XggggX.', '..XXXX..', '........']),
   ring: icon('o', ['..oooo..', '.o....o.', 'o......o', 'o......o', 'o......o', 'o......o', '.o....o.', '..oooo..']),
   trophy: icon('Xy', ['.XXXXXX.', 'XyyyyyyX', 'XyyyyyyX', '.XyyyyX.', '..XyyX..', '...XX...', '..XyyX..', '.XXXXXX.']),
+  badge: icon('Xyr', ['.rr..rr.', '..rrrr..', '...rr...', '..XXXX..', '.XyyyyX.', '.XyXXyX.', '.XyyyyX.', '..XXXX..']),
   star: icon('y', ['...yy...', '...yy...', 'yyyyyyyy', '.yyyyyy.', '..yyyy..', '.yy..yy.', 'yy....yy', '........']),
   // Verdicts and notices (always shown with a word, never colour alone)
   good: icon('g', ['........', '.......g', '......gg', 'g....gg.', 'gg..gg..', '.gggg...', '..gg....', '........']),
