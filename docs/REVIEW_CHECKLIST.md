@@ -242,4 +242,8 @@ integrační checklist 8/8 ✅ (třikrát po sobě).
   vedle pravého odznaku působilo divně). ID transakce: jen ten jeden odznak, který vyrazila (`mintedBadge`).
 - Z ukázkových dat (`solanaSample.json`) zmizel podstrčený cizí token FREESOL; cizího vydavatele hlídá unit test.
 - Integrační test: čeká, až HUD po omezení za daně překreslí boost (občas ho kontroloval o snímek dřív).
+- Ukázkový blockchain (`server/chain/sample.js`) odpovídá podle vyražených odznaků v databázi: vlastní mint pro každý
+  odznak, vlastní adresa pro každého hráče, vlastní transakce pro každý mint. Dřív měl všechno jedno, takže `/verify`
+  ukázal jen první odznak a druhý měl transakci prvního (hlášení uživatele). Test na serveru i v E2E: odznak, ověření,
+  další odznak, ověření obou.
 
