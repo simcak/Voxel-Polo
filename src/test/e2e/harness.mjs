@@ -37,7 +37,8 @@ export async function startGameServer() {
   execFileSync(process.execPath, ['build.mjs'], { cwd: ROOT, stdio: 'ignore' });
   const { createServer } = await import('../../../server/app.js');
   const dir = mkdtempSync(join(tmpdir(), 'skyhoop-e2e-db-'));
-  const server = await createServer({ dbPath: join(dir, 'e2e.db'), env: { JWT_SECRET: 'e2e' }, logger: { level: 'error' } });
+  // The sample chain: badges reach "Solana" at once and the verify page answers from canned data (no funded key needed).
+  const server = await createServer({ dbPath: join(dir, 'e2e.db'), env: { JWT_SECRET: 'e2e', SOLANA_SAMPLE: '1' }, logger: { level: 'error' } });
   await server.listen(PORT, '127.0.0.1');
   return {
     url: `http://127.0.0.1:${PORT}/`,

@@ -18,7 +18,7 @@ const B = SERVER_CONFIG.badges;
 const SEED_BYTES = 32;
 const BADGE_DECIMALS = 0; // a badge is one whole token
 const ONE_BADGE = 1;
-const COMMITMENT = /** @type {import('@solana/web3.js').Commitment} */ (B.confirm);
+const COMMITMENT = /** @type {import('@solana/web3.js').Finality} */ (B.confirm); // confirmed | finalized
 
 /** A key from a secret as Solana tools write it: a JSON array of the 64 bytes. */
 export const keypairOf = (/** @type {string} */ secret) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(secret)));
@@ -67,6 +67,11 @@ export function createSolanaChain({ rpcUrl, payer, custodySecret, mints }) {
   const connection = new Connection(rpcUrl, COMMITMENT);
   return {
     enabled: true,
+    /** The key that mints every badge: what the verify page checks a mint's authority against. */
+    issuer: payer.publicKey.toBase58(),
+    rpcUrl,
+    /** A transaction as getTransaction answers it (jsonParsed), or null when the cluster does not know it. */
+    transaction: (/** @type {string} */ signature) => connection.getParsedTransaction(signature, { maxSupportedTransactionVersion: 0, commitment: COMMITMENT }),
     mintOf: (/** @type {string} */ badgeId) => mints[badgeId] ?? null,
     ownerOf: (/** @type {string} */ playerId) => custodyOf(custodySecret, playerId),
     /** @param {string} badgeId @param {string} owner */

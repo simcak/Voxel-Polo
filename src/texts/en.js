@@ -457,6 +457,17 @@ export default {
       claimNote: 'A grown-up can get copies of your badges in their own Solana wallet (devnet). Type only its public address here, never a recovery phrase or password.',
       claimLabel: 'Wallet address', claimButton: 'Send copies', claimInvalid: 'That is not a Solana address.',
       claimedTo: 'Copies go to {address}',
+      address: 'Your badge address: {address}', verify: 'Verify on Solana', story: 'How did it get there?',
+      tx: {
+        payerTitle: 'Who paid', payer: 'The game paid the fee ({payer}). You paid nothing, and you never need a wallet for badges.',
+        feeTitle: 'The fee', fee: '{lamports} lamports = {sol} SOL. A lamport is the smallest piece of a SOL. This is a test network, so it is worth nothing; on the real one it would be a fraction of a cent.',
+        whenTitle: 'When', when: '{time}, in slot {slot}: the slots are the clock of the network, a new one about every half second.',
+        stepsTitle: 'What happened',
+        steps: { createIdempotent: 'made you a token account: a box on your address for this badge', mintTo: 'minted 1 badge into it. It can never be sent on, sold or taken', unknown: 'did one more step' },
+        programs: { SYSTEM: 'The System program', ATA: 'The token account program', TOKEN_2022: 'The Token-2022 program', OTHER: 'Another program' },
+        signatureTitle: 'The signature', signature: 'A unique fingerprint of this transaction. Anyone in the world can look it up: {signature}',
+        lesson: 'Nobody can undo or change this record. That is also why coins sent to a scammer on a blockchain never come back.',
+      },
     },
     wallet: {
       card: 'Game card', cardNote: 'Play money only.',
@@ -611,7 +622,7 @@ export default {
     },
     dev: {
       title: 'DevPanel (mocks only)', coins: '+{n} coins', scam: 'Fake adviser writes', taxDue: 'Tax {n}, due later', taxOverdue: 'Tax {n}, overdue',
-      endAuction: 'End an auction', advance: 'Time +{h} h', reset: 'Reset the mock data', close: 'Close',
+      endAuction: 'End an auction', demoBadge: 'Mint a demo badge (sample data)', advance: 'Time +{h} h', reset: 'Reset the mock data', close: 'Close',
     },
     defaultName: 'Player',
   },

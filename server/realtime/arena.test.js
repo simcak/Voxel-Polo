@@ -57,6 +57,7 @@ test('four people in the arena make one match, two a team, bots for the rest', a
   try {
     assert.equal(arena.phase, RUNNING);
     const starts = await Promise.all(people.map((p) => p.c.waitFor('start')));
+    const started = Date.now(); // snapshots sent before this may still show the players in the world
     const ids = new Set(starts.map((s) => s.matchId));
     assert.equal(ids.size, 1, 'one match for everybody');
     assert.equal(starts[0].setup.riders.filter((r) => r.owner !== null).length, 4, 'four riders of people');
@@ -68,7 +69,7 @@ test('four people in the arena make one match, two a team, bots for the rest', a
     expectShape(state, 'ArenaState');
     state.seats.forEach((s) => expectShape(s, 'ArenaSeat'));
     assert.ok(state.seats.every((s) => Number.isInteger(s.riderId)));
-    const snap = await people[0].c.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.at > Date.now() - 50);
+    const snap = await people[0].c.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.at > started);
     assert.ok(!snap.players.some(([id]) => people.some((p) => p.id === id)), 'players in the match are out of the world snapshot');
   } finally {
     closeAll(people);
@@ -103,9 +104,9 @@ test('leaving the match: a bot flies on, the player is back in the world where t
   try {
     await goes.c.waitFor('start');
     const rider = arena.match.ctx.riders.find((r) => r.id === arena.seats.get(goes.id).riderId);
-    const at = rider.pos.clone();
     goes.c.send({ t: EVENTS.ARENA_LEAVE });
     await waitUntil(() => !arena.seats.has(goes.id));
+    const at = rider.pos.clone(); // the rider flies on between the message and its handling: take it as it was left
     assert.equal(rider.controller, 'ai', 'a bot took over');
     const snap = await stays.c.waitFor(EVENTS.WORLD_SNAPSHOT, (m) => m.players.some(([id]) => id === goes.id));
     const [, x, , z] = snap.players.find(([id]) => id === goes.id);

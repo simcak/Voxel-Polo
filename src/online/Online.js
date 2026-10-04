@@ -154,6 +154,11 @@ export class Online {
     if (book) this.stores.badges.set(book);
   }
 
+  /** The minting transaction of an own badge, explained (BadgeTransaction), or null. */
+  badgeTransaction(badgeId) {
+    return this.attempt(this.api.badgeTransaction({ badgeId }));
+  }
+
   /** Copies of the badges for the wallet of a parent or teacher (a public Solana address). */
   async claimBadges(address) {
     const book = await this.attempt(this.api.claimBadges({ address }));

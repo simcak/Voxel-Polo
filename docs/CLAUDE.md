@@ -165,6 +165,12 @@ prodávat i pronajímat.
 - **Rodič nebo učitel** může zadat veřejnou adresu své peněženky (`isSolanaAddress`) a dostane kopie. Hra nikdy
   nežádá obnovovací frázi; `detectRealData` ji hlásí jako skutečný údaj (`SEED_PHRASE`) a učí to i scam
   `inbox-airdrop` (vykradač peněženek).
+- **Ověření bez nás:** stránka `/verify` serveru zjistí odznaky adresy přímo z RPC Solany v prohlížeči (pravý = vydal
+  klíč hry, `NonTransferable`, adresa ho drží; `shared/src/solanaRead.js`). Server dává jen klíč vydavatele.
+- **Příběh transakce:** vyražený odznak v telefonu vysvětlí svou transakci (kdo platil, poplatek, slot, kroky, podpis)
+  a lekci „na blockchainu nic nevrátíš“.
+- **Bez peněz na devnetu** (`SOLANA_SAMPLE=1`, e2e testy, DevPanel mocků) jede tok na ukázkových datech
+  `shared/fixtures/solanaSample.json`, vždy označených jako ukázka.
 
 ---
 
@@ -337,6 +343,8 @@ ArenaState   { worldId; phase: 'IDLE' | 'GATHERING' | 'RUNNING'; seats: ArenaSea
 Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH' | 'BADGE'; title; body; refId? }
 BadgeDef     { id: BadgeId; name; description; mint? }                  // mint: adresa tokenu na Solaně
 Badge        { badgeId; earnedAt; status: 'PENDING' | 'MINTED' | 'FAILED'; owner?; signature?; claimedTo? }
+BadgeTransaction { signature; slot; blockTime; feeLamports; feePayer; owner; mint;
+                   steps: { program: 'SYSTEM' | 'ATA' | 'TOKEN_2022' | 'OTHER'; action }[] }
 ```
 
 ### 6.3 REST endpointy (prefix `/api`)
@@ -355,7 +363,7 @@ Badge        { badgeId; earnedAt; status: 'PENDING' | 'MINTED' | 'FAILED'; owner
 | Crafting | `GET /crafting/recipes?locationId=`, `POST /crafting/craft` {recipeId}, `GET /inventory`, `POST /inventory/equip` {itemId} |
 | Výzvy | `GET /challenges?worldId=`, `POST /challenges/:id/attempts` {timeMs, proof: ChallengeProof}, `GET /leaderboards/:challengeId` |
 | Mapa | `GET /map/pois?worldId=` |
-| Odznaky | `GET /badges` → {defs, earned}, `POST /badges/claim` {address} (kopie do peněženky rodiče) |
+| Odznaky | `GET /badges` → {defs, earned, verifyUrl?}, `POST /badges/claim` {address} (kopie do peněženky rodiče), `GET /badges/:badgeId/transaction` → BadgeTransaction |
 | Zápasy | žádné REST: aréna jde po realtime (`arena:*`, §6.4) |
 
 ### 6.4 Realtime (`ws` na `/ws`)

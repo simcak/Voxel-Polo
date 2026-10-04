@@ -40,6 +40,7 @@ export const SHAPES = {
   WorldPlayer: S(['id', 'nickname', 'skinId']),
   BadgeDef: S(['id', 'name', 'description'], ['mint']),
   Badge: S(['badgeId', 'earnedAt', 'status'], ['owner', 'signature', 'claimedTo']),
+  BadgeTransaction: S(['signature', 'slot', 'blockTime', 'feeLamports', 'feePayer', 'owner', 'mint', 'steps']),
   ArenaSeat: S(['playerId', 'nickname', 'skinId', 'team', 'role', 'index', 'ready'], ['riderId']),
   ArenaState: S(['worldId', 'phase', 'seats'], ['startsIn', 'matchId', 'score']),
 };

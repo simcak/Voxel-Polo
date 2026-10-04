@@ -225,6 +225,7 @@ export const SERVER_CONFIG = {
     payerFile: 'server/data/solanaPayer.json',// the paying key made by chain:setup, when SOLANA_PAYER_SECRET is not set
     publicUrl: 'http://localhost:8080',       // where wallets fetch the metadata of a badge, when PUBLIC_URL is not set
     metaPath: '/badges/meta',                 // GET <metaPath>/:id.json and :id.svg (outside /api: wallets fetch them)
+    verifyPath: '/verify',                    // the page that checks an address's badges on Solana itself (+ its scripts)
     mintEverySec: 15,                         // the worker sends what waits this often…
     batch: 10,                                // …at most this many mints at once
     maxAttempts: 5,                           // a mint that failed this often stays FAILED

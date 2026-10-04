@@ -328,5 +328,81 @@
       "e-mail",
       "email"
     ]
+  },
+  "verify": {
+    "title": {
+      "cs": "Ověření odznaků SKYHOOP",
+      "en": "Verify SKYHOOP badges"
+    },
+    "intro": {
+      "cs": "Tahle stránka se ptá přímo blockchainu Solana (devnet), ne serveru hry. Odznak je pravý, když ho vydal klíč hry níže, nejde nikomu poslat a adresa ho drží.",
+      "en": "This page asks the Solana blockchain (devnet) itself, not the game's server. A badge is genuine when the game's key below issued it, it cannot be sent to anyone and the address holds it."
+    },
+    "issuer": {
+      "cs": "Vydavatel (klíč hry)",
+      "en": "Issuer (the game's key)"
+    },
+    "label": {
+      "cs": "Adresa na Solaně",
+      "en": "Solana address"
+    },
+    "button": {
+      "cs": "Ověřit",
+      "en": "Verify"
+    },
+    "checking": {
+      "cs": "Ptám se Solany…",
+      "en": "Asking Solana…"
+    },
+    "summary": {
+      "cs": "Pravé odznaky: {n} z {total} tokenů.",
+      "en": "Genuine badges: {n} of {total} tokens."
+    },
+    "genuine": {
+      "cs": "Pravý odznak",
+      "en": "Genuine badge"
+    },
+    "reasons": {
+      "NO_MINT": {
+        "cs": "Token neexistuje.",
+        "en": "The token does not exist."
+      },
+      "OTHER_ISSUER": {
+        "cs": "Nevydala ho hra: někdo jiný.",
+        "en": "Not issued by the game: someone else made it."
+      },
+      "TRANSFERABLE": {
+        "cs": "Dá se přeposlat, takže to není odznak.",
+        "en": "It can be sent on, so it is not a badge."
+      },
+      "NOT_HELD": {
+        "cs": "Adresa ho už nedrží.",
+        "en": "The address does not hold it."
+      }
+    },
+    "none": {
+      "cs": "Tahle adresa nemá žádné tokeny Token-2022.",
+      "en": "This address has no Token-2022 tokens."
+    },
+    "explorer": {
+      "cs": "v Exploreru",
+      "en": "on Explorer"
+    },
+    "invalid": {
+      "cs": "Tohle není adresa na Solaně.",
+      "en": "That is not a Solana address."
+    },
+    "error": {
+      "cs": "Solana neodpověděla. Zkus to za chvíli.",
+      "en": "Solana did not answer. Try again in a moment."
+    },
+    "noChain": {
+      "cs": "Server zatím nemá blockchain, není co ověřit.",
+      "en": "The server has no chain set up yet: there is nothing to verify."
+    },
+    "sample": {
+      "cs": "UKÁZKOVÁ DATA: tahle stránka teď nemluví se skutečnou Solanou, ale s ukázkovými odpověďmi serveru (SOLANA_SAMPLE=1).",
+      "en": "SAMPLE DATA: this page is not talking to the real Solana now, but to canned answers of the server (SOLANA_SAMPLE=1)."
+    }
   }
 }

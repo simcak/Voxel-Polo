@@ -1,6 +1,7 @@
 import { CONFIG } from '../../config.js';
 import { SOLANA_CLUSTER } from '../../../shared/src/constants.js';
 import { isSolanaAddress } from '../../../shared/src/realData.js';
+import { formatNumber } from '../../core/format.js';
 import { icon, when } from '../money.js';
 import { el, fmt } from '../text.js';
 
@@ -12,15 +13,35 @@ const short = (address) => {
 
 const explorerLink = (signature) => `${CONFIG.badges.explorer}/tx/${signature}?cluster=${SOLANA_CLUSTER}`;
 
+const step = (title, ...body) => el('li', { class: 'quest' }, el('strong', {}, title), ...body);
+
+/** The minting transaction of a badge as a story: who paid, the fee, when, what happened, the signature. */
+function story(tx) {
+  const T = CONFIG.ui.badges.tx;
+  const B = CONFIG.badges;
+  const locale = CONFIG.locale.current;
+  const time = tx.blockTime === null ? '' : when(new Date(tx.blockTime * 1000).toISOString());
+  return el('ol', { class: 'quests' },
+    step(T.payerTitle, el('p', {}, fmt(T.payer, { payer: short(tx.feePayer) }))),
+    step(T.feeTitle, el('p', {}, fmt(T.fee, { lamports: formatNumber(tx.feeLamports, locale), sol: formatNumber(tx.feeLamports / B.lamportsPerSol, locale, B.solDigits) }))),
+    step(T.whenTitle, el('p', {}, fmt(T.when, { time, slot: formatNumber(tx.slot, locale) }))),
+    step(T.stepsTitle, el('ol', {}, ...tx.steps.map((s) => el('li', {}, `${T.programs[s.program]}: ${T.steps[s.action] ?? T.steps.unknown}`)))),
+    step(T.signatureTitle, el('p', { class: 'badge-story__signature' }, fmt(T.signature, { signature: tx.signature })),
+      el('a', { class: 'ubtn ubtn--small', href: explorerLink(tx.signature), target: '_blank', rel: 'noopener' }, CONFIG.ui.badges.explorer)),
+    el('li', { class: 'note note--good' }, T.lesson));
+}
+
 /**
  * Badges: every badge there is, the earned ones first, with where it stands on the way to Solana (the server mints it, the
- * player needs no wallet). A parent or teacher can have copies sent to their own wallet by its public address.
+ * player needs no wallet). A minted one tells the story of its transaction; the page of verifyUrl checks the badges of
+ * the address on Solana itself. A parent or teacher can have copies sent to their own wallet by its public address.
  */
 export const badgesApp = () => {
   let view = null;
   let phone = null;
   let address = '';
   let invalid = false;
+  let shown = null; // the transaction story on screen: { badgeId, tx }
 
   const card = (def, badge) => {
     const T = CONFIG.ui.badges;
@@ -29,7 +50,29 @@ export const badgesApp = () => {
       el('div', { class: 'quest__head' }, icon('badge', 24), el('strong', {}, def.name), el('span', { class: 'chip-label' }, T.status[status])),
       el('p', {}, def.description),
       badge ? el('p', { class: 'field__hint' }, fmt(T.earnedAt, { date: when(badge.earnedAt) })) : null,
-      badge?.signature ? el('a', { class: 'ubtn ubtn--small', href: explorerLink(badge.signature), target: '_blank', rel: 'noopener' }, T.explorer) : null);
+      badge?.signature ? el('div', { class: 'quest__actions' }, storyButton(badge.badgeId),
+        el('a', { class: 'ubtn ubtn--small', href: explorerLink(badge.signature), target: '_blank', rel: 'noopener' }, T.explorer)) : null);
+  };
+
+  const storyButton = (badgeId) => {
+    const b = el('button', { type: 'button', class: 'ubtn ubtn--small ubtn--primary', 'data-focus-key': `story-${badgeId}` }, CONFIG.ui.badges.story);
+    b.addEventListener('click', async () => {
+      const tx = await phone.game.online.badgeTransaction(badgeId);
+      if (tx && view) {
+        shown = { badgeId, tx };
+        render();
+      }
+    });
+    return b;
+  };
+
+  /** Where the badges are, and the page that checks them on Solana itself. */
+  const ownerLine = (book) => {
+    const owner = book.earned.find((b) => b.owner)?.owner;
+    if (!owner) return null;
+    const T = CONFIG.ui.badges;
+    const verify = book.verifyUrl ? el('a', { class: 'ubtn ubtn--small', href: `${book.verifyUrl}?address=${owner}&lang=${CONFIG.locale.current}`, target: '_blank', rel: 'noopener' }, T.verify) : null;
+    return el('div', { class: 'quest__actions' }, el('span', { class: 'field__hint' }, fmt(T.address, { address: short(owner) })), verify);
   };
 
   const claimForm = (earned) => {
@@ -57,7 +100,12 @@ export const badgesApp = () => {
 
   const render = () => {
     const T = CONFIG.ui.badges;
-    const { defs, earned } = phone.game.online.stores.badges.get();
+    const book = phone.game.online.stores.badges.get();
+    const { defs, earned } = book;
+    if (shown) {
+      view.replaceChildren(el('h3', { class: 'sheet__subtitle' }, defs.find((d) => d.id === shown.badgeId)?.name ?? ''), story(shown.tx));
+      return;
+    }
     if (!defs.length) {
       view.replaceChildren(el('p', {}, CONFIG.ui.phone.loading));
       return;
@@ -66,6 +114,7 @@ export const badgesApp = () => {
     view.replaceChildren(
       el('p', { class: 'field__hint' }, T.intro),
       el('h3', { class: 'sheet__subtitle' }, fmt(T.progress, { n: earned.length, total: defs.length })),
+      ownerLine(book),
       el('ul', { class: 'quests' }, ...[...defs].sort((a, b) => byId.has(b.id) - byId.has(a.id)).map((d) => card(d, byId.get(d.id)))),
       earned.length ? claimForm(earned) : null);
   };
@@ -76,10 +125,17 @@ export const badgesApp = () => {
     mount(node, p) {
       view = node;
       phone = p;
+      shown = null;
       phone.game.online.refreshBadges();
       render();
     },
     update: () => render(),
+    back() {
+      if (!shown) return false;
+      shown = null;
+      render();
+      return true;
+    },
     unmount() {
       view = null;
     },

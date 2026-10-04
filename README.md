@@ -461,7 +461,10 @@ Výchozí je `server.mocks: false` (vývojový build mluví se serverem). `npm r
 odznaky v aplikaci telefonu Odznaky. Server je mintuje jako nepřenosné tokeny (Token-2022 `NonTransferable`) na
 Solana devnetu, hráč peněženku nepotřebuje a rodič nebo učitel si může nechat poslat kopie na svou adresu. Co odznak
 získá, je v `shared/fixtures/badges.json`; nastavení blockchainu je v [server/README.md](server/README.md#odznaky-na-solaně).
-V mocích odznaky zůstávají `PENDING` (blockchain mají jen na serveru). Odkaz na explorer je `badges` v `src/config/online.js`.
+Vyražený odznak v telefonu vypráví příběh své transakce (kdo platil, poplatek v lamportech, slot, kroky, podpis) a vede
+na stránku `/verify` serveru, která odznaky adresy ověří přímo na Solaně, bez důvěry k serveru. V mocích odznaky zůstávají
+`PENDING`; DevPanel (F9) je „vyrazí“ s ukázkovou transakcí (`shared/fixtures/solanaSample.json`). Celý tok na serveru bez
+peněz na devnetu: `SOLANA_SAMPLE=1` (viz server/README). Explorer a lamporty jsou `badges` v `src/config/online.js`.
 
 **Návrhy změn kontraktu** jsou v `docs/contract-requests/` (promítnuté v `done/`); dočasná místa v kódu, která na ně čekají, najde `grep -rn "CONTRACT-REQUEST" src server`.
 

@@ -6,3 +6,4 @@ export * from './events.js';
 export * from './realData.js';
 export * from './challengeProof.js';
 export * from './badges.js';
+export * from './solanaRead.js';

@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BADGE_IDS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
+import { NOT_GENUINE, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
 import { NO_CHAIN } from '../../chain/index.js';
+import { createSampleChain, sampleData } from '../../chain/sample.js';
 import { apiAs, createTestServer, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 import { triggers } from '../../../shared/src/badges.js';
@@ -10,13 +12,23 @@ import { triggers } from '../../../shared/src/badges.js';
 const OWNER = 'So11111111111111111111111111111111111111112';
 const PARENT = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 
-/** A chain that remembers what it minted; `failing` makes the next mints throw. */
+const SAMPLE = sampleData();
+
+/** A chain that remembers what it minted; `failing` makes the next mints throw. Its transactions are the sample one. */
 function fakeChain() {
   const minted = [];
   return {
     minted,
+    lookups: 0,
     failing: false,
     enabled: true,
+    sample: false,
+    issuer: SAMPLE.issuer,
+    rpcUrl: 'https://rpc.invalid',
+    async transaction() {
+      this.lookups += 1;
+      return SAMPLE.transaction;
+    },
     mintOf: (id) => `mint-${id}`,
     ownerOf: () => OWNER,
     async mint(badgeId, owner) {
@@ -114,5 +126,67 @@ test('the metadata of a badge for wallets: JSON and a picture, no token needed',
   const svg = await server.app.inject({ method: 'GET', url: `${SERVER_CONFIG.badges.metaPath}/SCAM_SPOTTER.svg` });
   assert.match(svg.headers['content-type'], /svg/);
   assert.equal((await server.app.inject({ method: 'GET', url: `${SERVER_CONFIG.badges.metaPath}/NOPE.json` })).statusCode, 404);
+  await server.close();
+});
+
+test('verify: genuine only when the game issued it, it cannot move and the address holds it', () => {
+  const accounts = SAMPLE.tokenAccounts;
+  const mints = mintsOf(accounts).map((m) => SAMPLE.mints[m]);
+  const [badge, foreign] = verifiedBadges(accounts, mints, SAMPLE.issuer);
+  assert.deepEqual([badge.name, badge.genuine, badge.reason], ['Key Keeper', true, undefined]);
+  assert.equal(foreign.reason, 'OTHER_ISSUER');
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const movable = clone(mints);
+  movable[0].data.parsed.info.extensions = movable[0].data.parsed.info.extensions.filter((e) => e.extension !== 'nonTransferable');
+  assert.equal(verifiedBadges(accounts, movable, SAMPLE.issuer)[0].reason, 'TRANSFERABLE');
+  const empty = clone(accounts);
+  empty[0].account.data.parsed.info.tokenAmount.amount = '0';
+  assert.equal(verifiedBadges(empty, mints, SAMPLE.issuer)[0].reason, 'NOT_HELD');
+  assert.equal(verifiedBadges(accounts, [null, null], SAMPLE.issuer)[0].reason, 'NO_MINT');
+  for (const r of ['NO_MINT', 'OTHER_ISSUER', 'TRANSFERABLE', 'NOT_HELD']) assert.ok(NOT_GENUINE.includes(r));
+});
+
+test('the transaction of a minted badge as a story, fetched from the chain once', async () => {
+  const { server, chain, api } = await setup();
+  await api('POST', `/inbox/${(await airdrop(api)).id}/action`, { action: 'REPORT' });
+  assert.equal((await api('GET', '/badges/DRAINER_DODGER/transaction')).body.error.code, 'NOT_FOUND', 'not minted yet');
+  await server.ctx.services.badges.mintPending();
+  const tx = (await api('GET', '/badges/DRAINER_DODGER/transaction')).body.data;
+  expectShape(tx, 'BadgeTransaction');
+  assert.deepEqual([tx.feePayer, tx.feeLamports, tx.owner, tx.mint], [SAMPLE.issuer, SAMPLE.transaction.meta.fee, OWNER, 'mint-DRAINER_DODGER']);
+  assert.deepEqual(tx.steps, [{ program: 'ATA', action: 'createIdempotent' }, { program: 'TOKEN_2022', action: 'mintTo' }]);
+  await api('GET', '/badges/DRAINER_DODGER/transaction');
+  assert.equal(chain.lookups, 1);
+  assert.match((await api('GET', '/badges')).body.data.verifyUrl, /\/verify$/);
+  await server.close();
+});
+
+test('the verify page: the issuer, the shared scripts it runs; without a chain it says so', async () => {
+  const { server } = await setup();
+  const V = SERVER_CONFIG.badges.verifyPath;
+  const get = (url) => server.app.inject({ method: 'GET', url });
+  const html = (await get(`${V}?address=${OWNER}&lang=en`)).body;
+  assert.ok(html.includes(SAMPLE.issuer) && html.includes('Verify SKYHOOP badges') && !html.includes('class="banner">SAMPLE DATA'));
+  assert.match((await get(`${V}/solanaRead.js`)).headers['content-type'], /javascript/);
+  assert.equal((await get(`${V}/config.js`)).statusCode, 404);
+  await server.close();
+
+  const none = await setup(NO_CHAIN);
+  assert.ok((await none.server.app.inject({ method: 'GET', url: `${V}?lang=en` })).body.includes('class="banner">The server has no chain'));
+  assert.equal((await none.api('GET', '/badges')).body.data.verifyUrl, undefined);
+  await none.server.close();
+});
+
+test('the sample chain: badges mint at once, the page asks canned answers and says so', async () => {
+  const { server, api } = await setup(createSampleChain());
+  await api('POST', `/inbox/${(await airdrop(api)).id}/action`, { action: 'REPORT' });
+  await server.ctx.services.badges.mintPending();
+  assert.equal((await api('GET', '/badges/DRAINER_DODGER/transaction')).body.data.signature, SAMPLE.signature);
+  const V = SERVER_CONFIG.badges.verifyPath;
+  assert.ok((await server.app.inject({ method: 'GET', url: `${V}?lang=en` })).body.includes('class="banner">SAMPLE DATA'));
+  const rpc = async (method, params) => (await server.app.inject({ method: 'POST', url: `${V}/sample-rpc`, payload: { jsonrpc: '2.0', id: 1, method, params } })).json();
+  assert.equal((await rpc('getTokenAccountsByOwner', [SAMPLE.owner])).result.value.length, SAMPLE.tokenAccounts.length);
+  assert.deepEqual((await rpc('getTokenAccountsByOwner', [OWNER])).result.value, []);
+  assert.ok((await rpc('sendTransaction', [])).error);
   await server.close();
 });

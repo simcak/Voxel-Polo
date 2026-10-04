@@ -11,6 +11,7 @@ export default function badgeRoutes(app, ctx) {
   const auth = { preHandler: app.authenticate };
   app.get(ENDPOINTS.badges.path, auth, async (r) => ok(ctx.services.badges.book(r.player)));
   app.post(ENDPOINTS.claimBadges.path, auth, async (r) => ok(ctx.services.badges.claim(r.player, r.body?.address)));
+  app.get(ENDPOINTS.badgeTransaction.path, auth, async (r) => ok(await ctx.services.badges.transaction(r.player, /** @type {any} */ (r.params).badgeId)));
 }
 
 /** The address wallets fetch the metadata of a badge from (its mint points here). */

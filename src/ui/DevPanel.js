@@ -3,7 +3,8 @@ import { el, fmt } from './text.js';
 
 /**
  * Developer tools of the mocks (only in a development build with the mocks on, key CONFIG.devPanel.key): coins, a
- * scam chat, a tax debt due later or overdue, the end of an auction, time moved on, a fresh mock.
+ * scam chat, a tax debt due later or overdue, the end of an auction, badges on the sample chain, time moved on, a fresh
+ * mock.
  */
 export class DevPanel {
   constructor(root, game) {
@@ -40,6 +41,7 @@ export class DevPanel {
       button(fmt(T.taxDue, { n: D.taxDebt }), () => dev.setTaxDebt(D.taxDebt, false)),
       button(fmt(T.taxOverdue, { n: D.taxDebt }), () => dev.setTaxDebt(D.taxDebt, true)),
       button(T.endAuction, () => dev.endAuction()),
+      button(T.demoBadge, () => dev.mintDemoBadges()),
       ...D.advance.map((h) => button(fmt(T.advance, { h }), () => dev.advance(h))),
       button(T.reset, () => {
         dev.reset();

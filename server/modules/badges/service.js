@@ -4,6 +4,7 @@
 // after, by the worker (mintPending), so no request ever waits for Solana and the game works without it.
 import { triggers } from '../../../shared/src/badges.js';
 import { EVENTS } from '../../../shared/src/events.js';
+import { summarizeTransaction } from '../../../shared/src/solanaRead.js';
 import { isSolanaAddress } from '../../../shared/src/realData.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { AppError } from '../../plugins/errors.js';
@@ -68,7 +69,14 @@ export function createBadgeService(ctx) {
     return def;
   });
 
-  const book = (player) => ({ defs: defs(player.locale), earned: q.list.all(player.id).map(out) });
+  /** @returns {import('../../../shared/src/api.js').BadgeBook} */
+  const book = (player) => {
+    const b = { defs: defs(player.locale), earned: q.list.all(player.id).map(out) };
+    // Relative without PUBLIC_URL: the game came from this server, so its own address is the right one.
+    return chain.issuer ? { ...b, verifyUrl: `${ctx.env.PUBLIC_URL ?? ''}${B.verifyPath}` } : b;
+  };
+  /** Transactions never change: each is fetched from the chain once. */
+  const transactions = new Map();
 
   /** One waiting badge to the chain: the player's own token first, then the copy for the claimed wallet. */
   async function send(row) {
@@ -86,6 +94,19 @@ export function createBadgeService(ctx) {
   return {
     award,
     book,
+
+    /** GET /badges/:badgeId/transaction: the minting transaction of an own badge, as a story. */
+    async transaction(player, badgeId) {
+      const row = q.get.get(player.id, badgeId);
+      if (!row?.signature) throw new AppError('NOT_FOUND', `badge ${badgeId}`);
+      if (!chain.enabled) throw new AppError('CONFLICT', 'no chain');
+      if (!transactions.has(row.signature)) {
+        const tx = await chain.transaction(row.signature);
+        if (!tx) throw new AppError('NOT_FOUND', `transaction ${row.signature}`);
+        transactions.set(row.signature, summarizeTransaction(tx, { owner: row.owner, mint: chain.mintOf(badgeId) }));
+      }
+      return transactions.get(row.signature);
+    },
 
     /** POST /badges/claim: copies of the badges for the wallet of a parent or teacher (a public address only). */
     claim(player, address) {
