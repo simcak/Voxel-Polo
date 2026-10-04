@@ -5,3 +5,4 @@ export * from './api.js';
 export * from './events.js';
 export * from './realData.js';
 export * from './challengeProof.js';
+export * from './badges.js';

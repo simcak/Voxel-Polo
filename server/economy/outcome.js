@@ -2,6 +2,7 @@
 // DecisionOutcome: after every educational decision the player sees what happened and why, the coins before and
 // after tax and what the other paths would have brought (alternativePaths, precomputed in the content). Content
 // outcomes are paid here through the ledger; taxes are always computed by pricing, never taken from the content.
+// Every settled decision goes on the bus (outcome:settled): badges are earned by what was learned.
 import { fill, localize } from '../lib/text.js';
 
 /** @typedef {import('../../shared/src/types.js').DecisionOutcome} DecisionOutcome */
@@ -44,6 +45,7 @@ export function createOutcomes(ctx) {
      * again): explained, no coins.
      */
     settle(player, def, { pays = true, values = {} } = {}) {
+      ctx.bus.emit('outcome:settled', { playerId: player.id, lessonId: def.lessonId, verdict: def.verdict });
       const locale = player.locale;
       if (!pays) {
         const wouldPay = !!(def.grossAmount || def.coinsDelta);

@@ -94,6 +94,22 @@ const scenarios = {
     await page.screenshot({ path: join(OUT, 'e2e-inbox-scam.png') });
   },
 
+  /** Reporting the airdrop earns a badge: a toast, and the Badges app of the phone lists it as earned. */
+  async badgeEarned(page) {
+    await intoWorld(page);
+    await page.keyboard.press('KeyP');
+    await page.click('.apptile:has-text("Zprávy")');
+    await page.click('.inbox__item:has-text("Airdrop")');
+    await page.click('.inbox__actions button:has-text("Nahlásit")');
+    await page.waitForSelector('#outcome .verdict--good');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.toast--badge');
+    await page.evaluate(() => window.skyhoop.openPanel('phone', { app: 'badges' }));
+    await page.waitForSelector('.badge-card--pending, .badge-card--minted');
+    check(await page.isVisible('.badge-card:has-text("Strážce klíčů")'), 'the badge of the airdrop is listed');
+    await page.screenshot({ path: join(OUT, 'e2e-badge.png') });
+  },
+
   /** A purchase shows price + VAT + fees = total and costs exactly the total. */
   async purchaseWithVat(page) {
     await intoWorld(page);

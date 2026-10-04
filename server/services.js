@@ -19,6 +19,7 @@ import { createCryptoService } from './modules/crypto/service.js';
 import { createCraftingService } from './modules/crafting/service.js';
 import { createChallengeService } from './modules/challenges/service.js';
 import { createMapService } from './modules/map/service.js';
+import { createBadgeService } from './modules/badges/service.js';
 import { createInventory } from './modules/crafting/inventory.js';
 import { createPlayerService } from './modules/player/service.js';
 import { createPrizes } from './economy/prizes.js';
@@ -73,6 +74,7 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.services.crafting = createCraftingService(ctx);
   ctx.services.challenges = createChallengeService(ctx);
   ctx.services.map = createMapService(ctx);
+  ctx.services.badges = createBadgeService(ctx);
   /** The prizes of the matches of the arenas (realtime/ArenaHost.js). */
   ctx.payPrizes = createPrizes(ctx);
 

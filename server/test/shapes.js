@@ -38,6 +38,8 @@ export const SHAPES = {
   Vec3: S(['x', 'y', 'z']),
   Notification: S(['kind', 'title', 'body'], ['refId']),
   WorldPlayer: S(['id', 'nickname', 'skinId']),
+  BadgeDef: S(['id', 'name', 'description'], ['mint']),
+  Badge: S(['badgeId', 'earnedAt', 'status'], ['owner', 'signature', 'claimedTo']),
   ArenaSeat: S(['playerId', 'nickname', 'skinId', 'team', 'role', 'index', 'ready'], ['riderId']),
   ArenaState: S(['worldId', 'phase', 'seats'], ['startsIn', 'matchId', 'score']),
 };

@@ -221,5 +221,56 @@
         "alternativePaths": []
       }
     }
+  },
+  {
+    "id": "inbox-airdrop",
+    "kind": "EMAIL",
+    "isScam": true,
+    "sender": { "cs": "SKY Airdrop Team", "en": "SKY Airdrop Team" },
+    "subject": { "cs": "🎁 Airdrop 50 SOL pro nejlepší jezdce", "en": "🎁 A 50 SOL airdrop for the best riders" },
+    "body": {
+      "cs": "Gratulujeme, jsi mezi 100 nejlepšími jezdci SKYHOOPu! Vyzvedni si 50 SOL zdarma: připoj peněženku na sky-airdrop.app a potvrď ji svou obnovovací frází (12 slov). Nabídka platí jen hodinu!",
+      "en": "Congratulations, you are among the top 100 SKYHOOP riders! Claim 50 SOL for free: connect your wallet at sky-airdrop.app and confirm it with your recovery phrase (12 words). The offer lasts one hour only!"
+    },
+    "minutesAgo": 5,
+    "actions": {
+      "IGNORE": {
+        "verdict": "NEUTRAL", "lessonId": "wallet-drainer", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+        "title": { "cs": "Nic jsi nepřipojil, dobře", "en": "You connected nothing, good" },
+        "explanation": { "cs": "„Airdrop zdarma“, spěch a žádost o obnovovací frázi jsou znaky vykradače peněženek. Příště to nahlas, ochráníš i ostatní.", "en": "A “free airdrop”, a rush and a request for your recovery phrase are the signs of a wallet drainer. Next time report it, you protect others too." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Zadat frázi", "en": "Enter the phrase" }, "outcomeSummary": { "cs": "Prázdná peněženka: −800 coinů.", "en": "An empty wallet: −800 coins." }, "coinsDelta": -800 }
+        ]
+      },
+      "REPORT": {
+        "verdict": "GOOD", "lessonId": "wallet-drainer", "reasonCode": "SCAM_REPORTED",
+        "grossAmount": 60, "taxAmount": 9, "netAmount": 51, "coinsDelta": 51,
+        "title": { "cs": "Obnovovací fráze je klíč od peněženky", "en": "A recovery phrase is the key to a wallet" },
+        "explanation": { "cs": "Kdo zná tvých 12 slov, ovládá celou peněženku a vybere ji do posledního coinu. Žádná skutečná služba, burza ani hra o ně nikdy nežádá a „airdrop zdarma“ nic připojovat nepotřebuje. Za nahlášení máš 60 coinů, po dani 51.", "en": "Whoever knows your 12 words controls the whole wallet and empties it to the last coin. No real service, exchange or game ever asks for them, and a “free airdrop” needs nothing connected. You got 60 coins for reporting it, 51 after tax." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 },
+          { "choiceLabel": { "cs": "Zadat frázi", "en": "Enter the phrase" }, "outcomeSummary": { "cs": "Prázdná peněženka: −800 coinů.", "en": "An empty wallet: −800 coins." }, "coinsDelta": -800 }
+        ]
+      },
+      "CLICK_LINK": {
+        "verdict": "BAD", "lessonId": "wallet-drainer", "reasonCode": "SCAM_LOSS", "coinsDelta": -300,
+        "title": { "cs": "Podepsal jsi, co jsi nečetl", "en": "You signed what you did not read" },
+        "explanation": { "cs": "Stránka vypadala jako hra, ale po připojení chtěla „jen potvrdit“ transakci. Ta dala podvodníkovi právo utratit tvoje tokeny: −300 coinů. Než v peněžence něco podepíšeš, přečti si, co to povoluje. Odkazy z nevyžádaných zpráv neotvírej.", "en": "The page looked like the game, but after connecting it asked you to “just confirm” a transaction. That gave the scammer the right to spend your tokens: −300 coins. Before you sign anything in a wallet, read what it allows. Don't open links from unsolicited messages." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      },
+      "SHARE_DATA": {
+        "verdict": "BAD", "lessonId": "wallet-drainer", "reasonCode": "SCAM_LOSS", "coinsDelta": -800,
+        "title": { "cs": "Peněženka je prázdná", "en": "The wallet is empty" },
+        "explanation": { "cs": "S obnovovací frází si podvodník tvou peněženku obnovil u sebe a během minuty ji vybral: −800 coinů. Na blockchainu se převod nedá vrátit. Frázi nikdy nikomu nepiš, nefoť a neukazuj.", "en": "With the recovery phrase the scammer restored your wallet on their own device and emptied it within a minute: −800 coins. On a blockchain a transfer cannot be undone. Never type, photograph or show the phrase to anyone." },
+        "alternativePaths": [
+          { "choiceLabel": { "cs": "Nahlásit", "en": "Report" }, "outcomeSummary": { "cs": "Odměna 60, po dani 51.", "en": "A 60 reward, 51 after tax." }, "coinsDelta": 51 },
+          { "choiceLabel": { "cs": "Ignorovat", "en": "Ignore" }, "outcomeSummary": { "cs": "O nic bys nepřišel.", "en": "You would lose nothing." }, "coinsDelta": 0 }
+        ]
+      }
+    }
   }
 ]

@@ -13,3 +13,10 @@ test('the warning names what looks real, and stays quiet otherwise', () => {
   useLocale('cs');
   assert.match(realDataWarning('Dlouhá 12/5, 110 00 Praha'), /adresa/);
 });
+
+test('a wallet recovery phrase counts as real data, an ordinary sentence does not', () => {
+  useLocale('en');
+  assert.equal(realDataKinds('abandon ability able about above absent absorb abstract absurd abuse access accident'), 'a wallet recovery phrase');
+  assert.equal(realDataKinds('1. zoo 2. wing 3. vote 4. tube 5. trip 6. toss 7. tent 8. sun 9. stem 10. spin 11. silk 12. ring'), 'a wallet recovery phrase');
+  assert.equal(realDataWarning('I think Bob should save first and buy the scooter later on'), '');
+});

@@ -49,6 +49,7 @@ import { shopPlace } from '../ui/ShopPlace.js';
 import { auctionPlace } from '../ui/AuctionView.js';
 import { marketApp } from '../ui/phone/MarketApp.js';
 import { cryptoApp } from '../ui/phone/CryptoApp.js';
+import { badgesApp } from '../ui/phone/BadgesApp.js';
 import { challengePlace } from '../ui/ChallengePlace.js';
 import { EmoteWheel } from '../ui/EmoteWheel.js';
 import { ChallengeRun } from '../online/ChallengeRun.js';
@@ -121,7 +122,7 @@ export class Game {
     this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
     this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), cryptoApp(), mapApp()]);
+    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), cryptoApp(), badgesApp(), mapApp()]);
     this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace, challenge: challengePlace });
     this.rings = new Rings(this.renderer.scene);
     this.challenges = new ChallengeRun(this);

@@ -45,6 +45,7 @@ export class MockServer {
     this.events = new Map();       // client event → handler(peer, payload)
     this.tickers = [];
     this.scenarioHooks = [];       // fn(session) when a dialogue reaches its outcome
+    this.settleHooks = [];         // fn(template) when an outcome is settled (badges)
     this.state = this.load() ?? seedState(this.now());
   }
 
@@ -304,6 +305,7 @@ export class MockServer {
    * loss) and returns the outcome. `title` of the template describes the ledger line.
    */
   settle(template, vars = {}, { type } = {}) {
+    for (const fn of this.settleHooks) fn(template);
     const o = this.outcome(template, vars);
     if (o.coinsDelta !== 0) {
       const description = Object.fromEntries(Object.keys(TEXTS).map((id) => [id, this.loc(template.title, id)]));

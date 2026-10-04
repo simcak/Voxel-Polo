@@ -8,7 +8,7 @@ import { dirname, join, normalize } from 'node:path';
 
 const MAX_LINES = 600;
 const MIN_HELPER_LENGTH = 25; // characters of a one-line helper body worth comparing
-const ENTRY = [/^src\/main\.js$/, /^(build|dev|review)\.mjs$/, /^eslint\.config\.js$/, /^server\/lan\.mjs$/, /^shared\/src\/index\.js$/, /\.test\.js$/, /^src\/test\/e2e\//];
+const ENTRY = [/^src\/main\.js$/, /^(build|dev|review)\.mjs$/, /^eslint\.config\.js$/, /^server\/(lan|chain\/setup)\.mjs$/, /^shared\/src\/index\.js$/, /\.test\.js$/, /^src\/test\/e2e\//];
 // Loaded by name at run time, not imported: server content (content/loader.js) and the JSON fixtures.
 const LOADED_BY_NAME = [/^server\/content\/[^/]+\.json$/, /^shared\/fixtures\//, /^server\/db\/migrations\//];
 const CONTRACT = /^shared\/src\//;

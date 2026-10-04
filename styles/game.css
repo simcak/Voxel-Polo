@@ -658,7 +658,7 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .toast__text.is-action:hover strong { text-decoration: underline; }
 .toast__close { border: 0; background: none; color: var(--ui-text-soft); font-size: 20px; line-height: 1; cursor: pointer; min-width: 28px; min-height: 28px; }
 .toast--tax, .toast--warning { box-shadow: inset 6px 0 0 0 var(--ui-warning), inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); }
-.toast--reward { box-shadow: inset 6px 0 0 0 var(--ui-good), inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); }
+.toast--reward, .toast--badge { box-shadow: inset 6px 0 0 0 var(--ui-good), inset 0 0 0 2px var(--ui-border), 4px 4px 0 0 rgb(0 0 0 / 0.2); }
 @keyframes toast-in { from { transform: translateX(20px); opacity: 0; } }
 
 /* The phone */
@@ -715,6 +715,8 @@ textarea.field__input { resize: vertical; min-height: 80px; }
 .quests__section { display: flex; flex-direction: column; gap: 8px; }
 .quest { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--ui-surface-alt); box-shadow: inset 0 0 0 2px var(--ui-border); }
 .quest--done { opacity: 0.7; }
+.badge-card--locked { opacity: 0.6; }
+.badge-card--minted { box-shadow: inset 0 0 0 2px var(--ui-good); }
 .quest__head { display: flex; align-items: center; gap: 8px; }
 .quest__head strong { flex: 1; }
 .quest__actions, .inbox__actions { display: flex; flex-wrap: wrap; gap: 8px; }

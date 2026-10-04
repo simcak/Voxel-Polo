@@ -8,11 +8,12 @@ import { install as installMoney, setTaxDebt } from './routes/money.js';
 import { install as installMarket } from './routes/market.js';
 import { install as installWorld } from './routes/world.js';
 import { install as installArena } from './routes/arena.js';
+import { install as installBadges } from './routes/badges.js';
 
 /** A mock server with every route installed (tests make their own with a seeded random and no storage). */
 export function createMockServer(options) {
   const server = new MockServer(options);
-  for (const install of [installProfile, installTalk, installMoney, installMarket, installWorld, installArena]) install(server);
+  for (const install of [installProfile, installTalk, installMoney, installMarket, installWorld, installArena, installBadges]) install(server);
   return server;
 }
 

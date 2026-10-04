@@ -46,5 +46,6 @@ export function seedState(now) {
     joinedAt: null,
     scamSent: false,
     arenas: {},                // worldId → the arena of that city (routes/arena.js)
+    badges: {},                // badgeId → { earnedAt, claimedTo? } (routes/badges.js)
   };
 }

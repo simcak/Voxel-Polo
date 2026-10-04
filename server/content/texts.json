@@ -133,6 +133,12 @@
         "cs": "Přihlas se znovu jako host.",
         "en": "Sign in as a guest again."
       }
+    },
+    "badgeEarned": {
+      "title": {
+        "cs": "Nový odznak: {name}",
+        "en": "New badge: {name}"
+      }
     }
   },
   "transactions": {

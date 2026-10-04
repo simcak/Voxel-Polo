@@ -10,7 +10,7 @@
  * @import {
  *   Player, Locale, Wallet, Transaction, Quest, DialogueSession, InboxMessage, InboxAction, DecisionOutcome,
  *   LoanOffer, Loan, TaxState, ShopLocation, MarketOffer, Rental, ScooterRental, Auction, Business, BusinessIdea, CryptoAsset,
- *   CryptoHolding, CryptoSide, Recipe, InventoryItem, Challenge, ChallengeProof, LeaderboardEntry, MapPoi
+ *   CryptoHolding, CryptoSide, Recipe, InventoryItem, Challenge, ChallengeProof, LeaderboardEntry, MapPoi, Badge, BadgeDef
  * } from './types.js'
  */
 
@@ -67,6 +67,14 @@
  * @typedef {{ accepted: boolean, timeMs: number, rank?: number, transaction?: Transaction, outcome?: DecisionOutcome, leaderboard: LeaderboardEntry[] }} AttemptResult
  */
 
+/** Every badge there is and those the player earned. */
+/** @typedef {{ defs: BadgeDef[], earned: Badge[] }} BadgeBook */
+/**
+ * A copy of every minted badge to a Solana address of a parent or teacher (isSolanaAddress). The badges are
+ * non-transferable, so a copy is minted there; the answer is the book with `claimedTo` set.
+ * @typedef {{ address: string }} ClaimBadgesRequest
+ */
+
 // ---- The endpoints -----------------------------------------------------------------------------------------------
 
 /**
@@ -97,6 +105,7 @@
  *   challenges (?worldId): → Challenge[] · attempt: AttemptRequest → AttemptResult
  *   leaderboard: → LeaderboardEntry[]
  *   pois (?worldId): → MapPoi[]
+ *   badges: → BadgeBook · claimBadges: ClaimBadgesRequest → BadgeBook
  * (Matches of the arena go over the realtime connection: arena:join, arena:state, events.js.)
  */
 export const ENDPOINTS = Object.freeze({
@@ -153,6 +162,9 @@ export const ENDPOINTS = Object.freeze({
   leaderboard: { method: 'GET', path: '/leaderboards/:challengeId' },
 
   pois: { method: 'GET', path: '/map/pois', query: ['worldId'] },
+
+  badges: { method: 'GET', path: '/badges' },
+  claimBadges: { method: 'POST', path: '/badges/claim' },
 });
 
 /** The prefix of every REST path. */

@@ -153,6 +153,19 @@ Motto: *když je něco příliš dobré, než aby to byla pravda, nejspíš to p
 Skiny skútrů (barvy dílů `scooter.parts` / `scooter.colors`), díly skútrů, oblečení jezdce. Skútry jde
 prodávat i pronajímat.
 
+### 2.9 Odznaky na Solaně (SolanaCZE Build Station / Colosseum)
+- **Odznak je důkaz toho, co se hráč naučil, nikdy peníze.** Nahlášený podvod, odhalený falešný bankéř, dobrá rada
+  Bobovi, zaplacené daně, první podnik, vyhraná aukce, kruhy, výhra v aréně, odhalený „airdrop“ (`BADGE_IDS`).
+  Co odznak získá, je obsah: `shared/fixtures/badges.json` (událost busu serveru a pole, která musí sedět,
+  `shared/src/badges.js`). Mocky rozhodují stejně.
+- **Na blockchainu:** každý odznak je jeden Token-2022 mint na Solana **devnetu** (`SOLANA_CLUSTER`) s rozšířením
+  `NonTransferable` (nejde prodat ani darovat) a metadaty v mintu. Hráč (dítě) nepotřebuje peněženku: server mu token
+  pošle na adresu, kterou odvozuje z tajemství a id hráče, a platí poplatky. Získání je hned ve hře (`PENDING`), mint
+  udělá worker (`MINTED` s podpisem transakce). Bez blockchainu hra běží dál a odznaky čekají.
+- **Rodič nebo učitel** může zadat veřejnou adresu své peněženky (`isSolanaAddress`) a dostane kopie. Hra nikdy
+  nežádá obnovovací frázi; `detectRealData` ji hlásí jako skutečný údaj (`SEED_PHRASE`) a učí to i scam
+  `inbox-airdrop` (vykradač peněženek).
+
 ---
 
 ## 3. Bezpečnost (platí pro obě větve, nepřekročitelné)
@@ -321,7 +334,9 @@ MapPoi       { id; worldId; kind: 'SHOP' | 'CRAFTING' | 'QUEST' | 'NPC' | 'LOGIC
                label; position: Vec3; refId? }
 ArenaSeat    { playerId; nickname; skinId; team; role; index; ready: boolean; riderId? }
 ArenaState   { worldId; phase: 'IDLE' | 'GATHERING' | 'RUNNING'; seats: ArenaSeat[]; startsIn?; matchId?; score? }
-Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'; title; body; refId? }
+Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH' | 'BADGE'; title; body; refId? }
+BadgeDef     { id: BadgeId; name; description; mint? }                  // mint: adresa tokenu na Solaně
+Badge        { badgeId; earnedAt; status: 'PENDING' | 'MINTED' | 'FAILED'; owner?; signature?; claimedTo? }
 ```
 
 ### 6.3 REST endpointy (prefix `/api`)
@@ -340,6 +355,7 @@ Notification { kind: 'INFO' | 'WARNING' | 'REWARD' | 'TAX' | 'AUCTION' | 'MATCH'
 | Crafting | `GET /crafting/recipes?locationId=`, `POST /crafting/craft` {recipeId}, `GET /inventory`, `POST /inventory/equip` {itemId} |
 | Výzvy | `GET /challenges?worldId=`, `POST /challenges/:id/attempts` {timeMs, proof: ChallengeProof}, `GET /leaderboards/:challengeId` |
 | Mapa | `GET /map/pois?worldId=` |
+| Odznaky | `GET /badges` → {defs, earned}, `POST /badges/claim` {address} (kopie do peněženky rodiče) |
 | Zápasy | žádné REST: aréna jde po realtime (`arena:*`, §6.4) |
 
 ### 6.4 Realtime (`ws` na `/ws`)
@@ -355,7 +371,8 @@ v `REALTIME` (`shared/src/constants.js`).
   hráči v zápase arény v něm nejsou), `emote:received` {playerId, emoteId},
   `notification` {Notification}, `wallet:updated` {Wallet}, `auction:updated` {Auction},
   `restrictions:updated` {restrictions}, `inbox:new` {InboxMessage}, `challenge:started` {challengeId, token, startedAt},
-  `arena:state` {ArenaState} (po `world:join` a při změně), `match:prize` {matchId, transaction: Transaction}
+  `arena:state` {ArenaState} (po `world:join` a při změně), `match:prize` {matchId, transaction: Transaction},
+  `badge:updated` {Badge} (získaný, a znovu po mintu)
 - **Zápas arény:** když běží (`arena:state` RUNNING), server pošle hráčům v sestavě `start` {setup, you, matchId} a zápas
   běží po stejném spojení protokolem z `src/net/protocol.js` (`start`, `snap`, `state`, `cmd`, `end`). Ten patří hře,
   není v `shared/` a backend ho jen používá. Hráč zůstává ve světě (busy) a po `end` nebo odchodu je zpět tam, kde

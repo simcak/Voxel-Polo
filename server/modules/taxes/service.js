@@ -87,6 +87,7 @@ export function createTaxService(ctx) {
         repo.payAll(player.id, clock.iso());
         if (players.restrictions(players.get(player.id)).length) setRestrictions(player.id, []);
       })();
+      ctx.bus.emit('taxes:paid', { playerId: player.id });
       const outcome = outcomes.lesson('taxPaid', player.locale, { coinsDelta: -total }, { taxDebt: before.taxDebt, lateFee: before.lateFee });
       return { taxes: state(player), outcome };
     },

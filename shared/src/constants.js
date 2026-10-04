@@ -94,7 +94,20 @@ export const VERDICTS = Object.freeze(['GOOD', 'NEUTRAL', 'BAD']);
 export const QUEST_KINDS = Object.freeze(['STORY', 'BUSINESS', 'CHALLENGE']);
 export const QUEST_STATUSES = Object.freeze(['AVAILABLE', 'ACTIVE', 'DONE']);
 export const CHALLENGE_KINDS = Object.freeze(['RINGS', 'DISCOVERY', 'LOGIC']);
-export const NOTIFICATION_KINDS = Object.freeze(['INFO', 'WARNING', 'REWARD', 'TAX', 'AUCTION', 'MATCH']);
+export const NOTIFICATION_KINDS = Object.freeze(['INFO', 'WARNING', 'REWARD', 'TAX', 'AUCTION', 'MATCH', 'BADGE']);
+
+/**
+ * Achievement badges: proof of what a player learned, minted as non-transferable tokens on Solana (never coins, never
+ * money). What earns each one is content (shared/fixtures/badges.json), the chain side lives on the server only.
+ */
+export const BADGE_IDS = Object.freeze([
+  'SCAM_SPOTTER', 'BANK_GUARD', 'WISE_BORROWER', 'TAX_PAYER', 'FIRST_BUSINESS', 'AUCTION_WINNER', 'RING_MASTER',
+  'ARENA_WINNER', 'DRAINER_DODGER',
+]);
+/** A badge earned in the game · on the chain · minting failed and is tried again. */
+export const BADGE_STATUSES = Object.freeze(['PENDING', 'MINTED', 'FAILED']);
+/** The Solana cluster the badges live on: a test network, the tokens are worth nothing. */
+export const SOLANA_CLUSTER = 'devnet';
 
 /**
  * What a rider is doing, by index on the wire (player:move `m`, world:snapshot, the match protocol): on the scooter,

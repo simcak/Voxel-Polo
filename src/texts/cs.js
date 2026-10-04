@@ -198,6 +198,7 @@ export default {
       noteOutbidTitle: 'Přehozeno', noteOutbidBody: '{label}: někdo přihodil {bid}.', noteWonTitle: 'Aukce vyhrána', noteWonBody: '{label} je tvoje: vyber podnikatelský nápad.',
       noteLostTitle: 'Aukce prohrána', noteLostBody: '{label}: na zaplacení příhozu ti chybí coiny.', noteSoldTitle: 'Prodáno: {item}', noteSoldBody: 'Za {price}. Nezapomeň příjem uvést v daňovém přiznání.',
       noteBusinessTitle: '{idea}: jak jde den', noteBusinessBody: 'Tržby {revenue}, poplatky {fees}.', noteLeaseTitle: 'Nájem skončil', noteLeaseBody: '{label} jde do další aukce.',
+      badgeTitle: 'Nový odznak: {name}', badgeBody: '{description}',
     },
     nicknames: {
       first: ['Rychlý', 'Modrý', 'Tichý', 'Zlatý', 'Statečný', 'Šťastný', 'Stříbrný', 'Veselý', 'Chytrý', 'Divoký'],
@@ -409,7 +410,7 @@ export default {
       submit: 'Vletět do města',
       working: 'Přihlašuji…',
       realData: 'Tohle vypadá jako skutečný osobní údaj ({kinds}). Do hry nikdy nepiš své opravdové jméno, telefon, e-mail, adresu ani kartu.',
-      kinds: { CARD: 'číslo karty', IBAN: 'číslo účtu', EMAIL: 'e-mail', PHONE: 'telefonní číslo', ADDRESS: 'adresa' },
+      kinds: { CARD: 'číslo karty', IBAN: 'číslo účtu', EMAIL: 'e-mail', PHONE: 'telefonní číslo', ADDRESS: 'adresa', SEED_PHRASE: 'obnovovací fráze peněženky' },
       errors: {
         VALIDATION: 'Přezdívka má mít {min} až {max} znaků.',
         REAL_DATA_BLOCKED: 'Server ji odmítl: vypadá jako skutečný osobní údaj. Vymysli si přezdívku.',
@@ -439,12 +440,23 @@ export default {
     phone: {
       title: 'Telefon', open: 'Telefon ({key})', close: 'Zavřít telefon', back: 'Zpět', home: 'Domů',
       balance: 'Zůstatek', coins: '{n} coinů',
-      apps: { chat: 'Chat', inbox: 'Zprávy', quests: 'Úkoly', wallet: 'Peněženka', map: 'Mapa', market: 'Trh', crypto: 'Krypto' },
+      apps: { chat: 'Chat', inbox: 'Zprávy', quests: 'Úkoly', wallet: 'Peněženka', map: 'Mapa', market: 'Trh', crypto: 'Krypto', badges: 'Odznaky' },
       offlineTitle: 'Offline', offline: 'Ekonomika, zprávy a úkoly běží ve sdíleném městě na serveru. Bez něj je to trénink bez coinů: létej, zkoušej zápasy s boty, uč se ovládání.',
       loginTitle: 'Nejsi přihlášený', login: 'Přihlas se v menu na stránce Online a vzlétni do města.',
       empty: 'Zatím tu nic není.', loading: 'Načítám…', retry: 'Zkusit znovu',
       unread: '{n} nových',
       fullMap: 'Velká mapa',
+    },
+    badges: {
+      intro: 'Odznaky ukazují, co ses naučil. Každý je token na Solana devnetu, testovací síti: nemá žádnou hodnotu a nikdo ho nemůže prodat ani darovat.',
+      progress: 'Získáno {n} z {total}',
+      status: { LOCKED: 'Ještě nezískaný', PENDING: 'Získaný · míří na blockchain', MINTED: 'Na blockchainu Solana', FAILED: 'Získaný · blockchain zkusíme znovu' },
+      earnedAt: 'Získáno {date}',
+      explorer: 'Ukázat v Solana Exploreru',
+      claimTitle: 'Pro rodiče nebo učitele',
+      claimNote: 'Dospělý může dostat kopie tvých odznaků do své Solana peněženky (devnet). Napiš sem jen její veřejnou adresu, nikdy obnovovací frázi ani heslo.',
+      claimLabel: 'Adresa peněženky', claimButton: 'Poslat kopie', claimInvalid: 'Tohle není adresa na Solaně.',
+      claimedTo: 'Kopie jdou na {address}',
     },
     wallet: {
       card: 'Herní karta', cardNote: 'Jen herní peníze.',
