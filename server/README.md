@@ -40,6 +40,7 @@ npm --prefix server start
 | `SOLANA_PAYER_SECRET` | `server/data/solanaPayer.json` | klíč, který platí minty odznaků (JSON pole 64 bajtů); bez něj ho `chain:setup` vytvoří |
 | `SOLANA_CUSTODY_SECRET` | tajemství plátce | z něj se odvozují adresy hráčů. Později ho neměň |
 | `SOLANA_RPC_URL` | `https://api.devnet.solana.com` | RPC devnetu |
+| `SOLANA_SAMPLE` | – | `1`: ukázkový blockchain s připravenými odpověďmi (`shared/fixtures/solanaSample.json`) místo Solany, celý tok odznaků bez peněz na devnetu |
 | `PUBLIC_URL` | `http://localhost:8080` | veřejná adresa serveru, odkud peněženky berou obrázky odznaků (zapíše se do mintu při `chain:setup`) |
 
 ### Odznaky na Solaně
@@ -54,6 +55,15 @@ https://faucet.solana.com a spusť ho znovu. Další spuštění přidá jen chy
 dál a odznaky jsou `PENDING`. Každý odznak je Token-2022 mint s `NonTransferable` a metadaty (`/badges/meta/:id.json`
 a `.svg` na serveru); hráč drží jeden token na adrese, kterou server odvozuje z `SOLANA_CUSTODY_SECRET` a id hráče.
 `POST /api/badges/claim` pošle kopie na veřejnou adresu rodiče nebo učitele.
+
+**Ověření bez důvěry k serveru:** `GET /verify?address=…&lang=cs|en` je stránka pro rodiče a učitele. Server jí dá jen klíč
+vydavatele (`issuer`) a sdílené skripty (`/verify/solanaRead.js`). Odznaky adresy si stránka zjistí přímo z RPC Solany
+v prohlížeči. Pravý je token, který vydal klíč hry, má `NonTransferable` a adresa ho drží (`shared/src/solanaRead.js`).
+**Příběh transakce:** `GET /api/badges/:badgeId/transaction` vrátí mint odznaku vysvětlený pro dítě (kdo platil, poplatek,
+slot, kroky), z RPC jen jednou (transakce se nemění).
+
+**Bez peněz na devnetu** (faucet chce GitHub účet): `SOLANA_SAMPLE=1 npm run lan`. Odznaky se „vyrazí“ hned s ukázkovou
+transakcí, stránka `/verify` se ptá ukázkových odpovědí serveru a má banner UKÁZKOVÁ DATA. Na Solanu nejde nic.
 
 ## 2. Co kde je
 
@@ -142,7 +152,7 @@ v `shared/src/constants.js`.
 | `challenges` | limity důkazu (počet kruhů a vzorků), platnost tokenu, délka žebříčku, poloměr přítomnosti u logické úlohy. Tolerance ověření průletu jsou sdílené: `CHALLENGE_PROOF` ve `shared/src/constants.js` |
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
 | `content` | slova, která by prozradila podvod před rozhodnutím (`giveawayWords`; hlídá test obsahu) |
-| `badges` | RPC a explorer, soubory mintů a klíče plátce, veřejná adresa metadat, worker (`mintEverySec`, `batch`, `maxAttempts`), airdrop při `chain:setup` |
+| `badges` | stránka ověření (`verifyPath`), RPC a explorer, soubory mintů a klíče plátce, veřejná adresa metadat, worker (`mintEverySec`, `batch`, `maxAttempts`), airdrop při `chain:setup` |
 | `inbox` | uvítací zprávy a scénáře, interval dalších zpráv, konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`). Akce zprávy určuje její druh (`INBOX_KIND_ACTIONS` ve `shared/`), akce bez vlastního výsledku dostane lekci `inboxFallback` |
 
 **Nejčastější úpravy**

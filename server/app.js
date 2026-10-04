@@ -35,6 +35,7 @@ import craftingRoutes from './modules/crafting/routes.js';
 import challengeRoutes from './modules/challenges/routes.js';
 import mapRoutes from './modules/map/routes.js';
 import badgeRoutes, { registerBadgeMeta } from './modules/badges/routes.js';
+import { registerVerifyPage } from './modules/badges/verifyPage.js';
 import { chainOf } from './chain/index.js';
 import { ROOT, fromRoot } from './lib/paths.js';
 
@@ -103,6 +104,7 @@ export async function createServer(options = {}) {
     return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(html);
   });
   registerBadgeMeta(app, ctx);
+  registerVerifyPage(app, ctx);
 
   await app.register(async (api) => {
     registerRateLimit(api);
