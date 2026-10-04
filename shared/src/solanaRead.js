@@ -1,7 +1,7 @@
 // @ts-check
 // Reading badges and their transactions from Solana's JSON-RPC answers (encoding jsonParsed). Pure functions without
-// dependencies: the verify page runs them in the browser against Solana itself, the server and the mocks explain a
-// badge's transaction with them.
+// dependencies: the verify page runs them in the browser against Solana itself (an address: its genuine badges only;
+// a transaction id: the one badge it minted), the server and the mocks explain a badge's transaction with them.
 import { SOLANA_TOKEN_PROGRAM } from './constants.js';
 
 /** @typedef {import('./types.js').BadgeTransaction} BadgeTransaction */
@@ -30,13 +30,13 @@ export const transactionRequest = (/** @type {string} */ signature) =>
   rpc('getTransaction', [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }]);
 
 /**
- * Whom a transaction minted a badge to: the wallet whose token account it created (getTransaction → result), or null
- * when it minted nothing to anybody.
- * @param {any} tx
+ * What a transaction minted, and to whom: the mint and the wallet whose token account it created (getTransaction →
+ * result), or null when it minted nothing to anybody.
+ * @param {any} tx @returns {{ owner: string, mint: string } | null}
  */
-export function mintedTo(tx) {
+export function mintedBadge(tx) {
   const created = (tx?.transaction?.message?.instructions ?? []).find((/** @type {any} */ ix) => ix.parsed?.type === 'createIdempotent');
-  return created?.parsed.info.wallet ?? null;
+  return created ? { owner: created.parsed.info.wallet, mint: created.parsed.info.mint } : null;
 }
 
 /** The mints an owner holds (getTokenAccountsByOwner → result.value), each once. @param {any[]} accounts */

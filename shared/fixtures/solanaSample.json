@@ -40,39 +40,6 @@
         "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
         "rentEpoch": 18446744073709551615
       }
-    },
-    {
-      "pubkey": "H9S84DQmFv53A1hTUuu3SREii8gPgejHQqYH5Zga2Kcf",
-      "account": {
-        "data": {
-          "program": "spl-token-2022",
-          "parsed": {
-            "type": "account",
-            "info": {
-              "mint": "GEyqct1puWUznJMpukbRjG7GEAzDEELEScdwuhk1RMgs",
-              "owner": "A3cT9Vby6iWWaauX4hp5Bn8QaD4LRVJ4cM5iW4jGZg8f",
-              "state": "initialized",
-              "isNative": false,
-              "tokenAmount": {
-                "amount": "1000",
-                "decimals": 0,
-                "uiAmount": 1000,
-                "uiAmountString": "1000"
-              },
-              "extensions": [
-                {
-                  "extension": "immutableOwner"
-                }
-              ]
-            }
-          },
-          "space": 182
-        },
-        "executable": false,
-        "lamports": 2108880,
-        "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
-        "rentEpoch": 18446744073709551615
-      }
     }
   ],
   "mints": {
@@ -106,46 +73,6 @@
                   "symbol": "SKYSEED",
                   "uri": "https://example.invalid/SKYSEED.json",
                   "updateAuthority": "6ab88G4MD3GLX1ZcVijKikbWQW9R6NfwKEoPmWnWNn7d",
-                  "additionalMetadata": []
-                }
-              }
-            ]
-          }
-        },
-        "space": 398
-      },
-      "executable": false,
-      "lamports": 4280160,
-      "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
-      "rentEpoch": 18446744073709551615
-    },
-    "GEyqct1puWUznJMpukbRjG7GEAzDEELEScdwuhk1RMgs": {
-      "data": {
-        "program": "spl-token-2022",
-        "parsed": {
-          "type": "mint",
-          "info": {
-            "decimals": 0,
-            "freezeAuthority": null,
-            "isInitialized": true,
-            "mintAuthority": "69HkrF3g32ZJwN6rKFv75h4Esx7DQQCxLBkR6BFrKToS",
-            "supply": "1",
-            "extensions": [
-              {
-                "extension": "metadataPointer",
-                "state": {
-                  "authority": "69HkrF3g32ZJwN6rKFv75h4Esx7DQQCxLBkR6BFrKToS",
-                  "metadataAddress": "GEyqct1puWUznJMpukbRjG7GEAzDEELEScdwuhk1RMgs"
-                }
-              },
-              {
-                "extension": "tokenMetadata",
-                "state": {
-                  "mint": "GEyqct1puWUznJMpukbRjG7GEAzDEELEScdwuhk1RMgs",
-                  "name": "Free SOL Reward",
-                  "symbol": "FREESOL",
-                  "uri": "https://example.invalid/FREESOL.json",
-                  "updateAuthority": "69HkrF3g32ZJwN6rKFv75h4Esx7DQQCxLBkR6BFrKToS",
                   "additionalMetadata": []
                 }
               }
