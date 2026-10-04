@@ -58,7 +58,7 @@ ${config.issuer ? `<p class="issuer">${escapeHtml(T.issuer)}: <code>${escapeHtml
 </main>
 <script id="config" type="application/json">${scriptJson(config)}</script>
 <script type="module">
-import { mintedTo, mintsOf, mintsRequest, tokenAccountsRequest, transactionRequest, verifiedBadges } from '${B.verifyPath}/solanaRead.js';
+import { mintedBadge, mintsOf, mintsRequest, tokenAccountsRequest, transactionRequest, verifiedBadges } from '${B.verifyPath}/solanaRead.js';
 import { isSolanaAddress, isSolanaSignature } from '${B.verifyPath}/realData.js';
 const C = JSON.parse(document.getElementById('config').textContent);
 const T = C.texts;
@@ -93,27 +93,30 @@ function item(b) {
   li.append(name, why, mint);
   return li;
 }
-// A transaction id instead of an address: the badges of the address it minted to.
-async function addressOf(input) {
-  if (isSolanaAddress(input)) return { address: input, note: '' };
-  if (!isSolanaSignature(input)) return null;
-  const address = mintedTo(await rpc(transactionRequest(input)));
-  return address ? { address, note: fill(T.txFound, { address }) + ' ' } : { address: null, note: T.txNotFound };
+// The badges an address holds, checked; with onlyMint just that one.
+async function badgesOf(address, onlyMint = null) {
+  const accounts = (await rpc(tokenAccountsRequest(address))).value.filter((a) => !onlyMint || a.account.data.parsed.info.mint === onlyMint);
+  const mints = mintsOf(accounts);
+  return verifiedBadges(accounts, mints.length ? (await rpc(mintsRequest(mints))).value : [], C.issuer);
 }
+// Only what was asked: an address shows its genuine badges (other tokens on it are none of our business), a
+// transaction id the one badge it minted, genuine or not.
 async function check(input) {
   list.replaceChildren();
   status.textContent = T.checking;
   try {
-    const found = await addressOf(input);
-    if (!found) return (status.textContent = T.invalid);
-    if (!found.address) return (status.textContent = found.note);
-    const accounts = (await rpc(tokenAccountsRequest(found.address))).value;
-    const mints = mintsOf(accounts);
-    const badges = verifiedBadges(accounts, mints.length ? (await rpc(mintsRequest(mints))).value : [], C.issuer);
-    status.textContent = found.note + (badges.length ? fill(T.summary, { n: badges.filter((b) => b.genuine).length, total: badges.length }) : T.none);
-    list.replaceChildren(...badges.map(item));
-    form.address.value = found.address;
-    history.replaceState(null, '', '?address=' + encodeURIComponent(found.address) + '&lang=' + C.lang);
+    if (isSolanaAddress(input)) {
+      const badges = (await badgesOf(input)).filter((b) => b.genuine);
+      status.textContent = badges.length ? fill(T.summary, { n: badges.length }) : T.none;
+      list.replaceChildren(...badges.map(item));
+    } else if (isSolanaSignature(input)) {
+      const minted = mintedBadge(await rpc(transactionRequest(input)));
+      if (!minted) return (status.textContent = T.txNotFound);
+      const [badge] = await badgesOf(minted.owner, minted.mint);
+      status.textContent = fill(T.txFound, { address: minted.owner });
+      list.replaceChildren(item(badge ?? { mint: minted.mint, name: '', symbol: '', genuine: false, reason: 'NOT_HELD' }));
+    } else return (status.textContent = T.invalid);
+    history.replaceState(null, '', '?address=' + encodeURIComponent(input) + '&lang=' + C.lang);
   } catch {
     status.textContent = T.error;
   }

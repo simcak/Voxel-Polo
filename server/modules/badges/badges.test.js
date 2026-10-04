@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BADGE_IDS } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { NOT_GENUINE, mintedTo, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
+import { NOT_GENUINE, mintedBadge, mintsOf, verifiedBadges } from '../../../shared/src/solanaRead.js';
 import { isSolanaAddress, isSolanaSignature } from '../../../shared/src/realData.js';
 import { NO_CHAIN } from '../../chain/index.js';
 import { createSampleChain, sampleData } from '../../chain/sample.js';
@@ -133,10 +133,12 @@ test('the metadata of a badge for wallets: JSON and a picture, no token needed',
 test('verify: genuine only when the game issued it, it cannot move and the address holds it', () => {
   const accounts = SAMPLE.tokenAccounts;
   const mints = mintsOf(accounts).map((m) => SAMPLE.mints[m]);
-  const [badge, foreign] = verifiedBadges(accounts, mints, SAMPLE.issuer);
+  const [badge] = verifiedBadges(accounts, mints, SAMPLE.issuer);
   assert.deepEqual([badge.name, badge.genuine, badge.reason], ['Key Keeper', true, undefined]);
-  assert.equal(foreign.reason, 'OTHER_ISSUER');
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  const foreign = clone(mints);
+  foreign[0].data.parsed.info.mintAuthority = OWNER;
+  assert.equal(verifiedBadges(accounts, foreign, SAMPLE.issuer)[0].reason, 'OTHER_ISSUER');
   const movable = clone(mints);
   movable[0].data.parsed.info.extensions = movable[0].data.parsed.info.extensions.filter((e) => e.extension !== 'nonTransferable');
   assert.equal(verifiedBadges(accounts, movable, SAMPLE.issuer)[0].reason, 'TRANSFERABLE');
@@ -190,7 +192,7 @@ test('the sample chain: badges mint at once, the page asks canned answers and sa
   const rpc = async (method, params) => (await server.app.inject({ method: 'POST', url: `${V}/sample-rpc`, payload: { jsonrpc: '2.0', id: 1, method, params } })).json();
   assert.equal((await rpc('getTokenAccountsByOwner', [SAMPLE.owner])).result.value.length, SAMPLE.tokenAccounts.length);
   assert.deepEqual((await rpc('getTokenAccountsByOwner', [OWNER])).result.value, []);
-  assert.equal(mintedTo((await rpc('getTransaction', [SAMPLE.signature])).result), SAMPLE.owner, 'a transaction id leads to the address');
+  assert.deepEqual(mintedBadge((await rpc('getTransaction', [SAMPLE.signature])).result), { owner: SAMPLE.owner, mint: SAMPLE.mint }, 'a transaction id leads to its badge');
   assert.equal((await rpc('getTransaction', [OWNER])).result, null);
   assert.ok((await rpc('sendTransaction', [])).error);
   assert.equal((await api('GET', '/badges')).body.data.sample, true, 'the game marks the sample links');
@@ -200,5 +202,5 @@ test('the sample chain: badges mint at once, the page asks canned answers and sa
 test('an address and a transaction id are told apart', () => {
   assert.deepEqual([isSolanaAddress(SAMPLE.owner), isSolanaSignature(SAMPLE.owner)], [true, false]);
   assert.deepEqual([isSolanaAddress(SAMPLE.signature), isSolanaSignature(SAMPLE.signature)], [false, true]);
-  assert.equal(mintedTo({}), null);
+  assert.equal(mintedBadge({}), null);
 });
