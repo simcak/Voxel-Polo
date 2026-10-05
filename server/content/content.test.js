@@ -96,3 +96,12 @@ test('nothing the player sees before deciding gives a scam away', () => {
     .filter((t) => words.some((w) => normalize(t).includes(w))).map((t) => `${what} ${id}: ${t}`));
   assert.deepEqual(found, []);
 });
+
+test('every genuine message has a right answer: an action whose verdict is GOOD', () => {
+  const genuine = [
+    ...content.inbox.filter((t) => !t.isScam).map((t) => [t.id, t]),
+    ...Object.values(content.scenarios).flatMap((s) => Object.entries(s.followUps ?? {}).filter(([, m]) => !m.isScam).map(([k, m]) => [`${s.id}:${k}`, m])),
+  ];
+  const without = genuine.filter(([, m]) => !Object.values(m.actions ?? {}).some((o) => o.verdict === 'GOOD')).map(([id]) => id);
+  assert.deepEqual(without, [], 'the right handling would read “could have gone better”');
+});

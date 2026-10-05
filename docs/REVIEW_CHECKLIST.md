@@ -293,3 +293,12 @@ checklist 8/8 ✅.
 - Výsledek `reported` scénáře `bank-scam` vede ke stejnému konci z Pošty (hráč viděl jen úvodní zprávu), z první
   repliky chatu i po vágních odpovědích. Text tvrdil „vágní odpovědi a žádost o údaje z karty“, i když je hráč, který
   nahlásil hned v Poště, neviděl. Teď jmenuje znaky, které má už úvodní zpráva, a říká, co by v chatu přišlo dál.
+
+### 2026-10-05: ignorovat informační zprávu je dobrá volba (větev `fix/info-message-verdicts`, hlášení uživatele)
+
+**Výsledek:** build ✅, unit testy 65/65 a 80/80 ✅, lint ✅.
+
+**Změny:**
+- Poděkování banky po nahlášení (`bank-scam` follow-up `bankThanks`) a připomínka daňového úřadu (`inbox-tax-reminder`)
+  nic nežádají, ignorovat je správně. Výsledek měl verdikt NEUTRAL („Hmm, šlo to i líp“), teď GOOD.
+- Test obsahu: každá pravá zpráva (typ pošty i follow-up scénáře) má aspoň jednu akci s verdiktem GOOD.
