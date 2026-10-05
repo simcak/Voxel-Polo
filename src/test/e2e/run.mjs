@@ -112,6 +112,10 @@ const scenarios = {
   /** Reporting the airdrop earns a badge: a toast, and the Badges app of the phone lists it as earned. */
   async badgeEarned(page) {
     await intoWorld(page);
+    await page.evaluate(() => window.skyhoop.openPanel('phone', { app: 'badges' }));
+    await page.waitForSelector('.badge-card');
+    check(!(await page.textContent('.phone__screen')).includes('null'), 'no badge yet: nothing reads “null”');
+    await page.evaluate(() => window.skyhoop.closePanel());
     await hooks.fillInbox(page);
     await page.keyboard.press('KeyP');
     await page.click('.apptile:has-text("Pošta")');
