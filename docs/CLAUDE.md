@@ -119,6 +119,8 @@ telefon zavřený, chodí jen notifikace.
 Nigerijský princ, phishing, falešné „vládní“ reklamy, zdravotní reklamy, deepfake videa, „zbohatni rychle“,
 pyramidové hry, falešní finanční poradci (i dobří poradci, hráč musí rozlišovat).
 Akce hráče: ignorovat, nahlásit, odpovědět, kliknout, poslat údaje, investovat.
+Každý typ zprávy má aspoň 4 varianty a náhodná čísla (částky, lhůty), každý hráč dostane vlastní mix: polovina
+podvodů, polovina pravých zpráv, a u některých pravých se vyplatí jednat (brigáda, pojistka), nahlásit vše se nevyplácí.
 Zprávy chodí po jedné v náhodných rozestupech a jen online hráči. Dokud má hráč `INBOX_MAX_OPEN` nevyřízených,
 další nepřijde a Pošta to řekne: pošta se nehromadí a hráč má důvod zprávy vyřizovat.
 Motto: *když je něco příliš dobré, než aby to byla pravda, nejspíš to pravda není.*

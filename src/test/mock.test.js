@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockServer } from '../net/mock/index.js';
-import { classify, deliverNext, normalize } from '../net/mock/routes/talk.js';
+import { classify, fillInbox, normalize } from '../net/mock/routes/talk.js';
 import { verifyProof } from '../net/mock/routes/world.js';
 import { setTaxDebt } from '../net/mock/routes/money.js';
 import { mintDemoBadges } from '../net/mock/routes/badges.js';
@@ -62,11 +62,6 @@ test('the bank scam: giving away the game card costs coins, the card itself is n
   assert.ok(end.outcome.coinsDelta < 0);
 });
 
-/** Every message of the inbox at once (the DevPanel's fillInbox). */
-const fillInbox = (server) => {
-  while (deliverNext(server));
-};
-
 test('the inbox fills one by one once the player is in a world, and waits while it is full', async () => {
   let t = 0;
   const server = createMockServer({ storage: null, now: () => t });
@@ -94,7 +89,7 @@ test('the inbox fills one by one once the player is in a world, and waits while 
 test('an inbox scam: the outcome of the action, once', async () => {
   const { server, api } = await signedIn();
   fillInbox(server);
-  const prince = (await api.inbox()).find((m) => m.id === 'inbox-prince');
+  const prince = (await api.inbox()).find((m) => m.id === server.state.inbox.find((x) => x.fixtureId === 'inbox-prince').id);
   assert.equal('isScam' in prince, false); // the client never learns
   const o = await api.inboxAction({ id: prince.id, action: 'REPORT' });
   assert.equal(o.verdict, 'GOOD');
@@ -222,7 +217,7 @@ test('badges: reporting the airdrop earns one (it waits for the chain), a claim 
   const { server, api } = await signedIn();
   fillInbox(server);
   assert.deepEqual((await api.badges()).earned, []);
-  const airdrop = (await api.inbox()).find((m) => m.id === 'inbox-airdrop');
+  const airdrop = (await api.inbox()).find((m) => m.id === server.state.inbox.find((x) => x.fixtureId === 'inbox-airdrop').id);
   await api.inboxAction({ id: airdrop.id, action: 'REPORT' });
   const { defs, earned } = await api.badges();
   assert.deepEqual(defs.map((d) => d.id), [...BADGE_IDS]);

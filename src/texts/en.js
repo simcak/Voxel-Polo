@@ -517,7 +517,7 @@ export default {
       from: 'From', resolved: 'Handled', openChat: 'Open the chat',
       full: 'More messages come once you deal with these.',
       shareTitle: 'What do you send?', share: 'Send', cancel: 'Cancel',
-      video: { sponsored: 'Sponsored', play: 'Play the video', caption: 'I doubled my savings in a week!', live: 'LIVE' },
+      video: { sponsored: 'Sponsored', play: 'Play the video', caption: 'This changed my life!', live: 'LIVE' },
       blocked: 'This was not sent: it looks like real personal data ({kinds}). A game never needs your real details, and nor do people you do not know online.',
     },
     outcome: {

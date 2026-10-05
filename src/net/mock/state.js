@@ -4,7 +4,7 @@ import { CONFIG } from '../../config.js';
 import { FIXTURES as F } from './fixtures.js';
 
 const M = CONFIG.mock;
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 /** A duration of `hours` game hours in real milliseconds (mock time runs CONFIG.mock.timeScale times faster). */
 export const gameHours = (hours) => (hours * 3600e3) / M.timeScale;

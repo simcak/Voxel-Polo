@@ -517,7 +517,7 @@ export default {
       from: 'Od', resolved: 'Vyřízeno', openChat: 'Otevřít chat',
       full: 'Další zprávy přijdou, až vyřídíš tyhle.',
       shareTitle: 'Co pošleš?', share: 'Poslat', cancel: 'Zrušit',
-      video: { sponsored: 'Sponzorováno', play: 'Přehrát video', caption: 'Za týden jsem zdvojnásobila úspory!', live: 'ŽIVĚ' },
+      video: { sponsored: 'Sponzorováno', play: 'Přehrát video', caption: 'Tohle mi změnilo život!', live: 'ŽIVĚ' },
       blocked: 'Tohle se neodeslalo: vypadá to jako skutečný osobní údaj ({kinds}). Hra tvoje skutečné údaje nikdy nepotřebuje, a cizí lidé na internetu taky ne.',
     },
     outcome: {

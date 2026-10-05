@@ -213,6 +213,7 @@ export const SERVER_CONFIG = {
     // Words that give away a scam before the decision (lower case, without diacritics, matched inside words): never in
     // what the player sees first (senders, NPC names, places on the map, choices, quests). The lesson comes after.
     giveawayWords: ['fake', 'scam', 'fraud', 'phishing', 'podvod', 'falesn'],
+    inboxMinVariants: 4,              // every type of inbox message has at least this many variants
     badgeSymbolMax: 10,               // the symbol of a token on Solana (Token-2022 metadata) is at most this long
   },
 
@@ -236,9 +237,10 @@ export const SERVER_CONFIG = {
 
   inbox: {
     // Messages arrive one by one, only while the player is online and has fewer than INBOX_MAX_OPEN unresolved ones
-    // (shared constants). These come first, in this order (inbox templates, `<scenarioId>:opening` chats that start
-    // a scenario); the rest of the templates and phone scenarios follow in content order.
-    first: ['inbox-prince', 'inbox-parcel', 'bank-scam:opening', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement', 'inbox-airdrop'],
+    // (shared constants). Each player gets a mix of their own of the types and variants of the content inbox, this
+    // share of them scams; a scenario that starts with a chat comes as this n-th message of a player.
+    scamShare: 0.5,
+    openings: { 'bank-scam': 3, 'crypto-get-rich': 8 },
     firstAfterSec: [15, 40],  // the first message comes this long (random, s) after the player is online…
     dripSec: [60, 180],       // …each next one this long after the previous one, or after the inbox stopped being full
     // A chat (or video) that opened a dialogue: these actions end it at these nodes (offered when the scenario has them).

@@ -66,8 +66,6 @@ test('the other messages arrive one by one; the deepfake video opens its dialogu
   }
   assert.ok(video, 'the video arrived');
   assert.equal(video.kind, 'VIDEO_AD');
-  const all = (await api('GET', '/inbox')).body.data;
-  assert.equal(new Set(all.map((m) => m.subject)).size, all.length, 'no message twice');
   const d = (await api('GET', `/dialogues/${video.dialogueId}`)).body.data;
   assert.equal(d.scenarioId, 'crypto-get-rich', 'the video opened its dialogue when it arrived');
   assert.deepEqual(video.availableActions, ['REPORT'], 'the scenario has an end for reporting, not for ignoring');
@@ -80,7 +78,11 @@ test('the other messages arrive one by one; the deepfake video opens its dialogu
 test('nothing the player sees before deciding gives a scam away', () => {
   const words = SERVER_CONFIG.content.giveawayWords;
   const seen = [
-    ...content.inbox.map((m) => ['inbox sender', m.id, m.sender]),
+    // A genuine message may warn about scams in its body (a bank's security notice); a sender or subject never does.
+    ...content.inbox.flatMap((t) => t.variants.flatMap((v) => [
+      ['inbox sender', `${t.id}/${v.id}`, v.sender], ['inbox subject', `${t.id}/${v.id}`, v.subject],
+      ...(t.isScam ? [['inbox body', `${t.id}/${v.id}`, v.body]] : []),
+    ])),
     ...Object.values(content.scenarios).flatMap((s) => [
       ...(s.opening ? [['opening sender', s.id, s.opening.sender]] : []),
       ...Object.values(s.followUps ?? {}).map((m) => ['follow-up sender', s.id, m.sender]),

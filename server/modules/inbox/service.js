@@ -1,13 +1,16 @@
 // @ts-check
 // The phone's inbox: e-mails, SMS, ads, videos and chats, scams and genuine ones mixed. Whether a message is a scam
 // stays on the server (the template); the player decides with an action and gets a DecisionOutcome.
-// Templates: content inbox, the follow-ups of scenarios (`<scenarioId>:<key>`) and the chat messages that open a
-// scenario by phone (`<scenarioId>:opening`): their dialogue starts when they arrive, the message carries its
-// dialogueId, and REPORT / IGNORE end it (config.inbox.chatEndings).
+// Templates: every variant of every type of the content inbox (`<typeId>/<variantId>`, with the numbers of the type
+// rolled for each message and kept with it), the follow-ups of scenarios (`<scenarioId>:<key>`) and the chat messages
+// that open a scenario by phone (`<scenarioId>:opening`): their dialogue starts when they arrive, the message carries
+// its dialogueId, and REPORT / IGNORE end it (config.inbox.chatEndings).
 // Every message of a kind offers the same actions (INBOX_KIND_ACTIONS): one its template has no outcome for gets the
 // lesson inboxFallback[action] for a scam or a genuine message.
 // Messages arrive one by one (dripAll): only to players online, after a random pause, and never while a player has
-// INBOX_MAX_OPEN unresolved ones, so they deal with what they have before more comes.
+// INBOX_MAX_OPEN unresolved ones, so they deal with what they have before more comes. Which one is the player's own
+// mix (nextPick, seeded by the player), scams and genuine ones by inbox.scamShare; chats that open a scenario come as
+// the n-th message (inbox.openings).
 import { EVENTS } from '../../../shared/src/events.js';
 import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
@@ -15,8 +18,9 @@ import { AppError } from '../../plugins/errors.js';
 import { assertNoRealData } from '../../dialogue/realDataGuard.js';
 import { newId } from '../../lib/ids.js';
 import { seconds } from '../../lib/clock.js';
-import { between } from '../../lib/random.js';
-import { localize } from '../../lib/text.js';
+import { between, hash, seeded } from '../../lib/random.js';
+import { fill, localize } from '../../lib/text.js';
+import { nextPick, rollValues, valueTexts, withAmounts } from '../../../shared/src/inboxPick.js';
 import { createInboxRepository } from './repository.js';
 
 /** @typedef {import('../../../shared/src/types.js').InboxMessage} InboxMessage */
@@ -28,21 +32,19 @@ export function createInboxService(ctx, rnd = Math.random) {
   const { db, content, clock, outcomes, bus } = ctx;
   const repo = createInboxRepository(db);
 
-  /** Every template by id. */
-  const templates = new Map(content.inbox.map((m) => [m.id, m]));
+  /** Every template by id; a type's id alone (messages from before variants) is its first variant. */
+  const templates = new Map();
+  for (const { variants, ...type } of content.inbox) {
+    for (const v of variants) templates.set(`${type.id}/${v.id}`, { ...type, ...v, id: `${type.id}/${v.id}`, typeId: type.id, variantId: v.id });
+    templates.set(type.id, templates.get(`${type.id}/${variants[0].id}`));
+  }
   for (const s of Object.values(content.scenarios)) {
     for (const [key, m] of Object.entries(s.followUps ?? {})) templates.set(`${s.id}:${key}`, m);
     if (!s.opening) continue;
     const endings = DIALOGUE_INBOX_ACTIONS.filter((action) => s.nodes[I.chatEndings[action]]);
     templates.set(`${s.id}:${OPENING}`, { ...s.opening, isScam: false, endings, actions: {}, scenarioId: s.id });
   }
-  /** The order messages arrive in: config first, then the rest in content order. */
-  const rest = [
-    ...content.inbox.map((m) => m.id),
-    ...Object.values(content.scenarios).filter((s) => s.opening).map((s) => `${s.id}:${OPENING}`),
-  ].filter((id) => !I.first.includes(id));
-  const drip = [...I.first, ...rest];
-  for (const id of I.first) if (!templates.has(id)) throw new Error(`inbox.first: no inbox template ${id}`);
+  for (const id of Object.keys(I.openings)) if (!templates.has(`${id}:${OPENING}`)) throw new Error(`inbox.openings: ${id} has no opening`);
   /** playerId → when (ms) their next message is due. */
   const dueAt = new Map();
 
@@ -51,16 +53,20 @@ export function createInboxService(ctx, rnd = Math.random) {
   /** The outcome of an action: the template's own, or the lesson for any scam / genuine message. */
   const outcomeOf = (t, action) => t.actions?.[action] ?? content.lessons.inboxFallback[action][t.isScam ? 'scam' : 'genuine'];
 
+  /** The numbers of a message (rolled when it came). */
+  const valuesOf = (row) => (row.vars ? JSON.parse(row.vars) : {});
+
   /** @returns {InboxMessage} */
   function view(row, locale) {
     const t = templates.get(row.template_id);
+    const text = (x) => fill(localize(x, locale), valueTexts(t.vars, valuesOf(row), locale));
     /** @type {InboxMessage} */
     const m = {
       id: row.id,
       kind: t.kind,
-      sender: localize(t.sender, locale),
-      subject: localize(t.subject, locale),
-      body: localize(t.body, locale),
+      sender: text(t.sender),
+      subject: text(t.subject),
+      body: text(t.body),
       availableActions: row.resolved ? [] : [...actionsOf(t)],
       resolved: !!row.resolved,
       createdAt: row.created_at,
@@ -74,12 +80,13 @@ export function createInboxService(ctx, rnd = Math.random) {
   /**
    * Puts a message into a player's phone (inbox:new when online). A chat that opens a scenario starts its dialogue
    * first, so the message carries the dialogueId and the NPC has written its first line (the promise is that).
+   * `values`: the numbers of its type (rolled by nextTemplate).
    */
-  function deliver(playerId, templateId, createdAt = clock.iso()) {
+  function deliver(playerId, templateId, values = {}) {
     const t = templates.get(templateId);
     if (!t) throw new Error(`no inbox template ${templateId}`);
     const id = newId('inbox');
-    repo.insert(id, playerId, templateId, createdAt);
+    repo.insert(id, playerId, templateId, clock.iso(), Object.keys(values).length ? JSON.stringify(values) : null);
     const announce = () => {
       const row = repo.get(id, playerId);
       if (row) ctx.notify(playerId, EVENTS.INBOX_NEW, { message: view(row, ctx.players.get(playerId).locale) });
@@ -91,11 +98,23 @@ export function createInboxService(ctx, rnd = Math.random) {
     });
   }
 
-  /** The next message of a player: the first one of the drip they have not had (nor talked its scenario through). */
-  const nextTemplate = (playerId) => drip.find((templateId) => {
-    const { scenarioId } = templates.get(templateId);
-    return !repo.has(playerId, templateId) && !(scenarioId && ctx.services.dialogues.latestId(playerId, scenarioId));
-  });
+  /**
+   * The next message of a player: a chat whose turn it is (inbox.openings, unless they talked its scenario through),
+   * else the next of their own mix with its numbers. @returns {{ templateId: string, values?: Record<string, number> } | null}
+   */
+  function nextTemplate(playerId) {
+    const n = repo.count(playerId) + 1;
+    const opening = Object.entries(I.openings).find(([scenarioId, at]) => at <= n
+      && !repo.has(playerId, `${scenarioId}:${OPENING}`) && !ctx.services.dialogues.latestId(playerId, scenarioId));
+    if (opening) return { templateId: `${opening[0]}:${OPENING}` };
+    const history = repo.templateIds(playerId).map((id) => templates.get(id)).filter((t) => t?.typeId)
+      .map((t) => ({ typeId: t.typeId, variantId: t.variantId }));
+    const pickRnd = seeded(hash(`${playerId}:${n}`));
+    const pick = nextPick(content.inbox, history, pickRnd, I.scamShare);
+    if (!pick) return null;
+    const t = templates.get(`${pick.typeId}/${pick.variantId}`);
+    return { templateId: t.id, values: rollValues(t.vars, pickRnd) };
+  }
 
   bus.on('scenario:finished', ({ playerId, scenario, followUp }) => {
     repo.resolveTemplate(playerId, `${scenario.id}:${OPENING}`);
@@ -105,6 +124,8 @@ export function createInboxService(ctx, rnd = Math.random) {
   return {
     templates,
     deliver,
+    /** What a player gets next (`{ templateId, values }`), or null. */
+    next: nextTemplate,
 
     list: (player) => repo.list(player.id).map((row) => view(row, player.locale)),
 
@@ -126,7 +147,8 @@ export function createInboxService(ctx, rnd = Math.random) {
       }
       return db.transaction(() => {
         if (!repo.resolve(row.id, action)) throw new AppError('CONFLICT', 'already resolved');
-        return outcomes.settle(player, outcomeOf(t, action));
+        const values = valuesOf(row);
+        return outcomes.settle(player, withAmounts(outcomeOf(t, action), values), { values: valueTexts(t.vars, values, player.locale) });
       })();
     },
 
@@ -149,7 +171,7 @@ export function createInboxService(ctx, rnd = Math.random) {
         if (now < dueAt.get(playerId)) continue;
         dueAt.delete(playerId);
         const next = nextTemplate(playerId);
-        if (next) deliver(playerId, next);
+        if (next) deliver(playerId, next.templateId, next.values);
       }
     },
   };

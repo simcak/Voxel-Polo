@@ -158,7 +158,7 @@ v `shared/src/constants.js`.
 | `dialogue` | timeout a minimální jistota SLM, délka repliky, historie, teplota |
 | `content` | slova, která by prozradila podvod před rozhodnutím (`giveawayWords`; hlídá test obsahu) |
 | `badges` | stránka ověření (`verifyPath`), RPC a explorer, soubory mintů a klíče plátce, veřejná adresa metadat, worker (`mintEverySec`, `batch`, `maxAttempts`), airdrop při `chain:setup` |
-| `inbox` | pořadí prvních zpráv (`first`), náhodná pauza před první a mezi dalšími (`firstAfterSec`, `dripSec`; jen online hráči, nic, dokud jich čeká `INBOX_MAX_OPEN`), konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`). Akce zprávy určuje její druh (`INBOX_KIND_ACTIONS` ve `shared/`), akce bez vlastního výsledku dostane lekci `inboxFallback` |
+| `inbox` | podíl podvodů v mixu hráče (`scamShare`), kolikátá zpráva otevře scénář chatem (`openings`), náhodná pauza před první a mezi dalšími (`firstAfterSec`, `dripSec`; jen online hráči, nic, dokud jich čeká `INBOX_MAX_OPEN`), konce dialogu pro `REPORT` / `IGNORE` (`chatEndings`). Akce zprávy určuje její druh (`INBOX_KIND_ACTIONS` ve `shared/`), akce bez vlastního výsledku dostane lekci `inboxFallback` |
 
 **Nejčastější úpravy**
 - **Rychlejší aukce na zkoušku:** `auctions.intervalHours` a `auctions.durationHours`.

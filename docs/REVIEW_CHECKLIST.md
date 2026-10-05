@@ -263,3 +263,24 @@ typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integračn�
 - Aplikace „Zprávy“ je teď „Pošta“ (EN „Mail“): má e-maily, SMS, reklamy i videa; Chat je rozhovor s NPC.
 - Testy a E2E si poštu naplní najednou (`fillInbox` v `server/test/helpers.js`, DevPanel / `online.dev.fillInbox`).
 - `minutesAgo` z fixtures zmizelo (zprávy se už nepředdatovávají), stav mocků má verzi 3.
+
+### 2026-10-05: pestřejší pošta (větev `feat/inbox-variety`, přání uživatele)
+
+**Výsledek:** build ✅, unit testy 65/65 a 79/79 ✅ (server pětkrát po sobě), lint ✅, review ✅ (jen rada:
+`src/texts/*.js` přes 600 řádků), typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integrační
+checklist 8/8 ✅.
+
+**Změny:**
+- `shared/fixtures/inbox.json` má 26 typů zpráv (13 podvodů, 13 pravých), každý se 4 variantami (104 zpráv, cs i en).
+  Výsledky patří typu, varianta mění odesílatele, předmět a text. Zprávy jen ze serveru (`server/content/inbox.json`)
+  se přesunuly do fixtures, takže je mají i mocky.
+- Náhodná čísla zprávy (`vars`: poplatky, výhry, lhůty, čísla zásilek) se hodí při doručení, ukládají se se zprávou
+  (migrace `004_inbox_vars.sql`, ve mockách na zprávě) a výsledek počítá s nimi (`"coinsDelta": "-fee"`).
+- Výběr další zprávy je jedna funkce pro server i mocky (`shared/src/inboxPick.js`): vlastní mix každého hráče (na
+  serveru seed z id hráče), podvody a pravé zprávy půl na půl, typ nikdy dvakrát po sobě, varianta znovu až po všech.
+  Scénáře s chatem přijdou jako n-tá zpráva (`inbox.openings`).
+- Nahlásit všechno se už nevyplácí: některé pravé zprávy odmění správnou akci (brigáda, pojistka, ověřená sbírka)
+  a nahlášená pravá faktura nebo výzva úřadu stojí penále.
+- Loader hlídá jazyky variant, známé `{proměnné}`, rozsahy a aspoň `content.inboxMinVariants` variant.
+- Nové lekce podvodů (`money-mule`, `verify-charity`) se počítají do odznaku Scam Spotter. Popisek deepfake videa je
+  neutrální, sedí ke všem variantám.
