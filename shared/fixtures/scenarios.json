@@ -365,7 +365,7 @@
         "isScam": false,
         "actions": {
           "IGNORE": {
-            "verdict": "NEUTRAL", "lessonId": "real-bank-message", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
+            "verdict": "GOOD", "lessonId": "real-bank-message", "reasonCode": "DECISION_REWARD", "coinsDelta": 0,
             "title": { "cs": "Pravá zpráva banky", "en": "A genuine bank message" },
             "explanation": { "cs": "Tahle zpráva nic nežádá: žádný odkaz, žádné údaje, žádný spěch. Tak vypadá pravá zpráva banky.", "en": "This message asks for nothing: no link, no details, no hurry. That is what a genuine bank message looks like." },
             "alternativePaths": []

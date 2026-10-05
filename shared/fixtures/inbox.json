@@ -1648,7 +1648,7 @@
     "vars": {},
     "actions": {
       "IGNORE": {
-        "verdict": "NEUTRAL",
+        "verdict": "GOOD",
         "lessonId": "real-reminder",
         "reasonCode": "DECISION_REWARD",
         "coinsDelta": 0,
