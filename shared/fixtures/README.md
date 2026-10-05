@@ -7,7 +7,7 @@ Sample data for the frontend mocks (`src/net/mock/`) and the seed of the backend
 - Fields that are not in the API types (`shared/src/types.js`) are **seed-only** and stay on the server:
   `isScam`, `actions` (outcome of every inbox action), `isOfficialBranch`, `scenarioId`, `rotation`, `activeHours`,
   `radius`, `volatility`, `drift`, `revenuePerDay`, `skinId` of items, `endsInHours` (an auction ends this long after
-  seeding), `minutesAgo` (a message arrived this long before seeding), `paymentEveryDays`, `lender`.
+  seeding), `paymentEveryDays`, `lender`.
 - `scenarios.json`: dialogue graphs. A node has `npc` and/or `system` text, `choices` (`next` node) and/or
   `freeText` (keywords per locale, lower case without diacritics, matched as substrings; `fallback` node), or an
   `outcome` (key into `outcomes`, a DecisionOutcome with localized texts). `opening` is the chat message that starts

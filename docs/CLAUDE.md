@@ -97,7 +97,7 @@ kolik hráč vydělal **před a po zdanění** a **co by se stalo, kdyby zvolil 
 
 ### 2.2 Telefon hráče (hlavní UI ve městě)
 Aplikace: **Chat** (jen NPC a systémové zprávy, žádný chat mezi hráči), **Quest log**, **Peněženka**
-(coiny, transakce, daně, půjčky, herní karta), **Mapa**, **Inbox** (e-maily, SMS, reklamy).
+(coiny, transakce, daně, půjčky, herní karta), **Mapa**, **Pošta** (inbox: e-maily, SMS, reklamy, videa).
 Otevírá se klávesou P. Pauza zůstává na Esc a při ztrátě zámku myši jako dnes. Během zápasu v aréně je
 telefon zavřený, chodí jen notifikace.
 
@@ -119,6 +119,8 @@ telefon zavřený, chodí jen notifikace.
 Nigerijský princ, phishing, falešné „vládní“ reklamy, zdravotní reklamy, deepfake videa, „zbohatni rychle“,
 pyramidové hry, falešní finanční poradci (i dobří poradci, hráč musí rozlišovat).
 Akce hráče: ignorovat, nahlásit, odpovědět, kliknout, poslat údaje, investovat.
+Zprávy chodí po jedné v náhodných rozestupech a jen online hráči. Dokud má hráč `INBOX_MAX_OPEN` nevyřízených,
+další nepřijde a Pošta to řekne: pošta se nehromadí a hráč má důvod zprávy vyřizovat.
 Motto: *když je něco příliš dobré, než aby to byla pravda, nejspíš to pravda není.*
 
 ### 2.5 Peníze, daně, půjčky, investice

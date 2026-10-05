@@ -1,13 +1,18 @@
 // NPC dialogues (a state machine over shared/fixtures/scenarios.json, the stand-in for the SLM: free text is sorted
 // into the scenario's categories by keywords) and the inbox of scams, ads and genuine messages.
 import { CONFIG } from '../../../config.js';
-import { DIALOGUE, DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS } from '../../../../shared/src/constants.js';
+import { DIALOGUE, DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../../shared/src/constants.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { detectRealData } from '../../../../shared/src/realData.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F } from '../fixtures.js';
 
+const I = CONFIG.mock.inbox;
+const SECOND_MS = 1000;
 const scenarioOf = (id) => F.scenarios[id];
+/** The order the inbox fills in: fixture ids, and the adviser's scenario id for its chat. */
+const FIXTURE_IDS = F.inbox.map((m) => m.id);
+const DRIP = [...FIXTURE_IDS.slice(0, I.scamAt), CONFIG.mock.scam.scenarioId, ...FIXTURE_IDS.slice(I.scamAt)];
 const npcOf = (id) => F.npcs.find((n) => n.id === id);
 /** What a message offers: the actions of its kind (scam or not), or the endings of the dialogue it opened. */
 const actionsFor = (m) => (m.dialogueId ? DIALOGUE_INBOX_ACTIONS : INBOX_KIND_ACTIONS[m.kind]);
@@ -112,6 +117,16 @@ export function startScam(server) {
   return s;
 }
 
+/** The next message of the inbox into the phone; false when every one has come. */
+export function deliverNext(server) {
+  const st = server.state;
+  const next = DRIP.find((id) => (id === CONFIG.mock.scam.scenarioId ? !st.scamSent : !st.inbox.some((m) => m.fixtureId === id)));
+  if (!next) return false;
+  if (next === CONFIG.mock.scam.scenarioId) startScam(server);
+  else sendMessage(server, F.inbox.find((m) => m.id === next), { id: next, fixtureId: next });
+  return true;
+}
+
 export function install(server) {
   const dialogue = (id) => {
     const s = server.state.dialogues[id];
@@ -176,9 +191,18 @@ export function install(server) {
     return outcome;
   });
 
-  // The fake adviser writes a while after the player first joins a world.
+  // Once the player is in a world, a message comes after each pause; none while the inbox is full.
   server.onTick((now) => {
     const st = server.state;
-    if (!st.scamSent && st.joinedAt && now - st.joinedAt > CONFIG.mock.scam.after * 1000) startScam(server);
+    if (!st.joinedAt) return;
+    if (st.inbox.filter((m) => !m.resolved).length >= INBOX_MAX_OPEN) {
+      st.drip.dueAt = null;
+      return;
+    }
+    if (st.drip.dueAt === null) st.drip.dueAt = now + server.between(st.inbox.length ? I.every : I.firstAfter) * SECOND_MS;
+    else if (now >= st.drip.dueAt) {
+      st.drip.dueAt = null;
+      deliverNext(server);
+    }
   });
 }

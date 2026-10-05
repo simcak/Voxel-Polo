@@ -4,7 +4,7 @@ import { CONFIG } from '../../config.js';
 import { FIXTURES as F } from './fixtures.js';
 
 const M = CONFIG.mock;
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 /** A duration of `hours` game hours in real milliseconds (mock time runs CONFIG.mock.timeScale times faster). */
 export const gameHours = (hours) => (hours * 3600e3) / M.timeScale;
@@ -20,10 +20,8 @@ export function seedState(now) {
     card: { ...P.gameCard },
     inventory: Object.fromEntries(P.inventory.map((i) => [i.itemId, i.qty])),
     ledger: P.transactions.map((t) => ({ ...t, createdAt: new Date(now).toISOString() })),
-    inbox: F.inbox.map((m) => ({
-      id: m.id, fixtureId: m.id, kind: m.kind, sender: m.sender, subject: m.subject, body: m.body, mediaUrl: m.mediaUrl ?? null,
-      resolved: false, createdAt: new Date(now - m.minutesAgo * 60e3).toISOString(),
-    })),
+    inbox: [],
+    drip: { dueAt: null }, // when the next message of the inbox comes (ms), null while it waits for a pause to start
     quests: Object.fromEntries(F.quests.map((q) => [q.id, q.status])),
     dialogues: {},
     loans: [],

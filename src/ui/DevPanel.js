@@ -38,6 +38,7 @@ export class DevPanel {
     this.node.replaceChildren(el('strong', {}, T.title),
       button(fmt(T.coins, { n: D.coins }), () => dev.addCoins(D.coins)),
       button(T.scam, () => dev.triggerScam()),
+      button(T.fillInbox, () => dev.fillInbox()),
       button(fmt(T.taxDue, { n: D.taxDebt }), () => dev.setTaxDebt(D.taxDebt, false)),
       button(fmt(T.taxOverdue, { n: D.taxDebt }), () => dev.setTaxDebt(D.taxDebt, true)),
       button(T.endAuction, () => dev.endAuction()),

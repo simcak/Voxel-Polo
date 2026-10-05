@@ -393,7 +393,7 @@ export default {
       intro: 'You fly a racing jet scooter over Kraków. Trade, run a business, help people and don\'t get fooled. In the middle of the city stands the arena where SKYHOOP is played, 6 on 6.',
       sections: [
         { icon: 'arena', title: 'Controls', body: 'The mouse steers, W speeds up, S brakes, Space boosts, Shift and C climb and dive. Esc pauses.' },
-        { icon: 'phone', title: 'Your phone', body: '{phone} opens the phone: chats with people of the city, messages, quests, your wallet and a map. The world goes on meanwhile.' },
+        { icon: 'phone', title: 'Your phone', body: '{phone} opens the phone: chats with people of the city, mail, quests, your wallet and a map. The world goes on meanwhile.' },
         { icon: 'map', title: 'City and arena', body: '{map} shows the map: shops, banks, people with a story, auctions and challenges. Fly into the arena to play a match.' },
         { icon: 'lock', title: 'Safe play', body: 'Players never write to each other, they only send emotes ({emote}). The game never asks for your real details. The SKY-… card in your phone is play money only.' },
       ],
@@ -440,7 +440,7 @@ export default {
     phone: {
       title: 'Phone', open: 'Phone ({key})', close: 'Close the phone', back: 'Back', home: 'Home',
       balance: 'Balance', coins: '{n} coins',
-      apps: { chat: 'Chat', inbox: 'Messages', quests: 'Quests', wallet: 'Wallet', map: 'Map', market: 'Market', crypto: 'Crypto', badges: 'Badges' },
+      apps: { chat: 'Chat', inbox: 'Mail', quests: 'Quests', wallet: 'Wallet', map: 'Map', market: 'Market', crypto: 'Crypto', badges: 'Badges' },
       offlineTitle: 'Offline', offline: 'The economy, messages and quests run in the shared city on a server. Without it this is practice without coins: fly, try matches against bots, learn the controls.',
       loginTitle: 'Not signed in', login: 'Sign in on the Online page of the menu and take off into the city.',
       empty: 'Nothing here yet.', loading: 'Loading…', retry: 'Try again',
@@ -515,6 +515,7 @@ export default {
       kinds: { EMAIL: 'E-mail', SMS: 'Text', AD: 'Ad', VIDEO_AD: 'Video ad', CHAT: 'Chat' },
       actions: { IGNORE: 'Ignore', REPORT: 'Report', REPLY: 'Reply', CLICK_LINK: 'Open the link', SHARE_DATA: 'Send details', INVEST: 'Invest' },
       from: 'From', resolved: 'Handled', openChat: 'Open the chat',
+      full: 'More messages come once you deal with these.',
       shareTitle: 'What do you send?', share: 'Send', cancel: 'Cancel',
       video: { sponsored: 'Sponsored', play: 'Play the video', caption: 'I doubled my savings in a week!', live: 'LIVE' },
       blocked: 'This was not sent: it looks like real personal data ({kinds}). A game never needs your real details, and nor do people you do not know online.',
@@ -621,7 +622,7 @@ export default {
       left: 'You left the match; a bot flies on with your rider.',
     },
     dev: {
-      title: 'DevPanel (mocks only)', coins: '+{n} coins', scam: 'Fake adviser writes', taxDue: 'Tax {n}, due later', taxOverdue: 'Tax {n}, overdue',
+      title: 'DevPanel (mocks only)', coins: '+{n} coins', scam: 'Fake adviser writes', fillInbox: 'All mail at once', taxDue: 'Tax {n}, due later', taxOverdue: 'Tax {n}, overdue',
       endAuction: 'End an auction', demoBadge: 'Mint a demo badge (sample data)', advance: 'Time +{h} h', reset: 'Reset the mock data', close: 'Close',
     },
     defaultName: 'Player',

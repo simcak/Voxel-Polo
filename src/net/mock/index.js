@@ -3,7 +3,7 @@
 import { MockServer } from './server.js';
 import { MockSocket } from './socket.js';
 import { install as installProfile } from './routes/profile.js';
-import { install as installTalk, startScam } from './routes/talk.js';
+import { install as installTalk, deliverNext, startScam } from './routes/talk.js';
 import { install as installMoney, setTaxDebt } from './routes/money.js';
 import { install as installMarket } from './routes/market.js';
 import { install as installWorld } from './routes/world.js';
@@ -31,6 +31,11 @@ export function createMockBackend() {
       },
       mintDemoBadges() {
         mintDemoBadges(server);
+        server.save();
+      },
+      /** Every message of the inbox at once, instead of one by one. */
+      fillInbox() {
+        while (deliverNext(server));
         server.save();
       },
       triggerScam() {

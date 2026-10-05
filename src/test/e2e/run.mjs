@@ -53,6 +53,15 @@ const backend = (server) => ({
     ctx.clock.advance((T.dueHours + 1) * HOUR_MS);
     ctx.services.taxes.checkOverdue();
   },
+  /** Every first message in the phone at once (they normally come one by one, a while apart). */
+  async fillInbox(page) {
+    if (!ON_SERVER) await page.evaluate(() => window.skyhoop.online.dev.fillInbox());
+    else {
+      const playerId = await page.evaluate(() => window.skyhoop.online.profile.id);
+      for (const id of SERVER_CONFIG.inbox.first) await server.ctx.services.inbox.deliver(playerId, id);
+    }
+    await page.evaluate(() => window.skyhoop.online.refreshInbox());
+  },
   /** Earned badges onto the chain: the demo badge of the mocks, the worker of the server (on its sample chain). */
   async mintBadges(page) {
     if (!ON_SERVER) return page.evaluate(() => window.skyhoop.online.dev.mintDemoBadges());
@@ -89,8 +98,9 @@ const scenarios = {
   /** A scam in the inbox: report it, a good outcome; the deepfake video plays. */
   async inboxScam(page) {
     await intoWorld(page);
+    await hooks.fillInbox(page);
     await page.keyboard.press('KeyP');
-    await page.click('.apptile:has-text("Zprávy")');
+    await page.click('.apptile:has-text("Pošta")');
     await page.click('.inbox__item:has-text("Lena")');
     await page.click('.video__play');
     await wait(SETTLE);
@@ -102,8 +112,9 @@ const scenarios = {
   /** Reporting the airdrop earns a badge: a toast, and the Badges app of the phone lists it as earned. */
   async badgeEarned(page) {
     await intoWorld(page);
+    await hooks.fillInbox(page);
     await page.keyboard.press('KeyP');
-    await page.click('.apptile:has-text("Zprávy")');
+    await page.click('.apptile:has-text("Pošta")');
     await page.click('.inbox__item:has-text("Airdrop")');
     await page.click('.inbox__actions button:has-text("Nahlásit")');
     await page.waitForSelector('#outcome .verdict--good');
@@ -359,9 +370,10 @@ const scenarios = {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.skyhoop.sim.phase === 'roam');
     await page.evaluate(() => (window.skyhoop.pause = () => {}));
+    await hooks.fillInbox(page);
     await wait(SETTLE);
     await page.keyboard.press('KeyP');
-    await page.keyboard.press('Tab');                 // chat → messages
+    await page.keyboard.press('Tab');                 // chat → mail
     await page.keyboard.press('Enter');
     await wait(SETTLE);
     await page.keyboard.press('Enter');               // the first message

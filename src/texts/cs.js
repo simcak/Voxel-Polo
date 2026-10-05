@@ -393,7 +393,7 @@ export default {
       intro: 'Létáš na závodním skútru s tryskami nad Krakovem. Obchoduj, podnikej, pomáhej lidem a nenech se napálit. Uprostřed města stojí aréna, kde se hraje SKYHOOP 6 na 6.',
       sections: [
         { icon: 'arena', title: 'Ovládání', body: 'Myš řídí, W zrychluje, S brzdí, Mezerník je boost, Shift a C stoupání a klesání. Esc je pauza.' },
-        { icon: 'phone', title: 'Telefon', body: '{phone} otevře telefon: chat s lidmi ve městě, zprávy, úkoly, peněženku a mapu. Svět se mezitím nezastaví.' },
+        { icon: 'phone', title: 'Telefon', body: '{phone} otevře telefon: chat s lidmi ve městě, poštu, úkoly, peněženku a mapu. Svět se mezitím nezastaví.' },
         { icon: 'map', title: 'Město a aréna', body: '{map} ukáže mapu: obchody, banky, lidi s příběhem, aukce a výzvy. Zápas začne, když vletíš do arény.' },
         { icon: 'lock', title: 'Bezpečně', body: 'Hráči si nepíšou, jen posílají emoty ({emote}). Hra nikdy nechce tvé skutečné údaje. Karta SKY-… v telefonu je jen na hraní.' },
       ],
@@ -440,7 +440,7 @@ export default {
     phone: {
       title: 'Telefon', open: 'Telefon ({key})', close: 'Zavřít telefon', back: 'Zpět', home: 'Domů',
       balance: 'Zůstatek', coins: '{n} coinů',
-      apps: { chat: 'Chat', inbox: 'Zprávy', quests: 'Úkoly', wallet: 'Peněženka', map: 'Mapa', market: 'Trh', crypto: 'Krypto', badges: 'Odznaky' },
+      apps: { chat: 'Chat', inbox: 'Pošta', quests: 'Úkoly', wallet: 'Peněženka', map: 'Mapa', market: 'Trh', crypto: 'Krypto', badges: 'Odznaky' },
       offlineTitle: 'Offline', offline: 'Ekonomika, zprávy a úkoly běží ve sdíleném městě na serveru. Bez něj je to trénink bez coinů: létej, zkoušej zápasy s boty, uč se ovládání.',
       loginTitle: 'Nejsi přihlášený', login: 'Přihlas se v menu na stránce Online a vzlétni do města.',
       empty: 'Zatím tu nic není.', loading: 'Načítám…', retry: 'Zkusit znovu',
@@ -515,6 +515,7 @@ export default {
       kinds: { EMAIL: 'E-mail', SMS: 'SMS', AD: 'Reklama', VIDEO_AD: 'Video reklama', CHAT: 'Chat' },
       actions: { IGNORE: 'Ignorovat', REPORT: 'Nahlásit', REPLY: 'Odpovědět', CLICK_LINK: 'Otevřít odkaz', SHARE_DATA: 'Poslat údaje', INVEST: 'Investovat' },
       from: 'Od', resolved: 'Vyřízeno', openChat: 'Otevřít chat',
+      full: 'Další zprávy přijdou, až vyřídíš tyhle.',
       shareTitle: 'Co pošleš?', share: 'Poslat', cancel: 'Zrušit',
       video: { sponsored: 'Sponzorováno', play: 'Přehrát video', caption: 'Za týden jsem zdvojnásobila úspory!', live: 'ŽIVĚ' },
       blocked: 'Tohle se neodeslalo: vypadá to jako skutečný osobní údaj ({kinds}). Hra tvoje skutečné údaje nikdy nepotřebuje, a cizí lidé na internetu taky ne.',
@@ -621,7 +622,7 @@ export default {
       left: 'Opustil jsi zápas, tvého jezdce převzal bot.',
     },
     dev: {
-      title: 'DevPanel (jen mocky)', coins: '+{n} coinů', scam: 'Napíše falešný poradce', taxDue: 'Daň {n}, splatná později', taxOverdue: 'Daň {n} po splatnosti',
+      title: 'DevPanel (jen mocky)', coins: '+{n} coinů', scam: 'Napíše falešný poradce', fillInbox: 'Celá pošta najednou', taxDue: 'Daň {n}, splatná později', taxOverdue: 'Daň {n} po splatnosti',
       endAuction: 'Ukončit aukci', demoBadge: 'Vyrazit ukázkový odznak (ukázková data)', advance: 'Čas +{h} h', reset: 'Vymazat data mocku', close: 'Zavřít',
     },
     defaultName: 'Hráč',

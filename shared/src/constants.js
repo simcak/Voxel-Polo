@@ -87,6 +87,8 @@ export const INBOX_KIND_ACTIONS = Object.freeze({
   CHAT: Object.freeze(['IGNORE', 'REPORT']),
 });
 export const DIALOGUE_INBOX_ACTIONS = Object.freeze(['IGNORE', 'REPORT']);
+/** No new message arrives while a player has this many unresolved ones: the inbox never piles up. */
+export const INBOX_MAX_OPEN = 2;
 export const POI_KINDS = Object.freeze(['SHOP', 'CRAFTING', 'QUEST', 'NPC', 'LOGIC', 'ARENA', 'AUCTION', 'BANK']);
 export const ITEM_KINDS = Object.freeze(['SCOOTER', 'PART', 'SKIN', 'CLOTHING']);
 export const TRANSACTION_TYPES = Object.freeze(['INCOME', 'PURCHASE', 'TAX', 'FEE', 'LOAN', 'INVESTMENT', 'REWARD', 'PENALTY']);

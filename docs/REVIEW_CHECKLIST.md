@@ -247,3 +247,19 @@ integrační checklist 8/8 ✅ (třikrát po sobě).
   ukázal jen první odznak a druhý měl transakci prvního (hlášení uživatele). Test na serveru i v E2E: odznak, ověření,
   další odznak, ověření obou.
 
+
+### 2026-10-05: pošta chodí po jedné (větev `feat/inbox-drip`, hlášení uživatele)
+
+**Výsledek:** build ✅, unit testy 62/62 a 77/77 ✅, lint ✅, review ✅ (jen rada: `src/texts/*.js` přes 600 řádků),
+typy `shared` a `server` ✅, E2E 12/12 proti mockům i serveru ✅, integrační checklist 8/8 ✅.
+
+**Změny:**
+- Nový hráč už nedostane 7 zpráv najednou. Zprávy chodí po jedné, jen online hráčům, po náhodné pauze
+  (`inbox.firstAfterSec`, `dripSec`; mocky `mock.inbox`). Dokud čeká `INBOX_MAX_OPEN` nevyřízených (shared), další
+  nepřijde a Pošta to hráči řekne. Pořadí: `inbox.first`, pak zbytek obsahu; bankovní podvod je ve frontě (mocky:
+  `mock.inbox.scamAt`, zmizel samostatný časovač `scam.after`).
+- Výběr další zprávy je jedna funkce (`nextTemplate` v `server/modules/inbox/service.js`, `deliverNext` v mockách),
+  připravená na pozdější rozšíření podvodů o typy a varianty.
+- Aplikace „Zprávy“ je teď „Pošta“ (EN „Mail“): má e-maily, SMS, reklamy i videa; Chat je rozhovor s NPC.
+- Testy a E2E si poštu naplní najednou (`fillInbox` v `server/test/helpers.js`, DevPanel / `online.dev.fillInbox`).
+- `minutesAgo` z fixtures zmizelo (zprávy se už nepředdatovávají), stav mocků má verzi 3.

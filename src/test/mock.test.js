@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockServer } from '../net/mock/index.js';
-import { classify, normalize } from '../net/mock/routes/talk.js';
+import { classify, deliverNext, normalize } from '../net/mock/routes/talk.js';
 import { verifyProof } from '../net/mock/routes/world.js';
 import { setTaxDebt } from '../net/mock/routes/money.js';
 import { mintDemoBadges } from '../net/mock/routes/badges.js';
 import { createApi } from '../net/api.js';
 import { EVENTS } from '../../shared/src/events.js';
-import { BADGE_IDS, TAX_RATES } from '../../shared/src/constants.js';
+import { BADGE_IDS, INBOX_MAX_OPEN, TAX_RATES } from '../../shared/src/constants.js';
 import { CONFIG } from '../config.js';
 
 const PEOPLE = CONFIG.mock.arena.people;
@@ -62,8 +62,38 @@ test('the bank scam: giving away the game card costs coins, the card itself is n
   assert.ok(end.outcome.coinsDelta < 0);
 });
 
+/** Every message of the inbox at once (the DevPanel's fillInbox). */
+const fillInbox = (server) => {
+  while (deliverNext(server));
+};
+
+test('the inbox fills one by one once the player is in a world, and waits while it is full', async () => {
+  let t = 0;
+  const server = createMockServer({ storage: null, now: () => t });
+  const api = createApi((req) => Promise.resolve(server.handle(req)));
+  api.setToken((await api.guest({ nickname: 'Tester', locale: 'en' })).token);
+  const I = CONFIG.mock.inbox;
+  const pause = () => {
+    server.tick(); // the pause starts
+    t += Math.max(I.firstAfter[1], I.every[1]) * 1000;
+    server.tick(); // and is over
+  };
+  pause();
+  assert.equal((await api.inbox()).length, 0, 'nothing before the player is in a world');
+  server.state.joinedAt = t;
+  pause();
+  assert.equal((await api.inbox()).length, 1);
+  for (let i = 0; i < INBOX_MAX_OPEN + 2; i++) pause();
+  const full = await api.inbox();
+  assert.equal(full.length, INBOX_MAX_OPEN, 'no more while it is full');
+  await api.inboxAction({ id: full.find((m) => !m.dialogueId).id, action: 'IGNORE' });
+  pause();
+  assert.equal((await api.inbox()).length, INBOX_MAX_OPEN + 1, 'one resolved, the next one comes');
+});
+
 test('an inbox scam: the outcome of the action, once', async () => {
-  const { api } = await signedIn();
+  const { server, api } = await signedIn();
+  fillInbox(server);
   const prince = (await api.inbox()).find((m) => m.id === 'inbox-prince');
   assert.equal('isScam' in prince, false); // the client never learns
   const o = await api.inboxAction({ id: prince.id, action: 'REPORT' });
@@ -189,7 +219,8 @@ test('generated names read in the language of the moment', async () => {
 });
 
 test('badges: reporting the airdrop earns one (it waits for the chain), a claim needs a Solana address', async () => {
-  const { api } = await signedIn();
+  const { server, api } = await signedIn();
+  fillInbox(server);
   assert.deepEqual((await api.badges()).earned, []);
   const airdrop = (await api.inbox()).find((m) => m.id === 'inbox-airdrop');
   await api.inboxAction({ id: airdrop.id, action: 'REPORT' });

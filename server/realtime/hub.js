@@ -92,6 +92,10 @@ export function createHub(app, extra = {}) {
     connectionsOf(playerId) {
       return [...conns.values()].filter((c) => c.playerId === playerId);
     },
+    /** The players with a page signed in now. */
+    players() {
+      return new Set([...conns.values()].map((c) => c.playerId).filter(Boolean));
+    },
     /** Notifications, wallet, inbox and restrictions go only to the player they belong to. */
     sendToPlayer(playerId, t, payload) {
       for (const c of hub.connectionsOf(playerId)) c.send({ t, ...payload });

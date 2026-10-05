@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHOP_SPECIALIZATIONS } from '../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../config.js';
-import { hours } from '../lib/clock.js';
+import { seconds } from '../lib/clock.js';
 import { normalize } from '../lib/text.js';
 import { apiAs, createTestServer, guest } from '../test/helpers.js';
 import { loadContent } from './loader.js';
@@ -48,19 +48,25 @@ test('the other messages arrive one by one; the deepfake video opens its dialogu
   const server = await createTestServer();
   const g = await guest(server);
   const api = apiAs(server, g);
-  const welcome = (await api('GET', '/inbox')).body.data.length;
   const { inbox } = server.ctx.services;
+  const I = SERVER_CONFIG.inbox;
+  const online = [g.player.id];
   let video = null;
   for (let i = 0; i < content.inbox.length + Object.keys(content.scenarios).length && !video; i++) {
-    server.ctx.clock.advance(hours(SERVER_CONFIG.inbox.dripEveryHours));
-    inbox.dripAll();
-    inbox.dripAll(); // one per interval, not two
-    video = (await api('GET', '/inbox')).body.data.find((m) => m.kind === 'VIDEO_AD' && m.dialogueId);
+    inbox.dripAll(online);
+    server.ctx.clock.advance(seconds(Math.max(I.firstAfterSec[1], I.dripSec[1])));
+    inbox.dripAll(online);
+    inbox.dripAll(online); // one per pause, not two
+    await new Promise((r) => setImmediate(r));
+    const all = (await api('GET', '/inbox')).body.data;
+    video = all.find((m) => m.kind === 'VIDEO_AD' && m.dialogueId);
+    // Resolve what came (a chat by its dialogue later), so the inbox is never full.
+    for (const m of all.filter((x) => !x.resolved && !x.dialogueId)) await api('POST', `/inbox/${m.id}/action`, { action: 'IGNORE' });
+    for (const m of all.filter((x) => !x.resolved && x.dialogueId && x !== video)) await api('POST', `/inbox/${m.id}/action`, { action: m.availableActions[0] });
   }
   assert.ok(video, 'the video arrived');
   assert.equal(video.kind, 'VIDEO_AD');
   const all = (await api('GET', '/inbox')).body.data;
-  assert.ok(all.length > welcome);
   assert.equal(new Set(all.map((m) => m.subject)).size, all.length, 'no message twice');
   const d = (await api('GET', `/dialogues/${video.dialogueId}`)).body.data;
   assert.equal(d.scenarioId, 'crypto-get-rich', 'the video opened its dialogue when it arrived');

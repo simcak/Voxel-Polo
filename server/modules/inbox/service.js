@@ -6,13 +6,16 @@
 // dialogueId, and REPORT / IGNORE end it (config.inbox.chatEndings).
 // Every message of a kind offers the same actions (INBOX_KIND_ACTIONS): one its template has no outcome for gets the
 // lesson inboxFallback[action] for a scam or a genuine message.
+// Messages arrive one by one (dripAll): only to players online, after a random pause, and never while a player has
+// INBOX_MAX_OPEN unresolved ones, so they deal with what they have before more comes.
 import { EVENTS } from '../../../shared/src/events.js';
-import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS } from '../../../shared/src/constants.js';
+import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { AppError } from '../../plugins/errors.js';
 import { assertNoRealData } from '../../dialogue/realDataGuard.js';
 import { newId } from '../../lib/ids.js';
-import { hours, minutes } from '../../lib/clock.js';
+import { seconds } from '../../lib/clock.js';
+import { between } from '../../lib/random.js';
 import { localize } from '../../lib/text.js';
 import { createInboxRepository } from './repository.js';
 
@@ -21,7 +24,7 @@ import { createInboxRepository } from './repository.js';
 const I = SERVER_CONFIG.inbox;
 const OPENING = 'opening';
 
-export function createInboxService(ctx) {
+export function createInboxService(ctx, rnd = Math.random) {
   const { db, content, clock, outcomes, bus } = ctx;
   const repo = createInboxRepository(db);
 
@@ -33,12 +36,15 @@ export function createInboxService(ctx) {
     const endings = DIALOGUE_INBOX_ACTIONS.filter((action) => s.nodes[I.chatEndings[action]]);
     templates.set(`${s.id}:${OPENING}`, { ...s.opening, isScam: false, endings, actions: {}, scenarioId: s.id });
   }
-  /** What arrives later, one by one (content order). */
-  const welcome = new Set([...I.welcome, ...I.welcomeScenarios.map((id) => `${id}:${OPENING}`)]);
-  const drip = [
+  /** The order messages arrive in: config first, then the rest in content order. */
+  const rest = [
     ...content.inbox.map((m) => m.id),
     ...Object.values(content.scenarios).filter((s) => s.opening).map((s) => `${s.id}:${OPENING}`),
-  ].filter((id) => !welcome.has(id));
+  ].filter((id) => !I.first.includes(id));
+  const drip = [...I.first, ...rest];
+  for (const id of I.first) if (!templates.has(id)) throw new Error(`inbox.first: no inbox template ${id}`);
+  /** playerId → when (ms) their next message is due. */
+  const dueAt = new Map();
 
   /** What a message offers: the actions of its kind, or the endings of its dialogue. */
   const actionsOf = (t) => (t.scenarioId ? t.endings : INBOX_KIND_ACTIONS[t.kind]);
@@ -67,7 +73,7 @@ export function createInboxService(ctx) {
 
   /**
    * Puts a message into a player's phone (inbox:new when online). A chat that opens a scenario starts its dialogue
-   * first, so the message carries the dialogueId and the NPC has written its first line.
+   * first, so the message carries the dialogueId and the NPC has written its first line (the promise is that).
    */
   function deliver(playerId, templateId, createdAt = clock.iso()) {
     const t = templates.get(templateId);
@@ -78,19 +84,19 @@ export function createInboxService(ctx) {
       const row = repo.get(id, playerId);
       if (row) ctx.notify(playerId, EVENTS.INBOX_NEW, { message: view(row, ctx.players.get(playerId).locale) });
     };
-    if (!t.scenarioId) return announce();
-    ctx.services.dialogues.start(ctx.players.get(playerId), { scenarioId: t.scenarioId }).then(announce, (err) => {
+    if (!t.scenarioId) return Promise.resolve(announce());
+    return ctx.services.dialogues.start(ctx.players.get(playerId), { scenarioId: t.scenarioId }).then(announce, (err) => {
       ctx.log.error({ err, templateId }, 'the dialogue of a phone message did not start');
       announce();
     });
   }
 
-  bus.on('player:created', (playerId) => {
-    for (const id of welcome) {
-      const ago = templates.get(id).minutesAgo ?? 0;
-      deliver(playerId, id, clock.iso(clock.now() - minutes(ago)));
-    }
+  /** The next message of a player: the first one of the drip they have not had (nor talked its scenario through). */
+  const nextTemplate = (playerId) => drip.find((templateId) => {
+    const { scenarioId } = templates.get(templateId);
+    return !repo.has(playerId, templateId) && !(scenarioId && ctx.services.dialogues.latestId(playerId, scenarioId));
   });
+
   bus.on('scenario:finished', ({ playerId, scenario, followUp }) => {
     repo.resolveTemplate(playerId, `${scenario.id}:${OPENING}`);
     if (followUp) deliver(playerId, `${scenario.id}:${followUp}`);
@@ -124,13 +130,25 @@ export function createInboxService(ctx) {
       })();
     },
 
-    /** Cron: the next message for everybody whose last one is older than dripEveryHours. */
-    dripAll() {
-      const due = clock.now() - hours(I.dripEveryHours);
-      for (const playerId of repo.players()) {
-        const latest = repo.latest(playerId);
-        if (latest && Date.parse(latest) > due) continue;
-        const next = drip.find((templateId) => !repo.has(playerId, templateId));
+    /**
+     * Cron: the next message to each online player whose pause is over. A full inbox stops the pause; it starts again
+     * once the player resolves a message.
+     */
+    dripAll(online = ctx.hub?.players() ?? []) {
+      const now = clock.now();
+      for (const playerId of online) {
+        if (repo.open(playerId) >= INBOX_MAX_OPEN) {
+          dueAt.delete(playerId);
+          continue;
+        }
+        if (!dueAt.has(playerId)) {
+          const [min, max] = repo.count(playerId) ? I.dripSec : I.firstAfterSec;
+          dueAt.set(playerId, now + seconds(between(rnd, min, max)));
+          continue;
+        }
+        if (now < dueAt.get(playerId)) continue;
+        dueAt.delete(playerId);
+        const next = nextTemplate(playerId);
         if (next) deliver(playerId, next);
       }
     },

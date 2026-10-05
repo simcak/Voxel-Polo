@@ -8,8 +8,8 @@ export function createInboxRepository(db) {
     resolve: db.prepare('UPDATE inbox_messages SET resolved = 1, action = ? WHERE id = ? AND resolved = 0'),
     setAction: db.prepare('UPDATE inbox_messages SET action = ? WHERE id = ?'),
     resolveTemplate: db.prepare('UPDATE inbox_messages SET resolved = 1 WHERE player_id = ? AND template_id = ? AND resolved = 0'),
-    latest: db.prepare('SELECT MAX(created_at) FROM inbox_messages WHERE player_id = ?').pluck(),
-    players: db.prepare('SELECT id FROM players').pluck(),
+    count: db.prepare('SELECT COUNT(*) FROM inbox_messages WHERE player_id = ?').pluck(),
+    open: db.prepare('SELECT COUNT(*) FROM inbox_messages WHERE player_id = ? AND resolved = 0').pluck(),
   };
   return {
     list: (playerId) => q.list.all(playerId),
@@ -20,7 +20,8 @@ export function createInboxRepository(db) {
     resolve: (id, action) => q.resolve.run(action, id).changes === 1,
     setAction: (id, action) => q.setAction.run(action, id),
     resolveTemplate: (playerId, templateId) => q.resolveTemplate.run(playerId, templateId),
-    latest: (playerId) => q.latest.get(playerId),
-    players: () => q.players.all(),
+    count: (playerId) => q.count.get(playerId),
+    /** Unresolved messages. */
+    open: (playerId) => q.open.get(playerId),
   };
 }
