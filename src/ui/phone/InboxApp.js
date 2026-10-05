@@ -1,5 +1,5 @@
 import { CONFIG } from '../../config.js';
-import { INBOX_ACTIONS } from '../../../shared/src/constants.js';
+import { INBOX_ACTIONS, INBOX_MAX_OPEN } from '../../../shared/src/constants.js';
 import { realDataKinds, realDataWarning } from '../LoginForm.js';
 import { icon, when } from '../money.js';
 import { el, fmt } from '../text.js';
@@ -8,7 +8,7 @@ import { deepfakeVideo } from './deepfakeVideo.js';
 const KIND_ICON = { EMAIL: 'inbox', SMS: 'chat', AD: 'star', VIDEO_AD: 'video', CHAT: 'chat' };
 
 /**
- * Messages: e-mails, texts, ads and video ads, scams among genuine ones (whether a message is a scam only the server
+ * Mail: e-mails, texts, ads and video ads, scams among genuine ones (whether a message is a scam only the server
  * knows). Ignore, report, reply, open the link, send details or invest: the server answers with the outcome. Sending
  * details asks what to send and warns before real personal data; the server refuses that too (REAL_DATA_BLOCKED).
  */
@@ -23,7 +23,9 @@ export const inboxApp = () => {
   function list() {
     const items = messages();
     if (!items.length) return [el('p', {}, CONFIG.ui.phone.empty)];
-    return [el('ul', { class: 'inbox' }, ...items.map((m) => {
+    // A full inbox gets no more messages (the server's rule): say so, it is a reason to deal with these.
+    const full = items.filter((m) => !m.resolved).length >= INBOX_MAX_OPEN;
+    return [...(full ? [el('p', { class: 'note note--info' }, T().full)] : []), el('ul', { class: 'inbox' }, ...items.map((m) => {
       const b = el('button', { type: 'button', class: `inbox__item ${m.resolved ? 'is-resolved' : 'is-new'}`, 'data-focus-key': m.id },
         icon(KIND_ICON[m.kind], 24),
         el('span', { class: 'inbox__text' }, el('strong', {}, m.sender), el('span', {}, m.subject)),

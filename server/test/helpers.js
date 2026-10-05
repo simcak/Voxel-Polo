@@ -5,6 +5,7 @@ import { createServer } from '../app.js';
 import { MEMORY } from '../db/db.js';
 import { createClock } from '../lib/clock.js';
 import { seeded } from '../lib/random.js';
+import { SERVER_CONFIG } from '../config.js';
 
 export const TEST_SECRET = 'test-secret';
 const SEED = 42;
@@ -40,6 +41,11 @@ export async function guest(server, nickname = 'Tester', locale = 'cs') {
   const { body } = await call(server, 'POST', '/auth/guest', { body: { nickname, locale } });
   if (!body.ok) throw new Error(JSON.stringify(body));
   return body.data;
+}
+
+/** The messages that come first (inbox.first), in `g`'s phone at once instead of one by one. */
+export async function fillInbox(server, g) {
+  for (const id of SERVER_CONFIG.inbox.first) await server.ctx.services.inbox.deliver(g.player.id, id);
 }
 
 /** A websocket client of a listening server: collects messages, waits for one. */

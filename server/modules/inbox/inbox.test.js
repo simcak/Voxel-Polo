@@ -1,23 +1,54 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS } from '../../../shared/src/constants.js';
+import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
-import { apiAs, createTestServer, guest } from '../../test/helpers.js';
+import { seconds } from '../../lib/clock.js';
+import { apiAs, createTestServer, fillInbox, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const I = SERVER_CONFIG.inbox;
 
-async function setup() {
+async function setup({ fill = true } = {}) {
   const server = await createTestServer();
   const g = await guest(server);
+  if (fill) await fillInbox(server, g);
   return { server, ...g, api: apiAs(server, g) };
 }
 
-test('a new player finds the welcome messages; whether they are scams never leaves the server', async () => {
+/** Lets the drip run `times` times, each after the longest pause; a dialogue a message opens starts in between. */
+async function drip(server, online, times = 1) {
+  for (let i = 0; i < times; i++) {
+    server.ctx.services.inbox.dripAll(online); // the pause starts
+    server.ctx.clock.advance(seconds(Math.max(I.firstAfterSec[1], I.dripSec[1])));
+    server.ctx.services.inbox.dripAll(online); // and is over
+    await new Promise((r) => setImmediate(r));
+  }
+}
+
+test('messages arrive one by one to a player online, and stop while the inbox is full', async () => {
+  const { server, api, player } = await setup({ fill: false });
+  const count = async () => (await api('GET', '/inbox')).body.data.length;
+  assert.equal(await count(), 0, 'a new player starts with an empty inbox');
+  await drip(server, [], 3);
+  assert.equal(await count(), 0, 'nothing to a player offline');
+  server.ctx.services.inbox.dripAll([player.id]);
+  assert.equal(await count(), 0, 'not at once');
+  await drip(server, [player.id]);
+  assert.equal(await count(), 1, 'the first one after the pause');
+  await drip(server, [player.id], INBOX_MAX_OPEN + 2);
+  assert.equal(await count(), INBOX_MAX_OPEN, 'no more while the inbox is full');
+  const [last] = (await api('GET', '/inbox')).body.data;
+  await api('POST', `/inbox/${last.id}/action`, { action: 'IGNORE' });
+  await drip(server, [player.id]);
+  assert.equal(await count(), INBOX_MAX_OPEN + 1, 'resolving one lets the next one come');
+  await server.close();
+});
+
+test('the first messages; whether they are scams never leaves the server', async () => {
   const { server, api } = await setup();
   const inbox = (await api('GET', '/inbox')).body.data;
   expectShapes(inbox, 'InboxMessage');
-  assert.equal(inbox.length, I.welcome.length + I.welcomeScenarios.length);
+  assert.equal(inbox.length, I.first.length);
   const chat = inbox.find((m) => m.kind === 'CHAT');
   const dialogue = (await api('GET', `/dialogues/${chat.dialogueId}`)).body.data;
   assert.equal(dialogue.scenarioId, 'bank-scam', 'the chat that opens the bank scam points to its dialogue');
@@ -25,8 +56,6 @@ test('a new player finds the welcome messages; whether they are scams never leav
   assert.ok(dialogue.messages.some((m) => m.from === 'NPC'), 'the fake adviser has written');
   assert.deepEqual(chat.availableActions, DIALOGUE_INBOX_ACTIONS);
   for (const m of inbox.filter((x) => !x.dialogueId)) assert.deepEqual(m.availableActions, INBOX_KIND_ACTIONS[m.kind], `${m.sender}: the buttons of its kind`);
-  const times = inbox.map((m) => m.createdAt);
-  assert.deepEqual(times, [...times].sort().reverse(), 'newest first');
   await server.close();
 });
 

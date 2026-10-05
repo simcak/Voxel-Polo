@@ -3,6 +3,7 @@
 
 const HOUR_MS = 3600e3;
 const MINUTE_MS = 60e3;
+const SECOND_MS = 1e3;
 
 export function createClock(start = null) {
   let offset = start === null ? 0 : start - Date.now();
@@ -19,4 +20,5 @@ export function createClock(start = null) {
 
 export const hours = (/** @type {number} */ h) => h * HOUR_MS;
 export const minutes = (/** @type {number} */ m) => m * MINUTE_MS;
+export const seconds = (/** @type {number} */ s) => s * SECOND_MS;
 export const ms = (/** @type {string} */ iso) => Date.parse(iso);

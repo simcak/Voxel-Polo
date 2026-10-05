@@ -64,7 +64,7 @@ export function wireServices(ctx, { rnd = Math.random } = {}) {
   ctx.payIncome = ctx.services.taxes.payIncome;
 
   ctx.services.dialogues = createDialogueService(ctx);
-  ctx.services.inbox = createInboxService(ctx);
+  ctx.services.inbox = createInboxService(ctx, rnd);
   ctx.services.quests = createQuestService(ctx);
   ctx.services.loans = createLoanService(ctx);
   ctx.services.market = createMarketService(ctx);

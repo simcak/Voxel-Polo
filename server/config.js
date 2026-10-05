@@ -235,13 +235,14 @@ export const SERVER_CONFIG = {
   },
 
   inbox: {
-    // A new player finds these in the phone (inbox templates, and scenarios that start with a chat message)…
-    welcome: ['inbox-prince', 'inbox-parcel', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement', 'inbox-airdrop'],
-    welcomeScenarios: ['bank-scam'],
+    // Messages arrive one by one, only while the player is online and has fewer than INBOX_MAX_OPEN unresolved ones
+    // (shared constants). These come first, in this order (inbox templates, `<scenarioId>:opening` chats that start
+    // a scenario); the rest of the templates and phone scenarios follow in content order.
+    first: ['inbox-prince', 'inbox-parcel', 'bank-scam:opening', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement', 'inbox-airdrop'],
+    firstAfterSec: [15, 40],  // the first message comes this long (random, s) after the player is online…
+    dripSec: [60, 180],       // …each next one this long after the previous one, or after the inbox stopped being full
     // A chat (or video) that opened a dialogue: these actions end it at these nodes (offered when the scenario has them).
     chatEndings: { REPORT: 'endReported', IGNORE: 'endIgnored' },
-    // …the rest of the inbox templates and phone scenarios arrive one by one this often.
-    dripEveryHours: 6,
-    cron: '0 * * * *',
+    cron: '*/5 * * * * *',    // how often the drip looks who is due (node-cron with seconds)
   },
 };
