@@ -302,3 +302,12 @@ checklist 8/8 ✅.
 - Poděkování banky po nahlášení (`bank-scam` follow-up `bankThanks`) a připomínka daňového úřadu (`inbox-tax-reminder`)
   nic nežádají, ignorovat je správně. Výsledek měl verdikt NEUTRAL („Hmm, šlo to i líp“), teď GOOD.
 - Test obsahu: každá pravá zpráva (typ pošty i follow-up scénáře) má aspoň jednu akci s verdiktem GOOD.
+
+### 2026-10-05: „null“ v Odznacích (větev `fix/badges-null`, hlášení uživatele)
+
+**Výsledek:** build ✅, unit testy 65/65 ✅, lint ✅, E2E 12/12 proti mockům i serveru ✅.
+
+**Změny:**
+- Bez odznaku Odznaky ukazovaly nahoře a dole text „null“: řádek s adresou a formulář pro převod jsou do prvního
+  odznaku `null` a `replaceChildren` je vypsal jako text. Teď se prázdné části vynechají (`.filter(Boolean)` jako
+  v Úkolech). E2E `badgeEarned` to hlídá: před prvním odznakem nic nečte „null“ (na starém kódu selže).

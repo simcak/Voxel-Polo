@@ -116,12 +116,14 @@ export const badgesApp = () => {
       return;
     }
     const byId = new Map(earned.map((b) => [b.badgeId, b]));
-    view.replaceChildren(
+    // No address and no claim before the first badge: replaceChildren would write a null as text.
+    view.replaceChildren(...[
       el('p', { class: 'field__hint' }, T.intro),
       el('h3', { class: 'sheet__subtitle' }, fmt(T.progress, { n: earned.length, total: defs.length })),
       ownerLine(book),
       el('ul', { class: 'quests' }, ...[...defs].sort((a, b) => byId.has(b.id) - byId.has(a.id)).map((d) => card(d, byId.get(d.id), book.sample))),
-      earned.length ? claimForm(earned) : null);
+      earned.length ? claimForm(earned) : null,
+    ].filter(Boolean));
   };
 
   return {
