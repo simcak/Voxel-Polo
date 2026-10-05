@@ -3,7 +3,7 @@
     "id": "SCAM_SPOTTER", "symbol": "SKYSCAM", "color": "#e8833a",
     "name": {"cs": "Lovec podvodů", "en": "Scam Spotter"},
     "description": {"cs": "Prokoukl jsi podvodnou zprávu a nenaletěl jsi.", "en": "You saw through a scam message and did not fall for it."},
-    "trigger": {"event": "outcome:settled", "match": {"verdict": "GOOD", "lessonId": ["report-scam", "too-good-to-be-true", "phishing-link", "deepfake-ad", "verify-source", "inbox-report"]}}
+    "trigger": {"event": "outcome:settled", "match": {"verdict": "GOOD", "lessonId": ["report-scam", "too-good-to-be-true", "phishing-link", "deepfake-ad", "verify-source", "inbox-report", "money-mule", "verify-charity"]}}
   },
   {
     "id": "BANK_GUARD", "symbol": "SKYBANK", "color": "#3a7be8",

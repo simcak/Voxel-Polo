@@ -14,10 +14,10 @@ export default {
     // The fake bank adviser (scenarios.json): the quest it closes; reporting or ignoring its chat message in the inbox
     // ends the dialogue at these nodes.
     scam: { scenarioId: 'bank-scam', questId: 'quest-bank-safety', endings: { REPORT: 'endReported', IGNORE: 'endIgnored' } },
-    // The inbox fills one by one as on the server: the fixtures in order with the adviser's chat at `scamAt`, the first
-    // `firstAfter` seconds after the first world:join, each next `every` seconds later; nothing while INBOX_MAX_OPEN
-    // messages wait (shared constants).
-    inbox: { scamAt: 2, firstAfter: [15, 40], every: [60, 180] },
+    // The inbox fills one by one as on the server: a mix of the types and variants of the fixtures (`scamShare` of them
+    // scams) with the adviser's chat as the `scamAt`-th message, the first `firstAfter` seconds after the first
+    // world:join, each next `every` seconds later; nothing while INBOX_MAX_OPEN messages wait (shared constants).
+    inbox: { scamAt: 3, scamShare: 0.5, firstAfter: [15, 40], every: [60, 180] },
     loans: { min: 100, max: 20000 },                        // coins one can ask for
     taxes: { filingHours: 12, dueHours: 24, warnHours: 6 },  // game hours: to file a return, to pay, warning before
     crypto: { step: 5, history: 96, floor: 0.01, minFee: 1 }, // seconds between price moves, points kept, lowest price

@@ -5,7 +5,7 @@ import { createServer } from '../app.js';
 import { MEMORY } from '../db/db.js';
 import { createClock } from '../lib/clock.js';
 import { seeded } from '../lib/random.js';
-import { SERVER_CONFIG } from '../config.js';
+import { rollValues } from '../../shared/src/inboxPick.js';
 
 export const TEST_SECRET = 'test-secret';
 const SEED = 42;
@@ -43,9 +43,13 @@ export async function guest(server, nickname = 'Tester', locale = 'cs') {
   return body.data;
 }
 
-/** The messages that come first (inbox.first), in `g`'s phone at once instead of one by one. */
-export async function fillInbox(server, g) {
-  for (const id of SERVER_CONFIG.inbox.first) await server.ctx.services.inbox.deliver(g.player.id, id);
+/** What fillInbox delivers: types of the content inbox (their first variant) and a chat that opens a scenario. */
+export const FILL_INBOX = ['inbox-prince', 'inbox-parcel', 'bank-scam:opening', 'inbox-deepfake', 'inbox-advisor', 'inbox-bank-statement', 'inbox-airdrop'];
+
+/** FILL_INBOX in a player's phone at once (instead of one by one), each number at its minimum: tests know the texts. */
+export async function fillInbox(server, playerId) {
+  const { inbox } = server.ctx.services;
+  for (const id of FILL_INBOX) await inbox.deliver(playerId, id, rollValues(inbox.templates.get(id).vars, () => 0));
 }
 
 /** A websocket client of a listening server: collects messages, waits for one. */

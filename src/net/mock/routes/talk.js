@@ -4,15 +4,15 @@ import { CONFIG } from '../../../config.js';
 import { DIALOGUE, DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../../shared/src/constants.js';
 import { EVENTS } from '../../../../shared/src/events.js';
 import { detectRealData } from '../../../../shared/src/realData.js';
+import { nextPick, rollValues, valueTexts, withAmounts } from '../../../../shared/src/inboxPick.js';
+import { fmt } from '../../../core/format.js';
 import { MockError } from '../server.js';
 import { FIXTURES as F } from '../fixtures.js';
 
 const I = CONFIG.mock.inbox;
 const SECOND_MS = 1000;
 const scenarioOf = (id) => F.scenarios[id];
-/** The order the inbox fills in: fixture ids, and the adviser's scenario id for its chat. */
-const FIXTURE_IDS = F.inbox.map((m) => m.id);
-const DRIP = [...FIXTURE_IDS.slice(0, I.scamAt), CONFIG.mock.scam.scenarioId, ...FIXTURE_IDS.slice(I.scamAt)];
+const typeOf = (id) => F.inbox.find((t) => t.id === id);
 const npcOf = (id) => F.npcs.find((n) => n.id === id);
 /** What a message offers: the actions of its kind (scam or not), or the endings of the dialogue it opened. */
 const actionsFor = (m) => (m.dialogueId ? DIALOGUE_INBOX_ACTIONS : INBOX_KIND_ACTIONS[m.kind]);
@@ -83,8 +83,10 @@ export function sendMessage(server, template, extra = {}) {
 }
 
 export function messageOut(server, m) {
+  const values = valueTexts(templateOf(m)?.vars, m.values, server.locale);
+  const text = (x) => fmt(server.loc(x), values);
   const out = {
-    id: m.id, kind: m.kind, sender: server.loc(m.sender), subject: server.loc(m.subject), body: server.loc(m.body),
+    id: m.id, kind: m.kind, sender: text(m.sender), subject: text(m.subject), body: text(m.body),
     availableActions: m.resolved ? [] : [...actionsFor(m)], resolved: m.resolved, createdAt: m.createdAt,
   };
   if (m.mediaUrl) out.mediaUrl = m.mediaUrl;
@@ -92,9 +94,9 @@ export function messageOut(server, m) {
   return out;
 }
 
-/** The template of a message: its fixture, or the follow-up it came from. */
+/** The template of a message: the type of its fixture, or the follow-up it came from. */
 function templateOf(m) {
-  if (m.fixtureId) return F.inbox.find((x) => x.id === m.fixtureId) ?? null;
+  if (m.fixtureId) return typeOf(m.fixtureId) ?? null;
   if (m.followUp) {
     const [scenarioId, key] = m.followUp.split(':');
     return scenarioOf(scenarioId).followUps[key];
@@ -105,7 +107,13 @@ function templateOf(m) {
 /** The outcome of an action: the template's own, or the lesson for any scam / genuine message (as the server). */
 function outcomeOf(m, action) {
   const t = templateOf(m);
-  return t?.actions?.[action] ?? (t ? F.lessons.inboxFallback[action]?.[t.isScam ? 'scam' : 'genuine'] : null);
+  const def = t?.actions?.[action] ?? (t ? F.lessons.inboxFallback[action]?.[t.isScam ? 'scam' : 'genuine'] : null);
+  return def && withAmounts(def, m.values ?? {});
+}
+
+/** A variant of a type of the fixtures into the phone, with its numbers. */
+function sendVariant(server, type, variant, values) {
+  return sendMessage(server, { ...type, ...variant }, { fixtureId: type.id, variantId: variant.id, values });
 }
 
 /** The fake bank adviser writes: a dialogue of the bank scam, announced by a chat message in the inbox. */
@@ -117,14 +125,25 @@ export function startScam(server) {
   return s;
 }
 
-/** The next message of the inbox into the phone; false when every one has come. */
+/** The next message of the inbox (as the server): the adviser's chat when its turn came, else the player's own mix. */
 export function deliverNext(server) {
   const st = server.state;
-  const next = DRIP.find((id) => (id === CONFIG.mock.scam.scenarioId ? !st.scamSent : !st.inbox.some((m) => m.fixtureId === id)));
-  if (!next) return false;
-  if (next === CONFIG.mock.scam.scenarioId) startScam(server);
-  else sendMessage(server, F.inbox.find((m) => m.id === next), { id: next, fixtureId: next });
-  return true;
+  if (!st.scamSent && st.inbox.length + 1 >= I.scamAt) return void startScam(server);
+  const history = st.inbox.filter((m) => m.fixtureId).reverse().map((m) => ({ typeId: m.fixtureId, variantId: m.variantId }));
+  const pick = nextPick(F.inbox, history, server.random, I.scamShare);
+  if (!pick) return;
+  const type = typeOf(pick.typeId);
+  sendVariant(server, type, type.variants.find((v) => v.id === pick.variantId), rollValues(type.vars, server.random));
+}
+
+/** The first variant of every type (each number at its minimum) and the adviser's chat at once: the DevPanel, tests. */
+export function fillInbox(server) {
+  const st = server.state;
+  for (const type of F.inbox) {
+    const [first] = type.variants;
+    if (!st.inbox.some((m) => m.fixtureId === type.id && m.variantId === first.id)) sendVariant(server, type, first, rollValues(type.vars, () => 0));
+  }
+  if (!st.scamSent) startScam(server);
 }
 
 export function install(server) {
@@ -185,7 +204,7 @@ export function install(server) {
     } else {
       const template = outcomeOf(m, body.action);
       if (!template) throw new MockError('VALIDATION', body.action);
-      outcome = server.settle(template);
+      outcome = server.settle(template, valueTexts(templateOf(m).vars, m.values, server.locale));
     }
     m.resolved = true;
     return outcome;

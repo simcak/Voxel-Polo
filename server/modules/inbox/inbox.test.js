@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DIALOGUE_INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_MAX_OPEN } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../config.js';
 import { seconds } from '../../lib/clock.js';
-import { apiAs, createTestServer, fillInbox, guest } from '../../test/helpers.js';
+import { FILL_INBOX, apiAs, createTestServer, fillInbox, guest } from '../../test/helpers.js';
 import { expectShape, expectShapes } from '../../test/shapes.js';
 
 const I = SERVER_CONFIG.inbox;
@@ -11,7 +11,7 @@ const I = SERVER_CONFIG.inbox;
 async function setup({ fill = true } = {}) {
   const server = await createTestServer();
   const g = await guest(server);
-  if (fill) await fillInbox(server, g);
+  if (fill) await fillInbox(server, g.player.id);
   return { server, ...g, api: apiAs(server, g) };
 }
 
@@ -48,7 +48,7 @@ test('the first messages; whether they are scams never leaves the server', async
   const { server, api } = await setup();
   const inbox = (await api('GET', '/inbox')).body.data;
   expectShapes(inbox, 'InboxMessage');
-  assert.equal(inbox.length, I.first.length);
+  assert.equal(inbox.length, FILL_INBOX.length);
   const chat = inbox.find((m) => m.kind === 'CHAT');
   const dialogue = (await api('GET', `/dialogues/${chat.dialogueId}`)).body.data;
   assert.equal(dialogue.scenarioId, 'bank-scam', 'the chat that opens the bank scam points to its dialogue');
@@ -129,5 +129,40 @@ test('an action the template has no outcome for gets the lesson for a scam or a 
   const outcome = (await api('POST', `/inbox/${genuine.id}/action`, { action })).body.data;
   expectShape(outcome, 'DecisionOutcome');
   assert.equal(outcome.lessonId, content.lessons.inboxFallback[action].genuine.lessonId);
+  await server.close();
+});
+
+test('every player gets a mix of their own: about as many scams as genuine messages, no variant twice', async () => {
+  const server = await createTestServer();
+  const { inbox } = server.ctx.services;
+  const firstTen = async (name) => {
+    const { player } = await guest(server, name);
+    for (let i = 0; i < 10; i++) await inbox.deliver(player.id, ...Object.values(inbox.next(player.id)));
+    return server.ctx.db.prepare('SELECT template_id FROM inbox_messages WHERE player_id = ? ORDER BY rowid').pluck().all(player.id);
+  };
+  const [a, b] = [await firstTen('Ada'), await firstTen('Bob')];
+  assert.notDeepEqual(a, b, 'two players, two mixes');
+  for (const ids of [a, b]) {
+    // The chats that open a scenario come on their own turn (inbox.openings); the mix is the rest.
+    const variants = ids.filter((id) => inbox.templates.get(id).typeId);
+    const scams = variants.filter((id) => inbox.templates.get(id).isScam).length;
+    assert.ok(Math.abs(scams - variants.length / 2) <= 1, `${scams} scams of ${variants.length}`);
+    assert.equal(new Set(variants).size, variants.length, 'no variant twice');
+  }
+  await server.close();
+});
+
+test('the numbers of a message: rolled when it comes, the same in its text and in its outcome', async () => {
+  const { server, api, player } = await setup({ fill: false });
+  const { inbox } = server.ctx.services;
+  const type = server.ctx.content.inbox.find((t) => Object.values(t.actions).some((o) => typeof o.coinsDelta === 'string'));
+  const [action, def] = Object.entries(type.actions).find(([, o]) => typeof o.coinsDelta === 'string');
+  const name = def.coinsDelta.replace('-', '');
+  const { min, max } = type.vars[name];
+  await inbox.deliver(player.id, `${type.id}/${type.variants[0].id}`, { ...Object.fromEntries(Object.entries(type.vars).map(([k, v]) => [k, v.min])), [name]: max });
+  const [m] = (await api('GET', '/inbox')).body.data;
+  assert.ok(m.body.includes(new Intl.NumberFormat('cs').format(max)) || !type.variants[0].body.cs.includes(`{${name}}`), 'the body shows the number');
+  const outcome = (await api('POST', `/inbox/${m.id}/action`, { action })).body.data;
+  assert.equal(Math.abs(outcome.coinsDelta), max, `${action} costs the number of the message (${min}–${max})`);
   await server.close();
 });

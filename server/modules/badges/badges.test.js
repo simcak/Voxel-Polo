@@ -43,7 +43,7 @@ function fakeChain() {
 async function setup(chain = fakeChain()) {
   const server = await createTestServer({ chain });
   const g = await guest(server);
-  await fillInbox(server, g);
+  await fillInbox(server, g.player.id);
   return { server, chain, ...g, api: apiAs(server, g) };
 }
 
@@ -81,7 +81,7 @@ test('reporting the airdrop earns the badge once, the worker mints it; a bad cho
   assert.deepEqual(chain.minted, [{ badgeId: 'DRAINER_DODGER', owner: OWNER }]);
 
   const other = await guest(server, 'Other');
-  await fillInbox(server, other);
+  await fillInbox(server, other.player.id);
   const otherApi = apiAs(server, other);
   await otherApi('POST', `/inbox/${(await airdrop(otherApi)).id}/action`, { action: 'SHARE_DATA', payload: 'SKY-1234' });
   assert.deepEqual((await otherApi('GET', '/badges')).body.data.earned, []);

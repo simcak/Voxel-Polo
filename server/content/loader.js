@@ -7,9 +7,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  BADGE_IDS, CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
+  BADGE_IDS, CHALLENGE_KINDS, INBOX_ACTIONS, INBOX_KIND_ACTIONS, INBOX_KINDS, ITEM_KINDS, LENDER_TYPES, LOCALES, POI_KINDS, QUEST_KINDS, QUEST_STATUSES,
   REASON_CODES, SHOP_SPECIALIZATIONS, SKIN_IDS, TAX_RATES, VERDICTS,
 } from '../../shared/src/constants.js';
+import { amountVar, placeholders } from '../../shared/src/inboxPick.js';
 import { SERVER_CONFIG } from '../config.js';
 import { districtTier, housesOf, placeProblem } from '../lib/worldGeometry.js';
 
@@ -52,7 +53,7 @@ export function loadContent() {
     scenarios: joinMaps('scenario', fx('scenarios', {}), own('scenarios', {})),
     lessons: joinMaps('lesson', fx('lessons', {}), own('lessons', {})),
     npcs: joinLists('npc', fx('npcs'), own('npcs')),
-    inbox: joinLists('inbox message', fx('inbox'), own('inbox')),
+    inbox: joinLists('inbox type', fx('inbox'), own('inbox')),
     items: joinLists('item', fx('items'), own('items'), 'itemId'),
     recipes: joinLists('recipe', fx('recipes'), own('recipes')),
     ideas: joinLists('business idea', fx('businessIdeas'), own('businessIdeas')),
@@ -137,7 +138,32 @@ function validate(c) {
       else if (!fallback[a]?.[m.isScam ? 'scam' : 'genuine']) fail(what, `no outcome for action ${a}`);
     }
   }
-  for (const m of c.inbox) inboxMessage(`inbox ${m.id}`, m);
+  // A type of message: its outcomes as above, every variant in every language, its numbers named and in range.
+  for (const t of c.inbox) {
+    const what = `inbox ${t.id}`;
+    inboxMessage(what, t);
+    const vars = t.vars ?? {};
+    for (const [name, v] of Object.entries(vars)) if (!(v.min <= v.max) || (v.step ?? 1) <= 0) fail(`${what} var ${name}`, 'needs min ≤ max and a positive step');
+    const known = (at, text) => {
+      for (const lang of LOCALES) if (typeof text?.[lang] !== 'string') fail(at, `no ${lang} text`);
+      for (const name of placeholders(Object.values(text ?? {}).join(' '))) if (!(name in vars)) fail(at, `unknown placeholder {${name}}`);
+    };
+    for (const [a, o] of Object.entries(t.actions ?? {})) {
+      for (const key of ['title', 'explanation']) known(`${what} action ${a} ${key}`, o[key]);
+      for (const x of [o.coinsDelta, o.grossAmount, ...(o.alternativePaths ?? []).map((p) => p.coinsDelta)]) {
+        const name = amountVar(x);
+        if (name !== null && !(name in vars)) fail(`${what} action ${a}`, `unknown amount "${x}"`);
+      }
+      for (const p of o.alternativePaths ?? []) known(`${what} action ${a} path`, p.outcomeSummary);
+    }
+    if ((t.variants?.length ?? 0) < SERVER_CONFIG.content.inboxMinVariants) fail(what, `needs at least ${SERVER_CONFIG.content.inboxMinVariants} variants`);
+    const ids = new Set();
+    for (const v of t.variants ?? []) {
+      if (ids.has(v.id)) fail(what, `duplicate variant ${v.id}`);
+      ids.add(v.id);
+      for (const key of ['sender', 'subject', 'body']) known(`${what} variant ${v.id} ${key}`, v[key]);
+    }
+  }
 
   for (const b of c.badges) {
     oneOf(`badge ${b.id}`, b.id, BADGE_IDS);

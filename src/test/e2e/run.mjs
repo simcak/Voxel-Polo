@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { RIDER_MODES, TAX_RATES } from '../../../shared/src/constants.js';
 import { SERVER_CONFIG } from '../../../server/config.js';
 import { CONFIG } from '../../config.js';
+import { fillInbox } from '../../../server/test/helpers.js';
 import { OUT, check, intoWorld, keys, launch, openGame, startGameServer, startServer, wait } from './harness.mjs';
 
 const SETTLE = 900;              // ms for a REST answer and a redraw
@@ -57,8 +58,7 @@ const backend = (server) => ({
   async fillInbox(page) {
     if (!ON_SERVER) await page.evaluate(() => window.skyhoop.online.dev.fillInbox());
     else {
-      const playerId = await page.evaluate(() => window.skyhoop.online.profile.id);
-      for (const id of SERVER_CONFIG.inbox.first) await server.ctx.services.inbox.deliver(playerId, id);
+      await fillInbox(server, await page.evaluate(() => window.skyhoop.online.profile.id));
     }
     await page.evaluate(() => window.skyhoop.online.refreshInbox());
   },
