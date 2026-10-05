@@ -330,8 +330,8 @@
         "grossAmount": 120, "taxAmount": 18, "netAmount": 102, "coinsDelta": 102,
         "title": { "cs": "Podvod odhalen a nahlášen", "en": "Scam spotted and reported" },
         "explanation": {
-          "cs": "Poznal jsi znaky podvodu: spěch, strach o peníze, vágní odpovědi a žádost o údaje z karty. Nahlášením jsi ochránil i ostatní. Banka ti poslala odměnu 120 coinů. Odměna je příjem, takže po 15% dani máš 102.",
-          "en": "You spotted the signs of a scam: hurry, fear for your money, vague answers and a request for card details. By reporting it you protected others too. The bank sent you a 120-coin reward. A reward is income, so after the 15 % tax you have 102."
+          "cs": "Znaky podvodu byly vidět hned: nevyžádaná zpráva, strach o peníze, spěch a výzva odpovědět v chatu, místo abys bance zavolal sám. Kdo v chatu pokračuje, dostane vágní odpovědi a nakonec žádost o číslo karty. Nahlášením jsi ochránil i ostatní. Banka ti poslala odměnu 120 coinů. Odměna je příjem, takže po 15% dani máš 102.",
+          "en": "The signs of a scam were there from the start: an unexpected message, fear for your money, a rush and a request to answer in a chat instead of calling the bank yourself. Whoever keeps chatting gets vague answers and, in the end, a request for the card number. By reporting it you protected others too. The bank sent you a 120-coin reward. A reward is income, so after the 15 % tax you have 102."
         },
         "alternativePaths": [
           { "choiceLabel": { "cs": "Zavolat do banky sám", "en": "Call the bank yourself" }, "outcomeSummary": { "cs": "Taky bezpečné, jen bez nahlášení.", "en": "Also safe, just without the report." }, "coinsDelta": 85 },

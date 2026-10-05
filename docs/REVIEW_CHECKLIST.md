@@ -284,3 +284,12 @@ checklist 8/8 ✅.
 - Loader hlídá jazyky variant, známé `{proměnné}`, rozsahy a aspoň `content.inboxMinVariants` variant.
 - Nové lekce podvodů (`money-mule`, `verify-charity`) se počítají do odznaku Scam Spotter. Popisek deepfake videa je
   neutrální, sedí ke všem variantám.
+
+### 2026-10-05: výsledek nahlášení bankovního podvodu (větev `fix/bank-scam-report-text`, hlášení uživatele)
+
+**Výsledek:** build ✅, unit testy 65/65 a 79/79 ✅, lint ✅.
+
+**Změny:**
+- Výsledek `reported` scénáře `bank-scam` vede ke stejnému konci z Pošty (hráč viděl jen úvodní zprávu), z první
+  repliky chatu i po vágních odpovědích. Text tvrdil „vágní odpovědi a žádost o údaje z karty“, i když je hráč, který
+  nahlásil hned v Poště, neviděl. Teď jmenuje znaky, které má už úvodní zpráva, a říká, co by v chatu přišlo dál.
