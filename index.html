@@ -77,31 +77,53 @@
         <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
         <h2 class="pagehead__title" data-page-title></h2>
       </div>
-      <fieldset class="group" data-show="solo">
+      <label class="lan__name" data-show="lan online"><span data-text="menu.yourName"></span><input type="text" autocomplete="off" spellcheck="false" data-net-name></label>
+      <p class="lan__note" data-show="lan online" data-text="menu.nameNote"></p>
+      <p class="lan__status" data-show="lan online" data-net-status role="status"></p>
+      <p class="lan__status" data-show="lan-guest" data-lan-status></p>
+      <fieldset class="group" data-show="solo lan-host">
         <legend data-text="menu.yourTeam"></legend>
         <div class="choices choices--team" data-team-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo">
+      <fieldset class="group" data-show="solo lan-host">
         <legend data-text="menu.rivalTeam"></legend>
         <div class="choices choices--team" data-rival-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo">
+      <fieldset class="group" data-show="solo online">
         <legend data-text="menu.yourRole"></legend>
         <div class="choices choices--role" data-role-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo">
+      <fieldset class="group" data-show="solo lan-host">
         <legend data-text="menu.bots"></legend>
         <div class="choices choices--level" data-level-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo">
+      <fieldset class="group" data-show="solo lan-host online">
         <legend data-text="menu.arena"></legend>
         <div class="choices choices--level" data-arena-choices></div>
       </fieldset>
-      <fieldset class="group" data-show="solo">
+      <p class="lan__note" data-show="online" data-quick-preset></p>
+      <fieldset class="group" data-show="solo lan-host">
         <legend data-text="menu.pitch"></legend>
         <div class="choices choices--size" data-size-choices></div>
       </fieldset>
+      <fieldset class="group" data-show="lan-host">
+        <legend data-text="menu.daytime"></legend>
+        <div class="choices choices--level" data-daytime-choices></div>
+      </fieldset>
       <button type="button" class="btn btn--primary" data-show="solo" data-play data-text="menu.play"></button>
+      <fieldset class="group" data-show="lan">
+        <legend data-text="menu.places"></legend>
+        <div class="lan__teams" data-lan-teams></div>
+      </fieldset>
+      <button type="button" class="btn btn--primary" data-show="lan-host" data-lan-start data-text="menu.startLan"></button>
+      <p class="lan__note" data-show="lan" data-lan-note></p>
+      <p class="lan__status" data-show="online" data-quick-status role="status"></p>
+      <div class="lan__teams" data-show="online" data-quick-teams></div>
+      <div class="actions" data-show="online">
+        <button type="button" class="btn btn--primary" data-quick-find data-text="online.find"></button>
+        <button type="button" class="btn btn--primary" data-quick-ready hidden></button>
+        <button type="button" class="btn" data-quick-leave hidden data-text="online.leave"></button>
+      </div>
       <details class="howto" data-show="home">
         <summary data-text="menu.settings"></summary>
         <div data-menu-settings></div>
@@ -145,8 +167,8 @@
       <p class="final" data-end-score></p>
       <table class="stats" data-end-stats></table>
       <div class="actions">
-        <button type="button" class="btn btn--primary" data-again data-autofocus data-text="end.again"></button>
-        <button type="button" class="btn" data-change data-text="end.changeTeam"></button>
+        <button type="button" class="btn btn--primary" data-again data-autofocus></button>
+        <button type="button" class="btn" data-change></button>
       </div>
     </div>
   </section>

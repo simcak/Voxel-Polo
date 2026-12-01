@@ -78,6 +78,7 @@ export class Game {
     this.localCommand = ctx.command;
     this.mirror = new Mirror(ctx);        // a match the server runs (LAN, ONLINE)
     this.net = null;                      // the connection to the server (core/game/net.js), when the page has one
+    this.connectNet();
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
@@ -93,7 +94,6 @@ export class Game {
     this.bindPlayerEvents();
     bindFeedback(this);
     this.bindInput();
-    this.connectNet();
     this.startDemo();
     this.menus.show('menu');
     this.last = performance.now();
@@ -194,6 +194,11 @@ export class Game {
   /** Back to the menu: out of a match of the server first (a bot takes over the rider). */
   quitToMenu() {
     this.leaveNetMatch();
+    this.showMenu();
+  }
+
+  /** The menu (on the page it was left on), bots playing behind it. */
+  showMenu() {
     this.input.exitLock();
     this.input.captureKeys = false;
     this.hud.hide();
@@ -314,6 +319,7 @@ export class Game {
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.nameTags.update(ctx.camera, this.inNetMatch ? this.mirror.tags() : [], this.hud.visible);
+    if (this.ui === 'menu') this.menus.tick();
     this.renderer.render();
   }
 

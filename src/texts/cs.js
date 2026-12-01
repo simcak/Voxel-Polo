@@ -324,6 +324,8 @@ export default {
       ['pause', 'Pauza'],
     ],
     menu: {
+      lanTitle: 'Zápas v LAN', onlineTitle: 'Online', yourName: 'Tvoje jméno',
+      nameNote: 'Toto jméno vidí ostatní v LAN a online. Nikdy nepoužívej své skutečné jméno.', places: 'Místa', startLan: 'Spustit zápas', daytime: 'Denní doba',
       solo: 'Sólo', soloSub: 'Ty a boti', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti', online: 'Online', onlineSub: 'Rychlý zápas s kýmkoli',
       serverOff: 'Potřebuje server (npm run lan)', back: 'Zpět', soloTitle: 'Sólo',
       yourTeam: 'Tvůj tým', rivalTeam: 'Soupeř', yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', play: 'Hrát',
@@ -342,11 +344,31 @@ export default {
     },
     end: {
       again: 'Hrát znovu', changeTeam: 'Změnit tým nebo roli',
+      backToLobby: 'Zpět do lobby', changeArena: 'Změnit arénu nebo roli',
       stats: {
         goals: 'Góly', passes: 'Přihrávky', steals: 'Vyražené Komety', saves: 'Zákroky', loaded: 'Nabité střely',
         hits: 'Zásahy střelou', hit: 'Zasažen', tricks: 'Triky', falls: 'Pády ze skútru', typing: 'Kvalita psaní',
       },
       goalsValue: '{goals} ({points} b.)', hitsValue: '{hits} z {fired}', typingValue: 'průměr {quality} % · napsáno {typed}', none: '–',
+    },
+    // The LAN page (src/ui/menu/lan.js) and the connection to the server.
+    lan: {
+      connecting: 'Připojuji se k serveru…', closed: 'Server neodpovídá. Zkouším to znovu…', renamed: 'Ostatní tě vidí jako {name}.',
+      status: '{teams} · {arena} · boti: {level} · hřiště: {size} · hostitel: {host} · připojeno {players}',
+      host: 'Jsi hostitel: vyber týmy, boty, arénu a hřiště a spusť zápas. Volná místa hrají boti.',
+      wait: 'Vyber si místo. Zápas spustí {host}.',
+      running: 'Zápas běží: klikni na místo a převezmi ho od bota.',
+      bot: 'Bot', you: 'ty',
+    },
+    // The ONLINE page (src/ui/menu/online.js).
+    online: {
+      preset: 'Online se v této aréně hraje {teams} · hřiště: {size} · boti: {level}.',
+      idle: 'Vyber arénu a roli a najdi zápas. Volná místa hrají boti.',
+      looking: 'Hledám zápas…',
+      gathering: 'Zápas začne za {seconds} s · připraveno {ready} z {seats}',
+      running: 'Zápas běží…',
+      find: 'Najít zápas', ready: 'Jsem připraven', unready: 'Ještě ne', leave: 'Opustit sestavu',
+      isReady: 'připraven', waiting: 'čeká', bots: '+ boti: {n}',
     },
     settings: {
       sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', quality: 'Kvalita grafiky', daytime: 'Denní doba',

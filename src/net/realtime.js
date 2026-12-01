@@ -34,6 +34,12 @@ export class Realtime {
     else if (changed && this.status === 'open') this.sendRaw({ t: MSG.HELLO, ...this.hello });
   }
 
+  /** New fields of `hello` (a new nickname): sent at once when the connection is open, else with the next hello. */
+  updateHello(hello) {
+    Object.assign(this.hello, hello);
+    if (this.status === 'open') this.sendRaw({ t: MSG.HELLO, ...this.hello });
+  }
+
   /** `user` is done with the connection; without users it closes. */
   release(user) {
     this.users.delete(user);

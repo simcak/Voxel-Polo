@@ -32,10 +32,14 @@ export class QuickMatch {
     return this.match.teams.length * teamSlots().length;
   }
 
+  /** Its match is over or about to be: too late to join, and a new line-up of the arena forms instead. */
+  get ending() {
+    return this.phase === RUNNING && ENDING.includes(this.run.host.phase);
+  }
+
   /** Room for one more: gathering, or a running match not yet ending with a bot to take over. */
   get open() {
-    if (this.seats.size >= this.places) return false;
-    return this.phase !== RUNNING || !ENDING.includes(this.run.host.phase);
+    return !this.ending && this.seats.size < this.places;
   }
 
   /** quick:join { role }: a place (again: another role while gathering); during the match, straight in. */
@@ -155,7 +159,7 @@ export class QuickMatches {
   /** quick:join { arena, role }. */
   join(conn, arena, role) {
     const id = arenaMatch(arena).arena;
-    if (conn.room instanceof QuickMatch && conn.room.arena === id) return conn.room.join(conn, role);
+    if (conn.room instanceof QuickMatch && conn.room.arena === id && !conn.room.ending) return conn.room.join(conn, role);
     const here = this.list.filter((q) => q.arena === id && q.open);
     let quick = here.find((q) => q.phase === RUNNING) ?? here.find((q) => q.phase === GATHERING);
     if (!quick) this.list.push((quick = new QuickMatch(id)));

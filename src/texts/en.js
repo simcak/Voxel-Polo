@@ -324,6 +324,8 @@ export default {
     ],
     // Static texts of the page: index.html marks them with data-text="menu.solo" (paths under ui, see src/ui/i18n.js).
     menu: {
+      lanTitle: 'LAN match', onlineTitle: 'Online', yourName: 'Your name',
+      nameNote: 'The others see this name in LAN and online. Never use your real name.', places: 'Places', startLan: 'Start the match', daytime: 'Time of day',
       solo: 'Solo', soloSub: 'You and bots', lan: 'LAN', lanSub: 'Friends on your network', online: 'Online', onlineSub: 'A quick match with anyone',
       serverOff: 'Needs a server (npm run lan)', back: 'Back', soloTitle: 'Solo',
       yourTeam: 'Your team', rivalTeam: 'Rival team', yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', play: 'Play',
@@ -342,11 +344,31 @@ export default {
     },
     end: {
       again: 'Play again', changeTeam: 'Change team or role',
+      backToLobby: 'Back to the lobby', changeArena: 'Change arena or role',
       stats: {
         goals: 'Goals', passes: 'Completed passes', steals: 'Comets knocked loose', saves: 'Saves', loaded: 'Missiles loaded',
         hits: 'Missile hits dealt', hit: 'Times hit', tricks: 'Tricks', falls: 'Falls off the scooter', typing: 'Typing quality',
       },
       goalsValue: '{goals} ({points} pts)', hitsValue: '{hits} of {fired}', typingValue: '{quality}% avg · {typed} typed', none: '–',
+    },
+    // The LAN page (src/ui/menu/lan.js) and the connection to the server.
+    lan: {
+      connecting: 'Connecting to the server…', closed: 'No connection to the server. Trying again…', renamed: 'The others see you as {name}.',
+      status: '{teams} · {arena} · {level} bots · {size} pitch · host: {host} · {players} connected',
+      host: 'You are the host: pick the teams, bots, arena and pitch, then start. Empty places are bots.',
+      wait: 'Pick your place. {host} starts the match.',
+      running: 'A match is on: click a place to take over from a bot and join in.',
+      bot: 'Bot', you: 'you',
+    },
+    // The ONLINE page (src/ui/menu/online.js).
+    online: {
+      preset: 'Online this arena plays {teams} · {size} pitch · {level} bots.',
+      idle: 'Pick an arena and a role, then find a match. Free places are played by bots.',
+      looking: 'Looking for a match…',
+      gathering: 'The match starts in {seconds} s · {ready} of {seats} ready',
+      running: 'The match is on…',
+      find: 'Find a match', ready: 'I am ready', unready: 'Not yet', leave: 'Leave the line-up',
+      isReady: 'ready', waiting: 'waiting', bots: '+ {n} bots',
     },
     settings: {
       sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', quality: 'Graphics quality', daytime: 'Time of day',
