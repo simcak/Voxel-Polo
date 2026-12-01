@@ -1,28 +1,31 @@
 import { CONFIG } from '../config.js';
 import { saveSettings } from '../core/settings.js';
-import { isMatchRole } from '../rules/kits.js';
-import { focusFirst } from './dom.js';
-import { loginForm } from './LoginForm.js';
+import { TEAM_IDS } from '../world/Pitch.js';
+import { pixelIcon } from './icons.js';
 import { SettingsPanel, choiceGroup } from './SettingsPanel.js';
-import { el, fmt, guideVars, keysFor } from './text.js';
+import { el, fmt, guideVars, keysFor, teamName } from './text.js';
 
 const TX = CONFIG.ui.texts;
 const MENU = CONFIG.ui.menu;
+const END = CONFIG.ui.end;
 
 /**
- * The main menu (the city, Play, the settings, how to play; the login while a server waits for one) and the pause
- * screen (resume, leave the match, the settings, the guide of your role, the controls). Bots play behind the menu.
- * Teams, roles and the match itself are the arena's (core/game/arena.js), not the menu's.
+ * The main menu (the modes SOLO, LAN and ONLINE, then the page of one; the settings, how to play), the pause screen and
+ * the end-of-match screen. Bots play behind the menu: the SOLO match picked.
  */
 export class Menus {
   constructor(root, game) {
     this.game = game;
     this.settings = game.settings;
     this.$ = (s) => root.querySelector(s);
-    this.screens = { menu: this.$('#menu'), pause: this.$('#pause') };
+    this.screens = { menu: this.$('#menu'), pause: this.$('#pause'), end: this.$('#end') };
     this.settingsPanel = new SettingsPanel(game);
+    this.refreshers = [];
+    this.mode = 'home';
     this.buildMenu();
+    this.buildSolo();
     this.buildPause();
+    this.buildEnd();
     this.buildHelp();
     this.buildGuides();
   }
@@ -31,68 +34,198 @@ export class Menus {
     for (const [key, node] of Object.entries(this.screens)) node.hidden = key !== name;
     const home = { menu: '[data-menu-settings]', pause: '[data-pause-settings]' }[name];
     if (home) this.settingsPanel.mountIn(this.$(home));
-    this.screens[name]?.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
+    this.screens[name]?.querySelector('[data-autofocus]:not([hidden])')?.focus({ preventScroll: true });
   }
 
   hideAll() {
     for (const node of Object.values(this.screens)) node.hidden = true;
   }
 
+  /** A group of choice buttons that also redraws when the menu changes page. */
+  choices(container, items, isActive, onPick, isDisabled) {
+    const refresh = choiceGroup(container, items, isActive, onPick, () => this.game.sfx.play('click'), isDisabled);
+    this.refreshers.push(refresh);
+    return refresh;
+  }
+
+  refreshChoices() {
+    this.refreshers.forEach((fn) => fn());
+  }
+
+  // ── Home and pages ───────────────────────────────────────────────────────
+
   buildMenu() {
     const $ = this.$;
-    const s = this.settings;
     $('[data-title]').textContent = CONFIG.meta.title;
     $('[data-tagline]').textContent = CONFIG.meta.tagline;
-    const cities = Object.entries(CONFIG.arenas).filter(([, a]) => a.roam);
-    choiceGroup($('[data-city-choices]'), cities.map(([id, a]) => ({ id, cls: 'choice--level', html: `<span>${a.roam.city}</span>` })), (id) => s.arena === id, (id) => {
-      s.arena = id;
-      saveSettings(s);
-      this.renderPlay();
-      if (this.game.ui === 'menu') this.game.startDemo(); // fly around the arena of the new city behind the menu
-    }, () => this.game.sfx.play('click'));
-    $('[data-play]').addEventListener('click', () => this.game.startWorld());
-    this.game.online.stores.player.on(() => this.renderOnline());
-    this.renderOnline();
+    for (const b of this.screens.menu.querySelectorAll('[data-mode]')) {
+      b.addEventListener('click', () => {
+        this.game.sfx.play('click');
+        this.setMode(b.dataset.mode);
+      });
+    }
+    const server = !!this.game.net;
+    for (const mode of ['lan', 'online']) {
+      $(`[data-mode="${mode}"]`).disabled = !server;
+      if (!server) $(`[data-${mode}-sub]`).textContent = MENU.serverOff;
+    }
+    $('[data-back]').addEventListener('click', () => {
+      this.game.sfx.play('click');
+      this.setMode('home');
+    });
+    this.screens.menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.mode !== 'home' && e.target.tagName !== 'INPUT') this.setMode('home');
+    });
+    this.updatePage();
   }
 
-  /** The session (store `player`): who flies, the login while a server waits for one, what Play does. */
-  renderOnline() {
+  /** Switches the main menu between the mode picker ('home') and the page of a mode. */
+  setMode(mode) {
+    if (mode === this.mode) return;
     const $ = this.$;
-    const O = CONFIG.ui.online;
-    const { status, profile } = this.game.online.stores.player.get();
-    $('[data-online-status]').textContent = { connecting: O.connecting, offline: O.offline, online: fmt(O.signedIn, { nickname: profile?.nickname ?? '' }) }[status] ?? '';
-    const login = $('[data-online-login]');
-    if (status === 'login' && !login.firstChild) login.replaceChildren(loginForm(this.game, (locale) => this.game.afterLogin(locale)));
-    if (status !== 'login') login.replaceChildren();
-    this.renderPlay();
+    this.mode = mode;
+    $('[data-page-title]').textContent = MENU[`${mode}Title`] ?? '';
+    this.refreshChoices();
+    this.updatePage();
+    const first = mode === 'home' ? $('[data-mode]') : $('[data-back]');
+    first.focus({ preventScroll: true });
+    this.screens.menu.querySelector('.menu').scrollTop = 0;
   }
 
-  /** Play: into the shared city when signed in, the city alone offline; with a server the login form takes off. */
-  renderPlay() {
-    const { status } = this.game.online.stores.player.get();
-    const city = CONFIG.arenas[this.settings.arena]?.roam?.city ?? CONFIG.arenas[CONFIG.world.defaultArena].roam.city;
-    const play = this.$('[data-play]');
-    play.hidden = status === 'login';
-    play.disabled = status === 'connecting';
-    play.textContent = fmt(status === 'online' ? MENU.play : MENU.playOffline, { city });
+  /** Shows what belongs to the current page: `data-show` lists the pages a node is on. */
+  updatePage() {
+    for (const node of this.screens.menu.querySelectorAll('[data-show]')) {
+      node.hidden = !node.dataset.show.split(' ').includes(this.mode);
+    }
   }
 
-  /** Puts the keyboard into the login form (Play before signing in). */
-  focusLogin() {
-    focusFirst(this.$('[data-online-login]'));
+  /** A choice changed what plays behind the menu: the new colours, arena or size. */
+  showBehind() {
+    saveSettings(this.settings);
+    if (this.game.ui === 'menu') this.game.startDemo();
   }
 
-  /** Focuses the first thing of the menu (after an overlay closed). */
+  /** The SOLO page: your team, the rival, your role, the bots, the arena, the pitch; Play. */
+  buildSolo() {
+    const $ = this.$;
+    const s = this.settings;
+    const teamItems = TEAM_IDS.map((id) => ({
+      id,
+      cls: 'choice--team',
+      html: `<span class="crest" style="--team:${CONFIG.teams[id].color}">${pixelIcon(CONFIG.teams[id].crest, 20)}</span><span>${teamName(id)}</span>`,
+    }));
+    this.choices($('[data-team-choices]'), teamItems, (id) => s.team === id, (id) => {
+      if (s.rival === id) s.rival = s.team; // swap
+      s.team = id;
+      this.refreshChoices();
+      this.showBehind();
+    });
+    this.choices($('[data-rival-choices]'), teamItems, (id) => s.rival === id, (id) => {
+      s.rival = id;
+      this.showBehind();
+    }, (id) => id === s.team);
+    this.choices($('[data-role-choices]'), this.roleItems(), (id) => s.role === id, (id) => {
+      s.role = id;
+      saveSettings(s);
+    });
+    this.choices($('[data-level-choices]'), this.levelItems(), (id) => s.difficulty === id, (id) => {
+      s.difficulty = id;
+      saveSettings(s);
+    });
+    this.choices($('[data-arena-choices]'), this.arenaItems(), (id) => s.arena === id, (id) => {
+      s.arena = id;
+      this.showBehind();
+    });
+    this.choices($('[data-size-choices]'), this.sizeItems(), (id) => s.pitchSize === id, (id) => {
+      s.pitchSize = id;
+      this.showBehind();
+    });
+    $('[data-play]').addEventListener('click', () => this.game.startSolo());
+  }
+
+  roleItems() {
+    return Object.entries(CONFIG.roles).map(([id, role]) => ({
+      id,
+      cls: 'choice--role',
+      html: `${pixelIcon(role.icon, 32)}<span class="choice__text"><strong>${role.name}</strong><small>${role.blurb}</small></span>`,
+    }));
+  }
+
+  levelItems() {
+    return Object.entries(CONFIG.ai.levels).map(([id, level]) => ({ id, cls: 'choice--level', html: `<span>${level.name ?? id}</span>` }));
+  }
+
+  arenaItems() {
+    return Object.entries(CONFIG.arenas).map(([id, arena]) => ({ id, cls: 'choice--level', html: `<span>${arena.name}</span>` }));
+  }
+
+  sizeItems() {
+    return CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: `<span>${size.name}</span>` }));
+  }
+
+  /** Focuses the first thing of the menu page. */
   focusMenu() {
     if (this.screens.menu.hidden) return;
-    (this.$('[data-online-login] input') ?? this.$('[data-play]')).focus({ preventScroll: true });
+    (this.mode === 'home' ? this.$('[data-mode]') : this.$('[data-back]')).focus({ preventScroll: true });
   }
 
+  // ── Pause, end, help ─────────────────────────────────────────────────────
+
   buildPause() {
+    this.$('[data-resume]').addEventListener('click', () => this.game.resume());
+    this.$('[data-quit]').addEventListener('click', () => this.game.quitToMenu());
+  }
+
+  /** The pause screen with the guide of the role played. */
+  showPause() {
+    const role = this.game.ctx.player?.role;
+    const guide = !!CONFIG.roles[role];
+    this.$('[data-guide-box]').hidden = !guide;
+    if (guide) {
+      this.$('[data-guide-title]').textContent = fmt(TX.guideTitle, { role: CONFIG.roles[role].name });
+      this.$('[data-guide]').replaceChildren(this.guide(role, false));
+    }
+    this.show('pause');
+  }
+
+  buildEnd() {
     const $ = this.$;
-    $('[data-resume]').addEventListener('click', () => this.game.resume());
-    $('[data-leave-match]').addEventListener('click', () => this.game.leaveMatch());
-    $('[data-quit]').addEventListener('click', () => this.game.quitToMenu());
+    $('[data-again]').addEventListener('click', () => this.game.playAgain());
+    $('[data-change]').addEventListener('click', () => this.game.changeTeamRole());
+  }
+
+  showEnd(match, player) {
+    const $ = this.$;
+    const [a, b] = match.teams;
+    const titleEl = $('[data-end-title]');
+    titleEl.textContent = match.winner ? fmt(TX.win, { team: teamName(match.winner).toUpperCase() }) : TX.draw;
+    titleEl.style.setProperty('--team', match.winner ? CONFIG.teams[match.winner].color : CONFIG.palette.ink);
+    $('[data-end-reason]').textContent = match.reason === 'target'
+      ? fmt(TX.targetReached, { team: teamName(match.winner), points: CONFIG.match.targetScore })
+      : TX.timeUp;
+    $('[data-end-score]').replaceChildren(
+      el('span', { style: { color: CONFIG.teams[a].shade } }, `${teamName(a)} ${match.score[a]}`),
+      el('span', { class: 'final__dash' }, '–'),
+      el('span', { style: { color: CONFIG.teams[b].shade } }, `${match.score[b]} ${teamName(b)}`),
+    );
+    const st = player?.stats;
+    const S = END.stats;
+    const rows = st
+      ? [
+          [S.goals, st.goals ? fmt(END.goalsValue, st) : 0],
+          [S.passes, st.passes],
+          [S.steals, st.steals],
+          [S.saves, st.saves],
+          [S.loaded, st.loaded],
+          [S.hits, st.fired ? fmt(END.hitsValue, st) : 0],
+          [S.hit, st.hit],
+          [S.tricks, st.tricks],
+          [S.falls, st.falls],
+          [S.typing, st.typed ? fmt(END.typingValue, { quality: Math.round((st.typedQuality / st.typed) * 100), typed: st.typed }) : END.none],
+        ]
+      : [];
+    $('[data-end-stats]').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, String(v)))));
+    this.show('end');
   }
 
   buildHelp() {
@@ -118,15 +251,5 @@ export class Menus {
     this.$('[data-howto-intro]').textContent = fmt(TX.howtoIntro, vars);
     this.$('[data-howto]').replaceChildren(...CONFIG.ui.howto.map((text) => el('p', {}, fmt(text, vars))));
     this.$('[data-guides]').replaceChildren(...Object.keys(CONFIG.roles).map((role) => this.guide(role)));
-  }
-
-  /** The pause screen: Leave the match during one; the guide of the role played (riding around: the one picked). */
-  showPause() {
-    this.$('[data-leave-match]').hidden = !this.game.playing;
-    const played = this.game.ctx.player?.role;
-    const role = isMatchRole(played) ? played : this.game.arenaRole;
-    this.$('[data-guide-title]').textContent = fmt(TX.guideTitle, { role: CONFIG.roles[role].name });
-    this.$('[data-guide]').replaceChildren(this.guide(role, false));
-    this.show('pause');
   }
 }

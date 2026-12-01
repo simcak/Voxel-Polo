@@ -13,7 +13,7 @@ export default [
       'no-duplicate-imports': 'error',
     },
   },
-  { files: ['src/**/*.js'], languageOptions: { globals: { ...globals.browser, __MOCKS__: 'readonly' } } },
+  { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['shared/**/*.js'], languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   { files: ['server/**', '*.mjs', '*.js'], languageOptions: { globals: globals.node } },
   // Node scripts that also send code into the page (page.evaluate).

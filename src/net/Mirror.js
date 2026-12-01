@@ -4,7 +4,7 @@ import { clamp, lerp, vec3, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
 import { pitchFor } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
-import { skinOf } from '../rules/restrictions.js';
+import { skinOf } from '../rules/kits.js';
 import { NET, beaconState, packRider, slotName, unpackEvent, unpackRider } from './protocol.js';
 
 const M = CONFIG.match;

@@ -25,4 +25,9 @@ export class NetClient {
   command(name, payload) {
     this.channel.sendRaw({ t: 'cmd', name, payload });
   }
+
+  /** Out of the match: a bot of the server flies on with the rider. */
+  leaveMatch() {
+    this.channel.sendRaw({ t: 'leave' });
+  }
 }

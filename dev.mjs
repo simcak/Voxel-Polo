@@ -11,7 +11,6 @@ const ctx = await context({
   outdir: 'dev',
   sourcemap: true,
   target: 'es2020',
-  define: { __MOCKS__: 'true' },  // the development build carries the mocks (CONFIG.server.mocks switches them)
   banner: { js: "new EventSource('/esbuild').addEventListener('change', () => location.reload());" },
   logLevel: 'info',
 });

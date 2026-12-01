@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  SKYHOOP · every tunable value of the game: CONFIG, put together here from the parts in src/config/*.js
-//  (match, flight, balls, ai, pitch, scenery, arenas, look, online, mock). Code always imports CONFIG from here.
+//  (match, flight, balls, ai, pitch, scenery, arenas, look, net). Code always imports CONFIG from here.
 //  Units: metres, seconds, degrees (converted in code). Colours: CSS hex.
 //  After a change: `npm run dev` reloads by itself, or run `npm run build` again.
 //  Every text the player reads lives in src/texts/cs.js and src/texts/en.js (the same tree as CONFIG):
@@ -19,8 +19,7 @@ import pitch from './config/pitch.js';
 import scenery from './config/scenery.js';
 import arenas from './config/arenas.js';
 import look from './config/look.js';
-import online from './config/online.js';
-import mock from './config/mock.js';
+import net from './config/net.js';
 
 /** The texts of every language. */
 export const TEXTS = { cs, en };
@@ -36,8 +35,7 @@ export const CONFIG = {
   ...scenery,
   ...arenas,
   ...look,
-  ...online,
-  ...mock,
+  ...net,
 };
 
 /** Lays the texts of `locale` over CONFIG (the default language when there are none). Returns the language used. */

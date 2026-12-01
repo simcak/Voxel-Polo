@@ -22,7 +22,6 @@
     <div class="hud__left">
       <div class="rolecard px-panel" data-rolecard></div>
       <div class="hints px-panel" data-hints></div>
-      <div class="arena px-panel" data-arena hidden aria-live="polite"></div>
     </div>
     <ul class="feed" data-feed></ul>
 
@@ -35,9 +34,6 @@
     <div class="outside" data-outside hidden></div>
     <div class="compass px-panel" data-compass hidden><span class="compass__arrow" data-compass-arrow>&#9650;</span><span data-compass-text></span></div>
     <div class="place" data-place hidden></div>
-    <div class="prompt" data-prompt hidden role="status"></div>
-    <div class="challenge px-panel" data-challenge hidden role="timer"></div>
-    <div class="hud__phone px-panel" data-phone hidden><span data-phone-icon></span><kbd data-phone-key></kbd><span class="badge" data-phone-count hidden></span></div>
     <div class="pullup" data-pullup hidden data-text="texts.pullUp"></div>
     <div class="vignette" data-vignette></div>
 
@@ -61,7 +57,6 @@
       <div class="meter meter--charge" data-charge hidden><span class="meter__label" data-text="hud.power"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
       <div class="meter meter--boost" data-boost><span class="meter__label" data-text="hud.boost"></span><div class="meter__bar"><div class="meter__fill"></div></div></div>
       <div class="hudtags"><span class="hudtag hudtag--slowed" data-slowed hidden data-text="hud.slowed"></span><span class="hudtag" data-cruise hidden></span></div>
-      <div class="restriction px-panel" data-restriction hidden role="status"><span data-restriction-icon></span><span data-restriction-text></span><small data-restriction-hint></small></div>
     </div>
     <canvas class="minimap px-panel" data-minimap width="120" height="66"></canvas>
     <canvas class="minimap citymap px-panel" data-citymap width="132" height="132"></canvas>
@@ -73,18 +68,45 @@
     <div class="menu px-panel">
       <h1 class="logo" data-title></h1>
       <p class="tagline" data-tagline></p>
-      <p class="online__status" data-online-status role="status"></p>
-      <fieldset class="group">
-        <legend data-text="menu.city"></legend>
-        <div class="choices choices--size" data-city-choices></div>
+      <div class="modes" data-show="home">
+        <button type="button" class="mode" data-mode="solo" data-autofocus><strong data-text="menu.solo"></strong><small data-text="menu.soloSub"></small></button>
+        <button type="button" class="mode" data-mode="lan"><strong data-text="menu.lan"></strong><small data-lan-sub data-text="menu.lanSub"></small></button>
+        <button type="button" class="mode" data-mode="online"><strong data-text="menu.online"></strong><small data-online-sub data-text="menu.onlineSub"></small></button>
+      </div>
+      <div class="pagehead" data-show="solo lan online">
+        <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
+        <h2 class="pagehead__title" data-page-title></h2>
+      </div>
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.yourTeam"></legend>
+        <div class="choices choices--team" data-team-choices></div>
       </fieldset>
-      <div class="online__login" data-online-login></div>
-      <button type="button" class="btn btn--primary" data-play data-autofocus></button>
-      <details class="howto">
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.rivalTeam"></legend>
+        <div class="choices choices--team" data-rival-choices></div>
+      </fieldset>
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.yourRole"></legend>
+        <div class="choices choices--role" data-role-choices></div>
+      </fieldset>
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.bots"></legend>
+        <div class="choices choices--level" data-level-choices></div>
+      </fieldset>
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.arena"></legend>
+        <div class="choices choices--level" data-arena-choices></div>
+      </fieldset>
+      <fieldset class="group" data-show="solo">
+        <legend data-text="menu.pitch"></legend>
+        <div class="choices choices--size" data-size-choices></div>
+      </fieldset>
+      <button type="button" class="btn btn--primary" data-show="solo" data-play data-text="menu.play"></button>
+      <details class="howto" data-show="home">
         <summary data-text="menu.settings"></summary>
         <div data-menu-settings></div>
       </details>
-      <details class="howto">
+      <details class="howto" data-show="home">
         <summary data-text="menu.howto"></summary>
         <p data-howto-intro></p>
         <div data-howto></div>
@@ -101,11 +123,10 @@
       <h2 class="screen__title" data-text="pause.title"></h2>
       <div class="actions">
         <button type="button" class="btn btn--primary" data-resume data-autofocus data-text="pause.resume"></button>
-        <button type="button" class="btn" data-leave-match hidden data-text="pause.leaveMatch"></button>
         <button type="button" class="btn" data-quit data-text="pause.quit"></button>
       </div>
       <div data-pause-settings></div>
-      <details class="howto" open>
+      <details class="howto" data-guide-box open>
         <summary data-guide-title></summary>
         <div data-guide></div>
       </details>
@@ -116,31 +137,22 @@
     </div>
   </section>
 
+  <!-- End of match -->
+  <section id="end" class="screen screen--center" hidden>
+    <div class="menu menu--narrow px-panel">
+      <h2 class="screen__title end-title" data-end-title></h2>
+      <p class="end-reason" data-end-reason></p>
+      <p class="final" data-end-score></p>
+      <table class="stats" data-end-stats></table>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" data-again data-autofocus data-text="end.again"></button>
+        <button type="button" class="btn" data-change data-text="end.changeTeam"></button>
+      </div>
+    </div>
+  </section>
 
-
-  <!-- The phone, key P (src/ui/phone/) -->
-  <section id="phone" class="phone-layer" hidden></section>
-
-  <!-- A place of the city: shop, workshop, bank, auction (src/ui/PlacePanel.js) -->
-  <section id="place" class="screen screen--center screen--sheet" hidden></section>
-
-  <!-- Face to face with a person of the city (src/ui/DialoguePanel.js) -->
-  <section id="dialogue" class="screen screen--center screen--sheet" hidden></section>
-
-  <!-- The emote wheel, key G (src/ui/EmoteWheel.js) -->
-  <section id="emotes" class="wheel-layer" hidden></section>
-
-  <!-- Notifications (src/ui/Toasts.js) -->
+  <!-- Tips (src/ui/Toasts.js) -->
   <div id="toasts" class="toasts" aria-live="polite"></div>
-
-  <!-- The map of the city, key M (src/ui/FullMap.js) -->
-  <section id="fullmap" class="screen screen--center screen--sheet" hidden></section>
-
-  <!-- The outcome of a decision (src/ui/OutcomeModal.js) -->
-  <section id="outcome" class="screen screen--center screen--sheet screen--top" hidden></section>
-
-  <!-- First start: welcome and guest login (src/ui/Welcome.js) -->
-  <section id="welcome" class="screen screen--center screen--sheet" hidden></section>
 
   <section id="error" class="screen screen--center" hidden>
     <div class="menu menu--narrow px-panel">

@@ -92,8 +92,8 @@ export default {
     },
     rails: [[0.58, -0.43, 0], [-0.58, -0.43, 0]], // where the loaded missiles sit (left and right)
     exhaust: 0.6,               // chance per frame of an exhaust puff behind a boosting rival
-    // Skins from crafting and the shops (ids: SKIN_IDS in shared/src/constants.js; DEFAULT = the team kit). They paint
-    // the scooter only, in the city and in matches, and change nothing else. `colors` repaints parts of `colors` above.
+    // Skins picked in the garage (ids: SKIN_IDS in src/rules/kits.js; DEFAULT = the team kit). They paint
+    // the scooter only and change nothing else. `colors` repaints parts of `colors` above.
     skins: {
       SUNSET: { color: '#ff7a3d', shade: '#c4492a', light: '#ffd8a8' },
       MINT: { color: '#3fc8a0', shade: '#24997a', light: '#c8fbe9' },
@@ -197,8 +197,6 @@ export default {
     water: '#8fd4ea',
     waterLight: '#c6ecf7',
     wood: '#b98a5a',
-    // The phone's own screens, the same in both themes: text on its dark bars, a video, the LIVE badge, the game card.
-    device: { onDark: '#fff', screen: '#000', live: '#c4302b', cardFrom: '#3a6db2', cardTo: '#2b2a3a', cardChip: '#e8b830' },
     woodDark: '#8a6440',
     stand: '#fffaf0',
     standShade: '#eadfc9',
@@ -239,18 +237,9 @@ export default {
     accent: '#f2b33d',
     danger: '#e5534b',
     alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
-    // Reading panels (phone, dialogues, outcomes, shops), WCAG AA contrast against `surface`. good / neutral / bad
-    // colour the verdicts (always together with an icon and a word).
-    light: {
-      surface: '#fffaf0', surfaceAlt: '#f3e9d6', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a',
-      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#1f5fbf', focus: '#1f5fbf',
-      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', onBad: '#ffffff', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
-    },
-    dark: {
-      surface: '#1f1d2b', surfaceAlt: '#2b2a3a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14',
-      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#8fc1ff', focus: '#8fc1ff',
-      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', onBad: '#1f1d2b', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
-    },
+    // The tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA contrast against `surface`.
+    light: { surface: '#fffaf0', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
+    dark: { surface: '#1f1d2b', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
   },
 
   audio: {
@@ -283,13 +272,13 @@ export default {
         landmark: '#f6eedc', landmarkEdge: '#2b2a3a', water: '#4e9fd3', waterEdge: '#2b6593', arena: '#e9a21b', arenaEdge: '#2b2a3a',
       },
     },
-    // Everything that is read rather than glanced at (phone, dialogues, outcomes, panels, hints) uses a highly legible
-    // font; the pixel fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16, the phone 15),
-    // scaled by the player's font size (settings.fontScale, one of `steps`, in the pause menu).
+    // Everything that is read rather than glanced at (menus, guides, hints, tips) uses a highly legible font; the pixel
+    // fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16), scaled by the player's font size
+    // (settings.fontScale, one of `steps`, in the settings).
     fontRead: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', 'Lexend', 'Segoe UI', system-ui, sans-serif",
-    fontSize: { base: 16, phone: 15, small: 14, title: 22 },
+    fontSize: { base: 16, small: 14 },
     fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
-    // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
+    // Colours of the tips: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
     // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
     settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },

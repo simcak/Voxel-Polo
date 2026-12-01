@@ -17,3 +17,9 @@ export const roleConfig = (role) => CONFIG.roles[role] ?? CONFIG.roamer.profile;
 
 /** A role of the arena (not the roamer of the city). */
 export const isMatchRole = (role) => !!CONFIG.roles[role];
+
+/** Every skin a player can pick: DEFAULT (the team kit) and the skins of CONFIG.scooter.skins. */
+export const SKIN_IDS = Object.freeze(['DEFAULT', ...Object.keys(CONFIG.scooter.skins)]);
+
+/** The skin to paint for a skin id (null: the team kit). */
+export const skinOf = (skinId) => CONFIG.scooter.skins[skinId] ?? null;

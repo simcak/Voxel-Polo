@@ -8,10 +8,10 @@ const T = () => CONFIG.ui.settings;
 const R = CONFIG.ui.settingsRanges;
 
 /**
- * Buttons of which one is pressed: `items` [{ id, html, cls }], `isActive(id)`, `onPick(id)`. Returns the function
- * that redraws which one is pressed.
+ * Buttons of which one is pressed: `items` [{ id, html, cls }], `isActive(id)`, `onPick(id)`, optionally `isDisabled(id)`.
+ * Returns the function that redraws which one is pressed.
  */
-export function choiceGroup(container, items, isActive, onPick, sound = null) {
+export function choiceGroup(container, items, isActive, onPick, sound = null, isDisabled = () => false) {
   const buttons = items.map((item) => {
     const b = el('button', { type: 'button', class: `choice ${item.cls ?? ''}` });
     b.innerHTML = item.html;
@@ -23,7 +23,10 @@ export function choiceGroup(container, items, isActive, onPick, sound = null) {
     container.append(b);
     return [item.id, b];
   });
-  const refresh = () => buttons.forEach(([id, b]) => b.setAttribute('aria-pressed', String(isActive(id))));
+  const refresh = () => buttons.forEach(([id, b]) => {
+    b.setAttribute('aria-pressed', String(isActive(id)));
+    b.disabled = isDisabled(id);
+  });
   refresh();
   return refresh;
 }
@@ -31,8 +34,8 @@ export function choiceGroup(container, items, isActive, onPick, sound = null) {
 const span = (text) => `<span>${text}</span>`;
 
 /**
- * The settings of this browser: mouse, volume, city detail, text size, colours, language and (riding the city alone
- * only: the shared world has the server's sky) the time of day. One node, shown in the main menu and in the pause menu.
+ * The settings of this browser: mouse, volume, graphics, text size, colours, language and (outside a match of the
+ * server, which has its own sky) the time of day. One node, shown in the main menu and in the pause menu.
  */
 export class SettingsPanel {
   constructor(game) {
@@ -93,14 +96,14 @@ export class SettingsPanel {
         s.theme = id;
         applyTheme(s);
       }),
-      choices(T().language, CONFIG.locale.available.map((id) => ({ id, html: span(CONFIG.ui.login.languages[id]) })), (id) => s.locale === id, (id) => game.switchLocale(id)),
+      choices(T().language, CONFIG.locale.available.map((id) => ({ id, html: span(T().languages[id]) })), (id) => s.locale === id, (id) => game.switchLocale(id)),
       el('p', { class: 'setting__note' }, T().languageNote));
   }
 
   /** Moves the one node into `container` (the menu or the pause screen) with today's values. */
   mountIn(container) {
     container.append(this.node);
-    this.daytime.hidden = this.game.shared; // the shared world has one sky, the server's
+    this.daytime.hidden = this.game.inNetMatch; // a match of the server has one sky for everybody, the server's
     this.refreshers.forEach((fn) => fn());
   }
 }

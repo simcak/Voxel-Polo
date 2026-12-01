@@ -62,16 +62,7 @@ export class Hud {
       compassArrow: $('[data-compass-arrow]'),
       compassText: $('[data-compass-text]'),
       place: $('[data-place]'),
-      prompt: $('[data-prompt]'),
-      phone: $('[data-phone]'),
-      restriction: $('[data-restriction]'),
-      challenge: $('[data-challenge]'),
-      restrictionText: $('[data-restriction-text]'),
-      restrictionHint: $('[data-restriction-hint]'),
-      phoneCount: $('[data-phone-count]'),
     };
-    this.el.phone.querySelector('[data-phone-icon]').innerHTML = pixelIcon('phone', 24);
-    this.el.restriction.querySelector('[data-restriction-icon]').innerHTML = pixelIcon('lock', 20);
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
@@ -226,58 +217,6 @@ export class Hud {
     node.classList.add(cls);
   }
 
-  /** Unpaid taxes in free flight: the boost greys out with a lock, slower flight is said, the way to pay is shown. */
-  updateRestriction(limits) {
-    const E = this.el;
-    const R = UI.restriction;
-    const text = limits?.noBoost ? R.noBoost : limits && limits.speed < 1 ? R.slowed : '';
-    E.boost.classList.toggle('is-locked', !!limits?.noBoost);
-    if (text === this.shownRestriction) return;
-    this.shownRestriction = text;
-    E.restriction.hidden = !text;
-    E.restrictionText.textContent = text;
-    E.restrictionHint.textContent = fmt(R.toTaxes, { key: keysFor('phone') });
-    E.boost.title = limits?.noBoost ? R.noBoost : '';
-  }
-
-  /** A challenge in progress: its name, the clock, the rings passed, the countdown before it starts. */
-  challenge(run) {
-    const E = this.el;
-    const shown = run ? `${run.label}|${run.time}|${run.rings}|${run.countdown}` : '';
-    if (shown === this.shownChallenge) return;
-    this.shownChallenge = shown;
-    E.challenge.hidden = !run;
-    if (!run) return;
-    E.challenge.replaceChildren(el('strong', {}, run.label), el('span', { class: 'challenge__time' }, run.time), el('span', {}, run.rings),
-      run.countdown ? el('span', { class: 'challenge__count' }, String(run.countdown)) : null);
-  }
-
-  /** The phone in the corner while flying over the city: its key and what is new in it. */
-  phoneShown(shown) {
-    if (this.el.phone.hidden === !shown) return;
-    this.el.phone.hidden = !shown;
-    this.el.phone.querySelector('[data-phone-key]').textContent = keysFor('phone');
-  }
-
-  phoneBadge(count) {
-    this.el.phoneCount.hidden = !count;
-    this.el.phoneCount.textContent = String(count);
-  }
-
-  /** The place of the city in front of you: Enter goes in (or slow down first). */
-  prompt(poi, tooFast) {
-    const E = this.el;
-    const T = UI.poi;
-    const text = !poi ? '' : tooFast ? T.tooFast : fmt(T.prompt, { key: keysFor('interact'), verb: T.verbs[poi.kind] ?? '' });
-    const shown = poi ? `${text}|${poi.label}` : '';
-    if (shown === this.shownPrompt) return;
-    this.shownPrompt = shown;
-    E.prompt.hidden = !poi;
-    if (!poi) return;
-    E.prompt.classList.toggle('is-waiting', tooFast);
-    E.prompt.replaceChildren(el('strong', {}, poi.label), el('span', {}, text));
-  }
-
   /** Big centre text. `tone` is a team id or 'danger'. */
   banner(text, tone = '') {
     const color = CONFIG.teams[tone]?.color ?? (tone === 'danger' ? CONFIG.palette.danger : null);
@@ -345,7 +284,6 @@ export class Hud {
     const cruise = this.pc.cruise && p.mode === 'fly' ? fmt(UI.hud.cruise, { key: keysFor('cruise') }) : '';
     E.cruise.hidden = !cruise;
     if (cruise && E.cruise.textContent !== cruise) E.cruise.textContent = cruise;
-    this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;

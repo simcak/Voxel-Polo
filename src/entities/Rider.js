@@ -22,7 +22,7 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  * A player or bot. Controllers fill `intent`; the rider turns it into motion.
  * The same rules run for everyone, so AI and player play the same game.
  *
- * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot (to the scooter, or away from a parked one)
+ * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot to the scooter
  *       'mount' climbing back on · 'bench' sitting out a foul
  * controller: 'ai' | 'local' (the player in this browser) | 'remote' (a LAN player, see Simulation)
  */
@@ -40,7 +40,6 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.speedFactor = 1;             // AI difficulty scales this
-    this.limits = null;               // optional: restrictions of the free flight ({ noBoost, speed }, rules/restrictions.js)
     this.catchBonus = 1;              // AI wardens get a difficulty-based reach bonus
     this.boost = 0.4;
     this.boosting = false;
@@ -52,7 +51,6 @@ export class Rider {
     this.modeTime = 0;
     this.scooterPos = new THREE.Vector3();
     this.scooterYaw = 0;
-    this.parked = false;              // the scooter stands where it was parked: walking does not climb back on
     this.benchSpot = new THREE.Vector3();
     this.benchTrip = { from: new THREE.Vector3(), time: 0, t: 0, yaw: 0 }; // flying to the bench after a foul
     this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
@@ -86,7 +84,7 @@ export class Rider {
     this.anim = { throw: 0, catch: 0, cheer: 0 };  // one-shot animation timers read by RiderView
     this.charge01 = 0;                // aimed-throw wind-up, set by the player controller
     this.turnRate = 0;
-    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false, run: false };
+    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false };
     this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, loaded: 0, fired: 0, hits: 0, hit: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
@@ -183,7 +181,6 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.mode = 'fly';
-    this.parked = false;
     this.stun = this.recover = this.invuln = this.protectedTime = this.stall = 0;
     this.reachTime = this.shoveTime = this.slow.time = 0;
     this.turbo.time = 0;
@@ -270,9 +267,7 @@ export class Rider {
       const carry = this.hasComet ? CARRY : null;
       const idle = R.idleSpeed ?? F.cruiseSpeed;
       const sideBoost = R.boostAxes ?? 0; // roles that boost their sidestep and climb instead of flying at boost speed
-      const limits = this.limits;
-      const limited = limits?.speed ?? 1;
-      this.boosting = i.boost && this.boost > 0.01 && !limits?.noBoost;
+      this.boosting = i.boost && this.boost > 0.01;
       let target;
       if (this.boosting && !sideBoost) {
         target = F.boostSpeed * (carry?.boost ?? 1);
@@ -284,8 +279,8 @@ export class Rider {
         target = lerp(idle, F.hoverSpeed, -i.throttle);
       }
       if (this.boosting) this.boost = Math.max(0, this.boost - F.boostDrain * dt);
-      target *= R.speed * this.speedFactor * slow * limited;
-      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow * limited);
+      target *= R.speed * this.speedFactor * slow;
+      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow);
       if (this.stall > 0) {
         this.stall -= dt;
         target = Math.min(target, 0); // spluttering jets: no power yet
@@ -293,7 +288,7 @@ export class Rider {
       this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel : F.brake) * dt);
       const grip = this.updateDrift(dt);
       const strafe = this.drift.active ? 0 : i.strafe; // while drifting, A/D is the drift key
-      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow * limited;
+      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow;
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
@@ -302,7 +297,7 @@ export class Rider {
       this.vel.lerp(desired, dampFactor(grip, dt));
     }
     this.cushion(dt, pitch);
-    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos) && !this.limits?.noBoost) this.boost = 1; // free flight over the land
+    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos)) this.boost = 1; // free flight over the land
     else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
     this.pos.addScaledVector(this.vel, dt);
     this.constrain(pitch);
