@@ -50,15 +50,20 @@ export const netPart = {
     return this.realtime?.status ?? 'offline';
   },
 
-  /** Who flies, for the server's hello: the nickname and the skin of this browser. */
+  /** Who flies, for the server's hello: the nickname, the skin and the parts of this browser. */
   helloPayload() {
     const s = this.settings;
-    return { name: s.name, locale: s.locale };
+    return { name: s.name, skinId: s.skinId, gear: s.gear, locale: s.locale };
   },
 
   /** The nickname changed on the LAN or ONLINE page: the server hears it at once. */
   rename(name) {
     this.settings.name = name.trim().slice(0, CONFIG.names.maxLength) || CONFIG.ui.defaultName;
+    this.profileChanged();
+  },
+
+  /** The nickname, the skin or the parts changed: saved, and the server hears it (it counts from the next match). */
+  profileChanged() {
     saveSettings(this.settings);
     this.realtime?.updateHello(this.helloPayload());
   },

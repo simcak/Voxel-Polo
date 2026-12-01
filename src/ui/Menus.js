@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { SettingsPanel, choiceGroup } from './SettingsPanel.js';
 import { el, fmt, guideVars, keysFor } from './text.js';
 import { endPart } from './menu/end.js';
+import { garagePart } from './menu/garage.js';
 import { lanPart } from './menu/lan.js';
 import { onlinePart } from './menu/online.js';
 import { soloPart } from './menu/solo.js';
@@ -26,6 +27,7 @@ export class Menus {
     this.buildSolo();
     this.buildLan();
     this.buildOnline();
+    this.buildGarage();
     this.buildPause();
     this.buildEnd();
     this.buildHelp();
@@ -96,9 +98,11 @@ export class Menus {
     const $ = this.$;
     if (this.mode === 'lan') this.game.leaveLobby();
     if (this.mode === 'online') this.game.closeOnline();
+    if (this.mode === 'garage') this.closeGarage();
     this.mode = mode;
     if (mode === 'lan') this.game.joinLobby();
     if (mode === 'online') this.game.openOnline();
+    if (mode === 'garage') this.openGarage();
     $('[data-page-title]').textContent = MENU[`${mode}Title`] ?? '';
     this.refreshChoices();
     this.renderNet();
@@ -129,9 +133,10 @@ export class Menus {
     else this.renderOnline();
   }
 
-  /** Every frame while the menu is up: the countdown of an ONLINE line-up. */
-  tick() {
+  /** Every frame while the menu is up: the countdown of an ONLINE line-up, the turning scooter of the garage. */
+  tick(dt) {
     if (this.mode === 'online') this.renderCountdown();
+    if (this.mode === 'garage') this.preview.update(dt);
   }
 
   /** Focuses the first thing of the menu page. */
@@ -186,4 +191,4 @@ export class Menus {
 }
 
 // The pages of the menu, by mode (ui/menu/).
-for (const part of [soloPart, lanPart, onlinePart, endPart]) Object.defineProperties(Menus.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [soloPart, lanPart, onlinePart, garagePart, endPart]) Object.defineProperties(Menus.prototype, Object.getOwnPropertyDescriptors(part));

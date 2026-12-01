@@ -2,6 +2,7 @@
 // and back to the lobby afterwards.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CONFIG } from '../../src/config.js';
 import { MSG } from '../../src/net/protocol.js';
 import { page, startServer, waitUntil } from './helpers.js';
 
@@ -20,7 +21,7 @@ async function fastForward(room, done) {
 test('host, places, options, a match with names and skins, leaving and taking over a bot, back to the lobby', async () => {
   const server = await startServer();
   const room = server.hub.lan;
-  const host = await page(server, { name: 'Host', skinId: 'GOLD' });
+  const host = await page(server, { name: 'Host', skinId: 'GOLD', gear: { engine: 'turbo', wings: 'fins' } });
   const guest = await page(server, { name: 'Guest' });
   try {
     host.send({ t: MSG.LAN_JOIN });
@@ -45,6 +46,8 @@ test('host, places, options, a match with names and skins, leaving and taking ov
     assert.equal(a.setup.arena, 'meadow');
     const hostRider = b.setup.riders.find((r) => r.owner === host.you);
     assert.deepEqual([hostRider.name, hostRider.skinId], ['Host', 'GOLD'], 'others see your name and skin');
+    assert.deepEqual([hostRider.gear.engine, hostRider.gear.wings], ['turbo', 'fins'], '…and your parts');
+    assert.equal(room.run.host.riderOf(host.you).perf.speed, 1 + CONFIG.garage.perPip.speed, 'the server flies them too');
     await guest.waitFor(MSG.SNAP);
 
     const since = host.messages.length;

@@ -12,7 +12,7 @@ const TRICKS = CONFIG.tricks.list;
  * One match on the server (LAN, ONLINE). The Simulation is the referee: bots, balls, collisions, rules and the
  * score all live here. Every human rider is 'remote': its browser flies it and sends its state,
  * this copies that state in, simulates everything around it and sends back what happened to it
- * (knocks, stuns, the bench) as effects. `humans`: [{ team, role, index, name, owner, skinId }].
+ * (knocks, stuns, the bench) as effects. `humans`: [{ team, role, index, name, owner, skinId, gear }].
  */
 export class MatchHost {
   constructor({ teams, pitchSize, arena, difficulty, humans }) {
@@ -52,14 +52,14 @@ export class MatchHost {
       phase: this.sim.phase,
       riders: this.ctx.riders.map((r) => ({
         id: r.id, team: r.team, slot: r.slot, role: r.role, index: r.index, number: r.number, owner: r.owner,
-        name: r.controller === 'ai' ? null : r.name, skinId: r.controller === 'ai' ? null : r.skinId ?? null,
+        name: r.controller === 'ai' ? null : r.name, skinId: r.controller === 'ai' ? null : r.skinId ?? null, gear: r.loadout,
         at: [r2(r.pos.x), r2(r.pos.y), r2(r.pos.z), r2(r.yaw)],
       })),
     };
   }
 
-  /** A player ({ name, skinId }) takes over the bot of a place ({ team, role, index }) mid-match. */
-  join(owner, { name, skinId }, { team, role, index }) {
+  /** A player ({ name, skinId, gear }) takes over the bot of a place ({ team, role, index }) mid-match. */
+  join(owner, { name, skinId, gear }, { team, role, index }) {
     if (this.riderOf(owner)) return this.riderOf(owner);
     const r = this.ctx.riders.find((x) => x.team === team && x.slot.role === role && x.slot.index === index && x.controller === 'ai');
     if (!r) return null;
@@ -67,6 +67,7 @@ export class MatchHost {
     r.owner = owner;
     r.name = name;
     r.skinId = skinId;
+    r.setLoadout(gear);
     r.outbox = [];
     r.shield = false;
     return r;
@@ -181,6 +182,6 @@ export class MatchHost {
 
   /** Who plays which rider now (people come and go during a match): the people's riders by id. */
   roster() {
-    return this.ctx.riders.filter((r) => r.controller === 'remote').map((r) => ({ id: r.id, owner: r.owner, name: r.name, skinId: r.skinId ?? null }));
+    return this.ctx.riders.filter((r) => r.controller === 'remote').map((r) => ({ id: r.id, owner: r.owner, name: r.name, skinId: r.skinId ?? null, gear: r.loadout }));
   }
 }

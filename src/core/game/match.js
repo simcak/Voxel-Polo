@@ -27,7 +27,8 @@ export const matchPart = {
     this.sfx.unlock();
     saveSettings(this.settings);
     this.useSim(this.localSim);
-    this.localSim.setup({ ...match, humans: [{ team: match.teams[0], role: this.settings.role, index: 0, controller: 'local', name: TX.playerName }] });
+    const { role, skinId, gear } = this.settings;
+    this.localSim.setup({ ...match, humans: [{ team: match.teams[0], role, index: 0, controller: 'local', name: TX.playerName, skinId, gear }] });
     this.enterPlay();
   },
 

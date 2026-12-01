@@ -72,8 +72,9 @@
         <button type="button" class="mode" data-mode="solo" data-autofocus><strong data-text="menu.solo"></strong><small data-text="menu.soloSub"></small></button>
         <button type="button" class="mode" data-mode="lan"><strong data-text="menu.lan"></strong><small data-lan-sub data-text="menu.lanSub"></small></button>
         <button type="button" class="mode" data-mode="online"><strong data-text="menu.online"></strong><small data-online-sub data-text="menu.onlineSub"></small></button>
+        <button type="button" class="mode" data-mode="garage"><strong data-text="menu.garage"></strong><small data-text="menu.garageSub"></small></button>
       </div>
-      <div class="pagehead" data-show="solo lan online">
+      <div class="pagehead" data-show="solo lan online garage">
         <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
         <h2 class="pagehead__title" data-page-title></h2>
       </div>
@@ -124,6 +125,14 @@
         <button type="button" class="btn btn--primary" data-quick-ready hidden></button>
         <button type="button" class="btn" data-quick-leave hidden data-text="online.leave"></button>
       </div>
+      <div class="garage__preview" data-show="garage" data-garage-preview></div>
+      <table class="garage__stats" data-show="garage" data-garage-stats></table>
+      <fieldset class="group" data-show="garage">
+        <legend data-text="garage.skin"></legend>
+        <div class="choices choices--level" data-skin-choices></div>
+      </fieldset>
+      <div class="garage__slots" data-show="garage" data-garage-slots></div>
+      <p class="lan__note" data-show="garage" data-text="garage.note"></p>
       <details class="howto" data-show="home">
         <summary data-text="menu.settings"></summary>
         <div data-menu-settings></div>

@@ -4,10 +4,11 @@ import { clamp, lerp, vec3, wrapAngle } from '../core/math.js';
 import { Rider } from '../entities/Rider.js';
 import { pitchFor } from '../world/Pitch.js';
 import { Tricks, trickRotation } from '../control/Tricks.js';
-import { skinOf } from '../rules/kits.js';
 import { NET, beaconState, packRider, slotName, unpackEvent, unpackRider } from './protocol.js';
 
 const M = CONFIG.match;
+/** What a rider's scooter looks like: its skin and parts (a change rebuilds the view). */
+const scooterKey = (r) => JSON.stringify([r.skinId, r.loadout]);
 const FOUL = CONFIG.rules.foul;
 const PEN = CONFIG.rules.penalty;
 const TRICKS = CONFIG.tricks.list;
@@ -87,7 +88,8 @@ export class Mirror {
         id: d.id, team: d.team, role: d.slot.role, index: d.slot.index, number: d.number, name,
         isPlayer: mine, controller: mine ? 'local' : 'net', owner: d.owner, homeSide: pitch.defendSide(d.team), events: ctx.events,
       });
-      if (!mine) r.skin = skinOf(d.skinId);
+      r.skinId = d.skinId ?? null;
+      r.setLoadout(d.gear);
       r.human = !mine && d.owner !== null && d.owner !== undefined;
       if (d.at) r.placeAt(new THREE.Vector3(d.at[0], d.at[1], d.at[2]), d.at[3]);
       else r.placeAt(pitch.formation(d.team, d.role, d.index, count), pitch.attackSign(d.team) > 0 ? Math.PI / 2 : -Math.PI / 2);
@@ -110,8 +112,9 @@ export class Mirror {
   }
 
   /**
-   * Who plays which rider now (the server's `roster`: people come and go during a match): people by their name and in
-   * their skin, bots by their place in the line-up. Returns the riders whose skin changed (their views are built again).
+   * Who plays which rider now (the server's `roster`: people come and go during a match): people by their name, on
+   * their skin and parts, bots by their place in the line-up. Returns the riders whose scooter changed (their views are
+   * built again).
    */
   applyRoster(riders) {
     const byId = new Map(riders.map((d) => [d.id, d]));
@@ -121,11 +124,14 @@ export class Mirror {
       const person = byId.get(r.id);
       r.name = person ? person.name : slotName(r.slot.role, r.slot.index);
       r.human = !!person;
-      const skin = person ? skinOf(person.skinId) : null;
-      if (r.skin !== skin) {
-        r.skin = skin;
-        changed.push(r);
+      const before = scooterKey(r);
+      if (person) {
+        r.skinId = person.skinId ?? null;
+        r.setLoadout(person.gear);
+      } else {
+        r.skinId = null; // a bot flies on with the scooter's parts, in the team colours
       }
+      if (scooterKey(r) !== before) changed.push(r);
     }
     return changed;
   }

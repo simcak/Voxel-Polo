@@ -1,5 +1,7 @@
 import { CONFIG } from '../config.js';
 import { TEAM_IDS } from '../world/Pitch.js';
+import { SKIN_IDS } from '../rules/kits.js';
+import { STOCK, normalizeLoadout } from '../rules/gear.js';
 
 // Player preferences that override CONFIG defaults at runtime.
 // Stored per browser; the game works the same when storage is unavailable. Only the keys below are kept: what older
@@ -11,6 +13,8 @@ const defaults = () => ({
   invertY: CONFIG.controls.invertY,
   volume: CONFIG.audio.volume,
   name: CONFIG.ui.defaultName,   // the nickname the others see in LAN and ONLINE
+  skinId: SKIN_IDS[0],           // the garage: the skin and the parts of your scooter
+  gear: { ...STOCK },
   team: TEAM_IDS[0],             // the SOLO match: your team, the rival, your role, the bots, the arena, the pitch
   rival: TEAM_IDS[1],
   role: Object.keys(CONFIG.roles)[0],
@@ -36,6 +40,8 @@ export function loadSettings() {
   const s = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, k in stored && typeof stored[k] === typeof v ? stored[k] : v]));
   if (!('quality' in stored) && stored.detail) s.quality = stored.detail === 'auto' ? 'auto' : CONFIG.quality.legacy[stored.detail] ?? base.quality;
   // Guard against values that no longer exist in CONFIG.
+  if (!SKIN_IDS.includes(s.skinId)) s.skinId = base.skinId;
+  s.gear = normalizeLoadout(s.gear);
   if (!CONFIG.teams[s.team]) s.team = base.team;
   if (!CONFIG.teams[s.rival] || s.rival === s.team) s.rival = TEAM_IDS.find((t) => t !== s.team);
   if (!CONFIG.roles[s.role]) s.role = base.role;

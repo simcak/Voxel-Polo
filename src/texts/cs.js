@@ -178,6 +178,31 @@ export default {
     penaltyMosaics: { shooter: 'DEJ HO!', keeper: 'CHYT TO!' },
   },
   ads: { list: [{ text: 'PRAHA' }] },
+  scooter: {
+    skins: { SUNSET: { name: 'Západ slunce' }, MINT: { name: 'Máta' }, NIGHT: { name: 'Noc' }, GOLD: { name: 'Zlato' }, DRAGON: { name: 'Drak' } },
+  },
+  garage: {
+    parts: {
+      engine: {
+        stock: { name: 'Sériový motor', about: 'Vyvážený ve všem.' },
+        turbo: { name: 'Turbo trysky', about: 'Vyšší maximální rychlost, pomalejší rozjezd a kratší boost.' },
+        sprint: { name: 'Sprintér', about: 'Rozjezd jako raketa, nižší maximální rychlost.' },
+        tank: { name: 'Velká nádrž', about: 'Boost a mini-turba vydrží déle, motor je líný.' },
+      },
+      body: {
+        stock: { name: 'Sériový trup', about: 'Vyvážený ve všem.' },
+        armour: { name: 'Pancíř', about: 'Těžký: odolá nárazům a sám tvrdě vráží, hůř zatáčí a zrychluje.' },
+        light: { name: 'Lehký rám', about: 'Hbitý a svižný, ale každý náraz tě odhodí daleko.' },
+        arrow: { name: 'Šíp', about: 'Aerodynamická špička: o kousek rychlejší, o kousek lehčí.' },
+      },
+      wings: {
+        stock: { name: 'Sériová křidélka', about: 'Vyvážená ve všem.' },
+        fins: { name: 'Ostré ploutve', about: 'Skvělá ovladatelnost, méně rychlosti a boostu.' },
+        glider: { name: 'Kluzák', about: 'Lepší boost a ovládání, slabší rozjezd a lehčí.' },
+        spoiler: { name: 'Spoiler', about: 'Přítlak: drží stopu a přidá váhu, ubere rychlost a boost.' },
+      },
+    },
+  },
   ui: {
     texts: {
       goal: 'GÓL!',
@@ -324,6 +349,7 @@ export default {
       ['pause', 'Pauza'],
     ],
     menu: {
+      garage: 'Garáž', garageSub: 'Skiny a díly tvého skútru', garageTitle: 'Garáž',
       lanTitle: 'Zápas v LAN', onlineTitle: 'Online', yourName: 'Tvoje jméno',
       nameNote: 'Toto jméno vidí ostatní v LAN a online. Nikdy nepoužívej své skutečné jméno.', places: 'Místa', startLan: 'Spustit zápas', daytime: 'Denní doba',
       solo: 'Sólo', soloSub: 'Ty a boti', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti', online: 'Online', onlineSub: 'Rychlý zápas s kýmkoli',
@@ -369,6 +395,13 @@ export default {
       running: 'Zápas běží…',
       find: 'Najít zápas', ready: 'Jsem připraven', unready: 'Ještě ne', leave: 'Opustit sestavu',
       isReady: 'připraven', waiting: 'čeká', bots: '+ boti: {n}',
+    },
+    // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
+    garage: {
+      skin: 'Skin', teamSkin: 'Barvy týmu', statValue: '{n} oproti sériovému',
+      note: 'Všechno tady je tvoje. Díly mění, jak skútr létá, vždycky něco za něco; skiny jsou jen na parádu. Online a v LAN tvá volba platí od dalšího zápasu.',
+      slots: { engine: 'Motor', body: 'Trup', wings: 'Křídla' },
+      stats: { speed: 'Rychlost', accel: 'Zrychlení', handling: 'Ovladatelnost', boost: 'Boost', weight: 'Váha' },
     },
     settings: {
       sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', quality: 'Kvalita grafiky', daytime: 'Denní doba',

@@ -15,7 +15,7 @@ export class MatchRun {
    * @param {number} afterSec  seconds after the end celebration before `end`
    */
   constructor(match, people, day, afterSec) {
-    const humans = people.map(({ conn, slot }) => ({ ...slot, owner: conn.id, name: conn.profile.name, skinId: conn.profile.skinId }));
+    const humans = people.map(({ conn, slot }) => ({ ...slot, owner: conn.id, ...conn.profile }));
     this.host = new MatchHost({ ...match, humans });
     this.day = day;
     this.endAfter = CONFIG.match.endCelebration + afterSec;

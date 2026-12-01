@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../../src/config.js';
+import { STOCK } from '../../src/rules/gear.js';
 import { SKIN_IDS } from '../../src/rules/kits.js';
 import { SERVER_CONFIG } from '../config.js';
 import { acceptableName, readProfile } from '../profile.js';
@@ -15,10 +16,12 @@ test('a made-up nickname passes cleaned; real data, a blocked word or too short 
   assert.equal(readProfile({ name: '777 123 456' }, 7).name, `${SERVER_CONFIG.names.fallback} 7`);
 });
 
-test('a skin of the garage stays, anything else is the team kit', () => {
+test('a skin and parts of the garage stay, anything else is the team kit and stock parts', () => {
   assert.equal(readProfile({ skinId: SKIN_IDS[1] }, 1).skinId, SKIN_IDS[1]);
   assert.equal(readProfile({ skinId: 'GOLDEN-HACK' }, 1).skinId, 'DEFAULT');
   assert.equal(readProfile({}, 1).skinId, 'DEFAULT');
+  assert.deepEqual(readProfile({ gear: { engine: 'turbo', body: 'warp' } }, 1).gear, { ...STOCK, engine: 'turbo' });
+  assert.deepEqual(readProfile({ gear: 'all of them' }, 1).gear, STOCK);
 });
 
 test('hello is answered with the connection number and the name the others see', async () => {

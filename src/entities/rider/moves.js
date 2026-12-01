@@ -22,7 +22,7 @@ export const movesPart = {
     if (kind === 'perfect' || kind === 'good') {
       const k = kind === 'perfect' ? 0 : 1;
       this.turbo.speed = RS.turboSpeed[k];
-      this.turbo.time = RS.turboTime[k];
+      this.turbo.time = RS.turboTime[k] * this.perf.boost;
     } else if (kind === 'stall') {
       this.stall = RS.stallTime;
     }

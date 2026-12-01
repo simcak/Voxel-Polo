@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { DEG, clamp, damp, dampFactor, lerp, pitchOf, wrapAngle, yawOf } from '../core/math.js';
 import { createRiderModel } from './riderModel.js';
-import { kitOf, teamKit } from '../rules/kits.js';
+import { kitOf, skinOf, teamKit } from '../rules/kits.js';
 import { createScooter } from './scooterModel.js';
 import { ACTION_POSES, BASE_POSES, JOINTS, blendPose, copyPose } from './riderPoses.js';
 import { createShadow, placeShadow } from './models.js';
@@ -53,10 +53,10 @@ function playerMarker() {
  */
 export class RiderView {
   constructor(rider) {
-    const skin = rider.skin ?? null; // a skin of CONFIG.scooter.skins paints the scooter (cosmetic only)
-    this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id, scooterSkin: skin });
+    const skin = skinOf(rider.skinId); // a skin of CONFIG.scooter.skins paints the scooter (cosmetic only)
+    this.model = createRiderModel({ team: rider.team, role: rider.role, number: rider.number, variant: rider.id, scooterSkin: skin, loadout: rider.loadout });
     this.shadow = createShadow(1.2);
-    this.groundScooter = createScooter(skin ?? kitOf(rider.team, rider.role), rider.team).group;
+    this.groundScooter = createScooter(skin ?? kitOf(rider.team, rider.role), rider.team, false, rider.loadout).group;
     this.groundScooter.scale.setScalar(G.riderScale);
     this.groundScooter.visible = false;
     this.bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
@@ -218,17 +218,20 @@ export class RiderView {
   }
 
   applyJoints() {
-    const j = this.joints;
-    const m = this.model;
-    m.spine.rotation.set(j['spine.lean'], j['spine.twist'], j['spine.side']);
-    m.head.rotation.set(j['head.pitch'], j['head.yaw'], 0);
-    for (const [side, s] of [['L', 1], ['R', -1]]) {
-      const arm = m.arms[side];
-      arm.shoulder.rotation.set(-j[`arm${side}.fwd`], 0, j[`arm${side}.out`] * s);
-      arm.elbow.rotation.x = -j[`arm${side}.elbow`];
-      const leg = m.legs[side];
-      leg.hip.rotation.set(-j[`leg${side}.fwd`], 0, j[`leg${side}.out`] * s);
-      leg.knee.rotation.x = j[`leg${side}.knee`];
-    }
+    poseModel(this.model, this.joints);
+  }
+}
+
+/** Turns the joints of a rider model (createRiderModel) to `j` (a pose of riderPoses.js, every joint set). */
+export function poseModel(m, j) {
+  m.spine.rotation.set(j['spine.lean'], j['spine.twist'], j['spine.side']);
+  m.head.rotation.set(j['head.pitch'], j['head.yaw'], 0);
+  for (const [side, s] of [['L', 1], ['R', -1]]) {
+    const arm = m.arms[side];
+    arm.shoulder.rotation.set(-j[`arm${side}.fwd`], 0, j[`arm${side}.out`] * s);
+    arm.elbow.rotation.x = -j[`arm${side}.elbow`];
+    const leg = m.legs[side];
+    leg.hip.rotation.set(-j[`leg${side}.fwd`], 0, j[`leg${side}.out`] * s);
+    leg.knee.rotation.x = j[`leg${side}.knee`];
   }
 }

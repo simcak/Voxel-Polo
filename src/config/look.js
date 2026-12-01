@@ -58,21 +58,21 @@ export default {
   // +z forward, y up from the seat). Parts work like the bench parts: a box has a size and a centre `at`; a profile
   // is a side outline [z, y] extruded `width` across (centred on `at`[0] = x); a cylinder has a radius, a length along
   // its `axis` and a centre. Parts of different colours never share a face. Colours: team | teamLight | teamShade
-  // (the rider's kit) or a key of `colors`.
+  // (the rider's kit) or a key of `colors`. An `id` lets a part of the garage (garage.parts.*.look) hide it.
   scooter: {
     colors: { seat: '#2b2a3a', metal: '#c4cad4', dark: '#3a3848', nozzle: '#5d5a73', glass: '#33465c' },
     parts: [
       { profile: [[-1.2, -0.72], [-1.2, -0.42], [0.55, -0.42], [1.25, -0.4], [1.75, -0.5], [1.35, -0.7], [-0.95, -0.78]], width: 0.86, at: [0], color: 'team' }, // hull
       { size: [0.88, 0.04, 1.7], at: [0, -0.42, -0.3], color: 'teamLight' },              // deck stripe
       { size: [0.38, 0.38, 1.25], at: [0, -0.23, -0.35], color: 'seat' },                 // seat
-      { profile: [[0.28, -0.42], [0.28, -0.08], [0.75, -0.12], [1.5, -0.42]], width: 0.62, at: [0], color: 'teamShade' }, // cowl
+      { id: 'cowl', profile: [[0.28, -0.42], [0.28, -0.08], [0.75, -0.12], [1.5, -0.42]], width: 0.62, at: [0], color: 'teamShade' },
       { size: [0.5, 0.16, 0.05], at: [0, 0.0, 0.82], color: 'glass' },                    // windscreen
       { size: [0.1, 0.34, 0.1], at: [0, 0.07, 0.68], color: 'dark' },                     // steering column
       { size: [0.76, 0.06, 0.07], at: [0, 0.24, 0.72], color: 'metal' },                  // handlebar…
       { size: [0.13, 0.08, 0.09], at: [0.33, 0.24, 0.72], color: 'dark', mirror: true },  // …and its grips
       { size: [0.12, 0.1, 1.5], at: [0.58, -0.56, -0.05], color: 'dark', mirror: true },  // missile rails
-      { cylinder: 0.15, length: 0.45, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },   // rear thrusters…
-      { cylinder: 0.17, length: 0.06, axis: 'z', at: [0.24, -0.56, -1.55], color: 'nozzle', mirror: true }, // …their nozzles
+      { id: 'thrusters', cylinder: 0.15, length: 0.45, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },   // rear thrusters…
+      { id: 'nozzles', cylinder: 0.17, length: 0.06, axis: 'z', at: [0.24, -0.56, -1.55], color: 'nozzle', mirror: true }, // …their nozzles
       { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, 0.75], color: 'dark' },  // lift jets under the hull
       { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, -0.6], color: 'dark' },
       { profile: [[-1.18, -0.42], [-1.18, -0.1], [-0.88, -0.42]], width: 0.06, at: [0], color: 'teamLight' }, // tail fin

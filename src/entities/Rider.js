@@ -7,6 +7,7 @@ import { groundPart } from './rider/ground.js';
 import { knocksPart } from './rider/knocks.js';
 import { movesPart } from './rider/moves.js';
 import { roleConfig } from '../rules/kits.js';
+import { STOCK, normalizeLoadout, perfOf } from '../rules/gear.js';
 
 const F = CONFIG.flight;
 const D = CONFIG.drift;
@@ -30,6 +31,7 @@ export class Rider {
   constructor({ id, team, role, index, number, isPlayer = false, controller = 'ai', owner = null, name, homeSide, events }) {
     Object.assign(this, { id, team, number, isPlayer, controller, owner, name, homeSide, events });
     this.slot = { role, index };      // the place in the line-up (a LAN seat)
+    this.setLoadout(STOCK);
     this.setRole(role, index);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -93,7 +95,17 @@ export class Rider {
     this.role = role;
     this.index = index;
     this.roleCfg = roleConfig(role);
-    this.mass = this.roleCfg.mass ?? 1;
+  }
+
+  /** The parts of the scooter (CONFIG.garage): `loadout` { slot: part id } and the multipliers they give, `perf`. */
+  setLoadout(gear) {
+    this.loadout = normalizeLoadout(gear);
+    this.perf = perfOf(this.loadout);
+  }
+
+  /** Mass in collisions: the role's, times the weight of the parts. */
+  get mass() {
+    return (this.roleCfg.mass ?? 1) * this.perf.weight;
   }
 
   get canCatch() {
@@ -210,7 +222,7 @@ export class Rider {
       return;
     }
     let dYaw = i.yaw * k;
-    if (this.drift.active) dYaw -= this.drift.dir * D.carve * DEG * frameDt;
+    if (this.drift.active) dYaw -= this.drift.dir * D.carve * this.perf.handling * DEG * frameDt;
     this.yaw = wrapAngle(this.yaw + dYaw);
     if (this.mode === 'fly') this.pitch = F.loop ? wrapAngle(this.pitch + i.pitch * k) : clamp(this.pitch + i.pitch * k, -F.maxPitch * DEG, F.maxPitch * DEG);
     else this.pitch = clamp(this.pitch + i.pitch, -0.6, 0.9); // on foot: only tilts the camera
@@ -245,6 +257,7 @@ export class Rider {
   updateFlight(dt, pitch) {
     const i = this.pinned ? { ...this.intent, ...PINNED } : this.intent;
     const R = this.roleCfg;
+    const P = this.perf;
     const slow = this.slowFactor;
     if (this.stun > 0) {
       this.stun -= dt;
@@ -278,17 +291,17 @@ export class Rider {
       } else {
         target = lerp(idle, F.hoverSpeed, -i.throttle);
       }
-      if (this.boosting) this.boost = Math.max(0, this.boost - F.boostDrain * dt);
-      target *= R.speed * this.speedFactor * slow;
+      if (this.boosting) this.boost = Math.max(0, this.boost - (F.boostDrain / P.boost) * dt);
+      target *= R.speed * this.speedFactor * slow * P.speed;
       if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow);
       if (this.stall > 0) {
         this.stall -= dt;
         target = Math.min(target, 0); // spluttering jets: no power yet
       }
-      this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel : F.brake) * dt);
+      this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel * P.accel : F.brake) * dt);
       const grip = this.updateDrift(dt);
       const strafe = this.drift.active ? 0 : i.strafe; // while drifting, A/D is the drift key
-      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow;
+      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow * P.handling;
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
@@ -298,7 +311,7 @@ export class Rider {
     }
     this.cushion(dt, pitch);
     if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos)) this.boost = 1; // free flight over the land
-    else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
+    else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * P.boost * dt);
     this.pos.addScaledVector(this.vel, dt);
     this.constrain(pitch);
   }
@@ -311,7 +324,7 @@ export class Rider {
   updateDrift(dt) {
     const d = this.drift;
     const i = this.intent;
-    const grip = this.roleCfg.grip ?? F.grip;
+    const grip = (this.roleCfg.grip ?? F.grip) * this.perf.handling;
     if (this.roleCfg.drift === false) return grip;
     if (!d.active) {
       const turnRight = -this.turnRate / DEG; // deg/s, positive when turning right
@@ -342,7 +355,7 @@ export class Rider {
     d.active = false;
     if (reward && d.stage > 0) {
       this.turbo.speed = D.turboSpeed[d.stage - 1];
-      this.turbo.time = D.turboTime[d.stage - 1];
+      this.turbo.time = D.turboTime[d.stage - 1] * this.perf.boost;
       this.events.emit('drift:turbo', { rider: this, stage: d.stage });
     }
   }

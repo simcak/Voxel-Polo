@@ -9,6 +9,7 @@
     "test": "node --test src/test/*.test.js server/test/*.test.js",
     "lint": "eslint .",
     "review": "node review.mjs",
+    "balance": "node balance.mjs",
     "test:e2e": "node src/test/e2e/run.mjs",
     "test:e2e:server": "node src/test/e2e/run.mjs --server",
     "test:integration": "node src/test/e2e/integration.mjs",

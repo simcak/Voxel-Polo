@@ -177,6 +177,31 @@ export default {
     penaltyMosaics: { shooter: 'SCORE!', keeper: 'SAVE IT!' },
   },
   ads: { list: [{ text: 'PRAGUE' }] },
+  scooter: {
+    skins: { SUNSET: { name: 'Sunset' }, MINT: { name: 'Mint' }, NIGHT: { name: 'Night' }, GOLD: { name: 'Gold' }, DRAGON: { name: 'Dragon' } },
+  },
+  garage: {
+    parts: {
+      engine: {
+        stock: { name: 'Stock engine', about: 'Balanced in everything.' },
+        turbo: { name: 'Turbo jets', about: 'A higher top speed, a slower start and a shorter boost.' },
+        sprint: { name: 'Sprinter', about: 'Off the line like a rocket, a lower top speed.' },
+        tank: { name: 'Big tank', about: 'Boost and mini-turbos last longer, the engine is lazy.' },
+      },
+      body: {
+        stock: { name: 'Stock hull', about: 'Balanced in everything.' },
+        armour: { name: 'Armour', about: 'Heavy: shrugs off knocks and rams hard, turns and speeds up worse.' },
+        light: { name: 'Light frame', about: 'Nimble and quick, but every knock throws you far.' },
+        arrow: { name: 'Arrow', about: 'An aerodynamic nose: a little faster, a little lighter.' },
+      },
+      wings: {
+        stock: { name: 'Stock fins', about: 'Balanced in everything.' },
+        fins: { name: 'Sharp fins', about: 'Great handling, less speed and boost.' },
+        glider: { name: 'Glider', about: 'Better boost and handling, a weaker start and lighter.' },
+        spoiler: { name: 'Spoiler', about: 'Downforce: holds the line and adds weight, costs speed and boost.' },
+      },
+    },
+  },
   ui: {
     texts: {
       goal: 'GOAL!',
@@ -324,6 +349,7 @@ export default {
     ],
     // Static texts of the page: index.html marks them with data-text="menu.solo" (paths under ui, see src/ui/i18n.js).
     menu: {
+      garage: 'Garage', garageSub: 'Skins and parts of your scooter', garageTitle: 'Garage',
       lanTitle: 'LAN match', onlineTitle: 'Online', yourName: 'Your name',
       nameNote: 'The others see this name in LAN and online. Never use your real name.', places: 'Places', startLan: 'Start the match', daytime: 'Time of day',
       solo: 'Solo', soloSub: 'You and bots', lan: 'LAN', lanSub: 'Friends on your network', online: 'Online', onlineSub: 'A quick match with anyone',
@@ -369,6 +395,13 @@ export default {
       running: 'The match is on…',
       find: 'Find a match', ready: 'I am ready', unready: 'Not yet', leave: 'Leave the line-up',
       isReady: 'ready', waiting: 'waiting', bots: '+ {n} bots',
+    },
+    // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
+    garage: {
+      skin: 'Skin', teamSkin: 'Team colours', statValue: '{n} against stock',
+      note: 'Everything here is yours. Parts change how the scooter flies, always something for something; skins are only for show. Online and in LAN your choice counts from the next match.',
+      slots: { engine: 'Engine', body: 'Body', wings: 'Wings' },
+      stats: { speed: 'Speed', accel: 'Acceleration', handling: 'Handling', boost: 'Boost', weight: 'Weight' },
     },
     settings: {
       sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', quality: 'Graphics quality', daytime: 'Time of day',

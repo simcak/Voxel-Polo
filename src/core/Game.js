@@ -319,7 +319,7 @@ export class Game {
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.nameTags.update(ctx.camera, this.inNetMatch ? this.mirror.tags() : [], this.hud.visible);
-    if (this.ui === 'menu') this.menus.tick();
+    if (this.ui === 'menu') this.menus.tick(realDt);
     this.renderer.render();
   }
 
