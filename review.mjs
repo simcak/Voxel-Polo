@@ -1,6 +1,6 @@
 // The automatic part of the review (docs/REVIEW_CHECKLIST.md):  npm run review
-// 1. files no entry point reaches through imports, 2. exports nothing uses (the shared contract is exempt: it is an
-// API), 3. the same one-line helper defined in several files, 4. files over the length limit.
+// 1. files no entry point reaches through imports, 2. exports nothing uses, 3. the same one-line helper defined in
+// several files, 4. files over the length limit.
 // Exits with 1 when 1 or 2 found something; 3 and 4 are hints for the reviewer.
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -8,10 +8,7 @@ import { dirname, join, normalize } from 'node:path';
 
 const MAX_LINES = 600;
 const MIN_HELPER_LENGTH = 25; // characters of a one-line helper body worth comparing
-const ENTRY = [/^src\/main\.js$/, /^(build|dev|review)\.mjs$/, /^eslint\.config\.js$/, /^server\/(lan|chain\/setup)\.mjs$/, /^shared\/src\/index\.js$/, /\.test\.js$/, /^src\/test\/e2e\//];
-// Loaded by name at run time, not imported: server content (content/loader.js) and the JSON fixtures.
-const LOADED_BY_NAME = [/^server\/content\/[^/]+\.json$/, /^shared\/fixtures\//, /^server\/db\/migrations\//];
-const CONTRACT = /^shared\/src\//;
+const ENTRY = [/^src\/main\.js$/, /^(build|dev|review|balance)\.mjs$/, /^eslint\.config\.js$/, /^server\/lan\.mjs$/, /\.test\.js$/, /^src\/test\/e2e\//];
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\n').filter((f) => /\.(m?js|json)$/.test(f) && !/(^|\/)(dist|node_modules)\//.test(f) && !/package(-lock)?\.json$|[jt]sconfig\.json$/.test(f));
@@ -32,12 +29,12 @@ while (stack.length) {
   reached.add(f);
   for (const m of (source[f] ?? '').matchAll(SPEC)) stack.push(resolve(f, m[1] ?? m[2] ?? m[3]));
 }
-const unreachable = files.filter((f) => !reached.has(f) && !LOADED_BY_NAME.some((r) => r.test(f)));
+const unreachable = files.filter((f) => !reached.has(f));
 
 // ── 2. Dead exports ──
 const DECL = /export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+([A-Za-z_$][\w$]*)/g;
 const dead = [];
-for (const f of code.filter((x) => !CONTRACT.test(x))) {
+for (const f of code) {
   for (const [, name] of source[f].matchAll(DECL)) {
     const pattern = `\\b${name.replace(/\$/g, '\\$')}\\b`;
     const usedHere = (source[f].match(new RegExp(pattern, 'g')) ?? []).length > 1;

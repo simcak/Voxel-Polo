@@ -1,15 +1,15 @@
 import { CONFIG } from '../config.js';
-import { EVENTS } from '../../shared/src/events.js';
+import { MSG } from './protocol.js';
 
-// Messages of the match protocol of the game (net/protocol.js): they go to NetClient, the rest are world events.
-const MATCH_MESSAGES = new Set(['start', 'snap', 'end']);
-const OPEN = 1;                  // WebSocket.OPEN (the mock socket uses the same number)
+// Messages of a match (net/protocol.js): they go to NetClient, the rest (welcome, the lobby, the line-up) by type.
+const MATCH_MESSAGES = new Set([MSG.START, MSG.SNAP, MSG.ROSTER, MSG.END]);
+const OPEN = 1;                  // WebSocket.OPEN
 
 /**
- * The page's one realtime connection (docs/CLAUDE.md §6.4). It opens while somebody uses it (the world after the
- * guest login) and closes when nobody does. Its first message is `hello` with the token and the language. World
- * events of shared/src/events.js go to `on(EVENTS.X, fn)`, the match protocol of the arena to `onMatch(fn)`
- * (NetClient). While it is in use it reconnects after a pause that doubles (CONFIG.server.reconnect).
+ * The page's one connection to the server. It opens while somebody uses it (the LAN or ONLINE page, a match) and
+ * closes when nobody does. Its first message is `hello` (who flies). Messages go to `on(MSG.X, fn)` by type, those of
+ * a match to `onMatch(fn)` (NetClient). While it is in use it reconnects after a pause that doubles
+ * (CONFIG.server.reconnect).
  */
 export class Realtime {
   constructor(openSocket) {
@@ -24,18 +24,14 @@ export class Realtime {
     this.statusListeners = new Set();
   }
 
-  get available() {
-    return !!this.openSocket;
-  }
-
-  /** Starts using the connection for `user` ('world'); `hello` adds fields to the first message. */
+  /** Starts using the connection for `user` ('lan', 'online'); `hello` adds fields to the first message. */
   use(user, hello = {}) {
     if (!this.openSocket) return;
     const changed = Object.entries(hello).some(([k, v]) => this.hello[k] !== v);
     Object.assign(this.hello, hello);
     this.users.add(user);
     if (!this.ws) this.connect();
-    else if (changed && this.status === 'open') this.sendRaw({ t: EVENTS.HELLO, ...this.hello });
+    else if (changed && this.status === 'open') this.sendRaw({ t: MSG.HELLO, ...this.hello });
   }
 
   /** `user` is done with the connection; without users it closes. */
@@ -51,7 +47,7 @@ export class Realtime {
     ws.addEventListener('open', () => {
       if (this.ws !== ws) return;
       this.retry = 0;
-      this.sendRaw({ t: EVENTS.HELLO, ...this.hello }); // first, so whatever the listeners send next is signed in
+      this.sendRaw({ t: MSG.HELLO, ...this.hello }); // first: the server knows who flies before anything else
       this.setStatus('open');
     });
     ws.addEventListener('message', (e) => this.ws === ws && this.receive(e.data));
@@ -91,7 +87,7 @@ export class Realtime {
     for (const fn of this.listeners.get(t) ?? []) fn(payload);
   }
 
-  /** A client event of the contract (EVENTS.*). Nothing is sent while the connection is down. */
+  /** A message (MSG.*). Nothing is sent while the connection is down. */
   send(type, payload = {}) {
     this.sendRaw({ t: type, ...payload });
   }
@@ -100,7 +96,7 @@ export class Realtime {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(msg));
   }
 
-  /** Listens to a server event (EVENTS.*); returns the unsubscribe function. */
+  /** Listens to a message of the server (MSG.*); returns the unsubscribe function. */
   on(type, fn) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type).add(fn);

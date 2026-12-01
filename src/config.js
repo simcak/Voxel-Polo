@@ -7,7 +7,6 @@
 //  they are laid over CONFIG in the player's language (src/texts/apply.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DEFAULT_LOCALE, LOCALES } from '../shared/src/constants.js';
 import { applyTexts } from './texts/apply.js';
 import cs from './texts/cs.js';
 import en from './texts/en.js';
@@ -25,8 +24,8 @@ import net from './config/net.js';
 export const TEXTS = { cs, en };
 
 export const CONFIG = {
-  // Languages of the game (shared with the server). The player picks one at the start and in the pause menu.
-  locale: { default: DEFAULT_LOCALE, available: LOCALES },
+  // Languages of the game: one per file of src/texts/. The player picks one in the settings.
+  locale: { default: 'cs', available: Object.keys(TEXTS) },
   ...match,
   ...flight,
   ...balls,

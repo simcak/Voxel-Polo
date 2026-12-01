@@ -5,6 +5,9 @@ export default {
   // Names over the other people of a match: within `radius` metres, `lift` metres over the rider, the nearest `max` at
   // once, fading out over the last `fade` share of the radius.
   nameTags: { radius: 140, lift: 2.4, max: 12, fade: 0.3 },
+  // The nickname others see in LAN and ONLINE: letters, digits, spaces and `_.-`, this many characters. The server
+  // refuses one that looks like real personal data (server/realData.js) and gives a generated one instead.
+  names: { minLength: 2, maxLength: 16 },
   // Tips in the corner (src/ui/Toasts.js): seconds on screen, how many at once.
   toasts: { life: 7, max: 4 },
 

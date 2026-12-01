@@ -110,18 +110,18 @@ export class Mirror {
   }
 
   /**
-   * Who plays which rider, from the arena's seats (riderId): people by their nickname and in their skin, bots by their
-   * place in the line-up. Returns the riders whose skin changed (their views are built again).
+   * Who plays which rider now (the server's `roster`: people come and go during a match): people by their name and in
+   * their skin, bots by their place in the line-up. Returns the riders whose skin changed (their views are built again).
    */
-  applySeats(seats) {
-    const bySeat = new Map(seats.filter((s) => Number.isInteger(s.riderId)).map((s) => [s.riderId, s]));
+  applyRoster(riders) {
+    const byId = new Map(riders.map((d) => [d.id, d]));
     const changed = [];
     for (const r of this.ctx.riders) {
       if (r === this.ctx.player) continue;
-      const seat = bySeat.get(r.id);
-      r.name = seat ? seat.nickname : slotName(r.slot.role, r.slot.index);
-      r.human = !!seat;
-      const skin = seat ? skinOf(seat.skinId) : null;
+      const person = byId.get(r.id);
+      r.name = person ? person.name : slotName(r.slot.role, r.slot.index);
+      r.human = !!person;
+      const skin = person ? skinOf(person.skinId) : null;
       if (r.skin !== skin) {
         r.skin = skin;
         changed.push(r);

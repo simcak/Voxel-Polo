@@ -14,6 +14,7 @@ export const netPart = {
     const net = (this.net = new NetClient(realtime));
     net.onStart = (setup, you) => this.startNetMatch(setup, you);
     net.onSnapshot = (snap) => this.inNetMatch && this.mirror.applySnapshot(snap);
+    net.onRoster = (riders) => this.inNetMatch && this.mirror.applyRoster(riders).forEach((r) => this.buildView(r));
     net.onEnd = () => this.inNetMatch && this.quitToMenu();
     realtime.onStatus((status) => status === 'closed' && this.inNetMatch && this.quitToMenu());
   },

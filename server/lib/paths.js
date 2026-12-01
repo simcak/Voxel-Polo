@@ -1,5 +1,5 @@
 // @ts-check
-// Paths of .env and config are absolute, or relative to the repository root.
+// Paths of the config are absolute, or relative to the repository root.
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
