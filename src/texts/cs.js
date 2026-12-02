@@ -403,9 +403,12 @@ export default {
     cityMap: { north: 'S' }, // the letter of the north on the map of the city
     // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
     garage: {
-      skin: 'Skin', teamSkin: 'Barvy týmu', statValue: '{n} oproti sériovému',
+      teamSkin: 'Barvy týmu', statValue: '{n} oproti sériovému',
       note: 'Všechno tady je tvoje. Díly mění, jak skútr létá, vždycky něco za něco; skiny jsou jen na parádu. Online a v LAN tvá volba platí od dalšího zápasu.',
-      slots: { engine: 'Motor', body: 'Trup', wings: 'Křídla' },
+      steps: { skin: 'Lak', engine: 'Motor', body: 'Trup', wings: 'Křídla', ready: 'Souhrn' },
+      skinAbout: 'Jen na parádu: každý lak létá stejně.',
+      readyTitle: 'Můžeš letět!',
+      back: 'Zpět', next: 'Dál', done: 'Hotovo',
       stats: { speed: 'Rychlost', accel: 'Zrychlení', handling: 'Ovladatelnost', boost: 'Boost', weight: 'Váha' },
     },
     settings: {

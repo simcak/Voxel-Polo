@@ -108,6 +108,7 @@ export class Menus {
     if (mode === 'online') this.game.openOnline();
     if (mode === 'garage') this.openGarage();
     $('[data-page-title]').textContent = MENU[`${mode}Title`] ?? '';
+    this.screens.menu.querySelector('.menu').classList.toggle('is-wide', mode === 'garage'); // the garage spreads out
     this.refreshChoices();
     this.renderNet();
     this.focusMenu();

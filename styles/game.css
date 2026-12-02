@@ -547,9 +547,15 @@ body {
 .quick__people li small { color: var(--ink-soft); }
 .quick__people li.is-mine { box-shadow: inset 0 0 0 3px var(--ink); }
 
-/* The garage: the turning scooter, its stats (pips round the stock middle), skins and parts */
-.garage__preview { height: 190px; background: linear-gradient(var(--sky-top), var(--sky-horizon)); box-shadow: inset 0 0 0 3px var(--paper-shade); }
+/* The garage, step by step: the turning scooter and its stats (pips round the stock middle) beside the steps and
+   their tiles (a picture of the scooter as it would be); a hovered tile shows what it gains or loses on the bars. */
+.menu.is-wide { width: min(940px, 100%); }
+.garage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+.garage__stage, .garage__pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.garage__preview { height: 250px; background: linear-gradient(var(--sky-top), var(--sky-horizon)); box-shadow: inset 0 0 0 3px var(--paper-shade); }
 .garage__canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.garage__name { margin: 0; font-family: var(--font-display); font-size: 20px; text-transform: uppercase; }
+.garage__about { margin: -6px 0 0; min-height: 2.7em; font-size: var(--fs-small); line-height: 1.35; color: var(--ink-soft); }
 .garage__stats { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
 .garage__stats th { padding: 3px 12px 3px 0; font-weight: 400; text-align: left; color: var(--ink-soft); white-space: nowrap; }
 .garage__stats td { width: 100%; }
@@ -558,10 +564,32 @@ body {
 .stat__bar i.is-on { background: var(--ink-soft); }
 .stat__bar i.is-up { background: var(--ink); }
 .stat__bar i.is-down { background: repeating-linear-gradient(45deg, var(--danger) 0 3px, var(--paper-shade) 3px 6px); }
-.garage__slots { display: flex; flex-direction: column; gap: 16px; }
-.choice--part { align-items: flex-start; }
-.part__pips { font-family: var(--font-display); font-size: 11px; color: var(--ink); }
-.choice--skin { gap: 10px; }
+.stat__bar i.is-gain { box-shadow: inset 0 0 0 3px var(--highlight); animation: blink 0.8s steps(2) infinite; }
+.stat__bar i.is-loss { box-shadow: inset 0 0 0 3px var(--danger); animation: blink 0.8s steps(2) infinite; }
+.garage__steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.garage__step {
+  width: 100%; min-height: 36px; padding: 4px 6px; border: 0; background: var(--paper); color: var(--ink-soft); cursor: pointer;
+  font-family: var(--font-display); font-size: 11px; text-transform: uppercase; box-shadow: inset 0 0 0 3px var(--paper-shade);
+}
+.garage__step.is-done { color: var(--ink); box-shadow: inset 0 -4px 0 0 var(--ink-soft), inset 0 0 0 3px var(--paper-shade); }
+.garage__step[aria-current='step'] { background: var(--accent); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
+.garage__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 8px; border: 0; background: var(--paper); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 3px var(--paper-shade);
+}
+.tile:hover, .tile:focus-visible { box-shadow: inset 0 0 0 3px var(--ink-soft); transform: translateY(-2px); }
+.tile:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
+.tile[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 30%, var(--paper)); box-shadow: inset 0 0 0 3px var(--ink); }
+.tile__pic { display: block; aspect-ratio: 176 / 112; background: linear-gradient(var(--sky-top), var(--sky-horizon)); }
+.tile__pic canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.tile__name { font-family: var(--font-display); font-size: 12px; font-weight: 400; text-transform: uppercase; }
+.tile__chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { padding: 1px 5px; background: var(--ink); color: var(--paper); font-family: var(--font-display); font-size: 10px; }
+.chip--down { background: var(--alert); }
+.garage__summary { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: var(--fs-base); }
+.garage__summary dt { color: var(--ink-soft); }
+.garage__summary dd { margin: 0; font-weight: 600; }
 
 /* End of match */
 .end-title { color: var(--team, var(--ink)); text-shadow: 3px 3px 0 var(--ink); font-size: clamp(28px, 6vw, 40px); text-wrap: balance; }
@@ -597,11 +625,15 @@ body {
   .minimap { height: 88px; }
   .meter__bar { width: 140px; }
   .choices--role { grid-template-columns: minmax(0, 1fr); }
+  .garage { grid-template-columns: minmax(0, 1fr); }
+  .garage__preview { height: 190px; }
+  .garage__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choices--size, .choices--team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .banner.is-shown, .popup, .grade.is-shown { animation-name: fade; animation-timing-function: linear; }
-  .outside { animation: none; }
+  .outside, .stat__bar i.is-gain, .stat__bar i.is-loss { animation: none; }
+  .tile:hover, .tile:focus-visible { transform: none; }
 }
 @keyframes fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

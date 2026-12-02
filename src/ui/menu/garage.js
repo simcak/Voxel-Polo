@@ -1,75 +1,155 @@
-// The garage page of the menu: the skin of your scooter and its parts (engine, body, wings), what they do to its stats,
-// and the scooter itself, turning. Everything is yours from the start; the choice is saved in this browser and goes
-// with you into LAN and ONLINE matches.
+// The garage, step by step like in Mario Kart: the paint (a skin), a part for every slot (garage.slots), then Ready.
+// Each step is a grid of big tiles, each with a picture of your scooter as it would be. Hovering or focusing a tile
+// shows it on the big turning scooter, and the stats change ahead of time (what you would gain or lose). Picking a
+// tile keeps it and goes on to the next step. Back, or Esc, goes a step back; from the first step, home.
 // A part of Menus (ui/Menus.js adds these members to its prototype).
 
 import { CONFIG } from '../../config.js';
+import { SKIN_IDS, kitOf, skinOf } from '../../rules/kits.js';
 import { pipsOf } from '../../rules/gear.js';
-import { SKIN_IDS, skinOf } from '../../rules/kits.js';
 import { ScooterPreview } from '../../render/ScooterPreview.js';
 import { el, fmt } from '../text.js';
 
 const GA = CONFIG.garage;
+const GT = CONFIG.ui.garage;
+const STEPS = ['skin', ...GA.slots, 'ready'];
+const ARROWS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-/** "+2 Speed · −1 Boost": what a part changes (a real minus sign). */
-const pipsText = (pips) => Object.entries(pips).map(([stat, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} ${CONFIG.ui.garage.stats[stat]}`).join(' · ');
+/** "+2 Speed" chips of a part's pips. */
+const chips = (pips) => Object.entries(pips).map(([stat, n]) =>
+  el('span', { class: n > 0 ? 'chip' : 'chip chip--down' }, `${n > 0 ? '+' : '−'}${Math.abs(n)} ${GT.stats[stat]}`));
+
+/** Whether the bar cell at `offset` (−max … +max, 0 is stock) is lit for `pips`. */
+const lit = (offset, pips) => offset === 0 || (pips > 0 && offset > 0 && offset <= pips) || (pips < 0 && offset < 0 && offset >= pips);
 
 export const garagePart = {
   buildGarage() {
     const $ = this.$;
-    const s = this.settings;
     this.preview = new ScooterPreview($('[data-garage-preview]'));
-    const skinBox = $('[data-skin-choices]');
-    this.choices(skinBox, SKIN_IDS.map((id) => ({ id, cls: 'choice--skin', html: '' })), (id) => s.skinId === id, (id) => {
-      s.skinId = id;
-      this.gearChanged();
+    this.garageStep = 0;
+    $('[data-garage-prev]').addEventListener('click', () => this.garageGo(this.garageStep - 1));
+    $('[data-garage-next]').addEventListener('click', () => this.garageGo(this.garageStep + 1));
+    this.stepButtons = STEPS.map((step, i) => el('button', { type: 'button', class: 'garage__step', onclick: () => this.garageGo(i) }, `${i + 1} ${GT.steps[step]}`));
+    $('[data-garage-steps]').replaceChildren(...this.stepButtons.map((b) => el('li', {}, b)));
+    const tiles = $('[data-garage-tiles]');
+    tiles.addEventListener('keydown', (e) => this.tileKeys(e));
+    tiles.addEventListener('mouseleave', () => this.garageShow(null));
+    $('[data-garage]').addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || this.garageStep === 0) return; // on the first step Esc goes home (Menus)
+      e.stopPropagation();
+      this.garageGo(this.garageStep - 1);
     });
-    this.skinButtons = [...skinBox.children];
-    const slots = $('[data-garage-slots]');
-    for (const slot of GA.slots) {
-      const box = el('div', { class: 'choices choices--role' });
-      slots.append(el('fieldset', { class: 'group' }, el('legend', {}, CONFIG.ui.garage.slots[slot]), box));
-      const items = Object.entries(GA.parts[slot]).map(([id, part]) => ({
-        id,
-        cls: 'choice--part',
-        html: `<span class="choice__text"><strong>${part.name}</strong><small>${part.about}</small><small class="part__pips">${pipsText(part.pips)}</small></span>`,
-      }));
-      this.choices(box, items, (id) => s.gear[slot] === id, (id) => {
-        s.gear[slot] = id;
-        this.gearChanged();
-      });
-    }
   },
 
-  /** The garage opened: the skins in today's team colours, the stats, the turning scooter. */
   openGarage() {
-    const team = CONFIG.teams[this.settings.team];
-    SKIN_IDS.forEach((id, i) => {
-      const kit = skinOf(id) ?? team;
-      this.skinButtons[i].innerHTML = `<span class="crest" style="--team:${kit.color}"></span><span>${skinOf(id)?.name ?? CONFIG.ui.garage.teamSkin}</span>`;
-    });
-    this.gearChanged(false);
+    this.garageGo(0, false);
   },
 
   closeGarage() {
     this.preview.stop();
   },
 
-  /** A skin or a part was picked: saved, the server hears it (`tell`), the stats and the scooter change. */
-  gearChanged(tell = true) {
+  /** Goes to step `i`; before the first one or past Ready: home. `focus`: the picked tile (or Done) gets the focus. */
+  garageGo(i, focus = true) {
+    if (i < 0 || i >= STEPS.length) {
+      this.setMode('home');
+      return;
+    }
+    const $ = this.$;
+    this.garageStep = i;
+    const step = STEPS[i];
+    this.stepButtons.forEach((b, k) => {
+      b.classList.toggle('is-done', k < i);
+      if (k === i) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+    });
+    $('[data-garage-prev]').textContent = GT.back;
+    $('[data-garage-next]').textContent = step === 'ready' ? GT.done : GT.next;
+    this.garageShow(null);
+    this.renderTiles(step);
+    if (focus) ($('[data-garage-tiles] .tile[tabindex="0"]') ?? $('[data-garage-next]')).focus({ preventScroll: true });
+  },
+
+  /** The tiles of a step: { id, name, about, pips?, skinId, gear } (the look the scooter would have). */
+  stepItems(step) {
     const s = this.settings;
-    if (tell) this.game.profileChanged();
-    const pips = pipsOf(s.gear);
+    if (step === 'skin') return SKIN_IDS.map((id) => ({ id, name: skinOf(id)?.name ?? GT.teamSkin, about: GT.skinAbout, skinId: id, gear: s.gear }));
+    return Object.entries(GA.parts[step] ?? {}).map(([id, part]) => ({ id, name: part.name, about: part.about, pips: part.pips, skinId: s.skinId, gear: { ...s.gear, [step]: id } }));
+  },
+
+  picked(step) {
+    return step === 'skin' ? this.settings.skinId : this.settings.gear[step];
+  },
+
+  renderTiles(step) {
+    const s = this.settings;
+    const box = this.$('[data-garage-tiles]');
+    if (step === 'ready') {
+      const rows = [['skin', skinOf(s.skinId)?.name ?? GT.teamSkin], ...GA.slots.map((slot) => [slot, GA.parts[slot][s.gear[slot]].name])];
+      box.replaceChildren(el('dl', { class: 'garage__summary' }, ...rows.flatMap(([k, v]) => [el('dt', {}, GT.steps[k]), el('dd', {}, v)])));
+      return;
+    }
+    const picked = this.picked(step);
+    box.replaceChildren(...this.stepItems(step).map((item) => {
+      const on = item.id === picked;
+      const kit = skinOf(item.skinId) ?? kitOf(s.team, s.role);
+      return el('button', {
+        type: 'button', class: 'tile', 'aria-pressed': String(on), tabindex: on ? '0' : '-1',
+        onmouseenter: () => this.garageShow(item), onfocus: () => this.garageShow(item), onclick: () => this.garagePick(step, item.id),
+      },
+      el('span', { class: 'tile__pic' }, this.preview.thumbnail({ kit, team: s.team, loadout: item.gear }, GA.preview.views[step])),
+      el('strong', { class: 'tile__name' }, item.name),
+      item.pips ? el('span', { class: 'tile__chips' }, ...chips(item.pips)) : null);
+    }));
+  },
+
+  garagePick(step, id) {
+    const s = this.settings;
+    if (step === 'skin') s.skinId = id;
+    else s.gear[step] = id;
+    this.game.profileChanged();
+    this.game.sfx.play('click');
+    this.garageGo(this.garageStep + 1);
+  },
+
+  /** Arrow keys move between the tiles (one of them is in the Tab order: the picked one, or the last one visited). */
+  tileKeys(e) {
+    const tiles = [...this.$('[data-garage-tiles]').querySelectorAll('.tile')];
+    const i = tiles.indexOf(document.activeElement);
+    const move = ARROWS[e.key];
+    if (i < 0 || !move) return;
+    e.preventDefault();
+    const next = tiles[(i + move + tiles.length) % tiles.length];
+    tiles.forEach((t) => (t.tabIndex = t === next ? 0 : -1));
+    next.focus();
+  },
+
+  /** The big scooter, its name and the stats as `item` (a tile; null: what is picked) would make them. */
+  garageShow(item) {
+    const s = this.settings;
+    const step = STEPS[this.garageStep];
+    const shown = item ?? this.stepItems(step).find((it) => it.id === this.picked(step)) ?? null;
+    const gear = shown?.gear ?? s.gear;
+    this.preview.show({ team: s.team, role: s.role, skin: skinOf(shown?.skinId ?? s.skinId), loadout: gear });
+    this.$('[data-garage-name]').textContent = shown?.name ?? GT.readyTitle;
+    this.$('[data-garage-about]').textContent = shown?.about ?? GT.note;
+    this.renderStats(pipsOf(s.gear), pipsOf(gear));
+  },
+
+  /** Stat bars round the stock middle: what is picked (`now`), and what a tile would gain or lose (`next`). */
+  renderStats(now, next) {
     const cells = 2 * GA.maxPips + 1;
     this.$('[data-garage-stats]').replaceChildren(...GA.stats.map((stat) => {
-      const bar = el('span', { class: 'stat__bar', role: 'img', 'aria-label': fmt(CONFIG.ui.garage.statValue, { n: pips[stat] }) });
+      const bar = el('span', { class: 'stat__bar', role: 'img', 'aria-label': fmt(GT.statValue, { n: next[stat] }) });
       for (let i = 0; i < cells; i++) {
-        const offset = i - GA.maxPips; // -max … +max, the middle one is stock
-        const on = offset === 0 || (pips[stat] > 0 && offset > 0 && offset <= pips[stat]) || (pips[stat] < 0 && offset < 0 && offset >= pips[stat]);
-        bar.append(el('i', { class: on ? (offset > 0 ? 'is-up' : offset < 0 ? 'is-down' : 'is-on') : '' }));
+        const offset = i - GA.maxPips;
+        const [was, will] = [lit(offset, now[stat]), lit(offset, next[stat])];
+        const good = offset > 0 ? will : !will; // a plus cell lit, or a minus cell gone out
+        const change = was === will ? '' : good ? 'is-gain' : 'is-loss';
+        const state = will ? (offset > 0 ? 'is-up' : offset < 0 ? 'is-down' : 'is-on') : '';
+        bar.append(el('i', { class: `${state} ${change}`.trim() }));
       }
-      return el('tr', {}, el('th', {}, CONFIG.ui.garage.stats[stat]), el('td', {}, bar));
+      return el('tr', {}, el('th', {}, GT.stats[stat]), el('td', {}, bar));
     }));
-    this.preview.show({ team: s.team, role: s.role, skin: skinOf(s.skinId), loadout: s.gear });
   },
 };

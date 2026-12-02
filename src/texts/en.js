@@ -403,9 +403,12 @@ export default {
     cityMap: { north: 'N' }, // the letter of the north on the map of the city
     // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
     garage: {
-      skin: 'Skin', teamSkin: 'Team colours', statValue: '{n} against stock',
+      teamSkin: 'Team colours', statValue: '{n} against stock',
       note: 'Everything here is yours. Parts change how the scooter flies, always something for something; skins are only for show. Online and in LAN your choice counts from the next match.',
-      slots: { engine: 'Engine', body: 'Body', wings: 'Wings' },
+      steps: { skin: 'Paint', engine: 'Engine', body: 'Body', wings: 'Wings', ready: 'Ready' },
+      skinAbout: 'Only for show: every paint flies the same.',
+      readyTitle: 'Ready to fly!',
+      back: 'Back', next: 'Next', done: 'Done',
       stats: { speed: 'Speed', accel: 'Acceleration', handling: 'Handling', boost: 'Boost', weight: 'Weight' },
     },
     settings: {

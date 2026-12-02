@@ -125,14 +125,22 @@
         <button type="button" class="btn btn--primary" data-quick-ready hidden></button>
         <button type="button" class="btn" data-quick-leave hidden data-text="online.leave"></button>
       </div>
-      <div class="garage__preview" data-show="garage" data-garage-preview></div>
-      <table class="garage__stats" data-show="garage" data-garage-stats></table>
-      <fieldset class="group" data-show="garage">
-        <legend data-text="garage.skin"></legend>
-        <div class="choices choices--level" data-skin-choices></div>
-      </fieldset>
-      <div class="garage__slots" data-show="garage" data-garage-slots></div>
-      <p class="lan__note" data-show="garage" data-text="garage.note"></p>
+      <div class="garage" data-show="garage" data-garage>
+        <div class="garage__stage">
+          <div class="garage__preview" data-garage-preview></div>
+          <p class="garage__name" data-garage-name></p>
+          <p class="garage__about" data-garage-about></p>
+          <table class="garage__stats" data-garage-stats></table>
+        </div>
+        <div class="garage__pick">
+          <ol class="garage__steps" data-garage-steps></ol>
+          <div class="garage__tiles" data-garage-tiles></div>
+          <div class="actions">
+            <button type="button" class="btn" data-garage-prev></button>
+            <button type="button" class="btn btn--primary" data-garage-next></button>
+          </div>
+        </div>
+      </div>
       <details class="howto" data-show="home">
         <summary data-text="menu.settings"></summary>
         <div data-menu-settings></div>

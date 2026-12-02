@@ -207,18 +207,40 @@ const offline = {
     check(await game(page, () => document.activeElement?.matches('[data-back]')), 'back on the SOLO page, focus on Back');
   },
 
-  /** The garage: a skin and a part change the stats and the scooter, stay after a reload and fly in the match. */
+  /**
+   * The garage step by step: every step shows a tile with a picture for each choice; hovering a part shows its stats
+   * ahead of time, picking it goes on; Esc goes a step back, Next and Done go through to home. The paint and the part
+   * stay after a reload, the arrow keys move between tiles, and the match flies them.
+   */
   async garagePersists(page) {
+    const [slot, part] = PART;
+    const tiles = page.locator('[data-garage-tiles] .tile');
+    const step = () => game(page, () => window.skyhoop.menus.garageStep);
+    const speed = page.locator('[data-garage-stats] tr').nth(CONFIG.garage.stats.indexOf('speed'));
+    const up = CONFIG.garage.parts[slot][part].pips.speed;
+
     await clickMode(page, 'garage');
     await page.waitForSelector('[data-garage-preview] canvas');
-    await page.locator('[data-skin-choices] .choice').nth(SKIN_IDS.indexOf(SKIN)).click();
-    const [slot, part] = PART;
-    await page.locator('[data-garage-slots] fieldset').nth(CONFIG.garage.slots.indexOf(slot))
-      .locator('.choice').nth(Object.keys(CONFIG.garage.parts[slot]).indexOf(part)).click();
-    const up = CONFIG.garage.parts[slot][part].pips.speed;
-    check((await page.locator('[data-garage-stats] tr').nth(CONFIG.garage.stats.indexOf('speed')).locator('.is-up').count()) === up, `+${up} speed shows`);
+    check(await page.locator('#menu .menu').evaluate((n) => n.classList.contains('is-wide')), 'the garage spreads out');
+    check((await tiles.count()) === SKIN_IDS.length, `step 1: a tile for every paint (${await tiles.count()})`);
+    check((await page.locator('[data-garage-tiles] .tile canvas').count()) === SKIN_IDS.length, 'each with a picture');
+    await tiles.nth(SKIN_IDS.indexOf(SKIN)).click();
+    check((await step()) === 1 + CONFIG.garage.slots.indexOf(slot), 'picking a paint goes on to the engine');
+    const tile = tiles.nth(Object.keys(CONFIG.garage.parts[slot]).indexOf(part));
+    await tile.hover();
+    check((await speed.locator('.is-gain').count()) === up, `hovering shows +${up} speed ahead of time`);
     await page.screenshot({ path: join(OUT, 'e2e-garage.png') });
-    await page.click('[data-back]');
+    await tile.click();
+    await page.mouse.move(0, 0);
+    check((await speed.locator('.is-up').count()) === up && (await speed.locator('.is-gain').count()) === 0, `+${up} speed picked`);
+    await page.keyboard.press('Escape');
+    check((await step()) === CONFIG.garage.slots.indexOf(slot) + 1, 'Esc: a step back');
+    check((await page.locator('[data-garage-tiles] .tile[aria-pressed="true"]').count()) === 1, 'one part picked');
+    while ((await step()) > 0) await page.click('[data-garage-prev]');
+    for (let i = 0; i < CONFIG.garage.slots.length + 1; i++) await page.click('[data-garage-next]');
+    check((await page.locator('.garage__summary').count()) === 1, 'Ready: the summary');
+    await page.click('[data-garage-next]');
+    check((await game(page, () => window.skyhoop.menus.mode)) === 'home', 'Done: home');
     check((await page.locator('[data-garage-preview] canvas').count()) === 0, 'the preview lets its WebGL go');
 
     await page.reload();
@@ -226,8 +248,16 @@ const offline = {
     const saved = await game(page, () => window.skyhoop.settings);
     check(saved.skinId === SKIN && saved.gear[slot] === part, `kept after a reload (${saved.skinId}, ${JSON.stringify(saved.gear)})`);
     await clickMode(page, 'garage');
-    check((await page.locator('[data-skin-choices] .choice[aria-pressed="true"]').count()) === 1, 'one skin picked');
-    await page.click('[data-back]');
+    const picked = page.locator('[data-garage-tiles] .tile[aria-pressed="true"]');
+    check((await picked.count()) === 1 && (await tiles.nth(SKIN_IDS.indexOf(SKIN)).getAttribute('aria-pressed')) === 'true', 'the paint picked');
+    await picked.focus();
+    await page.keyboard.press('ArrowRight');
+    const next = SKIN_IDS[(SKIN_IDS.indexOf(SKIN) + 1) % SKIN_IDS.length];
+    const name = await page.textContent('[data-garage-name]');
+    check(await tiles.nth(SKIN_IDS.indexOf(next)).evaluate((n) => n === document.activeElement), 'an arrow key moves to the next tile');
+    check(name === (CONFIG.scooter.skins[next]?.name ?? CONFIG.ui.garage.teamSkin), `and the scooter shows it (${name})`);
+    await page.keyboard.press('Escape');
+    check((await game(page, () => window.skyhoop.menus.mode)) === 'home', 'Esc on the first step: home');
     await playSolo(page);
     const me = await game(page, () => {
       const p = window.skyhoop.ctx.player;

@@ -80,7 +80,20 @@ export default {
       gunner: { engine: 'sprint', body: 'light', wings: 'glider' },
     },
     // The turning scooter in the garage (src/render/ScooterPreview.js): degrees per second, camera distance and height
-    // (metres of the model), the pixel ratio it renders at.
-    preview: { spin: 40, distance: 4.2, height: 1.6, pixelRatio: 1 },
+    // (metres of the model), the pixel ratio it renders at. The pictures of the tiles (`thumb`: width and height in
+    // pixels) show the scooter alone, looked at in `target` (model metres) from `views` of each step of the garage:
+    // `yaw` degrees round it (0 = from the front), `pitch` degrees above it, `distance` metres away, so the part you
+    // pick is in sight.
+    preview: {
+      spin: 40, distance: 5.4, height: 1.5, pixelRatio: 1,
+      thumb: [176, 112],
+      target: [0, -0.45, 0.2],
+      views: {
+        skin: { yaw: 35, pitch: 16, distance: 3.9 },
+        engine: { yaw: 140, pitch: 18, distance: 5.4 },
+        body: { yaw: 90, pitch: 6, distance: 4.3 },
+        wings: { yaw: 40, pitch: 50, distance: 4.6 },
+      },
+    },
   },
 };
