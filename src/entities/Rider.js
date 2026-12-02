@@ -84,7 +84,7 @@ export class Rider {
     this.trickFresh = 1;              // how much a trick pays (tricks.fatigue): 1 rested, less after a stream of tricks
     this.trickRotation = new THREE.Euler();
     this.drift = { active: false, dir: 0, time: 0, stage: 0 };
-    this.anim = { throw: 0, catch: 0, cheer: 0 };  // one-shot animation timers read by RiderView
+    this.anim = { throw: 0, catch: 0, cheer: 0, spin: 0 }; // one-shot animation timers read by RiderView
     this.charge01 = 0;                // aimed-throw wind-up, set by the player controller
     this.turnRate = 0;
     this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false };

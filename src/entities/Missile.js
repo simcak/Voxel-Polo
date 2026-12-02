@@ -25,6 +25,7 @@ export class Missile extends Ball {
     this.grip = homing.grip;
     this.life = MS.life;
     this.alive = true;
+    this.dodged = false;          // flew through a rival's barrel roll (told once, see Contacts)
   }
 
   /**

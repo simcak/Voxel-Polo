@@ -8,9 +8,15 @@ import { Mirror } from '../../src/net/Mirror.js';
 import { SKIN_IDS } from '../../src/rules/kits.js';
 import { STOCK } from '../../src/rules/gear.js';
 import { arenaMatch } from '../../src/world/Pitch.js';
+import { CONFIG } from '../../src/config.js';
+import { dirFromYawPitch } from '../../src/core/math.js';
+import { packRider, unpackRider } from '../../src/net/protocol.js';
+import * as THREE from 'three';
 
 const SKIN = SKIN_IDS[1];
 const GEAR = { engine: 'turbo', body: 'armour', wings: 'glider' };
+const YAW = 7;                   // index of the yaw in a packed rider (net/protocol.js packRider)
+const TURN = 1;                  // radians the page turned its rider since the kickoff
 
 /** A page: its own Simulation fills the context (balls, events), the mirror plays the server's match on it. */
 function page() {
@@ -60,4 +66,18 @@ test('a hello without parts flies stock', () => {
   const match = arenaMatch('meadow');
   const host = new MatchHost({ ...match, humans: [{ team: match.teams[0], role: 'warden', index: 0, owner: 1, name: 'Plain' }] });
   assert.deepEqual(host.ctx.riders.find((r) => r.owner === 1).loadout, STOCK);
+});
+
+test('a spin-out travels in the snapshot, and a person\'s rider is turned the way their page flies it', () => {
+  const match = arenaMatch('meadow');
+  const slot = { team: match.teams[0], role: 'striker', index: 0 };
+  const host = new MatchHost({ ...match, humans: [{ ...slot, owner: 1, name: 'First' }] });
+  const theirs = host.riderOf(1);
+  theirs.anim.spin = CONFIG.missiles.hit.spin;
+  assert.equal(unpackRider(packRider(theirs)).anim.spin, CONFIG.missiles.hit.spin);
+  const yaw = theirs.yaw + TURN;
+  const state = packRider(theirs);
+  state[YAW] = yaw;
+  host.applyState(1, state);
+  assert.ok(theirs.forward.distanceTo(dirFromYawPitch(yaw, theirs.pitch, new THREE.Vector3())) < 1e-6, 'forward follows the yaw');
 });

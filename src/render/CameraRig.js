@@ -28,6 +28,8 @@ export class CameraRig {
     this.look = new THREE.Vector3(0, 15, 0);
     this.up = UP.clone();     // the camera's up: the rider's up in flight, so the horizon turns over in a loop
     this.shake = 0;
+    this.baseFov = camera.fov; // the field of view the rig eases towards…
+    this.punch = 0;           // …plus a quick kick (degrees) when you hit or are hit
     this.orbitAngle = 0;
     this.setOrbit(CONFIG.arenas[CONFIG.world.defaultArena].orbit, 1);
     this.lookYaw = 0;         // free-look offsets from the rider's heading
@@ -40,6 +42,11 @@ export class CameraRig {
 
   addShake(amount) {
     this.shake = Math.min(1.5, this.shake + amount);
+  }
+
+  /** Kicks the field of view by `degrees` (negative zooms in); it settles at camera.punchDecay. */
+  addPunch(degrees) {
+    this.punch += degrees;
   }
 
   addLook(dYaw, dPitch) {
@@ -195,7 +202,9 @@ export class CameraRig {
     }
     cam.up.copy(this.up);
     cam.lookAt(this.look);
-    const nextFov = damp(cam.fov, fov, 4, dt);
+    this.baseFov = damp(this.baseFov, fov, 4, dt);
+    this.punch = damp(this.punch, 0, C.punchDecay, dt);
+    const nextFov = this.baseFov + this.punch;
     if (Math.abs(nextFov - cam.fov) > 0.01) {
       cam.fov = nextFov;
       cam.updateProjectionMatrix();

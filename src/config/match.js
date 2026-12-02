@@ -98,7 +98,8 @@ export default {
   //   boostRegen (meter per second), boostAxes (boost speeds up the sidestep and the climb by this much instead of
   //   flying at boost speed), reverseSpeed (flies backwards once stopped), drift (false: never drifts),
   //   ownHalfOnly (soft wall at the centre line), tricks (trick key → entry in tricks.list),
-  //   axes (which keys move the rider, see controls.axes), missiles (true: collects beacons and fires missiles).
+  //   axes (which keys move the rider, see controls.axes), missiles (true: collects beacons and fires missiles),
+  //   spinShare (share of a spin-out after a missile or a ram this role suffers, see missiles.hit).
   roles: {
     striker: { icon: 'comet',
       speed: 1.0, turn: 1.0, catchRadius: 2.8, mass: 1.0,
@@ -109,6 +110,7 @@ export default {
       speed: 0.95, turn: 1.1, catchRadius: 3, mass: 1.35,
       idleSpeed: 0, forwardSpeed: 14, strafe: 1.6, climb: 1.5, grip: 7, boostAxes: 1.4, drift: false,
       boostRegen: 0.12, reverseSpeed: 11, ownHalfOnly: true,
+      spinShare: 0.5,           // a hit knocks him off his line, but a missile alone never leaves the goal empty for long
       axes: { throttle: ['down', 'up'], strafe: ['left', 'right'], lift: ['back', 'forward'] },
       holdTime: 7,              // seconds of protected throw-out after catching the Comet, then it is passed for him
       tricks: { rollLeft: 'diveLeft', rollRight: 'diveRight', backflip: 'diveUp', corkscrew: 'diveDown' },

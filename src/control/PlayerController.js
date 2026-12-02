@@ -67,20 +67,22 @@ export class PlayerController {
     this.cruise = false;
   }
 
-  /** Stops any typed action (pause, stun, fall, goal). A beacon being loaded is lost. */
-  interrupt() {
+  /**
+   * Stops any typed action (pause, stun, fall, goal). A beacon being loaded is lost, unless `keepBeacon` (a goal: the
+   * gunner's word has nothing to do with the Comet, so he types on).
+   */
+  interrupt({ keepBeacon = false } = {}) {
     const { ctx } = this;
     const r = ctx.player;
-    ctx.typing.cancel();
     this.aim.cancel();
-    if (this.beacon && r) this.command('load', { beacon: this.beacon.index, success: false });
-    this.beacon = null;
     this.charging = false;
     this.charge = 0;
-    if (r) {
-      r.shield = false;
-      r.charge01 = 0;
-    }
+    if (r) r.charge01 = 0;
+    if (keepBeacon && this.beacon) return;
+    ctx.typing.cancel();
+    if (this.beacon && r) this.command('load', { beacon: this.beacon.index, success: false });
+    this.beacon = null;
+    if (r) r.shield = false;
   }
 
   /** Direction of the crosshair: screen centre, or the cursor when it steers like a joystick. */

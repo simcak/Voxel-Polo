@@ -41,6 +41,7 @@ export class Hud {
       powerFill: $('[data-power] .gauge__fill'),
       powerValue: $('[data-power-value]'),
       vignette: $('[data-vignette]'),
+      hurt: $('[data-hurt]'),
       indicators: $('[data-indicators]'),
       typing: $('[data-typing]'),
       typingLabel: $('[data-typing-label]'),
@@ -194,6 +195,21 @@ export class Hud {
     events.on('missile:hit', ({ rider, by, hadComet }) => {
       if (mine(rider) || mine(by) || hadComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
     });
+    // Hits you land or take: a marker on the crosshair or a red flash, and who it was.
+    events.on('rider:spin', ({ rider, by, cause, hadComet }) => {
+      const ram = cause === 'ram';
+      if (mine(by)) {
+        this.restartAnimation(E.reticle, 'is-hit');
+        this.popup(fmt(ram ? TX.ramConfirm : TX.hitConfirm, { name: rider.name }), 'hit');
+        if (hadComet) this.popup(TX.cometLoose, 'hit');
+      }
+      if (mine(rider)) {
+        this.restartAnimation(E.hurt, 'is-shown');
+        this.popup(fmt(ram ? TX.rammedBy : TX.hitBy, { name: by?.name ?? '' }), 'danger');
+      }
+    });
+    events.on('missile:dodged', ({ rider, by }) => (mine(rider) || mine(by)) && this.popup(TX.dodged));
+    events.on('shield:block', ({ by }) => mine(by) && this.popup(TX.blocked));
     events.on('rider:fell', ({ rider }) => this.feed(fmt(TX.fell, { name: rider.name }), null));
     events.on('foul', ({ fouler, victim }) => {
       this.banner(TX.foul, 'danger');

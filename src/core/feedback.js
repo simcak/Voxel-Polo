@@ -19,6 +19,7 @@ export function bindFeedback(game) {
   const live = () => game.ui !== 'menu';
   const near = (pos, rider) => live() && (rider === ctx.player || pos.distanceTo(ctx.camera.position) < FB.hearRadius);
   const shake = (rider, amount) => rider === ctx.player && game.cameraRig.addShake(amount);
+  const punch = (degrees) => game.cameraRig.addPunch(degrees);
   const mine = (rider) => !!rider && rider === ctx.player;
   const bumpSound = (strength) => (strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
 
@@ -44,9 +45,22 @@ export function bindFeedback(game) {
     shake(rider, FB.shake.missileHit);
   });
   events.on('missile:blast', ({ pos }) => {
-    effects.burst(pos, [P.smoke, P.missileFlame], B.missileBlast);
+    effects.burst(pos, [P.smoke, P.inkSoft], B.missileBlast); // a miss: smoke only, so it never looks like a hit
     if (near(pos, null)) sfx.play('fizzle');
   });
+  // A spin-out (a missile or a ram that landed): whoever caused it hears it wherever they are.
+  events.on('rider:spin', ({ rider, by }) => {
+    if (mine(by)) {
+      sfx.play('hit');
+      shake(by, FB.shake.hitConfirm);
+      punch(FB.punch.hit);
+    }
+    if (mine(rider)) {
+      sfx.play('spin');
+      punch(FB.punch.hurt);
+    }
+  });
+  events.on('missile:dodged', ({ rider, by }) => (mine(rider) || mine(by)) && sfx.play('swing'));
   events.on('bump', ({ a, b, strength, pos }) => {
     effects.burst(pos, [P.paper, P.paperShade], scaled(B.bump, strength));
     if (near(pos, mine(a) ? a : b)) sfx.play(bumpSound(strength));
@@ -98,7 +112,7 @@ export function bindFeedback(game) {
   events.on('drift:start', ({ rider }) => mine(rider) && sfx.play('skid'));
   events.on('drift:stage', ({ rider }) => mine(rider) && sfx.play('spark'));
   events.on('drift:turbo', ({ rider }) => mine(rider) && sfx.play('turbo'));
-  events.on('shield:block', ({ rider }) => near(rider.pos, rider) && sfx.play('bubble'));
+  events.on('shield:block', ({ rider, by }) => (near(rider.pos, rider) || mine(by)) && sfx.play('bubble'));
   events.on('shield:pop', ({ rider }) => near(rider.pos, rider) && sfx.play('pop'));
   events.on('trick:start', ({ rider }) => effects.burst(rider.pos, P.paper, B.trickStart));
   events.on('trick', ({ rider, combo }) => mine(rider) && sfx.play(combo > 1 ? 'combo' : 'trick'));

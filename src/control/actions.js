@@ -267,7 +267,8 @@ export function fireMissile(ctx, rider, target, kind) {
 
 /**
  * A missile hit `rider`: the Comet flies out of his hands (a word he types is lost), a ram is over, he loses speed at
- * once and stays slowed down. The blast throws him sideways and up, never forwards (a hit from behind must not help).
+ * once, spins out and stays slowed down. The blast throws him sideways and up, never forwards (a hit from behind must
+ * not help).
  */
 export function missileHit(ctx, rider, missile) {
   const H = MS.hit;
@@ -284,8 +285,9 @@ export function missileHit(ctx, rider, missile) {
   rider.brakeBy(H.brake);
   rider.push(tmp, H.push);
   rider.slowBy(H.slow, H.slowTime);
-  rider.addRecover(H.recover);
+  rider.spinOut(H.spin);
   rider.stats.hit++;
   missile.shooter.stats.hits++;
   ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone(), hadComet });
+  ctx.events.emit('rider:spin', { rider, by: missile.shooter, cause: 'missile', hadComet });
 }

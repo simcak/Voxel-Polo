@@ -59,6 +59,20 @@ export const knocksPart = {
     this.recover = Math.max(this.recover, seconds);
   },
 
+  /**
+   * Spun out by a missile or a ram that landed: no control while the rider whirls round (anim.spin) for `seconds` ×
+   * the role's spinShare. A drift or a trick is over.
+   */
+  spinOut(seconds) {
+    this.report('spinOut', seconds);
+    const s = seconds * (this.roleCfg.spinShare ?? 1);
+    this.endDrift(false);
+    this.trick = null;
+    this.trickRotation.set(0, 0, 0);
+    this.recover = Math.max(this.recover, s);
+    this.anim.spin = Math.max(this.anim.spin, s);
+  },
+
   /** Hit by a missile: top speed, boost and moves × `factor` for `seconds`. */
   slowBy(factor, seconds) {
     this.report('slowBy', factor, seconds);
@@ -84,7 +98,7 @@ export const knocksPart = {
 
   /** Applies an effect recorded by the server to this (local) rider. */
   applyEffect([name, args]) {
-    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'brakeBy', 'endShove', 'addRecover', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
+    const allowed = ['stunBy', 'clearStun', 'nudge', 'push', 'hitSpeed', 'brakeBy', 'endShove', 'addRecover', 'spinOut', 'slowBy', 'caught', 'reachSucceeded', 'sendToBench', 'placeAt', 'glideTo'];
     if (!allowed.includes(name)) return;
     this[name](...args.map((a) => (Array.isArray(a) ? new THREE.Vector3(...a) : a)));
   },

@@ -256,6 +256,13 @@ export default {
       holdOut: 'Výhoz · {seconds} s',
       autoPass: 'AUTOMATICKÁ PŘIHRÁVKA',
       benched: 'Zpátky ve hře!',
+      hitConfirm: 'ZÁSAH · {name}',
+      ramConfirm: 'NÁRAZ · {name}',
+      hitBy: 'ZÁSAH OD {name}',
+      rammedBy: 'NÁRAZ OD {name}',
+      cometLoose: 'KOMETA VYRAŽENA!',
+      dodged: 'UHNUTO!',
+      blocked: 'ZABLOKOVÁNO',
     },
     actions: {
       throw: 'HOĎ',

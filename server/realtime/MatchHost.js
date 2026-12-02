@@ -92,6 +92,7 @@ export class MatchHost {
     r.vel.set(...o.vel);
     r.yaw = o.yaw;
     r.pitch = o.pitch;
+    r.orient(); // forward, right and up: the push of a hit and the side of a bump depend on them
     r.speed = o.speed;
     if (!benched) {
       r.mode = o.mode;

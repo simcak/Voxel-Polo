@@ -101,7 +101,7 @@ export class RiderView {
       const s = Math.min(1, rider.stun / 0.5); // wobbles hard, then settles
       m.body.rotation.set(Math.sin(time * 11) * 0.55 * s, Math.sin(time * 7) * 0.35 * s, Math.sin(time * 9) * 0.85 * s);
     } else if (rider.mode === 'down') m.body.rotation.set(-Math.PI / 2, 0, 0);
-    else m.body.rotation.set(rider.trickRotation.x, rider.trickRotation.y + this.driftYaw, rider.trickRotation.z);
+    else m.body.rotation.set(rider.trickRotation.x, rider.trickRotation.y + this.driftYaw + rider.anim.spin * A.spin, rider.trickRotation.z); // a spin-out unwinds to a stop
     m.scooter.group.visible = onScooter;
     this.updateJets(rider, time, speed01);
     m.cape.rotation.x = onScooter ? 0.2 + Math.min(speed01, 1.2) * 1.05 + Math.sin(time * 14 + this.bobPhase) * 0.12 * (0.3 + speed01) : 0.15;
@@ -171,7 +171,7 @@ export class RiderView {
     copyPose(t, BASE_POSES.ride);
     blendPose(t, BASE_POSES.hover, 1 - clamp(speed01, 0, 1));
     const a = rider.anim;
-    if (rider.stun > 0) return blendPose(t, ACTION_POSES.flail, 1);
+    if (rider.stun > 0 || a.spin > 0) return blendPose(t, ACTION_POSES.flail, 1);
     if (rider.mode === 'bench') return blendPose(t, ACTION_POSES.bench, 1);
     if (rider.boosting || rider.turbo.time > 0) blendPose(t, ACTION_POSES.tuck, 0.8);
     if (rider.speed < -0.5) blendPose(t, ACTION_POSES.backpedal, 1);

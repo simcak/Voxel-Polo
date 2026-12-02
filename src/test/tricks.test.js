@@ -66,10 +66,14 @@ test('a barrel roll dodges a missile only in its dodge window', () => {
     ctx.missiles = [m];
     return m;
   };
+  let dodged = 0;
+  ctx.events.on('missile:dodged', ({ rider, by }) => rider === a && by === b && dodged++);
   assert.ok(ctx.tricks.start(a, 'rollLeft'));
   const early = missileAt();
   resolveContacts(ctx);
+  resolveContacts(ctx);
   assert.equal(early.alive, true, 'flies through a fresh roll');
+  assert.equal(dodged, 1, 'both sides are told once');
   for (let t = 0; t <= T.list.rollLeft.dodge; t += STEP) a.update(STEP, ctx.pitch);
   assert.ok(a.trick, 'still rolling');
   const late = missileAt();

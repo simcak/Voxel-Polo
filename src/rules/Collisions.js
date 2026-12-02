@@ -13,7 +13,8 @@ const dodged = (rider) => (rider.dodging ? PH.dodgeFactor : 1);
 
 /**
  * Rider-to-rider collisions as mass-weighted impulses. Each rider feels the change of speed the impulse gives
- * them, weighted by where it came from (see `hitFrom`): a wobble, the Comet knocked loose, or a stun. The speed
+ * them, weighted by where it came from (see `hitFrom`): a wobble, the Comet knocked loose, or a stun; a ram that
+ * lands spins the rival out. The speed
  * the scooter keeps changes like in a real crash: head-on both riders brake (or bounce back), from behind you are
  * pushed on, from the side you lose speed and your line. A deliberate ram is aimed, so it hits as hard from behind
  * as from the side (physics.ram). Untouchable riders (typing bubble, a warden's throw-out) are immovable and
@@ -86,6 +87,11 @@ function hit(ctx, victim, other, dir, dv, friendly, rammed) {
     knockComet(ctx, victim, other, dir);
     victim.stunBy(dir, CONFIG.flight.stunTime * 0.7);
     ctx.events.emit('knockdown', { rider: victim, by: other });
+  } else if (ram && felt >= RAM.knockDv && !(victim.hasComet && ctx.comet.secure)) {
+    const hadComet = victim.hasComet;
+    knockComet(ctx, victim, other, dir);
+    victim.spinOut(RAM.spin);
+    ctx.events.emit('rider:spin', { rider: victim, by: other, cause: 'ram', hadComet });
   } else if (felt >= PH.knockDv || (ram && felt >= RAM.knockDv)) {
     if (!ctx.comet.secure) knockComet(ctx, victim, other, dir); // tucked in tight right after a catch
     victim.addRecover(PH.knockRecover);

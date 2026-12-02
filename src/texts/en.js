@@ -255,6 +255,13 @@ export default {
       holdOut: 'Throw-out · {seconds} s',
       autoPass: 'AUTO PASS',
       benched: 'Back in the game!',
+      hitConfirm: 'HIT · {name}',
+      ramConfirm: 'RAMMED · {name}',
+      hitBy: 'HIT BY {name}',
+      rammedBy: 'RAMMED BY {name}',
+      cometLoose: 'COMET LOOSE!',
+      dodged: 'DODGED!',
+      blocked: 'BLOCKED',
     },
     actions: {
       throw: 'THROW',

@@ -59,16 +59,24 @@ function beacons(ctx) {
   }
 }
 
-/** A missile hits the first rival it comes close to. A warden's protected throw-out blocks it; a typing bubble pops. */
+/**
+ * A missile hits the first rival it comes close to. A warden's protected throw-out blocks it; a typing bubble pops;
+ * it flies through a rival in the dodge window of a barrel roll (told once, so both sides see why nothing happened).
+ */
 function missileHits(ctx) {
   for (const m of ctx.missiles) {
     if (!m.alive) continue;
     for (const r of ctx.riders) {
-      if (r.team === m.team || !r.ready || r.invuln > 0 || r.frozen) continue;
+      if (r.team === m.team || !r.ready || r.frozen) continue;
       if (r.pos.distanceTo(m.pos) > MS.hitRadius + (r.untouchable ? MS.bubbleReach : 0)) continue;
+      if (r.invuln > 0) {
+        if (r.dodging && !m.dodged) ctx.events.emit('missile:dodged', { rider: r, by: m.shooter });
+        m.dodged ||= r.dodging;
+        continue;
+      }
       m.alive = false;
       if (r.protectedTime > 0) {
-        ctx.events.emit('shield:block', { rider: r });
+        ctx.events.emit('shield:block', { rider: r, by: m.shooter });
         break;
       }
       if (r.shield) ctx.events.emit('shield:pop', { rider: r });

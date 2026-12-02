@@ -54,7 +54,7 @@ const vec = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 
 // ── Riders ────────────────────────────────────────────────────────────────
 // [id, x,y,z, vx,vy,vz, yaw, pitch, speed, mode, flags, trick, trickT, drift, stun, recover, protected,
-//  scooterX, scooterY, scooterZ, scooterYaw, modeTime, charge, animThrow, animCatch, animCheer, ammo,
+//  scooterX, scooterY, scooterZ, scooterYaw, modeTime, charge, animThrow, animCatch, animCheer, animSpin, ammo,
 //  shove, reach, turnRate, invuln, boost, turbo, slow, slowFactor]
 const FLAG = { boosting: 1, shield: 2, atHalfLine: 4 };
 
@@ -66,7 +66,7 @@ export function packRider(r) {
     r.id, ...vec(r.pos), ...vec(r.vel), r2(r.yaw), r2(r.pitch), r2(r.speed), RIDER_MODES.indexOf(r.mode), flags,
     trick, r2(r.trick?.t ?? 0), drift, r2(r.stun), r2(r.recover), r2(r.protectedTime),
     ...vec(r.scooterPos), r2(r.scooterYaw), r2(r.modeTime), r2(r.charge01),
-    r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r.ammo.length, r2(r.shoveTime), r2(r.reachTime),
+    r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r2(r.anim.spin), r.ammo.length, r2(r.shoveTime), r2(r.reachTime),
     r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), r2(r.slow.time), r2(r.slow.factor),
   ];
 }
@@ -87,7 +87,7 @@ export function unpackRider(a) {
   const drift = n();
   o.drift = { active: drift !== 0, dir: Math.sign(drift), stage: Math.max(0, Math.abs(drift) - 1) };
   Object.assign(o, { stun: n(), recover: n(), protectedTime: n(), scooterPos: v3(), scooterYaw: n(), modeTime: n(), charge01: n() });
-  o.anim = { throw: n(), catch: n(), cheer: n() };
+  o.anim = { throw: n(), catch: n(), cheer: n(), spin: n() };
   Object.assign(o, { ammo: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n(), slow: n(), slowFactor: n() });
   return o;
 }
@@ -118,7 +118,7 @@ export const beaconState = (i) => BEACON_STATES[i] ?? 'hidden';
 /** Events the server forwards to the pages (sound, particles, HUD, and a few that start typing). */
 export const FORWARDED_EVENTS = [
   'catch', 'throw', 'bump', 'knock', 'knockdown', 'foul', 'goal', 'goal:denied', 'match:over',
-  'beacon:spawn', 'beacon:claim', 'missile:load', 'missile:fire', 'missile:hit', 'missile:blast',
+  'beacon:spawn', 'beacon:claim', 'missile:load', 'missile:fire', 'missile:hit', 'missile:blast', 'missile:dodged', 'rider:spin',
   'fumble', 'shield:block', 'shield:pop', 'warden:hold', 'warden:autopass', 'rider:fell', 'solid:bump',
   'penalty:start', 'penalty:go', 'penalty:end',
 ];

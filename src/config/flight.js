@@ -55,7 +55,7 @@ export default {
     restitution: 0.45,
     // How hard a hit feels (m/s × a weight for where it comes from) decides what it does:
     bumpDv: 3,                  // a wobble…
-    knockDv: 7,                 // …the Comet knocked out of the hands…
+    knockDv: 11,                // …the Comet knocked out of the hands (only a real crash: light bumps never do)…
     stunDv: 24,                 // …or a stun
     // From the side a hit throws you off course and knocks the Comet loose; head-on both riders brake hard;
     // from behind it only pushes you on.
@@ -67,9 +67,10 @@ export default {
     bumpRecover: 0.12,          // …and after a light one
     cometKnockSpeed: 12,
     dodgeFactor: 0.35,          // bumps and rams hit this much softer in the dodge window of a barrel roll (tricks.list.*.dodge)
-    // A deliberate ram (shove) is aimed: it counts with this weight from any direction (a chase from behind too) and
-    // knocks the Comet loose from `knockDv` (still never within rules.possession.secure of a catch).
-    ram: { weight: 1, knockDv: 5 },
+    // A deliberate ram (shove) is aimed: it counts with this weight from any direction (a chase from behind too). From
+    // `knockDv` it lands: the rival spins out for `spin` seconds (no control, see missiles.hit) and loses the Comet.
+    // Within rules.possession.secure of a catch it is only a hard bump.
+    ram: { weight: 1, knockDv: 5, spin: 0.8 },
   },
 
   // Ram a rival: the left mouse button when a rival is under the crosshair and close

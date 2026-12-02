@@ -114,6 +114,8 @@ body {
 .reticle.is-aiming i { background: var(--highlight); }
 .reticle.is-looking i { opacity: 0.35; }
 .reticle.is-free { transform: translate(-50%, -50%); }
+.reticle.is-hit i { animation: hit-mark 0.45s steps(6) both; }
+@keyframes hit-mark { 0% { background: var(--danger); transform: scale(2.2); } 60% { background: var(--danger); } }
 .reticle__label,
 .reticle__badge {
   position: absolute;
@@ -219,6 +221,8 @@ body {
 
 .popups { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
 .popup { font-family: var(--font-display); font-size: 20px; color: var(--accent); text-shadow: 3px 3px 0 var(--ink), var(--outline); white-space: nowrap; animation: popup 1.2s steps(10) both; }
+.popup--hit { color: var(--paper); font-size: 24px; animation-duration: 1.8s; }
+.popup--danger { color: var(--danger); font-size: 24px; animation-duration: 1.8s; }
 .popup--notice { font-family: var(--font-read); font-size: var(--fs-base); color: var(--paper); text-shadow: none; padding: 3px 10px; background: var(--ink); animation-duration: 1.8s; }
 @keyframes popup {
   0% { opacity: 0; transform: translateY(10px) scale(0.8); }
@@ -301,6 +305,9 @@ body {
   opacity: 0;
   background: radial-gradient(ellipse at center, transparent 55%, color-mix(in srgb, var(--danger) 60%, transparent) 100%);
 }
+.hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px 50px var(--danger); }
+.hurt.is-shown { animation: hurt 0.6s ease-out both; }
+@keyframes hurt { 0% { opacity: 0.9; } 100% { opacity: 0; } }
 .outside {
   position: absolute;
   top: 76px;

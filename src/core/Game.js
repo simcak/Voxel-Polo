@@ -221,7 +221,7 @@ export class Game {
   bindPlayerEvents() {
     const { ctx, events } = this;
     const interrupt = (rider) => rider && rider === ctx.player && this.playerControl.interrupt();
-    events.on('goal', () => this.playerControl.interrupt());
+    events.on('goal', () => this.playerControl.interrupt({ keepBeacon: true })); // a beacon being typed survives a goal
     events.on('match:over', () => this.playerControl.interrupt());
     for (const type of ['missile:hit', 'knockdown', 'rider:fell']) events.on(type, ({ rider }) => interrupt(rider));
     events.on('knock', ({ victim }) => interrupt(victim));
@@ -376,7 +376,7 @@ export class Game {
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
         effects.trail(r.pos, teamKit(r.team).light, T.bench, true); // sent off: on the way to the bench
       }
-      if (r.mode === 'down' && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars over a fallen rider
+      if ((r.mode === 'down' || r.anim.spin > 0) && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
         effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], CONFIG.feedback.bursts.splash);
       }

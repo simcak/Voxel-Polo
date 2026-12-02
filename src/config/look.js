@@ -111,6 +111,7 @@ export default {
     shove: 0.4,
     walkCycle: 0.55,            // seconds per step pair
     cheer: 2.5,
+    spin: 14,                   // rad/s a spun-out rider whirls round at the start (it unwinds to a stop as control returns)
   },
 
   // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),
@@ -119,7 +120,9 @@ export default {
   feedback: {
     hearRadius: 55,
     goodTyping: 0.7,            // typing quality that sounds good
-    shake: { missileFire: 0.25, missileHit: 1, fall: 1.2, perDv: 1 / 12 },
+    shake: { missileFire: 0.25, missileHit: 1.3, hitConfirm: 0.35, fall: 1.2, perDv: 1 / 12 },
+    // A spin-out you caused (hit) or suffered (hurt) kicks the field of view by this many degrees for a moment.
+    punch: { hit: -5, hurt: 8 },
     celebrate: { afterGoal: 1, matchOver: 6 }, // seconds the stands celebrate: beyond match.goalCelebration; the winner
     bursts: {
       catch: { count: 10, speed: 4, life: 0.4, gravity: 0 },
@@ -141,7 +144,7 @@ export default {
     },
     // Trails and sparks every frame: chances per frame, lives in seconds. Drift sparks per stage, dust before the
     // first stage; jets of others boosting (scooter.exhaust: how often), stalling, on the way to the bench; dizzy
-    // stars over a fallen rider (a second); the flying Comet above minSpeed m/s.
+    // stars over a fallen or spun-out rider (a second); the flying Comet above minSpeed m/s.
     trails: {
       sparkChance: 0.6, dust: { chance: 0.35, life: 0.18 }, boost: 0.4, stall: { chance: 0.5, life: 0.5 }, bench: 0.5,
       dazeRate: 10, comet: { minSpeed: 10, life: 0.35 },
@@ -160,6 +163,7 @@ export default {
     freeLookReturn: 5,          // how fast the view swings back after free look
     freeLookMaxPitch: 70,
     trackSharpness: 7,          // how fast the view turns towards a missile you fired
+    punchDecay: 9,              // how fast a field-of-view kick (feedback.punch) settles
     // A warden over the water of his crease sees more: the camera pulls back and the view widens (fov: degrees more),
     // the same all the way to his goal (and behind it), blending back to normal over `fade` metres beyond the
     // crease line; `blend` smooths it over time.
