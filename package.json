@@ -1,7 +1,7 @@
 {
   "name": "skyhoop",
   "version": "1.0.0",
-  "description": "SKYHOOP - a 3D broom sport for the browser, solo against bots or together on a local network",
+  "description": "SKYHOOP - an arcade flying sport on scooters for the browser: solo against bots, on a LAN or online",
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs",
@@ -12,7 +12,6 @@
     "balance": "node balance.mjs",
     "test:e2e": "node src/test/e2e/run.mjs",
     "test:e2e:server": "node src/test/e2e/run.mjs --server",
-    "test:integration": "node src/test/e2e/integration.mjs",
     "shots": "node src/test/e2e/screenshots.mjs"
   },
   "dependencies": {

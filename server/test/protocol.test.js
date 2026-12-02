@@ -1,0 +1,63 @@
+// The server's match (MatchHost) and a page's mirror of it agree on who flies which rider, on what scooter: the setup a
+// page gets, and the roster when people come and go mid-match.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MatchHost } from '../realtime/MatchHost.js';
+import { Simulation } from '../../src/core/Simulation.js';
+import { Mirror } from '../../src/net/Mirror.js';
+import { SKIN_IDS } from '../../src/rules/kits.js';
+import { STOCK } from '../../src/rules/gear.js';
+import { arenaMatch } from '../../src/world/Pitch.js';
+
+const SKIN = SKIN_IDS[1];
+const GEAR = { engine: 'turbo', body: 'armour', wings: 'glider' };
+
+/** A page: its own Simulation fills the context (balls, events), the mirror plays the server's match on it. */
+function page() {
+  const ctx = {};
+  new Simulation(ctx);
+  return new Mirror(ctx);
+}
+
+const view = (riders) => riders.map((r) => ({ id: r.id, human: !!r.human, skinId: r.skinId ?? null, gear: r.loadout }));
+
+test('a page builds the line-up of the server: people on their skin and parts, bots on theirs', () => {
+  const match = arenaMatch('meadow');
+  const slot = { team: match.teams[0], role: 'striker', index: 0 };
+  const host = new MatchHost({ ...match, humans: [{ ...slot, owner: 1, name: 'First', skinId: SKIN, gear: GEAR }] });
+  const mirror = page();
+  mirror.setup(host.setupMessage(), 2, () => {});
+  const [server, mine] = [host.ctx.riders, mirror.ctx.riders];
+  assert.deepEqual(mine.map((r) => r.id), server.map((r) => r.id), 'the same riders in the same order');
+  for (const [i, r] of server.entries()) assert.deepEqual(mine[i].loadout, r.loadout, `rider ${r.id}: the same parts`);
+  const first = mine.find((r) => r.name === 'First');
+  assert.ok(first.human, 'a person, with a name tag');
+  assert.equal(first.skinId, SKIN);
+  assert.deepEqual(first.loadout, GEAR);
+  assert.ok(first.perf.speed > 1, 'and the parts fly: the turbo is faster at the top');
+});
+
+test('mid-match a person takes over a bot and leaves again: the roster rebuilds just that scooter', () => {
+  const match = arenaMatch('colosseum');
+  const host = new MatchHost({ ...match, humans: [] });
+  const mirror = page();
+  mirror.setup(host.setupMessage(), 1, () => {});
+  const slot = { team: match.teams[1], role: 'gunner', index: 0 };
+  const taken = host.join(2, { name: 'Second', skinId: SKIN, gear: GEAR }, slot);
+  assert.ok(taken);
+  const before = view(mirror.ctx.riders);
+  assert.deepEqual(mirror.applyRoster(host.roster()).map((r) => r.id), [taken.id], 'only their scooter changed');
+  const theirs = mirror.ctx.riders.find((r) => r.id === taken.id);
+  assert.deepEqual([theirs.name, theirs.human, theirs.skinId, theirs.loadout], ['Second', true, SKIN, GEAR]);
+  host.leave(2);
+  assert.deepEqual(mirror.applyRoster(host.roster()).map((r) => r.id), [taken.id]);
+  assert.equal(theirs.human, false, 'a bot again');
+  assert.equal(theirs.skinId, null, 'in the team colours');
+  assert.deepEqual(view(mirror.ctx.riders).filter((r) => r.id !== taken.id), before.filter((r) => r.id !== taken.id), 'everybody else untouched');
+});
+
+test('a hello without parts flies stock', () => {
+  const match = arenaMatch('meadow');
+  const host = new MatchHost({ ...match, humans: [{ team: match.teams[0], role: 'warden', index: 0, owner: 1, name: 'Plain' }] });
+  assert.deepEqual(host.ctx.riders.find((r) => r.owner === 1).loadout, STOCK);
+});
