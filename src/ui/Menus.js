@@ -38,8 +38,12 @@ export class Menus {
     for (const [key, node] of Object.entries(this.screens)) node.hidden = key !== name;
     const home = { menu: '[data-menu-settings]', pause: '[data-pause-settings]' }[name];
     if (home) this.settingsPanel.mountIn(this.$(home));
-    if (name === 'menu') this.renderNet();
-    this.screens[name]?.querySelector('[data-autofocus]:not([hidden])')?.focus({ preventScroll: true });
+    if (name === 'menu') {
+      this.renderNet();
+      this.focusMenu(); // the page of a mode hides the mode buttons, so not the first [data-autofocus]
+    } else {
+      this.screens[name]?.querySelector('[data-autofocus]:not([hidden])')?.focus({ preventScroll: true });
+    }
   }
 
   hideAll() {
@@ -106,8 +110,7 @@ export class Menus {
     $('[data-page-title]').textContent = MENU[`${mode}Title`] ?? '';
     this.refreshChoices();
     this.renderNet();
-    const first = mode === 'home' ? $('[data-mode]') : $('[data-back]');
-    first.focus({ preventScroll: true });
+    this.focusMenu();
     this.screens.menu.querySelector('.menu').scrollTop = 0;
   }
 
@@ -139,9 +142,8 @@ export class Menus {
     if (this.mode === 'garage') this.preview.update(dt);
   }
 
-  /** Focuses the first thing of the menu page. */
+  /** Focuses the first thing of the menu page: the first mode at home, Back on the page of a mode. */
   focusMenu() {
-    if (this.screens.menu.hidden) return;
     (this.mode === 'home' ? this.$('[data-mode]') : this.$('[data-back]')).focus({ preventScroll: true });
   }
 
