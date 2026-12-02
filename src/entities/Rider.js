@@ -81,6 +81,7 @@ export class Rider {
     this.trick = null;
     this.combo = 0;
     this.comboTimer = 0;
+    this.trickFresh = 1;              // how much a trick pays (tricks.fatigue): 1 rested, less after a stream of tricks
     this.trickRotation = new THREE.Euler();
     this.drift = { active: false, dir: 0, time: 0, stage: 0 };
     this.anim = { throw: 0, catch: 0, cheer: 0 };  // one-shot animation timers read by RiderView
@@ -142,6 +143,11 @@ export class Rider {
 
   get reaching() {
     return this.reachTime > 0;
+  }
+
+  /** In the dodge window at the start of a barrel roll: missiles miss, bumps and rams are softer. */
+  get dodging() {
+    return this.invuln > 0 && !!this.trick?.def.dodge;
   }
 
   /** Share of the top speed left: hit by a missile (slowed down for a while). */

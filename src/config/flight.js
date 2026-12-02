@@ -66,7 +66,7 @@ export default {
     knockRecover: 0.35,         // seconds without control after a hard bump…
     bumpRecover: 0.12,          // …and after a light one
     cometKnockSpeed: 12,
-    dodgeFactor: 0.35,          // bumps and rams hit this much softer during a barrel roll
+    dodgeFactor: 0.35,          // bumps and rams hit this much softer in the dodge window of a barrel roll (tricks.list.*.dodge)
     // A deliberate ram (shove) is aimed: it counts with this weight from any direction (a chase from behind too) and
     // knocks the Comet loose from `knockDv` (still never within rules.possession.secure of a catch).
     ram: { weight: 1, knockDv: 5 },

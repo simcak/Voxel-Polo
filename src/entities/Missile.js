@@ -34,7 +34,7 @@ export class Missile extends Ball {
   home(dt) {
     const t = this.target;
     if (!t) return;
-    if (!t.ready || (t.invuln > 0 && !(this.grip && t.trick?.def.dodge))) {
+    if (!t.ready || (t.invuln > 0 && !(this.grip && t.dodging))) {
       this.target = null;
       return;
     }

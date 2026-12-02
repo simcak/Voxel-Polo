@@ -26,7 +26,7 @@ const travel = (p) => 1 - (1 - p) ** 3;
 /**
  * Scooter tricks and warden dives. A trick rotates the rider's body (not the flight path),
  * may move the rider a set distance (shift sideways, rise up or down), stretch the catch radius,
- * fill the boost meter and chain into combos.
+ * fill the boost meter (less and less while you keep tricking, see tricks.fatigue) and chain into combos.
  */
 export class Tricks {
   constructor(events) {
@@ -40,7 +40,7 @@ export class Tricks {
     // The sideways direction is fixed when the trick starts, so turning mid-roll does not bend it.
     const side = new THREE.Vector3().copy(rider.right).multiplyScalar(def.dir ?? 1);
     rider.trick = { key: name, def, t: 0, done: 0, side };
-    if (def.dodge) rider.invuln = Math.max(rider.invuln, def.duration);
+    if (def.dodge) rider.invuln = Math.max(rider.invuln, def.dodge); // only the start of a roll dodges: it needs timing
     rider.endDrift(false);
     this.events.emit('trick:start', { rider, def });
     return true;
@@ -49,6 +49,7 @@ export class Tricks {
   update(rider, dt) {
     rider.comboTimer -= dt;
     if (rider.comboTimer <= 0) rider.combo = 0;
+    rider.trickFresh = Math.min(1, rider.trickFresh + T.fatigue.recover * dt);
     const trick = rider.trick;
     if (!trick) return;
     if (!rider.ready) {
@@ -75,10 +76,12 @@ export class Tricks {
       rider.trickRotation.set(0, 0, 0);
       rider.cooldowns.trick = def.cooldown;
       if (def.recover && !trick.caught) rider.recover = Math.max(rider.recover, def.recover); // only a missed save costs control
-      if (!def.boost) return; // saves are not tricks: no combo, no boost
+      if (def.carry) rider.vel.addScaledVector(trick.side, def.carry); // a dive slides on instead of stopping dead
+      if (!def.boost || rider.speed < T.minSpeed) return; // saves are not tricks, and hovering tricks pay nothing
       rider.combo = Math.min(rider.combo + 1, T.maxCombo);
       rider.comboTimer = T.comboWindow;
-      const gain = def.boost * rider.combo;
+      const gain = def.boost * rider.combo * rider.trickFresh;
+      rider.trickFresh = Math.max(0, rider.trickFresh - T.fatigue.cost);
       rider.boost = Math.min(1, rider.boost + gain);
       rider.stats.tricks++;
       this.events.emit('trick', { rider, label: def.label, combo: rider.combo, gain });

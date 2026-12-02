@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { DEG, clamp, lerp, pick, pitchOf, rand, randIn, wrapAngle, yawOf } from '../core/math.js';
 import { BRAINS } from './aiBrains.js';
+import { trickFor } from './Tricks.js';
 import { bestShotSpot, fireMissile, isProtectedWarden, loadMissile, throwAt } from './actions.js';
 
 const F = CONFIG.flight;
@@ -125,17 +126,18 @@ export class AIController {
     i.throttle = Math.abs(wrapAngle(yawOf(to) - r.yaw)) < AI.walk.facing * DEG ? 1 : AI.walk.slow;
   }
 
-  /** A rival missile closing in fast: a barrel roll, as often as the level dodges. */
+  /** A rival missile closing in fast: a barrel roll, as often as the level dodges (a warden's roll keys are dives). */
   considerDodge(r, m, level) {
     const D = AI.dodge;
-    if (m.dodgeCooldown > 0 || r.trick || !DODGES.length || r.shield) return;
+    const dodges = DODGES.filter((k) => CONFIG.tricks.list[trickFor(r, k)]?.dodge);
+    if (m.dodgeCooldown > 0 || r.trick || !dodges.length || r.shield) return;
     for (const s of this.ctx.missiles) {
       if (s.team === r.team || !s.alive) continue;
       const d = s.pos.distanceTo(r.pos);
       if (d > D.range) continue;
       if (s.vel.dot(away.subVectors(r.pos, s.pos).normalize()) < D.closing) continue;
       m.dodgeCooldown = D.cooldown;
-      if (Math.random() < level.dodgeChance) this.ctx.tricks.start(r, pick(DODGES));
+      if (Math.random() < level.dodgeChance) this.ctx.tricks.start(r, pick(dodges));
       return;
     }
   }

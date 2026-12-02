@@ -111,20 +111,28 @@ export default {
   // Keys of this list are bound in controls.keys (or mapped per role in roles.*.tricks).
   // axis: roll | pitch | yaw | corkscrew. shape: 'spin' (full turn) or 'lean' (out and back by `angle` degrees).
   // shift: metres moved sideways during the trick (dir decides the side). rise: metres up (negative = down).
-  // dodge: missiles miss you and bumps are softer. reach: catch radius multiplier. recover: seconds without control after.
+  // dodge: seconds at the start of the trick in which missiles miss you and bumps are softer (it needs timing).
+  // reach: catch radius multiplier. recover: seconds without control after. carry: m/s the rider keeps sliding on along
+  // the shift when the trick ends.
+  // boost: meter a trick pays × the combo, only at minSpeed or faster (no tricks for boost while hovering). Every paid
+  // trick tires you: the pay is × a freshness (1 = rested) that drops by fatigue.cost per trick and comes back at
+  // fatigue.recover per second, so a stream of tricks pays less and less.
   tricks: {
     comboWindow: 1.6,
     maxCombo: 5,
+    minSpeed: 14,
+    fatigue: { cost: 0.35, recover: 0.2 },
     list: {
-      rollLeft: { axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
-      rollRight: { axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
+      rollLeft: { axis: 'roll', dir: -1, duration: 0.5, cooldown: 0.5, boost: 0.07, dodge: 0.25, shift: 5.5 },
+      rollRight: { axis: 'roll', dir: 1, duration: 0.5, cooldown: 0.5, boost: 0.07, dodge: 0.25, shift: 5.5 },
       backflip: { axis: 'pitch', dir: 1, duration: 0.9, cooldown: 0.4, boost: 0.16, rise: 3 },
       corkscrew: { axis: 'corkscrew', dir: 1, duration: 0.8, cooldown: 0.5, boost: 0.2 },
-      // Warden saves: a quick dive that stretches the catch radius, then a short recovery.
-      diveLeft: { axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
-      diveRight: { axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, shift: 6.5, reach: 1.8, recover: 0.1 },
-      diveUp: { axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.4, cooldown: 0.45, boost: 0, rise: 5.5, reach: 1.8, recover: 0.1 },
-      diveDown: { axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.4, cooldown: 0.45, boost: 0, rise: -5.5, reach: 1.8, recover: 0.1 },
+      // Warden saves: a quick, long dive along the goal that stretches the catch radius and slides on (carry); a missed
+      // one costs a short recovery.
+      diveLeft: { axis: 'roll', shape: 'lean', angle: 70, dir: -1, duration: 0.32, cooldown: 0.15, boost: 0, shift: 9, carry: 10, reach: 1.7, recover: 0.15 },
+      diveRight: { axis: 'roll', shape: 'lean', angle: 70, dir: 1, duration: 0.32, cooldown: 0.15, boost: 0, shift: 9, carry: 10, reach: 1.7, recover: 0.15 },
+      diveUp: { axis: 'pitch', shape: 'lean', angle: 50, dir: 1, duration: 0.32, cooldown: 0.15, boost: 0, rise: 5.5, reach: 1.7, recover: 0.15 },
+      diveDown: { axis: 'pitch', shape: 'lean', angle: 50, dir: -1, duration: 0.32, cooldown: 0.15, boost: 0, rise: -5.5, reach: 1.7, recover: 0.15 },
     },
   },
 };

@@ -9,7 +9,7 @@ const n = new THREE.Vector3();
 const push = new THREE.Vector3();
 const mid = new THREE.Vector3();
 /** Barrel rolls soften bumps and rams: a well-timed roll keeps the Comet in your hands. */
-const dodged = (rider) => (rider.trick?.def.dodge ? PH.dodgeFactor : 1);
+const dodged = (rider) => (rider.dodging ? PH.dodgeFactor : 1);
 
 /**
  * Rider-to-rider collisions as mass-weighted impulses. Each rider feels the change of speed the impulse gives
