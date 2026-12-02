@@ -1,5 +1,5 @@
-// The scenarios of the game in Chromium: npm run test:e2e (the build opened from the disk: SOLO, the garage, the flight
-// round a city), npm run test:e2e:server (two pages against the real server: the LAN lobby, an ONLINE quick match).
+// The scenarios of the game in Chromium: npm run test:e2e (the build opened from the disk: SOLO, the garage, the secret
+// flight round a city), npm run test:e2e:server (two pages against the real server: the LAN lobby, an ONLINE quick match).
 //   E2E_ONLY=soloMatch,garagePersists runs just those.
 import { join } from 'node:path';
 import { CONFIG } from '../../config.js';
@@ -53,14 +53,22 @@ async function tabTo(page, selector) {
   throw new Error(`Tab never reached ${selector}`);
 }
 
-/** The free flight over the city of `arena` from its end screen, then Esc, the pause and back to the menu. */
+/** The secret of the end screen is not shown anywhere: nothing on the page names the flight or the code. */
+async function flightHidden(page) {
+  const text = (await page.textContent('#end')).toLowerCase();
+  check(!text.includes(CONFIG.ui.flyCode.toLowerCase()), 'the code is a secret');
+  for (const arena of ARENAS) {
+    const city = CONFIG.arenas[arena].roam?.city;
+    if (city) check(!text.includes(city.toLowerCase()), `the end screen says nothing of ${city}`);
+  }
+}
+
+/** The free flight over the city of `arena`, typed on its end screen (ui.flyCode), then Esc, the pause and the menu. */
 async function flyAround(page, arena) {
   await playSolo(page, arena);
   await endSolo(page);
-  const button = page.locator('[data-fly-around]');
-  check(await button.isVisible(), `${arena}: the end screen offers the flight`);
-  check((await button.textContent()).includes(CONFIG.arenas[arena].roam.city), `${arena}: the button names the city`);
-  await button.click();
+  await flightHidden(page);
+  await page.keyboard.type(CONFIG.ui.flyCode);
   await waitForUi(page, 'playing');
   check((await game(page, () => window.skyhoop.sim.phase)) === 'roam', 'just flying: no match');
   check(await game(page, () => document.querySelector('#hud').classList.contains('is-roam')), 'the HUD of the flight');
@@ -138,7 +146,9 @@ const offline = {
     await page.screenshot({ path: join(OUT, 'e2e-solo.png') });
     await endSolo(page);
     check(await page.isVisible('#end [data-end-title]'), 'the end screen');
-    check(await page.isHidden('[data-fly-around]'), 'a meadow has no city to fly round');
+    await flightHidden(page);
+    await page.keyboard.type(CONFIG.ui.flyCode);
+    check((await game(page, () => window.skyhoop.ui)) === 'over', 'the code does nothing on a meadow: no city to fly round');
     await page.click('[data-again]');
     await waitForUi(page, 'playing');
     check((await game(page, () => Object.values(window.skyhoop.ctx.match.score).every((s) => s === 0))), 'Play again: a new match');
@@ -224,6 +234,31 @@ const offline = {
       return { skinId: p.skinId, loadout: p.loadout, speed: p.perf.speed };
     });
     check(me.skinId === SKIN && me.loadout[slot] === part && me.speed > 1, `the match flies them (${JSON.stringify(me)})`);
+  },
+
+  /** A gunner typing the word of a beacon types on through a goal (the word has nothing to do with the Comet). */
+  async beaconSurvivesGoal(page) {
+    await game(page, () => (window.skyhoop.settings.role = 'gunner'));
+    await playSolo(page);
+    await page.waitForFunction(() => window.skyhoop.ctx.beacons.some((b) => b.free));
+    await game(page, () => {
+      const { ctx } = window.skyhoop;
+      ctx.player.pos.copy(ctx.beacons.find((b) => b.free).pos);
+    });
+    await page.waitForFunction(() => window.skyhoop.ctx.typing.active);
+    const state = () => game(page, () => {
+      const { ctx, playerControl } = window.skyhoop;
+      const p = ctx.player;
+      return { typing: ctx.typing.active, claimed: p.claiming?.claimedBy === p, shield: p.shield, beacon: !!playerControl.beacon };
+    });
+    const before = await state();
+    check(before.typing && before.claimed && before.shield && before.beacon, `typing the word of a beacon (${JSON.stringify(before)})`);
+    await game(page, () => {
+      const { ctx } = window.skyhoop;
+      ctx.events.emit('goal', { team: ctx.match.teams[1], scorer: null, points: 1 });
+    });
+    const after = await state();
+    check(JSON.stringify(after) === JSON.stringify(before), `still typing it after a goal (${JSON.stringify(after)})`);
   },
 
   /** The end screen of the Colosseum: a flight over Rome. */

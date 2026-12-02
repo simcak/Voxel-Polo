@@ -248,7 +248,6 @@ export default {
       kickoffAttack: 'You attack the {other} goal',
       needComet: 'You need the Comet to pass or shoot',
       mapEdge: 'Edge of {city} · turn back',
-      flyAround: 'Fly around {city}',
       rocket: 'ROCKET START!',
       goodStart: 'GOOD START',
       stall: 'STALLED!',

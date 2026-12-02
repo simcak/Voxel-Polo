@@ -249,7 +249,6 @@ export default {
       kickoffAttack: 'Útočíš na bránu týmu {other}',
       needComet: 'K přihrávce nebo střele potřebuješ Kometu',
       mapEdge: 'Okraj města {city} · otoč to',
-      flyAround: 'Proletět se nad městem {city}',
       rocket: 'RAKETOVÝ START!',
       goodStart: 'DOBRÝ START',
       stall: 'ZADRHNUTO!',

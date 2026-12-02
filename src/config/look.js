@@ -269,6 +269,7 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
+    flyCode: 'iddqd',           // typed on the end screen of an arena with a city: a free flight round it (a secret)
     // The map of the city on the HUD in free flight: one picture of the whole map at `metresPerPixel`, its ground
     // sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per `hillStep` metres, at most
     // `hillShadeMax`). It shows `radius` metres round you on `size` px, north up (its letter `northSize` px, bold). Its own high-contrast colours, the same in every city: ground and town darker than the
