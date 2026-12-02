@@ -324,7 +324,7 @@ export class Hud {
     const secondsToGround = p.vel.y < 0 ? height / -p.vel.y : Infinity;
     E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * G.warnShare && secondsToGround < G.warnTime);
     this.updateReticle(charge);
-    this.updateIndicators();
+    this.updateIndicators(roam);
     if (this.frame % 2 === 0) (roam ? this.cityMap : this.minimap).draw();
   }
 
@@ -370,14 +370,17 @@ export class Hud {
     if (E.reticleLabel.dataset.kind !== kind) E.reticleLabel.dataset.kind = kind;
   }
 
-  /** Markers over important objects on screen, arrows at the edge for those off screen. */
-  updateIndicators() {
+  /**
+   * Markers over important objects on screen, arrows at the edge for those off screen. Flying round a city (`roam`) only
+   * your scooter after a fall: the Comet and the beacons lie in the arena then, nothing to go for.
+   */
+  updateIndicators(roam) {
     const { ctx } = this;
     const p = ctx.player;
     const cam = ctx.camera;
     const items = [];
     if (p.mode === 'walk' || p.mode === 'down') items.push({ id: 'scooter', pos: v.copy(p.scooterPos).setY(p.scooterPos.y + G.standHeight).clone() });
-    else {
+    else if (!roam) {
       if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
       if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
       // A gunner sees every beacon; a rival missile closing in on you gets an arrow at the edge of the screen.

@@ -66,6 +66,7 @@ async function flyAround(page, arena) {
   check(await game(page, () => document.querySelector('#hud').classList.contains('is-roam')), 'the HUD of the flight');
   await page.waitForFunction(() => document.querySelector('[data-place]').textContent.trim() !== '');
   check(await page.isVisible('[data-citymap]'), 'the map of the city');
+  check((await page.locator('[data-indicators] .indicator:visible').count()) === 0, 'nothing of the match to go for');
   await page.screenshot({ path: join(OUT, `e2e-fly-${arena}.png`) });
   await pauseByEsc(page);
   check(await page.isHidden('[data-guide-box]'), 'no role to guide over the city');
