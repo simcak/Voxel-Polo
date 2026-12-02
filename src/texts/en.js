@@ -77,7 +77,7 @@ export default {
     meadow: { name: 'Meadow' },
     colosseum: {
       name: 'Colosseum',
-      roam: { city: 'Roma', arenaLabel: 'Colosseum' },
+      roam: { city: 'Roma' },
       city: {
         districts: [
           { name: 'Forum Romanum' },
@@ -133,7 +133,7 @@ export default {
     },
     krakow: {
       name: 'Tauron Arena Kraków',
-      roam: { city: 'Kraków', arenaLabel: 'Tauron Arena' },
+      roam: { city: 'Kraków' },
       city: {
         districts: [
           { name: 'Old Town' },
@@ -248,9 +248,7 @@ export default {
       kickoffAttack: 'You attack the {other} goal',
       needComet: 'You need the Comet to pass or shoot',
       mapEdge: 'Edge of {city} · turn back',
-      compass: '{name} · {distance}',
-      metres: '{n} m',
-      kilometres: '{n} km',
+      flyAround: 'Fly around {city}',
       rocket: 'ROCKET START!',
       goodStart: 'GOOD START',
       stall: 'STALLED!',
@@ -296,7 +294,7 @@ export default {
       penaltyShoot: 'Penalty shot · aim and throw · {seconds} s',
       penaltyKeep: 'Penalty shot against you · save it!',
       penaltyWatch: 'Penalty shot · {name} shoots',
-      roam: 'Free flight over {city} · the arrow shows the way to {arena}',
+      roam: 'Free flight over {city} · {pause} for the menu',
     },
     howto: [
       'Throw the red Comet through the rival goal, the big floating <=>, from outside the shallow water in front of it (from the water it bounces off). The nearer the middle, the more points: only the one holding the Comet sees the rings. The frames and the penalty benches are solid.',
@@ -396,6 +394,7 @@ export default {
       find: 'Find a match', ready: 'I am ready', unready: 'Not yet', leave: 'Leave the line-up',
       isReady: 'ready', waiting: 'waiting', bots: '+ {n} bots',
     },
+    cityMap: { north: 'N' }, // the letter of the north on the map of the city
     // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
     garage: {
       skin: 'Skin', teamSkin: 'Team colours', statValue: '{n} against stock',

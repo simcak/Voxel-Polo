@@ -91,4 +91,17 @@ export const matchPart = {
   changeTeamRole() {
     this.backToPage();
   },
+
+  /**
+   * End screen "Fly around the city" (an arena with a city): just flying, alone in this page, from over its main square.
+   * A LAN place is kept (the host's next match takes you back in); the menu is in the pause.
+   */
+  flyAround() {
+    const s = this.settings;
+    this.detachNet();
+    this.useSim(this.localSim);
+    this.localSim.setupRoam({ arena: this.ctx.pitch.arena, name: TX.playerName, skinId: s.skinId, gear: s.gear });
+    this.sfx.unlock();
+    this.enterPlay();
+  },
 };

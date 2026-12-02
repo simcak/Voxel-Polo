@@ -260,13 +260,12 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    // The map of the city (the HUD in free flight, the full map M and the phone's): one picture of the whole map at
-    // `metresPerPixel`, its ground sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per
-    // `hillStep` metres, at most `hillShadeMax`). The HUD shows `radius` metres round you on `size` px, north up (`north`
-    // px for its letter). Its own high-contrast colours, the same in every city: ground and town darker than the
+    // The map of the city on the HUD in free flight: one picture of the whole map at `metresPerPixel`, its ground
+    // sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per `hillStep` metres, at most
+    // `hillShadeMax`). It shows `radius` metres round you on `size` px, north up (its letter `northSize` px, bold). Its own high-contrast colours, the same in every city: ground and town darker than the
     // scenery, houses and landmarks with an edge, water filled, the arena strong.
     cityMap: {
-      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, north: 12,
+      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, northSize: 12, northWeight: 700,
       colors: {
         ground: '#8eab5c', town: '#c7ad7b', plaza: '#ddd6c6', house: '#a2603e', houseEdge: '#5c3523', wall: '#5b4e3f',
         landmark: '#f6eedc', landmarkEdge: '#2b2a3a', water: '#4e9fd3', waterEdge: '#2b6593', arena: '#e9a21b', arenaEdge: '#2b2a3a',

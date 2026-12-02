@@ -35,6 +35,7 @@ export const hintKeys = () => ({
   typePass: keysFor('typePass'),
   look: [KEYS.buttons[CONFIG.controls.freeLookButtons[0]], keysFor('freeLook')].filter(Boolean).join(' / '),
   dives: ['rollLeft', 'rollRight', 'backflip', 'corkscrew'].map(keysFor).join(' '),
+  pause: keysFor('pause'),
   wardenUp: wardenKeys('lift')[1],
   wardenDown: wardenKeys('lift')[0],
   wardenLeft: wardenKeys('strafe')[0],

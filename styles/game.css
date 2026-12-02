@@ -315,25 +315,11 @@ body {
 }
 @keyframes blink { 50% { opacity: 0.4; } }
 
-/* Free flight: no score or pitch map yet; the city map, a compass to the arena and the name of the place below you. */
+/* Free flight over a city: no score or pitch map; the city map and the name of the place below you. */
 .hud.is-roam .scoreboard,
 .hud.is-roam .minimap { display: none; }
 .citymap { display: none; image-rendering: auto; }
 .hud.is-roam .citymap { display: block; }
-.compass {
-  position: absolute;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 14px;
-  font-family: var(--font-display);
-  font-size: 14px;
-  white-space: nowrap;
-}
-.compass__arrow { display: inline-block; color: var(--accent); font-size: 18px; text-shadow: 2px 2px 0 var(--ink); }
 .place {
   position: absolute;
   top: 118px;

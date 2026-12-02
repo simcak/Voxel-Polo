@@ -78,7 +78,7 @@ export default {
     meadow: { name: 'Louka' },
     colosseum: {
       name: 'Koloseum',
-      roam: { city: 'Řím', arenaLabel: 'Koloseum' },
+      roam: { city: 'Řím' },
       city: {
         districts: [
           { name: 'Forum Romanum' },
@@ -134,7 +134,7 @@ export default {
     },
     krakow: {
       name: 'Tauron Arena Kraków',
-      roam: { city: 'Krakov', arenaLabel: 'Tauron Arena' },
+      roam: { city: 'Krakov' },
       city: {
         districts: [
           { name: 'Staré Město' },
@@ -249,9 +249,7 @@ export default {
       kickoffAttack: 'Útočíš na bránu týmu {other}',
       needComet: 'K přihrávce nebo střele potřebuješ Kometu',
       mapEdge: 'Okraj města {city} · otoč to',
-      compass: '{name} · {distance}',
-      metres: '{n} m',
-      kilometres: '{n} km',
+      flyAround: 'Proletět se nad městem {city}',
       rocket: 'RAKETOVÝ START!',
       goodStart: 'DOBRÝ START',
       stall: 'ZADRHNUTO!',
@@ -297,7 +295,7 @@ export default {
       penaltyShoot: 'Trestné střílení · miř a hoď · {seconds} s',
       penaltyKeep: 'Trestné střílení proti tobě · chyť to!',
       penaltyWatch: 'Trestné střílení · střílí {name}',
-      roam: 'Volný let nad městem {city} · šipka ukazuje cestu do arény {arena}',
+      roam: 'Volný let nad městem {city} · {pause} pro menu',
     },
     howto: [
       'Hoď červenou Kometu soupeřovou bránou, velkým vznášejícím se <=>, zpoza mělké vody před ní (z vody se odrazí). Čím blíž středu, tím víc bodů: kruhy vidí jen ten, kdo drží Kometu. Rámy a trestné lavice jsou pevné.',
@@ -396,6 +394,7 @@ export default {
       find: 'Najít zápas', ready: 'Jsem připraven', unready: 'Ještě ne', leave: 'Opustit sestavu',
       isReady: 'připraven', waiting: 'čeká', bots: '+ boti: {n}',
     },
+    cityMap: { north: 'S' }, // the letter of the north on the map of the city
     // The garage (src/ui/menu/garage.js); the parts themselves are under garage.parts below.
     garage: {
       skin: 'Skin', teamSkin: 'Barvy týmu', statValue: '{n} oproti sériovému',

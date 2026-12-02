@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
@@ -12,8 +11,6 @@ const TX = UI.texts;
 const ACT = UI.actions;
 const G = CONFIG.ground;
 const MS = CONFIG.missiles;
-const KM = 1000;                 // metres: the distance to the arena reads in kilometres from here on…
-const ROUND_M = 10;              // …and closer, in steps of this many metres
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -58,9 +55,6 @@ export class Hud {
       reticle: $('[data-reticle]'),
       reticleLabel: $('[data-reticle-label]'),
       look: $('[data-look]'),
-      compass: $('[data-compass]'),
-      compassArrow: $('[data-compass-arrow]'),
-      compassText: $('[data-compass-text]'),
       place: $('[data-place]'),
     };
     this.el.look.textContent = TX.look;
@@ -264,7 +258,6 @@ export class Hud {
 
     const roam = phase === 'roam';
     E.hud.classList.toggle('is-roam', roam);
-    E.compass.hidden = !roam || !p;
     E.place.hidden = !roam || !p;
     if (roam && p) this.updateRoam(p);
     const m = ctx.match;
@@ -335,19 +328,11 @@ export class Hud {
     if (this.frame % 2 === 0) (roam ? this.cityMap : this.minimap).draw();
   }
 
-  /** Free flight: an arrow at the top points the way to the arena, and the name of the place you fly over. */
+  /** Free flight over a city: the name of the place you fly over. */
   updateRoam(p) {
     const E = this.el;
     const region = this.ctx.pitch.region;
     const R = region.cfg.roam;
-    this.ctx.camera.getWorldDirection(camDir);
-    const toArena = Math.atan2(-this.ctx.camera.position.x, -this.ctx.camera.position.z);
-    const turn = wrapAngle(toArena - Math.atan2(camDir.x, camDir.z));
-    E.compassArrow.style.transform = `rotate(${-turn}rad)`;
-    const d = Math.hypot(p.pos.x, p.pos.z);
-    const distance = d < KM ? fmt(TX.metres, { n: Math.round(d / ROUND_M) * ROUND_M }) : fmt(TX.kilometres, { n: (d / KM).toFixed(1) });
-    const text = fmt(TX.compass, { name: R.arenaLabel, distance });
-    if (E.compassText.textContent !== text) E.compassText.textContent = text;
     let place = '';
     let best = R.labelRadius;
     for (const l of region.labels) {

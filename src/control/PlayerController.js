@@ -477,10 +477,10 @@ export class PlayerController {
     return lines.slice(0, 3);
   }
 
-  /** Riding around the city: the way to the arena, the way back on after a fall. */
+  /** Flying around a city: how to get back to the menu, the way back on after a fall. */
   roamHints(r) {
     const R = this.ctx.pitch.region.cfg.roam;
-    const lines = [{ key: 'roam', vars: { city: R.city, arena: R.arenaLabel } }];
+    const lines = [{ key: 'roam', vars: { city: R.city } }];
     if (r.mode === 'walk' || r.mode === 'down') lines.unshift({ key: 'fallen' });
     return lines;
   }
