@@ -58,21 +58,21 @@ export default {
   // +z forward, y up from the seat). Parts work like the bench parts: a box has a size and a centre `at`; a profile
   // is a side outline [z, y] extruded `width` across (centred on `at`[0] = x); a cylinder has a radius, a length along
   // its `axis` and a centre. Parts of different colours never share a face. Colours: team | teamLight | teamShade
-  // (the rider's kit) or a key of `colors`.
+  // (the rider's kit) or a key of `colors`. An `id` lets a part of the garage (garage.parts.*.look) hide it.
   scooter: {
     colors: { seat: '#2b2a3a', metal: '#c4cad4', dark: '#3a3848', nozzle: '#5d5a73', glass: '#33465c' },
     parts: [
       { profile: [[-1.2, -0.72], [-1.2, -0.42], [0.55, -0.42], [1.25, -0.4], [1.75, -0.5], [1.35, -0.7], [-0.95, -0.78]], width: 0.86, at: [0], color: 'team' }, // hull
       { size: [0.88, 0.04, 1.7], at: [0, -0.42, -0.3], color: 'teamLight' },              // deck stripe
       { size: [0.38, 0.38, 1.25], at: [0, -0.23, -0.35], color: 'seat' },                 // seat
-      { profile: [[0.28, -0.42], [0.28, -0.08], [0.75, -0.12], [1.5, -0.42]], width: 0.62, at: [0], color: 'teamShade' }, // cowl
+      { id: 'cowl', profile: [[0.28, -0.42], [0.28, -0.08], [0.75, -0.12], [1.5, -0.42]], width: 0.62, at: [0], color: 'teamShade' },
       { size: [0.5, 0.16, 0.05], at: [0, 0.0, 0.82], color: 'glass' },                    // windscreen
       { size: [0.1, 0.34, 0.1], at: [0, 0.07, 0.68], color: 'dark' },                     // steering column
       { size: [0.76, 0.06, 0.07], at: [0, 0.24, 0.72], color: 'metal' },                  // handlebar…
       { size: [0.13, 0.08, 0.09], at: [0.33, 0.24, 0.72], color: 'dark', mirror: true },  // …and its grips
       { size: [0.12, 0.1, 1.5], at: [0.58, -0.56, -0.05], color: 'dark', mirror: true },  // missile rails
-      { cylinder: 0.15, length: 0.45, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },   // rear thrusters…
-      { cylinder: 0.17, length: 0.06, axis: 'z', at: [0.24, -0.56, -1.55], color: 'nozzle', mirror: true }, // …their nozzles
+      { id: 'thrusters', cylinder: 0.15, length: 0.45, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },   // rear thrusters…
+      { id: 'nozzles', cylinder: 0.17, length: 0.06, axis: 'z', at: [0.24, -0.56, -1.55], color: 'nozzle', mirror: true }, // …their nozzles
       { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, 0.75], color: 'dark' },  // lift jets under the hull
       { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, -0.6], color: 'dark' },
       { profile: [[-1.18, -0.42], [-1.18, -0.1], [-0.88, -0.42]], width: 0.06, at: [0], color: 'teamLight' }, // tail fin
@@ -92,8 +92,8 @@ export default {
     },
     rails: [[0.58, -0.43, 0], [-0.58, -0.43, 0]], // where the loaded missiles sit (left and right)
     exhaust: 0.6,               // chance per frame of an exhaust puff behind a boosting rival
-    // Skins from crafting and the shops (ids: SKIN_IDS in shared/src/constants.js; DEFAULT = the team kit). They paint
-    // the scooter only, in the city and in matches, and change nothing else. `colors` repaints parts of `colors` above.
+    // Skins picked in the garage (ids: SKIN_IDS in src/rules/kits.js; DEFAULT = the team kit). They paint
+    // the scooter only and change nothing else. `colors` repaints parts of `colors` above.
     skins: {
       SUNSET: { color: '#ff7a3d', shade: '#c4492a', light: '#ffd8a8' },
       MINT: { color: '#3fc8a0', shade: '#24997a', light: '#c8fbe9' },
@@ -197,8 +197,6 @@ export default {
     water: '#8fd4ea',
     waterLight: '#c6ecf7',
     wood: '#b98a5a',
-    // The phone's own screens, the same in both themes: text on its dark bars, a video, the LIVE badge, the game card.
-    device: { onDark: '#fff', screen: '#000', live: '#c4302b', cardFrom: '#3a6db2', cardTo: '#2b2a3a', cardChip: '#e8b830' },
     woodDark: '#8a6440',
     stand: '#fffaf0',
     standShade: '#eadfc9',
@@ -239,18 +237,9 @@ export default {
     accent: '#f2b33d',
     danger: '#e5534b',
     alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
-    // Reading panels (phone, dialogues, outcomes, shops), WCAG AA contrast against `surface`. good / neutral / bad
-    // colour the verdicts (always together with an icon and a word).
-    light: {
-      surface: '#fffaf0', surfaceAlt: '#f3e9d6', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a',
-      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#1f5fbf', focus: '#1f5fbf',
-      good: '#1e7a46', neutral: '#5d5a73', bad: '#b3261e', onBad: '#ffffff', warning: '#8a5a00', overlay: 'rgba(31, 29, 43, 0.55)',
-    },
-    dark: {
-      surface: '#1f1d2b', surfaceAlt: '#2b2a3a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14',
-      accent: '#f2b33d', onAccent: '#1f1d2b', link: '#8fc1ff', focus: '#8fc1ff',
-      good: '#5fd18b', neutral: '#b9b5c8', bad: '#ff8a80', onBad: '#1f1d2b', warning: '#ffcf66', overlay: 'rgba(8, 8, 14, 0.7)',
-    },
+    // The tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA contrast against `surface`.
+    light: { surface: '#fffaf0', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
+    dark: { surface: '#1f1d2b', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
   },
 
   audio: {
@@ -271,25 +260,24 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    // The map of the city (the HUD in free flight, the full map M and the phone's): one picture of the whole map at
-    // `metresPerPixel`, its ground sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per
-    // `hillStep` metres, at most `hillShadeMax`). The HUD shows `radius` metres round you on `size` px, north up (`north`
-    // px for its letter). Its own high-contrast colours, the same in every city: ground and town darker than the
+    // The map of the city on the HUD in free flight: one picture of the whole map at `metresPerPixel`, its ground
+    // sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per `hillStep` metres, at most
+    // `hillShadeMax`). It shows `radius` metres round you on `size` px, north up (its letter `northSize` px, bold). Its own high-contrast colours, the same in every city: ground and town darker than the
     // scenery, houses and landmarks with an edge, water filled, the arena strong.
     cityMap: {
-      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, north: 12,
+      size: 176, radius: 420, metresPerPixel: 3, hillShade: 0.12, hillStep: 15, hillShadeMax: 0.55, sample: 4, northSize: 12, northWeight: 700,
       colors: {
         ground: '#8eab5c', town: '#c7ad7b', plaza: '#ddd6c6', house: '#a2603e', houseEdge: '#5c3523', wall: '#5b4e3f',
         landmark: '#f6eedc', landmarkEdge: '#2b2a3a', water: '#4e9fd3', waterEdge: '#2b6593', arena: '#e9a21b', arenaEdge: '#2b2a3a',
       },
     },
-    // Everything that is read rather than glanced at (phone, dialogues, outcomes, panels, hints) uses a highly legible
-    // font; the pixel fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16, the phone 15),
-    // scaled by the player's font size (settings.fontScale, one of `steps`, in the pause menu).
+    // Everything that is read rather than glanced at (menus, guides, hints, tips) uses a highly legible font; the pixel
+    // fonts stay for big titles and HUD numbers. Base sizes in px (WCAG: at least 16), scaled by the player's font size
+    // (settings.fontScale, one of `steps`, in the settings).
     fontRead: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', 'Lexend', 'Segoe UI', system-ui, sans-serif",
-    fontSize: { base: 16, phone: 15, small: 14, title: 22 },
+    fontSize: { base: 16, small: 14 },
     fontScale: { default: 1, steps: [0.9, 1, 1.15, 1.3] },
-    // Colours of the reading panels: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
+    // Colours of the tips: 'auto' follows the system (prefers-color-scheme). See palette.light / palette.dark.
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
     // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
     settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },

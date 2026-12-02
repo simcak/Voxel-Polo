@@ -1,8 +1,43 @@
 import { CONFIG } from '../config.js';
-import { RIDER_MODES } from '../../shared/src/constants.js';
 
-// Wire format shared by the LAN server (Node) and the page. Plain JSON, numbers rounded.
+// Wire format shared by the server (Node) and the page. Plain JSON `{ t: MSG.X, ...payload }`, numbers rounded.
 // Riders travel as flat arrays (see RIDER), everything that points at a rider or a missile uses ids, a beacon its index.
+
+/**
+ * Every message between the page and the server. Page → server: `hello` { name, skinId, gear, locale } (who flies, sent
+ * again when the garage changes); the LAN lobby (`lan:join`, `lan:claim` { slot | null }, `lan:options` { options },
+ * `lan:start`, `lan:leave`); the ONLINE line-up (`quick:join` { arena, role }, `quick:ready` { ready }, `quick:leave`);
+ * in a match the own rider (`state` { r }), a ball command (`cmd` { name, payload }) and `leave` (a bot flies on).
+ * Server → page: `welcome` { you, name }, `lobby` (LAN), `quick` (the ONLINE line-up), and the match: `start`
+ * { setup, you }, `snap`, `roster` { riders } (who plays which rider now) and `end` { stats }.
+ */
+export const MSG = Object.freeze({
+  HELLO: 'hello',
+  LAN_JOIN: 'lan:join',
+  LAN_CLAIM: 'lan:claim',
+  LAN_OPTIONS: 'lan:options',
+  LAN_START: 'lan:start',
+  LAN_LEAVE: 'lan:leave',
+  QUICK_JOIN: 'quick:join',
+  QUICK_READY: 'quick:ready',
+  QUICK_LEAVE: 'quick:leave',
+  STATE: 'state',
+  CMD: 'cmd',
+  LEAVE: 'leave',
+  WELCOME: 'welcome',
+  LOBBY: 'lobby',
+  QUICK: 'quick',
+  START: 'start',
+  SNAP: 'snap',
+  ROSTER: 'roster',
+  END: 'end',
+});
+
+/** What a rider does (packRider's mode). */
+export const RIDER_MODES = Object.freeze(['fly', 'down', 'walk', 'mount', 'bench']);
+
+/** An ONLINE line-up: nobody in it · people join and a countdown runs · its match is on. */
+export const QUICK_PHASES = Object.freeze(['IDLE', 'GATHERING', 'RUNNING']);
 
 export const NET = {
   path: CONFIG.server.wsPath,
@@ -12,7 +47,6 @@ export const NET = {
   maxExtrapolate: 0.2,        // seconds balls are predicted ahead of the last snapshot
 };
 
-const MODES = RIDER_MODES;
 const TRICKS = Object.keys(CONFIG.tricks.list);
 const BEACON_STATES = ['hidden', 'free', 'claimed'];
 export const r2 = (v) => Math.round(v * 100) / 100;
@@ -29,7 +63,7 @@ export function packRider(r) {
   const trick = r.trick ? TRICKS.indexOf(r.trick.key ?? keyOf(r.trick.def)) + 1 : 0;
   const drift = r.drift.active ? r.drift.dir * (r.drift.stage + 1) : 0;
   return [
-    r.id, ...vec(r.pos), ...vec(r.vel), r2(r.yaw), r2(r.pitch), r2(r.speed), MODES.indexOf(r.mode), flags,
+    r.id, ...vec(r.pos), ...vec(r.vel), r2(r.yaw), r2(r.pitch), r2(r.speed), RIDER_MODES.indexOf(r.mode), flags,
     trick, r2(r.trick?.t ?? 0), drift, r2(r.stun), r2(r.recover), r2(r.protectedTime),
     ...vec(r.scooterPos), r2(r.scooterYaw), r2(r.modeTime), r2(r.charge01),
     r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r.ammo.length, r2(r.shoveTime), r2(r.reachTime),
@@ -42,7 +76,7 @@ export function unpackRider(a) {
   let i = 0;
   const n = () => a[i++];
   const v3 = () => [n(), n(), n()];
-  const o = { id: n(), pos: v3(), vel: v3(), yaw: n(), pitch: n(), speed: n(), mode: MODES[n()] ?? 'fly' };
+  const o = { id: n(), pos: v3(), vel: v3(), yaw: n(), pitch: n(), speed: n(), mode: RIDER_MODES[n()] ?? 'fly' };
   const flags = n();
   o.boosting = !!(flags & FLAG.boosting);
   o.shield = !!(flags & FLAG.shield);
@@ -129,9 +163,9 @@ export function teamSlots() {
 }
 
 /**
- * Where a player who wants `role` sits in the line-up of an arena: on the team with fewer people (the first one on a
+ * Where a player who wants `role` sits in an ONLINE line-up: on the team with fewer people (the first one on a
  * tie), in that role when a place of it is free there, else in the first free place of that team; null when every
- * place is taken. The server's arena and the mocks seat people the same way.
+ * place is taken. The server seats people of an ONLINE line-up this way.
  * @param {{ team: string, role: string, index: number }[]} seats @param {string[]} teams @param {string} role
  */
 export function pickSeat(seats, teams, role) {

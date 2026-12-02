@@ -96,7 +96,7 @@ export class PlayerController {
   clearIntent() {
     const i = this.ctx.player.intent;
     i.yaw = i.pitch = i.throttle = i.strafe = i.lift = 0;
-    i.boost = i.reverse = i.run = false;
+    i.boost = i.reverse = false;
   }
 
   /** No control this frame (menu, end screen, paused LAN match). */
@@ -172,17 +172,13 @@ export class PlayerController {
 
     this.clearIntent();
     if (r.frozen) return; // standing still through a penalty shot
-    const city = this.ctx.pitch.open; // riding around the city: parking and running are for there
     if (r.mode === 'walk') {
       i.yaw = yaw;
       i.pitch = pitch;
       i.throttle = input.axis('back', 'forward');
       i.strafe = input.axis('left', 'right');
-      i.run = city && input.isDown('run');
-      if (city && input.wasPressed('park')) r.unpark();
       return;
     }
-    if (city && input.wasPressed('park') && r.park(this.ctx.pitch)) return;
     if (!r.ready) return;
     i.yaw = r.upsideDown ? -yaw : yaw; // on your back, the mouse still turns the way the screen does
     i.pitch = pitch;                   // (the rider scales both down while coasting, flight.recoverTurn)
@@ -481,13 +477,11 @@ export class PlayerController {
     return lines.slice(0, 3);
   }
 
-  /** Riding around the city: the way to the arena; parking low and slow, on foot running and the way back on. */
+  /** Flying around a city: how to get back to the menu, the way back on after a fall. */
   roamHints(r) {
     const R = this.ctx.pitch.region.cfg.roam;
-    const lines = [{ key: 'roam', vars: { city: R.city, arena: R.arenaLabel } }];
-    if (r.mode === 'walk' && r.parked) lines.unshift({ key: 'parked' });
-    else if (r.mode === 'walk' || r.mode === 'down') lines.unshift({ key: 'fallen' });
-    else if (r.canPark(this.ctx.pitch)) lines.push({ key: 'park' });
+    const lines = [{ key: 'roam', vars: { city: R.city } }];
+    if (r.mode === 'walk' || r.mode === 'down') lines.unshift({ key: 'fallen' });
     return lines;
   }
 

@@ -1,23 +1,27 @@
 // @ts-check
-// The realtime hub: one websocket per page at NET.path on the same port as REST. `hello { token, locale }` signs a page
-// in as a player (world, arena, notifications). Messages go by their `t`; anything unknown is dropped. The match
-// protocol of the game (state, cmd) goes to the match of the arena the page plays in.
+// The realtime hub: one websocket per page at NET.path. `hello` says who flies (name, skin); the LAN lobby, the ONLINE
+// line-ups and the match a page plays in get their own messages; anything unknown or too frequent is dropped, and too
+// many drops close the connection.
 import { WebSocketServer } from 'ws';
-import { NET } from '../../src/net/protocol.js';
+import { MSG, NET } from '../../src/net/protocol.js';
 import { SERVER_CONFIG } from '../config.js';
+import { readProfile } from '../profile.js';
+import { LanRoom } from './LanRoom.js';
+import { QuickMatches } from './QuickMatch.js';
+import { messageLimiter } from './rateLimit.js';
 
 const R = SERVER_CONFIG.realtime;
 const OPEN = 1;
-const MATCH_MESSAGES = new Set(['state', 'cmd']);
+const LAN = [MSG.LAN_CLAIM, MSG.LAN_OPTIONS, MSG.LAN_START];
+const ROOM = [MSG.QUICK_READY, MSG.QUICK_LEAVE, MSG.STATE, MSG.CMD, MSG.LEAVE];
 
 /** One page on the websocket. `id` is its number in the match protocol (`you`, rider owner). */
 export class Connection {
   constructor(id, ws) {
     this.id = id;
     this.ws = ws;
-    this.playerId = null;   // after hello { token }
-    this.match = null;      // the arena whose match this page plays in
-    this.world = null;      // the WorldHost the player flies in
+    this.profile = readProfile({}, id); // until its hello
+    this.room = null;       // the LAN lobby or the ONLINE line-up it is in
     this.violations = [];   // times of dropped messages
   }
 
@@ -26,18 +30,15 @@ export class Connection {
   }
 }
 
-/**
- * @param {import('fastify').FastifyInstance} app
- * @param {{ handlers?: Record<string, (conn: Connection, msg: any) => void>, onClose?: (conn: Connection) => void }} [extra]
- */
-export function createHub(app, extra = {}) {
-  const wss = new WebSocketServer({ server: app.server, path: NET.path, maxPayload: R.maxPayloadBytes });
+/** @param {import('node:http').Server} server */
+export function createHub(server) {
+  const wss = new WebSocketServer({ server, path: NET.path, maxPayload: R.maxPayloadBytes });
   /** @type {Map<number, Connection>} */
   const conns = new Map();
+  const lan = SERVER_CONFIG.lan.enabled ? new LanRoom() : null;
+  const quick = new QuickMatches();
+  const allow = messageLimiter(NET.stateRate, R);
   let nextId = 1;
-  const handlers = { ...extra.handlers };
-  const closers = extra.onClose ? [extra.onClose] : [];
-  const tickers = [];
 
   wss.on('connection', (ws) => {
     const conn = new Connection(nextId++, ws);
@@ -53,22 +54,25 @@ export function createHub(app, extra = {}) {
     });
     ws.on('close', () => {
       conns.delete(conn.id);
-      for (const fn of closers) fn(conn);
+      conn.room?.remove(conn);
     });
   });
 
   function dispatch(conn, msg) {
-    if (hub.allow && !hub.allow(conn, msg)) return dropped(conn);
-    if (MATCH_MESSAGES.has(msg.t)) {
-      if (conn.match) conn.match.handle(conn, msg);
-      return;
-    }
-    const handler = handlers[msg.t];
-    if (handler) handler(conn, msg);
+    if (!allow(conn, msg)) return dropped(conn);
+    if (msg.t === MSG.HELLO) {
+      conn.profile = readProfile(msg, conn.id);
+      conn.send({ t: MSG.WELCOME, you: conn.id, name: conn.profile.name });
+      conn.room?.profileChanged();
+    } else if (msg.t === MSG.LAN_JOIN && lan) lan.join(conn);
+    else if (msg.t === MSG.LAN_LEAVE && lan) lan.remove(conn);
+    else if (LAN.includes(msg.t) && lan && conn.room === lan) lan.handle(conn, msg);
+    else if (msg.t === MSG.QUICK_JOIN) quick.join(conn, msg.arena, msg.role);
+    else if (ROOM.includes(msg.t)) conn.room?.handle(conn, msg);
     else dropped(conn);
   }
 
-  /** A dropped message: too many in a short time closes the connection. */
+  /** A dropped message: too many in a short time close the connection. */
   function dropped(conn) {
     const now = Date.now();
     const window = R.violationWindowSec * 1000;
@@ -77,39 +81,18 @@ export function createHub(app, extra = {}) {
     if (conn.violations.length > R.maxViolations) conn.ws.close(R.closeCode);
   }
 
-  const hub = {
-    wss,
+  return {
     conns,
-    /** Set by the realtime modules: rate limits per message type. */
-    allow: /** @type {null | ((conn: Connection, msg: any) => boolean)} */ (null),
-    on(type, handler) {
-      handlers[type] = handler;
-    },
-    onClose(fn) {
-      closers.push(fn);
-    },
-    /** Every connection of a player (a player may have more pages open). */
-    connectionsOf(playerId) {
-      return [...conns.values()].filter((c) => c.playerId === playerId);
-    },
-    /** The players with a page signed in now. */
-    players() {
-      return new Set([...conns.values()].map((c) => c.playerId).filter(Boolean));
-    },
-    /** Notifications, wallet, inbox and restrictions go only to the player they belong to. */
-    sendToPlayer(playerId, t, payload) {
-      for (const c of hub.connectionsOf(playerId)) c.send({ t, ...payload });
-    },
+    lan,
+    quick,
+    /** The clock of the lobby, the line-ups and their matches. */
     tick(elapsed) {
-      for (const fn of tickers) fn(elapsed);
-    },
-    onTick(fn) {
-      tickers.push(fn);
+      lan?.tick(elapsed);
+      quick.tick(elapsed);
     },
     close() {
       for (const c of conns.values()) c.ws.terminate();
       wss.close();
     },
   };
-  return hub;
 }

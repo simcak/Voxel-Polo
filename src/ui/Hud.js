@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { wrapAngle } from '../core/math.js';
 import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
@@ -12,8 +11,6 @@ const TX = UI.texts;
 const ACT = UI.actions;
 const G = CONFIG.ground;
 const MS = CONFIG.missiles;
-const KM = 1000;                 // metres: the distance to the arena reads in kilometres from here on…
-const ROUND_M = 10;              // …and closer, in steps of this many metres
 const v = new THREE.Vector3();
 const toItem = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -58,20 +55,8 @@ export class Hud {
       reticle: $('[data-reticle]'),
       reticleLabel: $('[data-reticle-label]'),
       look: $('[data-look]'),
-      compass: $('[data-compass]'),
-      compassArrow: $('[data-compass-arrow]'),
-      compassText: $('[data-compass-text]'),
       place: $('[data-place]'),
-      prompt: $('[data-prompt]'),
-      phone: $('[data-phone]'),
-      restriction: $('[data-restriction]'),
-      challenge: $('[data-challenge]'),
-      restrictionText: $('[data-restriction-text]'),
-      restrictionHint: $('[data-restriction-hint]'),
-      phoneCount: $('[data-phone-count]'),
     };
-    this.el.phone.querySelector('[data-phone-icon]').innerHTML = pixelIcon('phone', 24);
-    this.el.restriction.querySelector('[data-restriction-icon]').innerHTML = pixelIcon('lock', 20);
     this.el.look.textContent = TX.look;
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
@@ -226,58 +211,6 @@ export class Hud {
     node.classList.add(cls);
   }
 
-  /** Unpaid taxes in free flight: the boost greys out with a lock, slower flight is said, the way to pay is shown. */
-  updateRestriction(limits) {
-    const E = this.el;
-    const R = UI.restriction;
-    const text = limits?.noBoost ? R.noBoost : limits && limits.speed < 1 ? R.slowed : '';
-    E.boost.classList.toggle('is-locked', !!limits?.noBoost);
-    if (text === this.shownRestriction) return;
-    this.shownRestriction = text;
-    E.restriction.hidden = !text;
-    E.restrictionText.textContent = text;
-    E.restrictionHint.textContent = fmt(R.toTaxes, { key: keysFor('phone') });
-    E.boost.title = limits?.noBoost ? R.noBoost : '';
-  }
-
-  /** A challenge in progress: its name, the clock, the rings passed, the countdown before it starts. */
-  challenge(run) {
-    const E = this.el;
-    const shown = run ? `${run.label}|${run.time}|${run.rings}|${run.countdown}` : '';
-    if (shown === this.shownChallenge) return;
-    this.shownChallenge = shown;
-    E.challenge.hidden = !run;
-    if (!run) return;
-    E.challenge.replaceChildren(el('strong', {}, run.label), el('span', { class: 'challenge__time' }, run.time), el('span', {}, run.rings),
-      run.countdown ? el('span', { class: 'challenge__count' }, String(run.countdown)) : null);
-  }
-
-  /** The phone in the corner while flying over the city: its key and what is new in it. */
-  phoneShown(shown) {
-    if (this.el.phone.hidden === !shown) return;
-    this.el.phone.hidden = !shown;
-    this.el.phone.querySelector('[data-phone-key]').textContent = keysFor('phone');
-  }
-
-  phoneBadge(count) {
-    this.el.phoneCount.hidden = !count;
-    this.el.phoneCount.textContent = String(count);
-  }
-
-  /** The place of the city in front of you: Enter goes in (or slow down first). */
-  prompt(poi, tooFast) {
-    const E = this.el;
-    const T = UI.poi;
-    const text = !poi ? '' : tooFast ? T.tooFast : fmt(T.prompt, { key: keysFor('interact'), verb: T.verbs[poi.kind] ?? '' });
-    const shown = poi ? `${text}|${poi.label}` : '';
-    if (shown === this.shownPrompt) return;
-    this.shownPrompt = shown;
-    E.prompt.hidden = !poi;
-    if (!poi) return;
-    E.prompt.classList.toggle('is-waiting', tooFast);
-    E.prompt.replaceChildren(el('strong', {}, poi.label), el('span', {}, text));
-  }
-
   /** Big centre text. `tone` is a team id or 'danger'. */
   banner(text, tone = '') {
     const color = CONFIG.teams[tone]?.color ?? (tone === 'danger' ? CONFIG.palette.danger : null);
@@ -325,7 +258,6 @@ export class Hud {
 
     const roam = phase === 'roam';
     E.hud.classList.toggle('is-roam', roam);
-    E.compass.hidden = !roam || !p;
     E.place.hidden = !roam || !p;
     if (roam && p) this.updateRoam(p);
     const m = ctx.match;
@@ -345,7 +277,6 @@ export class Hud {
     const cruise = this.pc.cruise && p.mode === 'fly' ? fmt(UI.hud.cruise, { key: keysFor('cruise') }) : '';
     E.cruise.hidden = !cruise;
     if (cruise && E.cruise.textContent !== cruise) E.cruise.textContent = cruise;
-    this.updateRestriction(p.limits);
     this.ammo?.forEach((pip, i) => pip.classList.toggle('is-loaded', i < p.ammo.length));
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;
@@ -393,23 +324,15 @@ export class Hud {
     const secondsToGround = p.vel.y < 0 ? height / -p.vel.y : Infinity;
     E.pullUp.hidden = !(p.mode === 'fly' && height < G.warnAltitude && -p.vel.y > G.crashSpeed * G.warnShare && secondsToGround < G.warnTime);
     this.updateReticle(charge);
-    this.updateIndicators();
+    this.updateIndicators(roam);
     if (this.frame % 2 === 0) (roam ? this.cityMap : this.minimap).draw();
   }
 
-  /** Free flight: an arrow at the top points the way to the arena, and the name of the place you fly over. */
+  /** Free flight over a city: the name of the place you fly over. */
   updateRoam(p) {
     const E = this.el;
     const region = this.ctx.pitch.region;
     const R = region.cfg.roam;
-    this.ctx.camera.getWorldDirection(camDir);
-    const toArena = Math.atan2(-this.ctx.camera.position.x, -this.ctx.camera.position.z);
-    const turn = wrapAngle(toArena - Math.atan2(camDir.x, camDir.z));
-    E.compassArrow.style.transform = `rotate(${-turn}rad)`;
-    const d = Math.hypot(p.pos.x, p.pos.z);
-    const distance = d < KM ? fmt(TX.metres, { n: Math.round(d / ROUND_M) * ROUND_M }) : fmt(TX.kilometres, { n: (d / KM).toFixed(1) });
-    const text = fmt(TX.compass, { name: R.arenaLabel, distance });
-    if (E.compassText.textContent !== text) E.compassText.textContent = text;
     let place = '';
     let best = R.labelRadius;
     for (const l of region.labels) {
@@ -447,14 +370,17 @@ export class Hud {
     if (E.reticleLabel.dataset.kind !== kind) E.reticleLabel.dataset.kind = kind;
   }
 
-  /** Markers over important objects on screen, arrows at the edge for those off screen. */
-  updateIndicators() {
+  /**
+   * Markers over important objects on screen, arrows at the edge for those off screen. Flying round a city (`roam`) only
+   * your scooter after a fall: the Comet and the beacons lie in the arena then, nothing to go for.
+   */
+  updateIndicators(roam) {
     const { ctx } = this;
     const p = ctx.player;
     const cam = ctx.camera;
     const items = [];
     if (p.mode === 'walk' || p.mode === 'down') items.push({ id: 'scooter', pos: v.copy(p.scooterPos).setY(p.scooterPos.y + G.standHeight).clone() });
-    else {
+    else if (!roam) {
       if (!p.hasComet && !ctx.comet.dead) items.push({ id: 'comet', pos: ctx.comet.pos });
       if (p.hasComet) items.push({ id: 'goal', pos: ctx.pitch.attackedGoal(p.team) });
       // A gunner sees every beacon; a rival missile closing in on you gets an arrow at the edge of the screen.

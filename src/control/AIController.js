@@ -92,7 +92,7 @@ export class AIController {
     const i = r.intent;
     const spot = (m.penaltySpot ??= bestShotSpot(this.ctx, r.team));
     to.subVectors(spot, r.pos);
-    const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
+    const turn = F.yawRate * DEG * r.roleCfg.turn * r.perf.handling * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(to) - r.yaw), -turn, turn);
     i.pitch = clamp(wrapAngle(pitchOf(to) - r.pitch), -tilt, tilt);
@@ -176,7 +176,7 @@ export class AIController {
     let pitchTarget = clamp(pitchOf(to), AI.pitchLimits[0] * DEG, AI.pitchLimits[1] * DEG);
     const secondsToGround = r.vel.y < 0 ? (r.pos.y - F.minAltitude) / -r.vel.y : Infinity;
     if (secondsToGround < AI.pullUp.seconds) pitchTarget = Math.max(pitchTarget, AI.pullUp.pitch * DEG); // pull up before crashing
-    const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
+    const turn = F.yawRate * DEG * r.roleCfg.turn * r.perf.handling * dt;
     const tilt = F.pitchRate * DEG * dt;
     const facing = Math.abs(wrapAngle(yawTarget - r.yaw));
     i.yaw = clamp(wrapAngle(yawTarget - r.yaw), -turn, turn);
@@ -204,7 +204,7 @@ export class AIController {
     const H = AW.hover;
     const i = r.intent;
     away.subVectors(goal.face, r.pos);
-    const turn = F.yawRate * DEG * r.roleCfg.turn * dt;
+    const turn = F.yawRate * DEG * r.roleCfg.turn * r.perf.handling * dt;
     const tilt = F.pitchRate * DEG * dt;
     i.yaw = clamp(wrapAngle(yawOf(away) - r.yaw), -turn, turn);
     i.pitch = clamp(wrapAngle(clamp(pitchOf(away), -H.pitch * DEG, H.pitch * DEG) - r.pitch), -tilt, tilt);

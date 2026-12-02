@@ -1,4 +1,4 @@
-// Solid bodies as plain data, shared by the pitch (target frames, benches) and the open world (houses, towers, walls).
+// Solid bodies as plain data, shared by the pitch (target frames, benches) and the cities (houses, towers, walls).
 // No rendering: the LAN server runs this too.
 //   box:      { type: 'box', center, half, yaw }            a box turned by `yaw` around the vertical
 //   cylinder: { type: 'cylinder', center, radius, half }   upright, `half` = half its height

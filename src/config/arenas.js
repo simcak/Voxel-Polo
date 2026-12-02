@@ -5,8 +5,8 @@ export default {
   // An arena is everything around the pitch. Sizes are metres at pitch scale 1 (they grow with the pitch).
   // Add one: an entry here, a scenery module in src/world/arenas/ and a line in src/world/arenas/index.js.
   // sky (optional) recolours the sky and the fog, orbit is the camera flying around behind the menu.
-  // match: the match its arena plays, the same for everybody (teams of `teams`, a size of pitch.sizes, a level of
-  // ai.levels). An arena with a city (roam) keeps pitch.defaultSize: the city and its auctions are built at it.
+  // match: the ONLINE match of the arena, the same for everybody (teams of `teams`, a size of pitch.sizes, a level of
+  // ai.levels).
   arenas: {
     meadow: {
       match: { teams: ['supernova', 'eclipse'], pitchSize: 'standard', difficulty: 'normal' },
@@ -45,7 +45,7 @@ export default {
 
     // The Flavian Amphitheatre as new, in the year 80 when it opened: bright travertine, marble seats, statues in the
     // arches, the velarium awning over the top rows. Every ring grows out from the flight area. Around it ancient Rome
-    // to fly over before the match (like Kraków, see roam): the seven hills, the Tiber, the Forum, the Circus Maximus.
+    // to fly over after a match (like Kraków, see roam): the seven hills, the Tiber, the Forum, the Circus Maximus.
     colosseum: {
       match: { teams: ['aurora', 'eclipse'], pitchSize: 'standard', difficulty: 'normal' },
       sky: { top: '#5eaee8', horizon: '#fbe9c9', fog: '#f6e7c8', fogNear: 400, fogFar: 2700 },
@@ -131,7 +131,7 @@ export default {
       crowd: { wedges: 16, fill: 0.86, tiers: 3, stride: 2, seats: 20 },
       banners: { count: 2, spacing: 70, width: 26, height: 3.6 }, // ads hanging on the podium, opposite the penalty boxes
       pulvinar: { width: 18, depth: 5, height: 4.5 },            // the emperor's box, behind the penalty boxes
-      // Free flight before the match: you set off over the Forum Romanum, the Colosseum lies to the east.
+      // Free flight after a match (the end screen): you set off over the Forum Romanum, the Colosseum lies to the east.
       roam: {
         shell: 'colosseum',     // the shape of the arena (src/world/arenas/shells.js)
         infiniteBoost: true,    // the boost never runs out outside the arena
@@ -234,9 +234,8 @@ export default {
     },
 
     // Tauron Arena Kraków (2014) with its LED facade, the roof left open over the flight area, standing in the fields
-    // east of Renaissance Kraków around 1600. Here a match starts with free flight: you set off over the Rynek and the
-    // match menu opens once you fly into the arena (on the LAN once everybody has gathered there). The arena grows
-    // with the pitch like every arena; the city does not (city sizes and places are real metres, see roam and city).
+    // east of Renaissance Kraków around 1600, to fly over after a match (see roam). The arena grows with the pitch like
+    // every arena; the city does not (city sizes and places are real metres, see roam and city).
     krakow: {
       match: { teams: ['supernova', 'bocal'], pitchSize: 'standard', difficulty: 'normal' },
       sky: { top: '#6fb4e6', horizon: '#fdf0d8', fog: '#f1e9d7', fogNear: 400, fogFar: 2700 },
@@ -297,7 +296,7 @@ export default {
         plaza: 1.35,            // the paved square around the arena, × the facade ellipse
         lamp: [1.6, 0.5, 1.2],  // a floodlight under every truss of the roof (width, height, depth; glows at night)
       },
-      // Free flight before the match. World metres: the arena is at (0, 0); `origin` is where the middle of the
+      // Free flight after a match (the end screen). World metres: the arena is at (0, 0); `origin` is where the middle of the
       // Rynek lies, and the city (city, landmarks) is laid out in metres from there (+x east, +z south).
       roam: {
         shell: 'tauron',        // the shape of the arena (src/world/arenas/shells.js)

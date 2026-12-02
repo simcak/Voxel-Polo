@@ -1,9 +1,0 @@
-[
-  { "id": "offer-pod-engine", "locationId": "krk-podgorze", "itemId": "part-engine", "basePrice": 520, "fees": 20, "vat": "VAT", "stock": 3 },
-  { "id": "offer-pod-nozzle", "locationId": "krk-podgorze", "itemId": "part-nozzle", "basePrice": 160, "fees": 5, "vat": "VAT", "stock": 8 },
-  { "id": "offer-pod-metal", "locationId": "krk-podgorze", "itemId": "part-metal", "basePrice": 40, "fees": 0, "vat": "VAT", "stock": 30 },
-  { "id": "offer-str-jacket", "locationId": "krk-stradom", "itemId": "clothing-jacket", "basePrice": 140, "fees": 5, "vat": "VAT", "stock": 8 },
-  { "id": "offer-str-gloves", "locationId": "krk-stradom", "itemId": "clothing-gloves", "basePrice": 50, "fees": 0, "vat": "VAT", "stock": 12 },
-  { "id": "offer-str-fabric", "locationId": "krk-stradom", "itemId": "part-fabric", "basePrice": 25, "fees": 0, "vat": "VAT", "stock": 30 },
-  { "id": "offer-str-antigrav", "locationId": "krk-stradom", "itemId": "clothing-antigrav", "basePrice": 700, "fees": 30, "vat": "VAT", "stock": 9 }
-]

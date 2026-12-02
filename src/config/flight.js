@@ -101,10 +101,6 @@ export default {
     cushion: 30,                // …with this much upward acceleration (m/s²) right above the grass
     dazeTime: 1.4,
     walkSpeed: 5.5,
-    runFactor: 1.8,             // running on foot (controls.keys.run) is this much faster than walking
-    // Parking in the city (controls.keys.park): low (at most maxHeight metres over the ground) and slow (maxSpeed m/s);
-    // back on within mountRadius metres of the scooter.
-    park: { maxHeight: 3.5, maxSpeed: 7, mountRadius: 3 },
     waterWalk: 0.55,            // walking speed multiplier in the shallow water of the crease
     splash: 6,                  // splashes per second while wading
     standHeight: 1.05,
@@ -167,18 +163,6 @@ export default {
       backflip: ['KeyR'],
       corkscrew: ['KeyF'],
       pause: ['Escape'],
-      // The open world (free flight over a city): the phone, the full map, the emote wheel and entering a place.
-      phone: ['KeyP'],
-      map: ['KeyM'],
-      emote: ['KeyG'],
-      interact: ['Enter'],      // also: in the arena, sign up for the match, then ready / not ready
-      park: ['KeyB'],           // the city: park the scooter and walk; next to it, back on
-      run: ['ShiftLeft', 'ShiftRight'], // on foot: run
-      // The arena of the city (its panel): pick the role (one key per role, in the order of roles), practise against
-      // bots on your own, leave the line-up.
-      arenaRoles: ['Digit1', 'Digit2', 'Digit3'],
-      arenaPractice: ['Digit4'],
-      arenaLeave: ['Digit0'],
     },
   },
 };

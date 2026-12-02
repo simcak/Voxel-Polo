@@ -6,7 +6,7 @@ const DIAGONAL = { frequency: 4.1, weight: 0.3 };
 const WEIGHT = WAVES.reduce((s, w) => s + w[4], DIAGONAL.weight);
 
 /**
- * The height of an arena's ground as pure numbers (no rendering, so the LAN server can use it for the open world):
+ * The height of an arena's ground as pure numbers (no rendering, so the server's simulation can use it too):
  * flat around the stadium, rolling hills further out, an optional lake, and optionally single hills (bumps) and
  * rivers cut into the ground.
  * cfg (CONFIG.arenas.*.terrain): { fixed?, flat: { a, b, x?, z? }, hills: { amplitude, scale, from, full },

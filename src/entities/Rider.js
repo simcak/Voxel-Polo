@@ -7,6 +7,7 @@ import { groundPart } from './rider/ground.js';
 import { knocksPart } from './rider/knocks.js';
 import { movesPart } from './rider/moves.js';
 import { roleConfig } from '../rules/kits.js';
+import { STOCK, normalizeLoadout, perfOf } from '../rules/gear.js';
 
 const F = CONFIG.flight;
 const D = CONFIG.drift;
@@ -22,7 +23,7 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  * A player or bot. Controllers fill `intent`; the rider turns it into motion.
  * The same rules run for everyone, so AI and player play the same game.
  *
- * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot (to the scooter, or away from a parked one)
+ * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot to the scooter
  *       'mount' climbing back on · 'bench' sitting out a foul
  * controller: 'ai' | 'local' (the player in this browser) | 'remote' (a LAN player, see Simulation)
  */
@@ -30,6 +31,7 @@ export class Rider {
   constructor({ id, team, role, index, number, isPlayer = false, controller = 'ai', owner = null, name, homeSide, events }) {
     Object.assign(this, { id, team, number, isPlayer, controller, owner, name, homeSide, events });
     this.slot = { role, index };      // the place in the line-up (a LAN seat)
+    this.setLoadout(STOCK);
     this.setRole(role, index);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -40,7 +42,6 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.speedFactor = 1;             // AI difficulty scales this
-    this.limits = null;               // optional: restrictions of the free flight ({ noBoost, speed }, rules/restrictions.js)
     this.catchBonus = 1;              // AI wardens get a difficulty-based reach bonus
     this.boost = 0.4;
     this.boosting = false;
@@ -52,7 +53,6 @@ export class Rider {
     this.modeTime = 0;
     this.scooterPos = new THREE.Vector3();
     this.scooterYaw = 0;
-    this.parked = false;              // the scooter stands where it was parked: walking does not climb back on
     this.benchSpot = new THREE.Vector3();
     this.benchTrip = { from: new THREE.Vector3(), time: 0, t: 0, yaw: 0 }; // flying to the bench after a foul
     this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
@@ -86,7 +86,7 @@ export class Rider {
     this.anim = { throw: 0, catch: 0, cheer: 0 };  // one-shot animation timers read by RiderView
     this.charge01 = 0;                // aimed-throw wind-up, set by the player controller
     this.turnRate = 0;
-    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false, run: false };
+    this.intent = { yaw: 0, pitch: 0, throttle: 0, strafe: 0, lift: 0, boost: false, reverse: false };
     this.stats = { goals: 0, points: 0, passes: 0, steals: 0, saves: 0, loaded: 0, fired: 0, hits: 0, hit: 0, tricks: 0, typed: 0, typedQuality: 0, falls: 0 };
   }
 
@@ -95,7 +95,17 @@ export class Rider {
     this.role = role;
     this.index = index;
     this.roleCfg = roleConfig(role);
-    this.mass = this.roleCfg.mass ?? 1;
+  }
+
+  /** The parts of the scooter (CONFIG.garage): `loadout` { slot: part id } and the multipliers they give, `perf`. */
+  setLoadout(gear) {
+    this.loadout = normalizeLoadout(gear);
+    this.perf = perfOf(this.loadout);
+  }
+
+  /** Mass in collisions: the role's, times the weight of the parts. */
+  get mass() {
+    return (this.roleCfg.mass ?? 1) * this.perf.weight;
   }
 
   get canCatch() {
@@ -183,7 +193,6 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.mode = 'fly';
-    this.parked = false;
     this.stun = this.recover = this.invuln = this.protectedTime = this.stall = 0;
     this.reachTime = this.shoveTime = this.slow.time = 0;
     this.turbo.time = 0;
@@ -213,7 +222,7 @@ export class Rider {
       return;
     }
     let dYaw = i.yaw * k;
-    if (this.drift.active) dYaw -= this.drift.dir * D.carve * DEG * frameDt;
+    if (this.drift.active) dYaw -= this.drift.dir * D.carve * this.perf.handling * DEG * frameDt;
     this.yaw = wrapAngle(this.yaw + dYaw);
     if (this.mode === 'fly') this.pitch = F.loop ? wrapAngle(this.pitch + i.pitch * k) : clamp(this.pitch + i.pitch * k, -F.maxPitch * DEG, F.maxPitch * DEG);
     else this.pitch = clamp(this.pitch + i.pitch, -0.6, 0.9); // on foot: only tilts the camera
@@ -248,6 +257,7 @@ export class Rider {
   updateFlight(dt, pitch) {
     const i = this.pinned ? { ...this.intent, ...PINNED } : this.intent;
     const R = this.roleCfg;
+    const P = this.perf;
     const slow = this.slowFactor;
     if (this.stun > 0) {
       this.stun -= dt;
@@ -270,9 +280,7 @@ export class Rider {
       const carry = this.hasComet ? CARRY : null;
       const idle = R.idleSpeed ?? F.cruiseSpeed;
       const sideBoost = R.boostAxes ?? 0; // roles that boost their sidestep and climb instead of flying at boost speed
-      const limits = this.limits;
-      const limited = limits?.speed ?? 1;
-      this.boosting = i.boost && this.boost > 0.01 && !limits?.noBoost;
+      this.boosting = i.boost && this.boost > 0.01;
       let target;
       if (this.boosting && !sideBoost) {
         target = F.boostSpeed * (carry?.boost ?? 1);
@@ -283,17 +291,17 @@ export class Rider {
       } else {
         target = lerp(idle, F.hoverSpeed, -i.throttle);
       }
-      if (this.boosting) this.boost = Math.max(0, this.boost - F.boostDrain * dt);
-      target *= R.speed * this.speedFactor * slow * limited;
-      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow * limited);
+      if (this.boosting) this.boost = Math.max(0, this.boost - (F.boostDrain / P.boost) * dt);
+      target *= R.speed * this.speedFactor * slow * P.speed;
+      if (this.turbo.time > 0) target = Math.max(target, this.turbo.speed * (carry?.turbo ?? 1) * slow);
       if (this.stall > 0) {
         this.stall -= dt;
         target = Math.min(target, 0); // spluttering jets: no power yet
       }
-      this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel : F.brake) * dt);
+      this.speed = approach(this.speed, target, (Math.abs(target) > Math.abs(this.speed) ? F.accel * P.accel : F.brake) * dt);
       const grip = this.updateDrift(dt);
       const strafe = this.drift.active ? 0 : i.strafe; // while drifting, A/D is the drift key
-      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow * limited;
+      const side = (this.boosting && sideBoost ? sideBoost : 1) * slow * P.handling;
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
@@ -302,8 +310,8 @@ export class Rider {
       this.vel.lerp(desired, dampFactor(grip, dt));
     }
     this.cushion(dt, pitch);
-    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos) && !this.limits?.noBoost) this.boost = 1; // free flight over the land
-    else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * dt);
+    if (pitch.open && pitch.region.cfg.roam.infiniteBoost && !pitch.inArena(this.pos)) this.boost = 1; // free flight over the land
+    else if (!this.boosting) this.boost = Math.min(1, this.boost + (R.boostRegen ?? F.boostRegen) * P.boost * dt);
     this.pos.addScaledVector(this.vel, dt);
     this.constrain(pitch);
   }
@@ -316,7 +324,7 @@ export class Rider {
   updateDrift(dt) {
     const d = this.drift;
     const i = this.intent;
-    const grip = this.roleCfg.grip ?? F.grip;
+    const grip = (this.roleCfg.grip ?? F.grip) * this.perf.handling;
     if (this.roleCfg.drift === false) return grip;
     if (!d.active) {
       const turnRight = -this.turnRate / DEG; // deg/s, positive when turning right
@@ -347,7 +355,7 @@ export class Rider {
     d.active = false;
     if (reward && d.stage > 0) {
       this.turbo.speed = D.turboSpeed[d.stage - 1];
-      this.turbo.time = D.turboTime[d.stage - 1];
+      this.turbo.time = D.turboTime[d.stage - 1] * this.perf.boost;
       this.events.emit('drift:turbo', { rider: this, stage: d.stage });
     }
   }

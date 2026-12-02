@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createEvents } from './events.js';
 import { bindFeedback } from './feedback.js';
-import { arenaPart } from './game/arena.js';
-import { panelsPart } from './game/panels.js';
-import { worldPart } from './game/world.js';
+import { matchPart } from './game/match.js';
+import { netPart } from './game/net.js';
 import { Input } from './Input.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
@@ -18,7 +17,6 @@ import { Effects } from '../render/Effects.js';
 import { RiderView } from '../render/RiderView.js';
 import { BeaconView, CometView, MissileViews } from '../render/BallViews.js';
 import { World } from '../world/World.js';
-import { arenaMatch } from '../world/Pitch.js';
 import { TypingChallenge } from '../control/TypingChallenge.js';
 import { PlayerController } from '../control/PlayerController.js';
 import { runCommand } from '../control/commands.js';
@@ -27,36 +25,8 @@ import { Menus } from '../ui/Menus.js';
 import { keysFor } from '../ui/text.js';
 import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
-import { NetClient } from '../net/NetClient.js';
-import { Online } from '../online/Online.js';
-import { Welcome } from '../ui/Welcome.js';
-import { FullMap } from '../ui/FullMap.js';
-import { OutcomeModal } from '../ui/OutcomeModal.js';
 import { Toasts } from '../ui/Toasts.js';
-import { Phone } from '../ui/phone/Phone.js';
-import { walletApp } from '../ui/phone/WalletApp.js';
-import { taxesTab } from '../ui/phone/taxesTab.js';
-import { questsApp } from '../ui/phone/QuestsApp.js';
-import { inboxApp } from '../ui/phone/InboxApp.js';
-import { mapApp } from '../ui/phone/MapApp.js';
-import { chatApp } from '../ui/phone/ChatApp.js';
-import { DialoguePanel } from '../ui/DialoguePanel.js';
-import { ArenaPanel } from '../ui/ArenaPanel.js';
 import { NameTags } from '../ui/NameTags.js';
-import { PlacePanel, bankPlace } from '../ui/PlacePanel.js';
-import { loansTab } from '../ui/phone/loansTab.js';
-import { shopPlace } from '../ui/ShopPlace.js';
-import { auctionPlace } from '../ui/AuctionView.js';
-import { marketApp } from '../ui/phone/MarketApp.js';
-import { cryptoApp } from '../ui/phone/CryptoApp.js';
-import { badgesApp } from '../ui/phone/BadgesApp.js';
-import { challengePlace } from '../ui/ChallengePlace.js';
-import { EmoteWheel } from '../ui/EmoteWheel.js';
-import { ChallengeRun } from '../online/ChallengeRun.js';
-import { Rings } from '../world/Rings.js';
-import { WorldPlayers } from '../render/WorldPlayers.js';
-import { Pois } from '../world/Pois.js';
-import { skinOf } from '../rules/restrictions.js';
 import { teamKit } from '../rules/kits.js';
 
 const F = CONFIG.flight;
@@ -66,7 +36,7 @@ const CAM = CONFIG.camera;
 const TX = CONFIG.ui.texts;
 const SC = CONFIG.scooter;
 const MS = CONFIG.missiles;
-const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while riding around or a match is on
+const ACTIVE = ['roam', 'countdown', 'play', 'goal', 'foul', 'penalty', 'ending']; // sim phases while a match (or a free flight) is on
 const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                       // …and while the player steers
 const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
@@ -74,10 +44,8 @@ const benchPos = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
- * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · a panel of the open world: 'phone', 'map',
- * 'shop', 'dialogue', 'outcome'. Riding around the city and the matches of its arena are both 'playing': a match only
- * changes who owns the game state in `ctx`, the local Simulation (riding around, practice) or the Mirror of a match
- * the server runs (net/).
+ * UI states: 'menu' (bots play behind the menu) · 'playing' · 'paused' · 'over' (the end screen). A match only changes
+ * who owns the game state in `ctx`: the local Simulation (SOLO) or the Mirror of a match the server runs (net/).
  */
 export class Game {
   constructor(root) {
@@ -93,7 +61,6 @@ export class Game {
     this.quality = new Quality();
     this.views = new Map();
     this.world = null;
-    this.panels = {};               // kind → { open(arg), close(), onEscape() → true when the panel used the Esc itself }
 
     // Shared state: the Simulation fills the game part, the page adds its own tools.
     const ctx = (this.ctx = { events: this.events, settings: this.settings, input: this.input, camera: this.renderer.camera });
@@ -109,76 +76,36 @@ export class Game {
     // Ball commands of the player: run here in single-player (a LAN client sends them to the server instead).
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
     this.localCommand = ctx.command;
-    this.mirror = new Mirror(ctx);        // a match of the arena the server runs
-    this.net = null;                      // its channel on the realtime connection (once the source is known)
-    this.online = new Online(this);       // the economy and the shared world (a server, the mocks, or offline)
+    this.mirror = new Mirror(ctx);        // a match the server runs (LAN, ONLINE)
+    this.net = null;                      // the connection to the server (core/game/net.js), when the page has one
+    this.connectNet();
     this.playerControl = new PlayerController(ctx, this.cameraRig);
     this.hud = new Hud(root, ctx, this.playerControl);
     this.menus = new Menus(root, this);
-    this.welcome = new Welcome(root, this);
-    // The open world: other players, the places of the city, the map (key M).
-    this.worldPlayers = new WorldPlayers(this.renderer.scene, ctx, this.online);
-    this.pois = new Pois(this.renderer.scene);
-    this.fullMap = new FullMap(root, this);
     this.toasts = new Toasts(root, this);
-    this.outcome = new OutcomeModal(root, this);
-    this.phone = new Phone(root, this, [chatApp(), walletApp({ taxes: taxesTab, loans: loansTab }), questsApp(), inboxApp(), marketApp(), cryptoApp(), badgesApp(), mapApp()]);
-    this.placePanel = new PlacePanel(root, this, { bank: bankPlace, shop: shopPlace, auction: auctionPlace, challenge: challengePlace });
-    this.rings = new Rings(this.renderer.scene);
-    this.challenges = new ChallengeRun(this);
-    this.emoteWheel = new EmoteWheel(root, this);
-    this.dialogue = new DialoguePanel(root, this);
-    this.arenaPanel = new ArenaPanel(root, this);
     this.nameTags = new NameTags(root);
-    this.bindOnline();
-    this.hud.cityMap.others = () => this.worldPlayers.positions();
-    this.place = null;                // the place of the city the player could enter now (Enter)
-    this.online.stores.player.on(() => this.refreshPlayerSkin());
     this.ui = 'menu';
-    this.shared = false;              // riding around the shared world of the server (else the city offline)
-    this.playing = null;              // a match of the arena: { kind: 'practice' | 'standIn' | 'server', matchId }
-    this.arenaRole = Object.keys(CONFIG.roles)[0]; // the role picked in the arena for the next match
-    this.arenaResult = null;          // the last match, shown in the arena's panel for a while
-    this.arenaClock = null;           // { startsIn, at }: the countdown of the line-up, counted down here
+    this.mode = 'solo';                   // the kind of the match being played or just over: 'solo' | 'lan' | 'online'
     this.lastCount = null;
 
     this.events.on('sim:setup', () => this.onSetup());
     this.events.on('phase', ({ phase }) => this.onPhase(phase));
     this.events.on('demo:restart', () => this.ui === 'menu' && this.startDemo());
-    this.events.on('ui:key', ({ code, wheel }) => this.arenaKey(code, wheel) || (CONFIG.controls.keys.interact.includes(code) && this.enterPlace()));
     this.bindPlayerEvents();
     bindFeedback(this);
     this.bindInput();
     this.startDemo();
     this.menus.show('menu');
-    this.welcome.showIfFirst();
-    this.online.ready.then(() => {
-      this.net = new NetClient(this.online.realtime);
-      this.connectMatches();
-      this.autostart();
-    });
-    // The DevPanel of the mocks: a development build only (dist/ drops it as dead code).
-    if (typeof __MOCKS__ !== 'undefined' && __MOCKS__) import('../ui/DevPanel.js').then(({ DevPanel }) => (this.devPanel = new DevPanel(root, this)));
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
 
   // ── Match lifecycle ──────────────────────────────────────────────────────
 
-  /** Bots only, behind the menu: the match of the arena picked in the menu. */
+  /** Bots only, behind the menu: the SOLO match picked in the menu. */
   startDemo() {
     this.useSim(this.localSim);
-    this.localSim.setup({ ...arenaMatch(this.settings.arena), demo: true });
-  }
-
-  /** Riding around the city: from its square, or on from `at` { pos, yaw, pitch, vel }. */
-  startRoam(at = null) {
-    this.playing = null;
-    this.sfx.unlock();
-    saveSettings(this.settings);
-    this.useSim(this.localSim);
-    this.localSim.setupRoam({ arena: this.settings.arena, at, name: TX.playerName });
-    this.enterPlay();
+    this.localSim.setup({ ...this.soloMatch(), demo: true });
   }
 
   /** Switches between the local simulation and the mirror of a match of the server. */
@@ -188,9 +115,8 @@ export class Game {
     sim.activate();
   }
 
-  /** Riding around or a match begins: HUD on, menus and panels off, mouse captured. */
+  /** A match (or a free flight) begins: HUD on, menus off, mouse captured. */
   enterPlay() {
-    this.dropPanel();
     this.playerControl.reset();
     this.menus.hideAll();
     document.activeElement?.blur?.(); // Space must boost, not press the focused menu button again
@@ -202,7 +128,6 @@ export class Game {
     this.input.requestLock();
     this.lastCount = null;
     const p = this.ctx.player;
-    this.wasInside = !!p && this.ctx.pitch.inArena(p.pos);
     if (p) this.cameraRig.snapTo(p);
   }
 
@@ -226,22 +151,9 @@ export class Game {
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
   }
 
-  /** The skin of the player's scooter (none while unpaid taxes forbid it, or without a profile). */
-  playerSkin() {
-    const profile = this.online.profile;
-    return profile ? skinOf(profile.skinId, profile.restrictions) : null;
-  }
-
-  /** The profile changed (a new skin, restrictions): repaint the player's scooter. */
-  refreshPlayerSkin() {
-    const p = this.ctx.player;
-    if (p && this.views.has(p) && p.skin !== this.playerSkin()) this.buildView(p);
-  }
-
   /** The view of one rider. */
   buildView(rider) {
     const scene = this.renderer.scene;
-    if (rider === this.ctx.player) rider.skin = this.playerSkin();
     const old = this.views.get(rider);
     if (old) scene.remove(...old.objects);
     const view = new RiderView(rider);
@@ -250,13 +162,13 @@ export class Game {
   }
 
   onPhase(phase) {
-    if (phase === 'over') this.matchOver();
     if (this.ui !== 'playing' && this.ui !== 'paused') return;
     if (phase === 'play' && this.lastCount !== 'go') {
       this.lastCount = 'go';
       this.hud.banner(TX.go, 'go');
       this.sfx.play('whistle');
     }
+    if (phase === 'over') this.finish();
   }
 
   pause() {
@@ -279,20 +191,28 @@ export class Game {
     this.input.requestLock();
   }
 
-  /** Back to the menu: out of the line-up or the match first (a bot takes over), out of the world. */
+  /** Back to the menu: out of a match of the server first (a bot takes over the rider). */
   quitToMenu() {
-    if (this.arenaSeat || (this.playing && this.playing.kind !== 'practice')) this.online.arenaLeave();
-    this.playing = null;
-    this.ctx.remote = false;
-    this.ctx.command = this.localCommand;
-    this.shared = false;
-    this.dropPanel();
+    this.leaveNetMatch();
+    this.showMenu();
+  }
+
+  /** The menu (on the page it was left on), bots playing behind it. */
+  showMenu() {
     this.input.exitLock();
     this.input.captureKeys = false;
     this.hud.hide();
     this.ui = 'menu';
     this.startDemo();
     this.menus.show('menu');
+  }
+
+  /** A new language: every text of the page is built in it, so the page loads again. */
+  switchLocale(locale) {
+    if (locale === this.settings.locale) return;
+    this.settings.locale = locale;
+    saveSettings(this.settings);
+    location.reload();
   }
 
   // ── Event wiring ─────────────────────────────────────────────────────────
@@ -325,17 +245,9 @@ export class Game {
     };
     input.onKey = (code) => {
       const K = CONFIG.controls.keys;
-      if (K.pause.includes(code)) {
-        if (this.emoteWheel.open) this.emoteWheel.hide();
-        else if (this.panelOpen) {
-          if (!this.panels[this.ui].onEscape?.()) this.closePanel();
-        } else if (this.ui === 'playing') this.pause();
-        else if (this.ui === 'paused' && performance.now() - this.pausedAt > RESUME_GUARD_MS) this.resume();
-        return;
-      }
-      const wheel = this.emoteWheel.open; // a digit picks an emote then, not a role in the arena
-      for (const kind of ['phone', 'map']) if (K[kind].includes(code)) this.togglePanel(kind);
-      this.events.emit('ui:key', { code, roaming: this.roaming, ui: this.ui, wheel });
+      if (!K.pause.includes(code)) return;
+      if (this.ui === 'playing') this.pause();
+      else if (this.ui === 'paused' && performance.now() - this.pausedAt > RESUME_GUARD_MS) this.resume();
     };
     // Any click during a match (re)locks the mouse; the HUD never blocks it.
     window.addEventListener('mousedown', () => {
@@ -367,24 +279,20 @@ export class Game {
     const running = this.ui !== 'paused' || sim !== this.localSim;
     const steering = this.ui === 'playing' && !!p;
     if (running) {
-      this.emoteWheel.update(); // takes the mouse while picking, so the scooter does not turn
       ctx.typing.update(realDt);
       if (steering && sim.phase === 'countdown') this.playerControl.updateCountdown(realDt);
       else if (steering && STEERING.includes(sim.phase)) this.playerControl.update(realDt);
-      else if (p && this.panelOpen) this.playerControl.hover();
       else if (p) this.playerControl.idle();
       else this.input.takeMouseDelta();
       sim.step(realDt, this.typingScale());
     }
-    this.online.update(realDt);
-    this.updateWorld(realDt);
     if (steering && sim.phase === 'countdown') this.countdownBanner(sim.countdownLeft);
 
     const speed = p ? p.vel.length() : 0;
     const speed01 = clamp((speed - F.cruiseSpeed) / (F.boostSpeed - F.cruiseSpeed), 0, 1);
     if (running) {
       const pen = sim.penalty;
-      if ((['playing', 'paused'].includes(this.ui) || this.panelOpen) && p && ACTIVE.includes(sim.phase)) {
+      if (['playing', 'paused'].includes(this.ui) && p && ACTIVE.includes(sim.phase)) {
         if (pen && p.frozen) this.cameraRig.watch(pen.shooter, ctx.pitch.attackedGoal(pen.team), realDt);
         else this.cameraRig.follow(p, realDt, speed01, this.wardenView(p), ctx.pitch);
       } else {
@@ -398,7 +306,7 @@ export class Game {
     this.sfx.ambience(flying ? speed / F.boostSpeed : 0, ctx.danger);
     if (running && this.world) {
       this.updateGoalTints();
-      const own = this.ui === 'playing' || this.ui === 'paused' || this.panelOpen ? p : null;
+      const own = this.ui === 'playing' || this.ui === 'paused' ? p : null;
       const quality = this.quality.update(realDt, this.settings.quality);
       this.applyQuality(quality);
       this.world.update(realDt, ctx.camera, {
@@ -410,18 +318,14 @@ export class Game {
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
-    const tags = this.inArenaMatch ? [...this.worldPlayers.tags(), ...this.mirror.tags()] : this.worldPlayers.tags();
-    this.nameTags.update(ctx.camera, tags, this.hud.visible);
+    this.nameTags.update(ctx.camera, this.inNetMatch ? this.mirror.tags() : [], this.hud.visible);
+    if (this.ui === 'menu') this.menus.tick(realDt);
     this.renderer.render();
   }
 
-  /**
-   * The time of day, one sky for everybody: a match's from the server, else the shared world's (its snapshots), else
-   * (riding the city alone, the menu) our own clock in the mode of the settings.
-   */
+  /** The time of day: one sky for everybody in a match of the server, else our own clock in the mode of the settings. */
   dayTime(realDt) {
-    if (this.inArenaMatch && this.mirror.dayTime !== null) return this.mirror.dayTime;
-    if (this.shared && this.online.dayTime !== null) return this.online.dayTime;
+    if (this.inNetMatch && this.mirror.dayTime !== null) return this.mirror.dayTime;
     this.dayClock.set(this.settings.daytime);
     this.dayClock.advance(realDt);
     return this.dayClock.time;
@@ -436,7 +340,7 @@ export class Game {
     }
   }
 
-  /** A level of CONFIG.quality: resolution, view distance, crowd, particles, sky, other players (when it changes). */
+  /** A level of CONFIG.quality: resolution, view distance, crowd, particles, sky, name tags (when it changes). */
   applyQuality(q) {
     if (q === this.shownQuality && this.world === this.qualityWorld) return;
     this.shownQuality = q;
@@ -444,7 +348,6 @@ export class Game {
     this.renderer.setScale(q.renderScale * Math.min(window.devicePixelRatio || 1, q.maxPixelRatio));
     this.world.applyQuality(q, this.renderer.camera);
     this.effects.setLimit(q.particles);
-    this.worldPlayers.reach = q.players;
     this.nameTags.reach = q.players;
   }
 
@@ -516,5 +419,5 @@ export class Game {
   }
 }
 
-// The rest of the page, by responsibility (core/game/): the online world, the arena, panels.
-for (const part of [worldPart, arenaPart, panelsPart]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+// The rest of the page, by responsibility (core/game/): the match flow, the connection to the server.
+for (const part of [matchPart, netPart]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));

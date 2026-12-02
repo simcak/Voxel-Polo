@@ -16,7 +16,7 @@ export const knocksPart = {
     this.drift.active = false;
     this.shield = false;
     this.speed *= 0.3;
-    this.vel.addScaledVector(push, F.knockback);
+    this.vel.addScaledVector(push, F.knockback / this.perf.weight); // heavier parts are thrown less far
   },
 
   clearStun() {

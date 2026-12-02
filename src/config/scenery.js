@@ -48,8 +48,7 @@ export default {
   // A level: renderScale × min(devicePixelRatio, maxPixelRatio) is how many pixels the 3D world is drawn at per CSS
   // pixel; cityDetail metres round the camera within which houses get windows and doors (0: none, see detail);
   // viewFar × how far the camera and the fog reach; shares of the fans (crowd), of graphics.maxParticles (particles),
-  // of the stars and the pollen drawn; players × how far other players show whole (worldPlayers.nearRadius) and named
-  // (nameTags.radius). `legacy`: what older versions stored, as a level now.
+  // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius). `legacy`: what older versions stored, as a level now.
   quality: {
     levels: [
       { id: 'low', renderScale: 0.5, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6 },

@@ -4,7 +4,7 @@ const P = CONFIG.palette;
 const M = CONFIG.ui.cityMap;
 const MC = M.colors;
 const ARROW = { length: 7, width: 4 };  // pixels: you
-const DOT = 4;                         // pixels: another person
+const DOT = 4;                         // pixels: your scooter after a fall
 const EDGE = 7;                        // pixels: the arrow to the arena when it is off the map
 const OUTLINE = 1;                     // pixels of ink round markers
 const HOUSE_EDGE = 1.5;                // picture pixels of the darker edge round a house (it stays a house when tiny)
@@ -13,9 +13,9 @@ const pictures = new WeakMap();
 
 /**
  * The picture of the whole map of a region (its plan, ground and bounds) at `cityMap.metresPerPixel`, drawn once and
- * shared by the HUD map, the full map and the phone: { map: canvas, origin: [x, z] of its top left corner }.
+ * of the HUD map: { map: canvas, origin: [x, z] of its top left corner }.
  */
-export function cityPicture(region) {
+function cityPicture(region) {
   if (!pictures.has(region)) pictures.set(region, paint(region));
   return pictures.get(region);
 }
@@ -24,7 +24,7 @@ export function cityPicture(region) {
  * Sizes a canvas for `w` × `h` CSS pixels at the screen's pixel density (sharp on HiDPI screens) and returns its
  * context drawing in CSS pixels. `style`: also sets the CSS size (otherwise the stylesheet sizes it).
  */
-export function fitCanvas(canvas, w, h, style = false) {
+function fitCanvas(canvas, w, h, style = false) {
   const dpr = globalThis.devicePixelRatio || 1;
   const width = Math.max(1, Math.round(w * dpr));
   const height = Math.max(1, Math.round(h * dpr));
@@ -39,21 +39,20 @@ export function fitCanvas(canvas, w, h, style = false) {
 }
 
 /** Draws part of the map picture into `g`: smooth when the picture is shrunk, crisp pixels when it is enlarged. */
-export function drawPicture(g, map, sx, sy, sw, sh, w, h) {
+function drawPicture(g, map, sx, sy, sw, sh, w, h) {
   g.imageSmoothingEnabled = sw > w * g.getTransform().a;
   g.drawImage(map, sx, sy, sw, sh, 0, 0, w, h);
 }
 
 /**
- * The map of the city during free flight: the part of the map picture round you, north up, with you as an arrow, the
- * other people as dots, an N at the top and an arrow to the arena when it is out of view.
+ * The map of the city during free flight: the part of the map picture round you, north up, with you as an arrow (your
+ * scooter as a dot after a fall), the north at the top and an arrow to the arena when it is out of view.
  */
 export class CityMap {
   constructor(canvas, ctx) {
     this.canvas = canvas;
     this.ctx = ctx;
     this.region = null;
-    this.others = null;             // () => positions of the other players of the shared world
   }
 
   draw() {
@@ -81,8 +80,7 @@ export class CityMap {
       const t = (S / 2 - EDGE) / Math.max(Math.abs(dx), Math.abs(dz));
       arrow(g, S / 2 + dx * t, S / 2 + dz * t, dx, dz, MC.arena);
     }
-    for (const pos of this.others?.() ?? []) dot(g, ...at(pos.x, pos.z), DOT, P.marker);
-    if (p.mode !== 'fly') dot(g, ...at(p.scooterPos.x, p.scooterPos.z), DOT, P.wood); // your scooter, parked or fallen
+    if (p.mode !== 'fly') dot(g, ...at(p.scooterPos.x, p.scooterPos.z), DOT, P.wood); // your scooter after a fall
     north(g, S);
     arrow(g, S / 2, S / 2, p.forward.x, p.forward.z, P.highlight);
   }
@@ -184,7 +182,7 @@ function footprint(g, x, z, w, d, yaw, outline = false) {
 }
 
 /** A square dot of `size` px at (x, y) with an ink outline. */
-export function dot(g, x, y, size, color) {
+function dot(g, x, y, size, color) {
   g.fillStyle = P.ink;
   g.fillRect(Math.round(x - size / 2) - OUTLINE, Math.round(y - size / 2) - OUTLINE, size + 2 * OUTLINE, size + 2 * OUTLINE);
   g.fillStyle = color;
@@ -193,18 +191,18 @@ export function dot(g, x, y, size, color) {
 
 /** The letter of the north at the top of a square map `size` px wide. */
 function north(g, size) {
-  g.font = `${CONFIG.fullMap.font.weight} ${M.north}px ${CONFIG.ui.fontRead}`;
+  g.font = `${M.northWeight} ${M.northSize}px ${CONFIG.ui.fontRead}`;
   g.textAlign = 'center';
   g.textBaseline = 'top';
   g.lineWidth = 3;
   g.strokeStyle = P.paper;
   g.fillStyle = P.ink;
-  g.strokeText(CONFIG.ui.map.north, size / 2, OUTLINE * 2);
-  g.fillText(CONFIG.ui.map.north, size / 2, OUTLINE * 2);
+  g.strokeText(M.north, size / 2, OUTLINE * 2);
+  g.fillText(M.north, size / 2, OUTLINE * 2);
 }
 
 /** An arrow at (x, y) pointing along (dx, dy), outlined; `size` { length, width } in pixels. */
-export function arrow(g, x, y, dx, dy, color, size = ARROW) {
+function arrow(g, x, y, dx, dy, color, size = ARROW) {
   const len = Math.hypot(dx, dy) || 1;
   const fx = dx / len;
   const fy = dy / len;

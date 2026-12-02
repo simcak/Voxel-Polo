@@ -11,6 +11,7 @@ import { bestPassTarget, dropComet, loadMissile, throwAt, throwComet } from '../
 import { resolveContacts } from '../rules/Contacts.js';
 import { resolveCollisions } from '../rules/Collisions.js';
 import { Match } from '../rules/Match.js';
+import { botLoadout } from '../rules/gear.js';
 
 const M = CONFIG.match;
 const PEN = CONFIG.rules.penalty;
@@ -89,8 +90,8 @@ export class Simulation {
   /**
    * Builds both teams and resets the balls.
    * `teams`: [attacks +X, attacks -X]; `difficulty`: a level of ai.levels. `humans`: [{ team, role, index, controller,
-   * name, owner, skinId }] claims lineup slots for people; every other slot is a bot. `demo`: the fly-around behind
-   * the menu.
+   * name, owner, skinId, gear }] claims lineup slots for people; every other slot is a bot (its parts by its level).
+   * `demo`: the fly-around behind the menu.
    */
   setup({ teams, pitchSize, arena, difficulty, humans = [], demo = false }) {
     const { ctx } = this;
@@ -115,6 +116,7 @@ export class Simulation {
             homeSide: pitch.defendSide(team), events: ctx.events,
           });
           rider.skinId = human?.skinId ?? null;
+          rider.setLoadout(human ? human.gear : botLoadout(ctx.difficulty, role));
           rider.placeAt(pitch.formation(team, role, index, count), this.kickoffYaw(team));
           if (rider.isPlayer) ctx.player = rider;
           ctx.riders.push(rider);
@@ -133,9 +135,9 @@ export class Simulation {
   /**
    * Riding around the city of `arena`: one rider of this page (the roamer: no team, no role), on the pitch of the
    * arena's match. `at` { pos, yaw, pitch, vel } carries on from where the rider was (leaving a match); without it
-   * the ride starts over the city's main square. `name` is the rider's name.
+   * the ride starts over the city's main square. `name`, `skinId` and `gear` are the rider's.
    */
-  setupRoam({ arena, at = null, name = '' }) {
+  setupRoam({ arena, at = null, name = '', skinId = null, gear = null }) {
     const { ctx } = this;
     this.reset(arenaMatch(arena));
     const { pitch } = ctx;
@@ -145,6 +147,8 @@ export class Simulation {
       id: 0, team: ROAMER.team, role: ROAMER.role, index: 0, number: 0, name, isPlayer: true, controller: 'local', homeSide: 1, events: ctx.events,
     });
     rider.speedFactor = region.cfg.roam.speed;
+    rider.skinId = skinId;
+    rider.setLoadout(gear);
     if (at) {
       rider.placeAt(at.pos, at.yaw);
       rider.pitch = at.pitch ?? 0;
@@ -477,7 +481,7 @@ export class Simulation {
     ctx.missiles = ctx.missiles.filter((m) => m.alive);
   }
 
-  /** A human rider (a match of the arena) left: a bot takes over from where they are. */
+  /** A human rider (a match of the server) left: a bot takes over from where they are, on the same scooter. */
   releaseRider(rider) {
     if (rider.claiming) loadMissile(this.ctx, rider, rider.claiming, false);
     rider.controller = 'ai';

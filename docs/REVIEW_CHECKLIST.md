@@ -9,24 +9,20 @@ Všechny musí projít. Spouštěj z kořene repa:
 
 ```bash
 npm run build                       # build hry; dist/ commitni
-npm test                            # unit testy hry
-npm --prefix server test            # testy serveru
+npm test                            # unit testy hry (src/test/) i serveru (server/test/)
 npm run lint                        # ESLint celého repa
 npm run review                      # nepoužívané soubory a exporty (chyba), opakované helpery a dlouhé soubory (rada)
-npm --prefix shared run check       # typy kontraktu (tsc)
-npm --prefix server run check       # typy serveru (tsc)
-npm run test:e2e                    # scénáře v Chromiu proti mockům
-npm run test:e2e:server             # tytéž scénáře proti skutečnému serveru
-npm run test:integration            # integrační checklist §8.5: dva prohlížeče, zápas arény, offline dist/
+npm run test:e2e                    # produkční build z disku v Chromiu: SOLO, klávesnice, garáž, let nad městy
+npm run test:e2e:server             # dvě stránky proti skutečnému serveru: LAN lobby a zápas, ONLINE rychlý zápas
+npm run balance                     # po změně dílů garáže, letu nebo botů: žádný díl nevyhrává výrazně častěji
 ```
 
 Doplňkové hledání:
 
 ```bash
-grep -rnE "console\.(log|debug)|debugger" src server shared --include=*.js | grep -v test   # zapomenuté výpisy
-grep -rnE "TODO|FIXME|XXX|HACK" src server shared --include=*.js                          # nedodělky
-grep -rn "CONTRACT-REQUEST" src server                                                    # dočasné lokální typy
-git diff --stat main -- dist/                                                             # dist/ odpovídá buildu
+grep -rnE "console\.(log|debug)|debugger" src server | grep -v test   # zapomenuté výpisy
+grep -rnE "TODO|FIXME|XXX|HACK" src server                           # nedodělky
+git diff --stat main -- dist/                                        # dist/ odpovídá buildu
 ```
 
 Scénáře, které měří let, čekají v čase hry (`ctx.time`), ne v reálném čase: pomalý počítač je jen zdrží. Nové scénáře
@@ -35,22 +31,29 @@ piš stejně.
 ## 2. Co kontrolovat ručně
 
 **Kód**
-- [ ] Žádné magické číslo: nová hodnota je v configu svého balíčku (`src/config/*.js`, `server/config.js`), hodnota
-      pro obě strany jen v `shared/src/constants.js`. Výjimka jsou datové tabulky (modely, zvukové recepty).
-- [ ] Žádný text pro hráče v kódu: texty jsou v `src/texts/cs.js` a `en.js` (stejné klíče), obsah serveru
-      v `server/content/*.json`.
-- [ ] Chyby jsou ošetřené: síťová volání přes `api.js` / `online.attempt`, `JSON.parse` cizích dat v `try`.
-- [ ] Listenery a časovače: co se registruje opakovaně (za zápas, za otevření panelu), se taky odregistruje
-      (`events.on` vrací funkci pro odhlášení). Herní smyčka je jen jedna (`Game.frame`).
+- [ ] Žádné magické číslo: nová hodnota je v configu svého balíčku (`src/config/*.js`, `server/config.js`). Výjimka
+      jsou datové tabulky (modely, zvukové recepty).
+- [ ] Žádný text pro hráče v kódu: texty jsou v `src/texts/cs.js` a `en.js` (stejné klíče).
+- [ ] Zprávy ze sítě jsou nedůvěryhodné: server zprávu zahodí, když neprojde (`MSG`, platné místo, `normalizeLoadout`,
+      limit zpráv), `JSON.parse` cizích dat je v `try`.
+- [ ] Listenery a časovače: co se registruje opakovaně (za zápas, za otevření stránky menu), se taky odregistruje
+      (`events.on` vrací funkci pro odhlášení). Herní smyčka je jen jedna (`Game.frame`). Náhled garáže uvolní WebGL.
 - [ ] Žádný zakomentovaný kód ani ladicí výpisy.
-- [ ] Bezpečnost (docs/CLAUDE.md §3): žádný volný text mezi hráči, ekonomiku počítá jen server, volný text prochází
-      `detectRealData`.
+- [ ] Bezpečnost: hráči si nepíšou. Jediný jejich text je přezdívka a server ji pustí jen přes `server/profile.js`
+      (délka, `detectRealData`, blocklist).
+
+**Hra**
+- [ ] Stejná pravidla pro hráče i boty: nová mechanika jde přes `Simulation` a funguje v SOLO i v zápase serveru.
+- [ ] Díly garáže: každý díl má součet pipů 0 (`src/test/gear.test.js`) a `npm run balance` je v šumu sériového
+      skútru.
+- [ ] Volný let nad městem nemá herní logiku: žádné úkoly, značky ani odměny.
 
 **Duplicity**
 - [ ] Nová pomocná funkce už neexistuje jinde (`npm run review`, sekce opakovaných helperů). Sdílené místo:
-      `src/core/math.js` (čísla, vektory), `src/core/format.js` (formátování), `src/ui/dom.js` (DOM, klávesnice),
-      `src/ui/text.js` (texty v UI), `server/test/helpers.js` (testy serveru), `shared/src/` (obě strany).
-- [ ] Logika, kterou počítá server i mocky, je jedna funkce ve `shared/` (např. `challengeProof.js`).
+      `src/core/math.js` (čísla, vektory), `src/core/format.js` (formátování), `src/ui/text.js` (DOM a texty v UI),
+      `server/test/helpers.js` (testy serveru).
+- [ ] Co počítá server i stránka, je jedna funkce v `src/` (simulace, `rules/gear.js`, `net/protocol.js`) a server ji
+      importuje.
 - [ ] Opakované CSS patří do společné třídy ve `styles/game.css`.
 
 **Nepoužívané soubory**
@@ -61,40 +64,39 @@ piš stejně.
 **Struktura**
 - [ ] Soubor je ve správné složce (pravidla níže) a má jednu odpovědnost. Nad 600 řádků zvaž rozdělení
       (`npm run review` je vypíše).
-- [ ] Server čte z `src/` jen soubory vyjmenované v docs/CLAUDE.md §5.4 a ty zůstávají spustitelné v Node.
+- [ ] Moduly `src/`, které čte server, zůstávají spustitelné v Node bez DOM (`src/test/serverModules.test.js`).
 
 **README a dokumentace**
-- [ ] README odpovídá skutečnosti: příkazy, požadavky, ovládání, struktura, nové sekce configu (`README.md` body 6 a 9,
-      `server/README.md` pro server).
-- [ ] Vyřízené návrhy kontraktu jsou v `docs/contract-requests/done/`.
+- [ ] README odpovídá skutečnosti: příkazy, požadavky, ovládání, režimy, struktura, nové sekce configu (`README.md`
+      body 6, 9 a 10, `server/README.md` pro server a protokol).
 
 ## 3. Pravidla struktury a pojmenování
 
 | Kde | Co tam patří |
 | --- | --- |
 | `src/config.js`, `src/config/` | `CONFIG` hry; `config.js` skládá části, kód importuje vždy `config.js` |
-| `src/core/` | stránka a smyčka (`Game`), simulace zápasu bez DOM (`Simulation`), vstup, události, matematika |
-| `src/entities/`, `src/rules/`, `src/control/` | herní objekty; pravidla a čisté výpočty; ovládání hráče a botů |
-| `src/world/`, `src/render/`, `src/audio/` | svět jako data i 3D; vykreslování; zvuky |
-| `src/ui/` | DOM rozhraní; telefon v `ui/phone/` |
-| `src/net/`, `src/online/`, `src/store/` | síť a mocky (`net/mock/`, jen vývojový build); online svět; stavy dat |
+| `src/core/` | stránka a smyčka (`Game`, části v `core/game/`), simulace zápasu bez DOM (`Simulation`), vstup, nastavení, matematika |
+| `src/entities/`, `src/rules/`, `src/control/` | herní objekty; pravidla a čisté výpočty (i díly garáže); ovládání hráče a botů |
+| `src/world/`, `src/render/`, `src/audio/` | arény a města jako data i 3D; vykreslování; zvuky |
+| `src/ui/` | DOM rozhraní; stránky menu v `ui/menu/` |
+| `src/net/` | spojení se serverem, protokol (`MSG`), zápas serveru na stránce (`Mirror`) |
 | `src/test/` | unit testy hry (`*.test.js`), E2E v `src/test/e2e/` |
-| `server/modules/<oblast>/` | `routes.js`, `service.js`, `repository.js`, `schemas.js`, `<oblast>.test.js` |
-| `server/realtime/`, `server/economy/`, `server/dialogue/`, `server/lib/` | websocket a zápasy; ledger a ceny; SLM a scénáře; pomocné moduly |
-| `shared/src/` | kontrakt: typy, endpointy, události, konstanty a čisté funkce pro obě strany |
-| `docs/` | `CLAUDE.md`, tento seznam, `contract-requests/` (+ `done/`), `history/` |
+| `server/` | `app.js` (http a ws), `lan.mjs` (spuštění), `config.js`, přezdívky (`profile.js`, `realData.js`) |
+| `server/realtime/` | spojení a směrování (`hub.js`), LAN lobby, ONLINE rychlé zápasy, zápas na serveru (`MatchRun`, `MatchHost`) |
+| `server/test/` | testy serveru (`*.test.js`) a jejich pomocníci (`helpers.js`) |
+| `docs/` | `CLAUDE.md`, tento seznam, `history/` (zadání dřívějších verzí) |
 
 - **Soubory:** `PascalCase.js` je třída nebo UI komponenta (funkce, která vrací DOM), `camelCase.js` pomocný nebo
-  datový modul. Známé výjimky: `ui/phone/loansTab.js`, `taxesTab.js`, `deepfakeVideo.js` (komponenty
-  v camelCase). Nové soubory už pravidlo dodržují.
+  datový modul.
 - **Velká třída** se dělí podle odpovědnosti na části v podsložce se jménem třídy malým písmenem (`core/game/`,
-  `entities/rider/`). Každá část exportuje `<název>Part` a třída je přidá do svého prototypu, takže se volání nemění.
-- **Testy:** `<modul>.test.js`. Hra je má ve `src/test/`, server vedle modulu.
+  `entities/rider/`, `ui/menu/`). Každá část exportuje `<název>Part` a třída je přidá do svého prototypu, takže se
+  volání nemění.
+- **Testy:** `<modul>.test.js`. Hra je má ve `src/test/`, server ve `server/test/`.
 - **Konstanty:** `UPPER_SNAKE` pro sdílené konstanty a zkratky configu na začátku souboru (`const M = CONFIG.match`).
-- **Pořadí importů:** vestavěné moduly Node (`node:…`), externí balíčky (`three`, `fastify`), `shared/`, config
-  balíčku, ostatní místní moduly. V nových a měněných souborech to dodržuj, staré se kvůli tomu nepřepisují.
+- **Pořadí importů:** vestavěné moduly Node (`node:…`), externí balíčky (`three`, `ws`), config, ostatní místní
+  moduly. V nových a měněných souborech to dodržuj, staré se kvůli tomu nepřepisují.
 - **Komentáře:** anglicky, krátce, popisují *proč*. Dokumentace a texty pro hráče česky (+ angličtina v `en.js`).
-- **Commity:** malé, s prefixem `feat(frontend|backend):`, `fix(…):`, `refactor(…):`, `test(…):`, `docs:`, `chore:`.
+- **Commity:** malé, s prefixem `feat(…):`, `fix(…):`, `refactor(…):`, `test:`, `docs:`, `chore:`, `build:`.
 
 ## 4. Historie kontrol
 
@@ -311,3 +313,28 @@ checklist 8/8 ✅.
 - Bez odznaku Odznaky ukazovaly nahoře a dole text „null“: řádek s adresou a formulář pro převod jsou do prvního
   odznaku `null` a `replaceChildren` je vypsal jako text. Teď se prázdné části vynechají (`.filter(Boolean)` jako
   v Úkolech). E2E `badgeEarned` to hlídá: před prvním odznakem nic nečte „null“ (na starém kódu selže).
+
+### 2026-12-02: v9 hra na prvním místě (větev `refactor/game-first`, docs/CLAUDE.md v9)
+
+**Výsledek:** build ✅, unit testy hry i serveru 40/40 ✅, lint ✅, review ✅, E2E 7/7 z disku ✅ a 2/2 proti serveru ✅
+(LAN se dvěma stránkami, ONLINE rychlý zápas), WebGL snímky všech arén ve dne i v noci a letu nad oběma městy ✅,
+`npm run balance` (24 zápasů na díl, 4 minuty): každý díl v šumu sériového proti sériovému (7 až 16 výher z 24).
+
+**Změny:**
+- Otevřený svět je pryč (tag `v8-open-world`): ekonomika, telefon, pošta a podvody, daně, obchody, aukce, výzvy,
+  odznaky, chůze a parkování ve městě, mocky, `shared/`, Fastify, SQLite a účty.
+- Server je jen `node:http` a `ws` (`server/app.js`): LAN lobby (`LanRoom`), ONLINE rychlé zápasy podle arény
+  (`QuickMatch`), společný `MatchRun` a `roster`. Bez databáze: kdo letí, říká `hello`.
+- Menu s režimy SOLO, LAN, ONLINE a Garáž (`ui/menu/`), konec zápasu podle režimu, `Game` po částech `match.js` a
+  `net.js`.
+- Garáž: skiny a díly (`src/config/garage.js`, `rules/gear.js`), násobiče v letu, driftu, boostu a srážkách, díly
+  botů podle obtížnosti, náhled skútru, `npm run balance`, díly a skiny po drátě až do `Mirror`.
+- Volný let nad Římem a Krakovem po zápase, bez kompasu a značek zápasu.
+- Testy: nové e2e scénáře a `server/test/protocol.test.js`. Scénář klávesnice našel ztracený fokus po návratu do
+  menu na stránku režimu (opraveno v `Menus.show`).
+
+**Otevřené:**
+- Ručně: LAN na dvou skutečných počítačích, touchpad na Linuxu, přepnutí cs/en v celé hře.
+- `src/test/serverModules.test.js` „a bot match runs headless and both teams score“ dál občas spadne (náhodný zápas
+  botů, kde jeden tým nedá gól).
+- Tagy `v7-sport` a `v8-open-world` jsou jen lokálně. Push a merge do `main` čekají na pokyn.

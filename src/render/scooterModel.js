@@ -4,15 +4,17 @@ import { toon, unlit } from './materials.js';
 import { createMissile } from './models.js';
 import { mergeGeometries, paint } from '../world/geometry.js';
 
-// The racing jet scooter under every rider, built from CONFIG.scooter: one mesh for the whole body (vertex colours),
-// the flames of the rear and the lift jets, and (for roles with missiles) the missiles on the rails.
+// The racing jet scooter under every rider, built from CONFIG.scooter and the parts of the garage (CONFIG.garage): one
+// mesh for the whole body (vertex colours), the flames of the rear and the lift jets, and (for roles with missiles) the
+// missiles on the rails.
 // Faces +Z, origin = the seat, one unit = one metre (the rider's root scales it with graphics.riderScale).
 
 const S = CONFIG.scooter;
 const J = S.jets;
+const GA = CONFIG.garage;
 const CYLINDER_SEGMENTS = 10;
 const FLAME_SEGMENTS = 8;
-const bodies = new Map();   // kit colours → merged body geometry, shared by every rider in that kit
+const bodies = new Map();   // kit colours and parts → merged body geometry, shared by every rider with them
 const flames = new Map();   // colour → flame material
 
 /** One part of CONFIG.scooter.parts as a geometry in scooter space. */
@@ -33,16 +35,23 @@ function partGeometry(part, x) {
   return new THREE.BoxGeometry(...part.size).translate(x, y, z);
 }
 
+/** The parts of the body for a loadout of the garage: scooter.parts without the hidden ones, plus the added ones. */
+function bodyParts(loadout) {
+  const looks = GA.slots.map((slot) => GA.parts[slot][loadout?.[slot]]?.look).filter(Boolean);
+  const hidden = new Set(looks.flatMap((l) => l.hide ?? []));
+  return [...S.parts.filter((p) => !hidden.has(p.id)), ...looks.flatMap((l) => l.add ?? [])];
+}
+
 /**
- * The scooter body for a kit ({ color, light, shade }, a skin may add `colors` for the other parts) as one geometry
- * with vertex colours.
+ * The scooter body for a kit ({ color, light, shade }, a skin may add `colors` for the other parts) and the parts of a
+ * loadout as one geometry with vertex colours.
  */
-function bodyGeometry(kit) {
-  const key = JSON.stringify([kit.color, kit.light, kit.shade, kit.colors ?? null]);
+function bodyGeometry(kit, loadout) {
+  const key = JSON.stringify([kit.color, kit.light, kit.shade, kit.colors ?? null, loadout ?? null]);
   if (!bodies.has(key)) {
     const colors = { ...S.colors, ...kit.colors, team: kit.color, teamLight: kit.light, teamShade: kit.shade };
     const list = [];
-    for (const part of S.parts) {
+    for (const part of bodyParts(loadout)) {
       const x = part.at[0];
       for (const side of part.mirror ? [x, -x] : [x]) list.push(paint(partGeometry(part, side), colors[part.color]));
     }
@@ -73,10 +82,13 @@ function flameGroup(exits, axis, color) {
   return group;
 }
 
-/** A scooter in the colours of `kit` (team or warden kit) for a rider of `team`; `missiles`: show the rails' load. */
-export function createScooter(kit, team, missiles = false) {
+/**
+ * A scooter in the colours of `kit` (team or warden kit, or a skin) for a rider of `team`, with the parts of `loadout`
+ * (CONFIG.garage; stock without it); `missiles`: show the rails' load.
+ */
+export function createScooter(kit, team, missiles = false, loadout = null) {
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(bodyGeometry(kit), toon('#ffffff', { vertexColors: true })));
+  group.add(new THREE.Mesh(bodyGeometry(kit, loadout), toon('#ffffff', { vertexColors: true })));
   const rear = flameGroup(J.rear, 'z', kit.light);
   const lift = flameGroup(J.lift, 'y', kit.light);
   group.add(rear, lift);

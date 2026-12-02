@@ -1,8 +1,0 @@
-[
-  { "id": "poi-krk-advisor-fake", "worldId": "krakow", "kind": "NPC", "label": { "cs": "Investiční poradce", "en": "Investment advisor" }, "position": { "x": -1820, "y": 0, "z": -400 }, "refId": "advisor-fake" },
-  { "id": "poi-krk-advisor-good", "worldId": "krakow", "kind": "NPC", "label": { "cs": "Poradkyně Banky Wawel", "en": "Wawel Bank advisor" }, "position": { "x": -1600, "y": 0, "z": -470 }, "refId": "advisor-good" },
-  { "id": "poi-krk-skyclub", "worldId": "krakow", "kind": "NPC", "label": { "cs": "SkyClub", "en": "SkyClub" }, "position": { "x": -966, "y": 0, "z": 766 }, "refId": "skyclub-recruiter" },
-  { "id": "poi-krk-podgorze", "worldId": "krakow", "kind": "CRAFTING", "label": { "cs": "Podgórze · motory", "en": "Podgórze · engines" }, "position": { "x": -1050, "y": 0, "z": 1350 }, "refId": "krk-podgorze" },
-  { "id": "poi-krk-stradom", "worldId": "krakow", "kind": "SHOP", "label": { "cs": "Stradom · oblečení", "en": "Stradom · clothing" }, "position": { "x": -1610, "y": 0, "z": 480 }, "refId": "krk-stradom" },
-  { "id": "poi-krk-rings-vistula", "worldId": "krakow", "kind": "QUEST", "label": { "cs": "Výzva: podél Visly", "en": "Challenge: along the Vistula" }, "position": { "x": -1700, "y": 30, "z": 470 }, "refId": "krk-rings-vistula" }
-]
