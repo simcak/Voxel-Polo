@@ -38,11 +38,11 @@ export class Rider {
     this.forward = new THREE.Vector3(0, 0, 1);
     this.right = new THREE.Vector3(-1, 0, 0);
     this.up = new THREE.Vector3(0, 1, 0);
+    this.side = new THREE.Vector3(-1, 0, 0); // where the right sidestep goes: `right`, or along the goal line (goalFrame)
     this.yaw = 0;
     this.pitch = 0;
     this.speed = 0;
     this.speedFactor = 1;             // AI difficulty scales this
-    this.catchBonus = 1;              // AI wardens get a difficulty-based reach bonus
     this.boost = 0.4;
     this.boosting = false;
     this.turbo = { time: 0, speed: 0 };
@@ -118,12 +118,15 @@ export class Rider {
     return this.mode === 'fly' && Math.cos(this.pitch) < 0;
   }
 
-  /** forward, right and up from the yaw and pitch (on foot the body stays upright). */
+  /** forward, right, up and side from the yaw and pitch (on foot the body stays upright). */
   orient() {
     const pitch = this.mode === 'fly' ? this.pitch : 0;
     dirFromYawPitch(this.yaw, pitch, this.forward);
     dirFromYawPitch(this.yaw, pitch + Math.PI / 2, this.up);
     rightFromYaw(this.yaw, this.right); // the same for any pitch: a loop does not swap sides
+    // The goals span z: along the goal line, towards the side of the screen `right` points to.
+    if (this.roleCfg.goalFrame) this.side.set(0, 0, Math.sign(this.right.z) || 1);
+    else this.side.copy(this.right);
   }
 
   /** On the scooter and not stunned: can be hit, can catch. */
@@ -311,7 +314,7 @@ export class Rider {
       desired
         .copy(this.forward)
         .multiplyScalar(this.speed)
-        .addScaledVector(this.right, strafe * F.strafeSpeed * (R.strafe ?? 1) * side)
+        .addScaledVector(this.side, strafe * F.strafeSpeed * (R.strafe ?? 1) * side)
         .addScaledVector(UP, i.lift * F.climbSpeed * (R.climb ?? 1) * side);
       this.vel.lerp(desired, dampFactor(grip, dt));
     }

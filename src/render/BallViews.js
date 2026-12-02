@@ -4,6 +4,7 @@ import { TAU } from '../core/math.js';
 import { createBeacon, createComet, createMissile, createShadow, placeShadow } from './models.js';
 
 const C = CONFIG.balls.comet;
+const A = CONFIG.animation;
 const ML = CONFIG.missiles.look;
 const BL = CONFIG.beacons.look;
 const P = CONFIG.palette;
@@ -29,10 +30,21 @@ class BallView {
 export class CometView extends BallView {
   constructor() {
     super(createComet(), C.shadow);
+    this.holder = null;
+    this.from = new THREE.Vector3();
+    this.pull = 0;
   }
 
   update(comet, pitch, time, dt) {
+    // Caught: it flies into the hand over a moment instead of jumping there, so every catch reads as one.
+    if (comet.holder && comet.holder !== this.holder) {
+      this.from.copy(this.mesh.position);
+      this.pull = A.catchPull;
+    }
+    this.holder = comet.holder;
+    this.pull = Math.max(0, this.pull - dt);
     super.update(comet, pitch);
+    if (this.pull > 0) this.mesh.position.lerpVectors(comet.pos, this.from, this.pull / A.catchPull);
     this.mesh.rotation.x += comet.vel.length() * dt * C.spin;
     this.mesh.rotation.y += dt;
   }

@@ -16,6 +16,7 @@ import { CameraRig } from '../render/CameraRig.js';
 import { Effects } from '../render/Effects.js';
 import { RiderView } from '../render/RiderView.js';
 import { BeaconView, CometView, MissileViews } from '../render/BallViews.js';
+import { ShotMarker } from '../render/ShotMarker.js';
 import { World } from '../world/World.js';
 import { TypingChallenge } from '../control/TypingChallenge.js';
 import { PlayerController } from '../control/PlayerController.js';
@@ -72,6 +73,8 @@ export class Game {
       missiles: new MissileViews(this.renderer.scene),
     };
     for (const v of [this.ballViews.comet, ...this.ballViews.beacons]) this.renderer.scene.add(...v.objects);
+    this.shotMarker = new ShotMarker();
+    this.renderer.scene.add(this.shotMarker.object);
     ctx.typing = new TypingChallenge(this.input, this.events);
     // Ball commands of the player: run here in single-player (a LAN client sends them to the server instead).
     ctx.command = (name, payload) => runCommand(ctx, ctx.player, name, payload);
@@ -386,6 +389,7 @@ export class Game {
     V.comet.update(comet, pitch, ctx.time, dt);
     beacons.forEach((b, i) => V.beacons[i].update(b, ctx.time));
     V.missiles.update(missiles, pitch);
+    this.shotMarker.update(ctx);
     for (const m of missiles) effects.trail(m.pos, m.target ? P.smoke : P.inkSoft, MS.trail, true);
     if (!comet.holder && comet.vel.length() > T.comet.minSpeed) effects.trail(comet.pos, P.comet, T.comet.life, true);
   }

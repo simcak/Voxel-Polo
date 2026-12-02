@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, rand, randIn } from '../core/math.js';
 import { armed, bestPassTarget, bestShotSpot, hitSide, isProtectedWarden, nearestEnemyDistance, pickMissileTarget } from './actions.js';
+import { shotCrossing } from '../rules/shots.js';
 
 // One decision function per role. Each returns a goal for the steering layer:
 // { point, speed: 'hover' | 'cruise' | 'max' | 'boost', arrive?, face?, action? }
@@ -160,26 +161,22 @@ function warden(ctx, r, memory, level) {
       return { point: comet.pos.clone(), speed: 'max', arrive: 0, action: { type: 'reach', target: comet.pos } };
     }
     // Shot on the way: meet it where it crosses the goal plane, diving if it is wide.
-    const vx = comet.vel.x;
-    if (vx * inward < -AW.shotSpeed) {
-      const t = (home.x + inward * AW.shotPlane - comet.pos.x) / vx;
-      if (t > 0 && t < AW.shotTime) {
-        const cross = predict(comet, t);
-        cross.y -= 0.5 * CONFIG.balls.comet.gravity * t * t;
-        // He reads every shot a little wrong (once per shot, by the level's saveError).
-        if (memory.read?.shot !== comet.throwTime) memory.read = { shot: comet.throwTime, z: rand(-1, 1) * level.saveError, y: rand(-1, 1) * level.saveError };
-        cross.z += memory.read.z;
-        cross.y += memory.read.y;
-        if (Math.abs(cross.z - home.z) < goal.halfWidth + AI.coverMargin && Math.abs(cross.y - home.y) < goal.halfHeight + AI.coverMargin) {
-          const off = tmp.subVectors(cross, r.pos);
-          const lateral = off.dot(r.right);
-          const V = AW.dive;
-          const within = (x, [lo, hi]) => Math.abs(x) > lo && Math.abs(x) < hi;
-          let action = null;
-          if (t < V.time && within(lateral, V.side)) action = { type: 'trick', key: lateral > 0 ? 'rollRight' : 'rollLeft' };
-          else if (t < V.time && within(off.y, V.rise)) action = { type: 'trick', key: off.y > 0 ? 'backflip' : 'corkscrew' };
-          return { point: cross, speed: 'boost', arrive: 0, action, face: comet.pos.clone() };
-        }
+    const shot = shotCrossing(ctx, r.team);
+    if (shot) {
+      const { point: cross, t } = shot;
+      // He reads every shot a little wrong (once per shot, by the level's saveError).
+      if (memory.read?.shot !== comet.throwTime) memory.read = { shot: comet.throwTime, z: rand(-1, 1) * level.saveError, y: rand(-1, 1) * level.saveError };
+      cross.z += memory.read.z;
+      cross.y += memory.read.y;
+      if (Math.abs(cross.z - home.z) < goal.halfWidth + AI.coverMargin && Math.abs(cross.y - home.y) < goal.halfHeight + AI.coverMargin) {
+        const off = tmp.subVectors(cross, r.pos);
+        const lateral = off.dot(r.side);
+        const V = AW.dive;
+        const within = (x, [lo, hi]) => Math.abs(x) > lo && Math.abs(x) < hi;
+        let action = null;
+        if (t < V.time && within(lateral, V.side)) action = { type: 'trick', key: lateral > 0 ? 'rollRight' : 'rollLeft' };
+        else if (t < V.time && within(off.y, V.rise)) action = { type: 'trick', key: off.y > 0 ? 'backflip' : 'corkscrew' };
+        return { point: cross, speed: 'boost', arrive: 0, action, face: comet.pos.clone() };
       }
     }
     if (comet.pos.distanceTo(home) < AW.chase) return { point: predict(comet, AW.chaseLead), speed: 'max', arrive: 0 };

@@ -43,6 +43,8 @@ export class PlayerController {
     this.primary = null;                 // what the left button would do right now
     this.power = { value: 0, time: 0 };  // last typed power, shown briefly as a gauge
     this.cruise = false;                 // the throttle stays on without holding its key (controls.keys.cruise)
+    this.clock = 0;                      // seconds of real time, for the trick buffer
+    this.trickQueue = null;              // { key, until }: a trick pressed before it could start (controls.trickBuffer)
     ctx.events.on('beacon:claim', ({ rider, beacon }) => rider === ctx.player && this.startLoading(beacon));
     ctx.events.on('missile:fire', ({ rider, missile }) => rider === ctx.player && missile && this.cam.track(missile, MS.cameraFollow));
   }
@@ -65,6 +67,7 @@ export class PlayerController {
     this.lookAnchor = null;
     this.power.time = 0;
     this.cruise = false;
+    this.trickQueue = null;
   }
 
   /**
@@ -131,6 +134,7 @@ export class PlayerController {
     const { input, player: r, typing, settings } = this.ctx;
     const mouse = input.takeMouseDelta();
     const i = r.intent;
+    this.clock += realDt;
     this.aim.update(realDt);
     this.power.time = Math.max(0, this.power.time - realDt);
     this.primary = null;
@@ -204,8 +208,10 @@ export class PlayerController {
     i.lift = input.axis(...axes.lift);
     i.boost = input.isDown('boost');
     for (const key of Object.keys(CONFIG.tricks.list)) {
-      if (K.keys[key] && input.wasPressed(key)) this.ctx.tricks.start(r, key);
+      if (K.keys[key] && input.wasPressed(key)) this.trickQueue = { key, until: this.clock + K.trickBuffer };
     }
+    const queued = this.trickQueue; // a dive pressed during the last one starts the moment it can
+    if (queued && (this.ctx.tricks.start(r, queued.key) || this.clock >= queued.until)) this.trickQueue = null;
 
     if (input.wasPressed('typePass') && !this.charging) {
       if (r.hasComet) this.startTypedThrow();

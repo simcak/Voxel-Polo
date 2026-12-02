@@ -37,8 +37,9 @@ export class Tricks {
     const name = trickFor(rider, key);
     const def = T.list[name];
     if (!def || rider.trick || !rider.controllable || rider.pinned || rider.cooldowns.trick > 0) return false;
-    // The sideways direction is fixed when the trick starts, so turning mid-roll does not bend it.
-    const side = new THREE.Vector3().copy(rider.right).multiplyScalar(def.dir ?? 1);
+    // The sideways direction is fixed when the trick starts, so turning mid-roll does not bend it (a warden dives
+    // along his goal, see roles.*.goalFrame).
+    const side = new THREE.Vector3().copy(rider.side).multiplyScalar(def.dir ?? 1);
     rider.trick = { key: name, def, t: 0, done: 0, side };
     if (def.dodge) rider.invuln = Math.max(rider.invuln, def.dodge); // only the start of a roll dodges: it needs timing
     rider.endDrift(false);

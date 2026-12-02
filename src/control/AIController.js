@@ -45,7 +45,6 @@ export class AIController {
     for (const r of ctx.riders) {
       if (r.controller !== 'ai') continue;
       r.speedFactor = level.speed;
-      r.catchBonus = r.role === 'warden' ? level.wardenReach : 1;
       const m = this.mem(r);
       const i = r.intent;
       i.strafe = i.lift = 0;
@@ -213,7 +212,7 @@ export class AIController {
     const ahead = to.x * Math.sin(r.yaw) + to.z * Math.cos(r.yaw);
     i.throttle = clamp(ahead / H.forward, -1, 1);
     i.reverse = i.throttle < 0;
-    i.strafe = clamp(to.dot(r.right) / H.side, -1, 1);
+    i.strafe = clamp(to.dot(r.side) / H.side, -1, 1);
     i.lift = clamp(to.y / H.lift, -1, 1);
     i.boost = goal.speed === 'boost' && r.boost > AI.boost.min;
   }

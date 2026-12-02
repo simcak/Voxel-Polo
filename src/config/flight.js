@@ -136,6 +136,7 @@ export default {
     freeLookButtons: [],
     ctrlClickLook: false,
     passAssist: 14,             // degrees: a teammate this close to the crosshair gets an assisted pass
+    trickBuffer: 0.15,          // seconds a trick key (a warden's dive) pressed a little early waits to start
     joystickLook: { yaw: 160, pitch: 65 }, // degrees of look per full cursor sweep when the mouse is not locked
     // Linux turns a touchpad off while keys are held ("disable while typing"): when the mouse was moving as keys went
     // down and then stays still for `quietSec` while they are held, a tip explains the cruise key and the setting.

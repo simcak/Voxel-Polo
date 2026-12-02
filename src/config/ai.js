@@ -5,24 +5,25 @@ export default {
   ai: {
     difficulty: 'normal',
     // rocketStart: chances of a perfect start, a good start and a stall at the whistle.
-    // Wardens: wardenReach multiplies their catch radius, saveError = metres they misjudge where a shot crosses the goal.
+    // Wardens: saveError = metres they misjudge where a shot crosses the goal (once per shot, across and up; they catch
+    // with the same reach as a player, so a big misread is a goal).
     // Gunners: loadTime / loadSuccess = how long they type a beacon's word and how often they manage, loadQuality = the
     // quality (0..1) of the missiles they load, fireChance = how likely they fire when a rival is in their sights.
     // gear: the parts of their scooters, 'stock', 'random' or the 'preset' of their role (garage.presets).
     levels: {
       easy: {
         reaction: 0.45, speed: 0.88, passQuality: [0.45, 0.8], shotQuality: [0.3, 0.7],
-        dodgeChance: 0.15, wardenReach: 0.8, saveError: 6, shoveChance: 0.25, rocketStart: [0.1, 0.35, 0.15],
+        dodgeChance: 0.15, saveError: 5, shoveChance: 0.25, rocketStart: [0.1, 0.35, 0.15],
         loadTime: [2.8, 4.6], loadSuccess: 0.65, loadQuality: [0.3, 0.6], fireChance: 0.3, gear: 'stock',
       },
       normal: {
         reaction: 0.28, speed: 0.95, passQuality: [0.6, 0.92], shotQuality: [0.45, 0.85],
-        dodgeChance: 0.35, wardenReach: 1, saveError: 4.5, shoveChance: 0.45, rocketStart: [0.25, 0.4, 0.08],
+        dodgeChance: 0.35, saveError: 3, shoveChance: 0.45, rocketStart: [0.25, 0.4, 0.08],
         loadTime: [2.2, 3.6], loadSuccess: 0.78, loadQuality: [0.45, 0.8], fireChance: 0.45, gear: 'random',
       },
       hard: {
         reaction: 0.16, speed: 1.02, passQuality: [0.75, 1], shotQuality: [0.6, 0.95],
-        dodgeChance: 0.6, wardenReach: 1.05, saveError: 4.2, shoveChance: 0.65, rocketStart: [0.45, 0.35, 0.05],
+        dodgeChance: 0.6, saveError: 2, shoveChance: 0.65, rocketStart: [0.45, 0.35, 0.05],
         loadTime: [1.6, 2.8], loadSuccess: 0.9, loadQuality: [0.6, 0.95], fireChance: 0.6, gear: 'preset',
       },
     },
@@ -90,9 +91,6 @@ export default {
       margin: 3,
       holdTime: 0.8,
       clearOut: [35, 16],       // with nobody to pass to: flies this far out (m) at this height to clear it himself
-      shotSpeed: 4,             // m/s towards his goal: a Comet coming faster than this is a shot on the way…
-      shotTime: 2.5,            // …if it reaches the goal plane within this many seconds…
-      shotPlane: 1.5,           // …measured this far in front of it
       dive: { time: 0.8, side: [2.5, 9], rise: [3, 9] }, // dives this close to the shot, when it is this far to the side or up/down
       chase: 32,                // a loose Comet this close to his goal: he goes for it…
       chaseLead: 0.3,           // …aiming this many seconds ahead

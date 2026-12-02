@@ -19,7 +19,7 @@ function catchComet(ctx) {
   for (const r of ctx.riders) {
     if (!comet.canBeCaughtBy(r)) continue;
     const d = r.pos.distanceTo(comet.pos);
-    if (d < r.roleCfg.catchRadius * r.catchBonus * r.catchMultiplier + comet.radius && d < bestD) {
+    if (d < r.roleCfg.catchRadius * r.catchMultiplier + comet.radius && d < bestD) {
       best = r;
       bestD = d;
     }

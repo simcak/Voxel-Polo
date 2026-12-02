@@ -6,7 +6,7 @@ export default {
     comet: {
       radius: 0.45,
       gravity: 5,
-      drag: 0.25,
+      drag: 0.25,               // share of its speed lost per second in the air (more than 0: see rules/shots.js)
       bounce: 0.45,
       roll: 0.85,               // share of its speed along the ground kept at every bounce on it
       throwMin: 20,

@@ -28,6 +28,9 @@ export default {
     // The crease: shallow water in front of (and behind) each goal. Goals only count when thrown from outside it,
     // carrying the Comet through the goal never counts, and the Warden inside his crease is protected.
     creaseDepth: 16,            // metres from the goal out into the pitch
+    // A shot on the way (wardens read it, the page marks it for a player in goal): a loose Comet coming at a goal faster
+    // than `speed` m/s that reaches its plane (`plane` metres in front of it) within `time` seconds.
+    shot: { speed: 4, time: 2.5, plane: 1.5 },
     deniedBounce: 0.5,          // share of speed a shot from inside the crease keeps when it bounces off the goal
     deniedPush: 0.6,            // metres in front of the goal a denied shot is put back
     // Holding the Comet: right after a catch it is tucked in tight, and whoever lost it fumbles for a moment.
@@ -99,15 +102,18 @@ export default {
   //   flying at boost speed), reverseSpeed (flies backwards once stopped), drift (false: never drifts),
   //   ownHalfOnly (soft wall at the centre line), tricks (trick key → entry in tricks.list),
   //   axes (which keys move the rider, see controls.axes), missiles (true: collects beacons and fires missiles),
-  //   spinShare (share of a spin-out after a missile or a ram this role suffers, see missiles.hit).
+  //   spinShare (share of a spin-out after a missile or a ram this role suffers, see missiles.hit),
+  //   goalFrame (true: the sidestep and sideways dives run along the goal line, on the side of the screen the key is,
+  //   whichever way the rider looks).
   roles: {
     striker: { icon: 'comet',
       speed: 1.0, turn: 1.0, catchRadius: 2.8, mass: 1.0,
     },
-    // The Warden moves in the plane of his goal: W and S lift and drop him, A and D slide him along it, Shift and C
-    // bring him out and back (slower). The mouse turns the view and aims his throw-outs.
+    // The Warden moves in the plane of his goal: W and S lift and drop him, A and D slide him along it (goalFrame),
+    // Shift and C bring him out towards where he looks and back (slower). The mouse turns the view and aims his
+    // throw-outs. His catch radius is about the reach of his arms: dives (tricks.list.dive*) stretch it.
     warden: { icon: 'goal',
-      speed: 0.95, turn: 1.1, catchRadius: 3, mass: 1.35,
+      speed: 0.95, turn: 1.1, catchRadius: 2.6, mass: 1.35, goalFrame: true,
       idleSpeed: 0, forwardSpeed: 14, strafe: 1.6, climb: 1.5, grip: 7, boostAxes: 1.4, drift: false,
       boostRegen: 0.12, reverseSpeed: 11, ownHalfOnly: true,
       spinShare: 0.5,           // a hit knocks him off his line, but a missile alone never leaves the goal empty for long

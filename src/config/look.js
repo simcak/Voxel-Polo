@@ -47,6 +47,10 @@ export default {
     playerMarker: 0.045,        // size of the arrow above your own rider (0 hides it)
     bubbleOpacity: 0.32,
     groundScooter: 0.75,        // metres a scooter lying on the ground sits above it (its hull reaches below the seat)
+    // A player in goal sees where a shot on its way crosses the goal plane (rules.shot): a ring of his catch radius
+    // (`ring`: its thickness as a share of it) round a dot of `dot` m that grows by `grow` × as the shot comes, drawn
+    // over everything; shots crossing more than `margin` m outside the goal are not marked.
+    shotMarker: { ring: 0.2, dot: 0.35, grow: 1.5, segments: 32, opacity: 0.85, margin: 4, renderOrder: 6 },
     // The flat layers of the pitch (grass, lines, crease water, crease lines, blob shadows) are painted over each
     // other in a fixed order, so they never flicker. Only the blob shadows float this high (m) over the grass or
     // the water: enough to stay in front of the ground in the depth test that hides them behind riders.
@@ -112,6 +116,7 @@ export default {
     walkCycle: 0.55,            // seconds per step pair
     cheer: 2.5,
     spin: 14,                   // rad/s a spun-out rider whirls round at the start (it unwinds to a stop as control returns)
+    catchPull: 0.12,            // seconds a caught Comet takes to fly into the hand (drawn only: the catch is at once)
   },
 
   // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),
