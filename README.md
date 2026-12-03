@@ -142,8 +142,7 @@ The developer docs are in Czech.
 | Document | What is in it |
 | --- | --- |
 | [docs/GUIDE.md](docs/GUIDE.md) | the full guide: the config map, common changes, where the logic lives, the garage, tests |
-| [CLAUDE.md](CLAUDE.md) | the graphics: voxel models as data, effects, glow and shadows, recipes |
-| [docs/CLAUDE.md](docs/CLAUDE.md) | the rules of the game and the project, the architecture |
+| [CLAUDE.md](CLAUDE.md) | the project rules, the architecture, the game rules and the voxel models as data |
 | [server/README.md](server/README.md) | the LAN and ONLINE server and its protocol |
 | [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md) | the checklist before every merge |
 
@@ -158,5 +157,4 @@ The developer docs are in Czech.
 ## 📜 History
 
 Voxel Polo started as a 3D race on brooms, turned into a team sport on jet scooters, took a detour into an
-educational open world and came back to being just a game. The briefs of every version are in
-[docs/history/](docs/history). Today's voxel graphics arrived in version 11.
+educational open world and came back to being just a game. Today's voxel graphics arrived in version 11.

@@ -6,7 +6,7 @@ Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závo
 
 SOLO se hraje rovnou na webu: <https://simcak.github.io/Voxel-Polo/> (nasazuje se z `main`, viz bod 12). `dist/voxel-polo.html` hraje dvojklikem i bez internetu (SOLO a garáž). LAN a ONLINE potřebují server (`npm run lan`, viz [server/README.md](../server/README.md)).
 
-Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu a popis hry pro vývoj jsou v [docs/CLAUDE.md](CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md).
+Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu, architektura a popis hry pro vývoj jsou v [CLAUDE.md](../CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md).
 
 ## 1. Požadavky
 
@@ -58,7 +58,7 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 
 ```
 /
-├── CLAUDE.md                     grafika jednoduše: kde co je, modely jako data, recepty, pravidla jednoduchého kódu
+├── CLAUDE.md                     pravidla projektu, příkazy, architektura, hra, modely jako data a recepty
 ├── index.html, styles/game.css   stránka hry a její styly
 ├── viewer.html                   prohlížeč modelů (npm run dev → /viewer.html)
 ├── build.mjs, dev.mjs            build do dist/ a vývojový server (esbuild)
@@ -77,8 +77,7 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 │   ├── net/                      spojení se serverem, protokol, zápas serveru na stránce (Mirror)
 │   └── test/                     unit testy (node --test) a E2E scénáře (test/e2e/, Playwright)
 ├── server/                       server LAN a ONLINE: node:http a ws na jednom portu, bez databáze (README)
-└── docs/                         GUIDE.md (tahle příručka), CLAUDE.md (pravidla a popis hry), REVIEW_CHECKLIST.md,
-                                  images/ (obrázky README), history/ (dřívější verze)
+└── docs/                         GUIDE.md (tahle příručka), REVIEW_CHECKLIST.md, images/ (obrázky README)
 ```
 
 Podrobně, který soubor co dělá, je v bodě 9 a pro server v [server/README.md](../server/README.md).
@@ -510,7 +509,7 @@ npm run shots             # WebGL screenshoty všech arén ve dne i v noci a let
 | `v7-sport` | sport Voxel Polo se SOLO a LAN před otevřeným světem |
 | `v8-open-world` | vzdělávací otevřený svět o finanční gramotnosti: ekonomika, telefon, podvody, daně, obchody, výzvy, odznaky na Solaně, server na Fastify a SQLite |
 
-Dnešní verze (v9) se vrátila ke hře: otevřený svět je pryč, z novější doby zůstaly herní opravy, nastavení, texty cs/en, jmenovky, skiny a nástroje. Starší stav otevřeš třeba `git checkout v8-open-world`. Zadání všech verzí jsou v `docs/history/`.
+Dnešní verze (v9) se vrátila ke hře: otevřený svět je pryč, z novější doby zůstaly herní opravy, nastavení, texty cs/en, jmenovky, skiny a nástroje. Starší stav otevřeš třeba `git checkout v8-open-world`.
 
 Grafika v11: jezdci, skútry a míče jsou detailní modely z kostiček popsané daty (`src/config/models.js`, prohlížeč `viewer.html`), stíny od slunce, záře (bloom), vyhlazování hran, voda se shaderem, neonové brány s LED, světelné stopy, trosky, konfety a ohňostroj. Jak to měnit: [CLAUDE.md](../CLAUDE.md).
 

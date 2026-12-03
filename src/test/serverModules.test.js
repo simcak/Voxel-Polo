@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// The server reads these modules of the game (docs/CLAUDE.md §5 rule 4): they must keep running in Node, without DOM.
+// The server reads these modules of the game (CLAUDE.md, rule 5): they must keep running in Node, without DOM.
 test('the modules the server reads load in Node', async () => {
   assert.equal(typeof document, 'undefined');
   const { CONFIG } = await import('../config.js');

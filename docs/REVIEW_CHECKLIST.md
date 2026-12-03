@@ -1,6 +1,6 @@
 # Kontrolní seznam před merge
 
-Pro lidi i pro Clauda. Projdi ho před každým merge do `game-only` nebo `main` (a po větším zásahu do kódu). Na konci připiš
+Pro lidi i pro Clauda. Projdi ho před každým merge do `main` (a po větším zásahu do kódu). Na konci připiš
 výsledek do sekce **Historie kontrol**, aby bylo vidět, co se od minula změnilo.
 
 ## 1. Automatické kontroly
@@ -88,7 +88,7 @@ piš stejně.
 | `server/` | `app.js` (http a ws), `lan.mjs` (spuštění), `config.js`, přezdívky (`profile.js`, `realData.js`) |
 | `server/realtime/` | spojení a směrování (`hub.js`), LAN lobby, ONLINE rychlé zápasy, zápas na serveru (`MatchRun`, `MatchHost`) |
 | `server/test/` | testy serveru (`*.test.js`) a jejich pomocníci (`helpers.js`) |
-| `docs/` | `CLAUDE.md`, tento seznam, `history/` (zadání dřívějších verzí) |
+| `docs/` | `GUIDE.md` (příručka pro vývoj), tento seznam, `images/` (obrázky README); pravidla jsou v kořenovém `CLAUDE.md` |
 
 - **Soubory:** `PascalCase.js` je třída nebo UI komponenta (funkce, která vrací DOM), `camelCase.js` pomocný nebo
   datový modul.
@@ -461,3 +461,15 @@ díly ani boti se neměnili, `npm run balance` se nespouštěl.
   workflow a stránku <https://simcak.github.io/Voxel-Polo/>.
 - ONLINE z webu: nasadit `server/` na hosting s WebSockety (`lan.enabled: false`) a jeho adresu dát do
   `server.publicOrigin`.
+
+### 2026-12-03: jeden `CLAUDE.md` v kořeni, bez archivu `docs/history/` (větev `feat/voxel-polo-web`, přání uživatele)
+
+**Výsledek:** unit testy 56/56 ✅, lint ✅, review ✅. Kód beze změny (jen komentář v `serverModules.test.js`).
+
+**Změny:**
+- `docs/CLAUDE.md` (pravidla, hra, architektura, Definition of Done) a kořenový `CLAUDE.md` (grafika) jsou jeden
+  kořenový `CLAUDE.md`, který Claude Code načítá v každé session: pravidla a příkazy nahoře, pak kde co je, hra,
+  stránka a síť, grafika. Vypadla historie fází a podrobnosti, které už jsou v `docs/GUIDE.md` (staty dílů, mapa
+  configu) a v `server/README.md` (protokol); `CLAUDE.md` na ně odkazuje.
+- Archiv zadání `docs/history/` uživatel smazal. Odkazy na něj a na `docs/CLAUDE.md` v README, `docs/GUIDE.md` a v
+  živých částech checklistu jsou pryč; starší záznamy historie kontrol zůstávají, jak byly.
