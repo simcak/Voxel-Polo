@@ -50,6 +50,7 @@ export default {
   // viewFar × how far the camera and the fog reach; shares of the fans (crowd), of graphics.maxParticles (particles),
   // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius); shadows:
   // the size of the sun's shadow map (0: no real shadows); bloom: lights glow; msaa: samples of smooth edges (0: none).
+  // From `msaaUntil` pixels per CSS pixel up (a Retina screen) the edges are smooth enough on their own: no msaa there.
   // `legacy`: what older versions stored, as a level now.
   quality: {
     levels: [
@@ -58,17 +59,24 @@ export default {
       { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1, shadows: 2048, bloom: true, msaa: 4 },
       { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1.3, shadows: 4096, bloom: true, msaa: 4 },
     ],
+    msaaUntil: 1.75,
     default: 'auto',
     auto: { start: 2, up: 55, down: 40, sample: 2.5 },
     legacy: { base: 'medium', high: 'high', ultra: 'ultra' },
   },
 
-  // The details are built in squares of `chunk` metres when the camera comes within the radius (at most `budget` ms of
-  // building per frame) and dropped again beyond the radius × `hysteresis`.
+  // The details are built in free flight only, in squares of `chunk` metres when the camera comes within the radius (at
+  // most `budget` ms of building per frame) and dropped again beyond the radius × `hysteresis`.
+  // A match and the menu draw the land lighter: the ground as fine as in free flight within `ground.near` m of the
+  // arena, every row further out `ground.grow` × as wide as the one before. From inside an arena the land is left out
+  // while the camera is `sightMargin` m under the lowest sight line over the walls that could still reach it
+  // (world/city/Sight.js).
   detail: {
     chunk: 120,
     hysteresis: 1.25,
     budget: 3,
+    ground: { near: 1500, grow: 1.06 },
+    sightMargin: 1,
     // A house: storeys `storey` m high above a ground floor of `ground` m, a window every `spacing` m (size: width,
     // height; sill over the storey's floor), `margin` m clear at the corners. Windows sit `inset` m into the wall (dark
     // glass), framed by shutters `shutter` wide (as a share of the window) in the house's colour, made darker. The

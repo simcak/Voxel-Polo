@@ -36,7 +36,16 @@ export class Terrain extends TerrainShape {
   build(world, colorAt = (x, z, y, out, inside) => this.colorAt(x, z, y, out, inside, world)) {
     const size = this.cfg.size ?? W.groundSize;
     const segments = this.cfg.segments ?? W.groundSegments;
-    const plane = new THREE.PlaneGeometry(size, size, segments, segments).rotateX(-Math.PI / 2);
+    world.add(this.mesh(new THREE.PlaneGeometry(size, size, segments, segments).rotateX(-Math.PI / 2), colorAt));
+    const lake = this.buildLake();
+    if (lake) world.add(lake);
+  }
+
+  /**
+   * The ground over a flat grid `plane` (x, z at y = 0), raised to the heights of the land and painted by `colorAt`.
+   * A `smooth` ground keeps the grid's shared vertices (colours blend between faces), else every face gets one colour.
+   */
+  mesh(plane, colorAt, material = flat('#ffffff', { vertexColors: true })) {
     const geo = this.cfg.smooth ? plane : plane.toNonIndexed();
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, this.heightAt(pos.getX(i), pos.getZ(i)));
@@ -57,12 +66,15 @@ export class Terrain extends TerrainShape {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, flat('#ffffff', { vertexColors: true }));
+    const ground = new THREE.Mesh(geo, material);
     ground.renderOrder = DRAW_ORDER.ground; // under the grass, which is painted over it (see World.buildPitch)
-    world.add(ground);
+    return ground;
+  }
 
+  /** The lake's water (null without a lake). */
+  buildLake() {
     const L = this.lake;
-    if (!L) return;
+    if (!L) return null;
     const tex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
       ctx.fillStyle = P.water;
       ctx.fillRect(0, 0, w, h);
@@ -75,7 +87,7 @@ export class Terrain extends TerrainShape {
       flat('#ffffff', { map: tex }),
     );
     this.lakeMesh.position.set(L.x, L.level, L.z);
-    world.add(this.lakeMesh);
+    return this.lakeMesh;
   }
 
   update(time) {

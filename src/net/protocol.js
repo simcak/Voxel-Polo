@@ -45,6 +45,7 @@ export const NET = {
   stateRate: 30,              // own-rider updates per second from each player
   interpDelay: 0.1,           // seconds other riders are shown in the past (smooth motion)
   maxExtrapolate: 0.2,        // seconds balls are predicted ahead of the last snapshot
+  clockWindow: 60,            // the last this many snapshots tell how far the server's clock runs ahead (Mirror)
 };
 
 const TRICKS = Object.keys(CONFIG.tricks.list);

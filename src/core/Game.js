@@ -7,7 +7,7 @@ import { netPart } from './game/net.js';
 import { Input } from './Input.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
-import { clamp, smoothstep } from './math.js';
+import { DEG, clamp, smoothstep } from './math.js';
 import { fmt } from './format.js';
 import { Simulation } from './Simulation.js';
 import { Renderer } from '../render/Renderer.js';
@@ -322,6 +322,7 @@ export class Game {
         shooterTeam: own?.hasComet ? p.team : null,
         focus: own?.pos ?? null,
         detail: quality.cityDetail,
+        roam: sim.phase === 'roam',
       });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
       // Real shadows cover a square round what the camera looks at.
@@ -352,16 +353,25 @@ export class Game {
     }
   }
 
-  /** A level of CONFIG.quality: resolution, shadows, bloom, view distance, crowd, particles, sky, name tags (when it changes). */
+  /**
+   * A level of CONFIG.quality: resolution, shadows, bloom, view distance, crowd, particles, sky, name tags (when it or
+   * the world changes). A new world has every shader it may need compiled at once (see-through goals too), so none
+   * stops a frame later on; another level needs no other shaders (Renderer.warm).
+   */
   applyQuality(q) {
     if (q === this.shownQuality && this.world === this.qualityWorld) return;
+    const newWorld = this.world !== this.qualityWorld;
     this.shownQuality = q;
     this.qualityWorld = this.world;
-    this.renderer.setScale(q.renderScale * Math.min(window.devicePixelRatio || 1, q.maxPixelRatio));
-    this.renderer.setQuality(q);
+    const pixels = q.renderScale * Math.min(window.devicePixelRatio || 1, q.maxPixelRatio);
+    this.renderer.setScale(pixels);
+    this.renderer.setQuality(pixels >= CONFIG.quality.msaaUntil ? { ...q, msaa: 0 } : q);
     this.world.applyQuality(q, this.renderer.camera);
     this.effects.setLimit(q.particles);
     this.nameTags.reach = q.players;
+    if (!newWorld) return;
+    this.renderer.warm();
+    this.world.goals.whileSeeThrough(() => this.renderer.warm());
   }
 
   /** 0..1: how much of the wide view a warden gets (full over the water of his crease, fading out beyond it). */
@@ -372,12 +382,23 @@ export class Game {
     return 1 - smoothstep(crease, crease + CAM.warden.fade, d);
   }
 
+  /**
+   * How far from the camera a scooter's cube of `voxels.far.scale` × its size covers `far.pixels` pixels of the picture:
+   * beyond it a rider is drawn of such bigger cubes, which look the same there (RiderView).
+   */
+  farDistance() {
+    const VF = CONFIG.voxels.far;
+    const cube = CONFIG.voxels.size.scooter * VF.scale * G.riderScale;
+    return (this.renderer.canvas.height * cube) / (2 * Math.tan((this.renderer.camera.fov * DEG) / 2) * VF.pixels);
+  }
+
   syncVisuals(dt) {
     const { ctx, effects } = this;
     const sparks = CONFIG.drift.sparkColors;
     const T = CONFIG.feedback.trails;
+    const far = this.farDistance();
     for (const r of ctx.riders) {
-      this.views.get(r)?.update(r, ctx, ctx.time, dt);
+      this.views.get(r)?.update(r, ctx, ctx.time, dt, far);
       const tail = () => this.exhaust(r, trailPos);
       if (r.drift.active) {
         if (r.drift.stage > 0) Math.random() < T.sparkChance && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);

@@ -208,9 +208,20 @@ function meshGrid({ cells, n, origin }, colors, size, look) {
 
 /**
  * Turns shapes into geometries: { solid, glow } (either may be null). `palette`: { name: colour | { color, glow } }.
- * `size`: metres per cube. `look`: { ao, jitter } (see meshGrid).
+ * `size`: metres per cube. `look`: { ao, jitter } (see meshGrid), and `far` ({ scale }, optional): the solid geometry
+ * then gets a coarser twin in `userData.far`, the same shapes of cubes `far.scale` × as big, for when the model is so
+ * far away that its cubes are smaller than a pixel (RiderView switches): it looks the same, at a quarter of the
+ * triangles. The glowing cubes keep their size: bigger ones would shine over more of the picture.
  */
 export function voxelize(shapes, palette, size, look) {
+  const near = cubes(shapes, palette, size, look);
+  const far = look.far && near.solid ? cubes(shapes, palette, size * look.far.scale, look).solid : null;
+  if (far) near.solid.userData.far = far;
+  return near;
+}
+
+/** The geometries { solid, glow } of shapes in cubes of `size` (see voxelize). */
+function cubes(shapes, palette, size, look) {
   const names = [];
   const colorIndex = (name) => {
     if (!(name in palette)) throw new Error(`voxels: no colour "${name}" in the palette`);
@@ -243,7 +254,7 @@ export function voxelParts(shapes, palette, size, look, pivots = {}) {
   for (const [key, list] of byPart) {
     const pivot = pivots[key] ?? [0, 0, 0];
     out[key] = voxelize(list, palette, size, look);
-    for (const g of Object.values(out[key])) g?.translate(-pivot[0], -pivot[1], -pivot[2]);
+    for (const g of Object.values(out[key])) for (const twin of [g, g?.userData.far]) twin?.translate(-pivot[0], -pivot[1], -pivot[2]);
   }
   return out;
 }

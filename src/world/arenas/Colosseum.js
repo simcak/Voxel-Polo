@@ -39,7 +39,7 @@ export class Colosseum {
     this.benchSide = Math.sign(world.pitch.benchSpot(world.pitch.teams[0]).z) || 1;
 
     this.plan = cityPlan(cfg, s);
-    cityGround(world, cfg, this.plan);
+    this.ground = cityGround(world, cfg, this.plan);
     this.lamps = [];
     this.buildPodium();
     this.stands = this.buildCavea();
@@ -52,7 +52,7 @@ export class Colosseum {
       instanced(BOX, toon('#ffffff'), this.boxes),
       instanced(CYLINDER, toon('#ffffff'), this.columns),
     );
-    this.city = new City(world, this.plan, cfg);
+    this.city = new City(world, this.plan, cfg, this.ground);
   }
 
   update(dt, time, night, view) {

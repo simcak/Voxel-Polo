@@ -194,6 +194,18 @@ export class Goals {
     }
   }
 
+  /**
+   * Runs `fn` while every goal is drawn see-through, then puts them back: a see-through goal needs other shaders, and
+   * the page compiles them ahead with this (Game.applyQuality), not when a goal first gets in the way.
+   */
+  whileSeeThrough(fn) {
+    const views = Object.values(this.views);
+    const before = views.map((v) => v.clear);
+    for (const v of views) this.setClear(v, SEE.opacity);
+    fn();
+    views.forEach((v, i) => this.setClear(v, before[i]));
+  }
+
   /** The frame glows red (0..1) while a shot from where the player is would not count. */
   setTint(team, amount) {
     this.views[team].tint = amount;

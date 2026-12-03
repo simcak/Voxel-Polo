@@ -69,6 +69,10 @@ export class RiderView {
     if (rider.isPlayer) this.scooterRing.add(new THREE.Mesh(beamGeometry, glow(light, 0.35)));
     this.scooterRing.visible = false;
     this.objects = [this.model.root, this.shadow, this.groundScooter, this.scooterRing, this.bubble, ...(this.marker ? [this.marker] : [])];
+    // Every voxel mesh with a coarser twin (voxels.js): drawn of bigger cubes while the rider is far from the camera.
+    this.twins = [];
+    for (const o of this.objects) o.traverse((m) => m.geometry?.userData.far && this.twins.push({ mesh: m, near: m.geometry, far: m.geometry.userData.far }));
+    this.far = false;
     this.joints = copyPose({}, BASE_POSES.ride);
     this.target = {};
     this.roll = 0;
@@ -76,9 +80,18 @@ export class RiderView {
     this.bobPhase = Math.random() * Math.PI * 2;
   }
 
-  update(rider, ctx, time, dt) {
+  /** Draws the rider of the small cubes or of their coarser twins. */
+  setFar(far) {
+    if (far === this.far) return;
+    this.far = far;
+    for (const t of this.twins) t.mesh.geometry = far ? t.far : t.near;
+  }
+
+  /** `far`: metres from the camera beyond which the rider is drawn of bigger cubes (Game.farDistance). */
+  update(rider, ctx, time, dt, far = Infinity) {
     const m = this.model;
     this.dt = dt;
+    this.setFar(ctx.camera.position.distanceTo(rider.pos) > far * (this.far ? CONFIG.voxels.far.hysteresis : 1));
     const onScooter = rider.mode === 'fly' || rider.mode === 'bench';
     const speed01 = clamp(Math.abs(rider.speed) / F.maxSpeed, 0, 1.5);
 

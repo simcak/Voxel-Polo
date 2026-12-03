@@ -28,6 +28,37 @@ export function instanced(geometry, material, items) {
   return mesh;
 }
 
+/**
+ * A flat square grid (y = 0) of `size` metres round (0, 0), faces up, indexed: its rows and columns `step` metres apart
+ * within `near` metres of the middle, and every one further out `grow` × as far from the one before, to the edge.
+ * Fine round the middle, coarse far out, and still lined up with x and z like a plain grid.
+ */
+export function gradedGrid(size, step, near, grow) {
+  const half = size / 2;
+  const lines = [0];
+  let gap = step;
+  for (let at = step; at < half - gap / 2; at += gap) {
+    lines.push(at);
+    if (at >= near) gap *= grow;
+  }
+  lines.push(half);
+  const axis = [...lines.slice(1).reverse().map((v) => -v), ...lines];
+  const n = axis.length;
+  const pos = [];
+  for (const z of axis) for (const x of axis) pos.push(x, 0, z);
+  const index = [];
+  for (let j = 0; j < n - 1; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i;
+      index.push(a, a + n, a + 1, a + n, a + n + 1, a + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  return g;
+}
+
 /** Flat ring of constant width that follows an ellipse (pitch markings). */
 export function ellipseRing(a, b, width, segments = 96) {
   const pts = [];

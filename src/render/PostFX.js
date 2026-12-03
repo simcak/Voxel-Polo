@@ -33,12 +33,15 @@ const GradeShader = {
 /**
  * What happens to the picture after the scene is drawn: it is drawn with smooth edges (multisampling) into a buffer
  * that keeps colours brighter than white, everything brighter than `bloom.threshold` glows (jets, lights, seams), the
- * colours are graded and the result goes to the screen.
+ * colours are graded and the result goes to the screen. Every quality level draws this way (bloom and smooth edges
+ * only switch off), so a change of level never needs other shaders.
  */
 export class PostFX {
   constructor(renderer, scene, camera) {
-    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(renderer, this.target);
+    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    // The scene is always drawn into the first buffer (the grade and the output pass swap the buffers twice a frame);
+    // the second one only takes the graded flat picture, which has no edges to smooth: multisampling it costs for nothing.
+    this.composer.renderTarget2.samples = 0;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), B.strength, B.radius, B.threshold);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.bloom);
@@ -46,14 +49,18 @@ export class PostFX {
     this.composer.addPass(new OutputPass());
   }
 
+  /** The buffer the scene is drawn into. */
+  get sceneTarget() {
+    return this.composer.renderTarget1;
+  }
+
   /** A level of CONFIG.quality: `bloom` on or off, `msaa` samples of the smooth edges. */
   setQuality({ bloom, msaa }) {
     this.bloom.enabled = bloom;
-    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (target.samples === msaa) continue;
-      target.samples = msaa;
-      target.dispose(); // built again with the new samples when next drawn to
-    }
+    const target = this.sceneTarget;
+    if (target.samples === msaa) return;
+    target.samples = msaa;
+    target.dispose(); // built again with the new samples when next drawn to
   }
 
   setSize(width, height) {

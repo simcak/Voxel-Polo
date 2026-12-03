@@ -52,10 +52,12 @@ export class Mirror {
     this.phase = 'idle';
     this.phaseTime = 0;
     this.active = false;
-    this.snaps = [];          // { at, riders: Map(id → unpacked) } recent snapshots for interpolation
+    this.snaps = [];          // { st, riders: Map(id → unpacked) } recent snapshots for interpolation (st: server clock)
     this.latest = null;       // the newest snapshot as received
-    this.latestAt = 0;
+    this.latestSt = 0;
     this.clock = 0;           // local seconds since the match was joined
+    this.gaps = [];           // this clock minus the server's of the last snapshots (see syncClock)
+    this.offset = 0;
     this.sendTimer = 0;
     this.send = null;         // (packedRider) → sends the own rider to the server
     this.penalty = null;      // a penalty shot as the server runs it: { team, shooter, keeper, setup, time, shot }
@@ -104,6 +106,8 @@ export class Mirror {
     this.snaps = [];
     this.latest = null;
     this.clock = 0;
+    this.gaps = [];
+    this.offset = 0;
     this.penalty = null;
     this.phase = setup.phase ?? 'countdown';
     this.phaseTime = 0;
@@ -168,10 +172,12 @@ export class Mirror {
   applySnapshot(s) {
     const { ctx } = this;
     const riders = new Map(s.r.map((a) => [a[0], unpackRider(a)]));
-    this.snaps.push({ at: this.clock, riders });
+    const st = s.st ?? this.clock; // an older server stamps no clock: when the snapshot came
+    this.syncClock(st);
+    this.snaps.push({ st, riders });
     while (this.snaps.length > 12) this.snaps.shift();
     this.latest = s;
-    this.latestAt = this.clock;
+    this.latestSt = st;
 
     // Match state
     const m = this.match;
@@ -247,6 +253,23 @@ export class Mirror {
     p.frozen = standing && !(p.pinned && P.setup <= 0);
   }
 
+  /**
+   * The server stamps every snapshot with its own clock (`st`, seconds of its simulation). How far that runs behind this
+   * page's clock is the smallest gap of the last `NET.clockWindow` snapshots (the ones that came quickest), so the riders
+   * move on the server's even beat: a snapshot held up on the way (Wi-Fi, the internet, a slow frame here) or a few
+   * coming at once no longer jerk them about. The gap follows a slower or faster connection within the window.
+   */
+  syncClock(st) {
+    this.gaps.push(this.clock - st);
+    if (this.gaps.length > NET.clockWindow) this.gaps.shift();
+    this.offset = Math.min(...this.gaps);
+  }
+
+  /** Now on the server's clock (as far as the quickest snapshots tell). */
+  get serverNow() {
+    return this.clock - this.offset;
+  }
+
   // ── Frame ────────────────────────────────────────────────────────────────
 
   step(realDt) {
@@ -284,17 +307,17 @@ export class Mirror {
   interpolateRiders() {
     const { ctx } = this;
     if (!this.snaps.length) return;
-    const t = this.clock - NET.interpDelay;
+    const t = this.serverNow - NET.interpDelay;
     let a = this.snaps[0];
     let b = this.snaps[this.snaps.length - 1];
     for (let i = 0; i < this.snaps.length - 1; i++) {
-      if (this.snaps[i].at <= t && this.snaps[i + 1].at >= t) {
+      if (this.snaps[i].st <= t && this.snaps[i + 1].st >= t) {
         a = this.snaps[i];
         b = this.snaps[i + 1];
         break;
       }
     }
-    const k = b.at > a.at ? clamp((t - a.at) / (b.at - a.at), 0, 1) : 1;
+    const k = b.st > a.st ? clamp((t - a.st) / (b.st - a.st), 0, 1) : 1;
     for (const r of ctx.riders) {
       if (r === ctx.player && r.controller === 'local') continue;
       const ob = b.riders.get(r.id);
@@ -331,7 +354,7 @@ export class Mirror {
     const { ctx } = this;
     const s = this.latest;
     if (!s) return;
-    const age = Math.min(this.clock - this.latestAt, NET.maxExtrapolate);
+    const age = Math.min(this.serverNow - this.latestSt, NET.maxExtrapolate);
     const { comet } = ctx;
     if (comet.holder) {
       comet.holder.handPosition(comet.pos);

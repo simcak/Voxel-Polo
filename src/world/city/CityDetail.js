@@ -32,6 +32,7 @@ export class CityDetail {
     plan.trees.forEach((t, i) => chunk(t.x, t.z).trees.push([t, i]));
     this.material = toon('#ffffff');
     this.built = 0;
+    this.live = 0;            // chunks built now
   }
 
   /** Builds the chunks within `radius` of the camera (nearest first, within the budget), drops the far ones. */
@@ -62,8 +63,12 @@ export class CityDetail {
     c.meshes = [];
     if (boxes.length) c.meshes.push(instanced(BOX, this.material, boxes));
     if (crowns.length) c.meshes.push(instanced(CROWN, this.material, crowns));
-    for (const m of c.meshes) this.world.add(m);
+    for (const m of c.meshes) {
+      m.receiveShadow = true; // like the rest of the city (World): the same shader, so nothing compiles in flight
+      this.world.addOutside(m);
+    }
     this.built++;
+    this.live++;
   }
 
   clear(c) {
@@ -72,10 +77,12 @@ export class CityDetail {
       m.dispose();
     }
     c.meshes = null;
+    this.live--;
   }
 
-  /** Drops every chunk (the detail level went down to the base). */
+  /** Drops every chunk (the detail level went down to the base, or a match began). */
   clearAll() {
+    if (!this.live) return;
     for (const c of this.chunks.values()) if (c.meshes) this.clear(c);
   }
 }

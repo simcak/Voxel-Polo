@@ -6,6 +6,7 @@ import { SERVER_CONFIG } from '../config.js';
 
 const M = SERVER_CONFIG.match;
 const STEP = 1 / M.stepHz;
+const CLOCK_DIGITS = 1000;      // the clock in a snapshot is rounded to milliseconds
 const TRICKS = CONFIG.tricks.list;
 
 /**
@@ -149,6 +150,7 @@ export class MatchHost {
     const m = ctx.match;
     const pen = sim.penalty;
     return {
+      st: Math.round((this.steps / M.stepHz) * CLOCK_DIGITS) / CLOCK_DIGITS, // the server's clock, for the pages' timing
       pen: pen ? [pen.shooter.id, pen.keeper?.id ?? -1, r2(pen.setup), r2(pen.time), pen.after !== null ? 1 : 0] : null,
       time: ctx.time,
       ph: sim.phase,

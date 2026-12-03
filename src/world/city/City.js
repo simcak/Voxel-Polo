@@ -5,6 +5,8 @@ import { archPanel, instanced } from '../geometry.js';
 import { ARCH } from './plan.js';
 import { hash, windowsOf } from './facades.js';
 import { CityDetail } from './CityDetail.js';
+import { Sight } from './Sight.js';
+import { arenaShell } from '../arenas/shells.js';
 
 const P = CONFIG.palette;
 const DL = CONFIG.daylight;
@@ -34,23 +36,55 @@ const TREES = {
 const WATER = { texture: 16, repeat: 40, overlap: 1.02 };  // pixels of the water tile, metres per tile along a river
 const WINDOW_GLOW = { lift: 0.05, offset: [-1, -4] };      // lit windows float this far off the wall (+ polygon offset)
 
+/** How high a tree of size 1 reaches and how far it spreads from its trunk: its trunk and the corners of its crown. */
+function treeSize(T) {
+  const crown = T.crown().attributes.position;
+  let top = T.trunk[1];
+  let reach = T.trunk[0];
+  for (let i = 0; i < crown.count; i++) {
+    top = Math.max(top, T.lift + crown.getY(i) * T.squash);
+    reach = Math.max(reach, Math.hypot(crown.getX(i), crown.getZ(i)));
+  }
+  return { top, reach };
+}
+
 /**
  * Draws the city of a plan (plan.js): every part as an instance of its shape (one mesh per shape), the trees (one
  * mesh per kind of tree), the rivers and moats as flowing water at their level, the windows that light up at night,
- * and the details near the camera (CityDetail). cfg: CONFIG.arenas.* with the city.
+ * and in free flight the details near the camera (CityDetail). All of it, and the `ground` (cityGround), goes into
+ * world.outside, which is left out while the arena's walls hide it from the camera (Sight). cfg: CONFIG.arenas.*.
  */
 export class City {
-  constructor(world, plan, cfg) {
+  constructor(world, plan, cfg, ground) {
     const water = cfg.terrain.water;
     const byKind = {};
     for (const part of plan.parts) (byKind[part.kind] ??= []).push(part);
     const material = toon('#ffffff');
-    for (const [kind, items] of Object.entries(byKind)) world.add(instanced(SHAPES[kind](), material, items));
+    for (const [kind, items] of Object.entries(byKind)) world.addOutside(instanced(SHAPES[kind](), material, items));
     this.buildTrees(world, plan.trees);
     this.water = this.buildWater(world, plan.waters, water.level);
     this.flow = water.flow;
     this.windows = this.buildWindows(world, plan.houses);
     this.detail = new CityDetail(world, plan, TREES.round, cfg.colors.wall);
+    this.outside = world.outside;
+    this.ground = ground;
+    this.sight = this.buildSight(arenaShell(cfg, world.pitch.bounds, world.pitch.scale), plan);
+  }
+
+  /** What the arena's walls must hide: every part, every tree and the ground of both meshes. */
+  buildSight(shell, plan) {
+    const sight = new Sight(shell);
+    for (const { p, s } of plan.parts) sight.add(p.x, p.z, p.y + s[1], Math.hypot(s[0], s[2]) / 2);
+    const size = Object.fromEntries(Object.entries(TREES).map(([shape, T]) => [shape, treeSize(T)]));
+    for (const t of plan.trees) {
+      const { top, reach } = size[t.shape ?? 'round'];
+      sight.add(t.x, t.z, t.y + top * t.s, reach * t.s);
+    }
+    for (const mesh of [this.ground.full, this.ground.light]) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) sight.add(pos.getX(i), pos.getZ(i), pos.getY(i), 0);
+    }
+    return sight;
   }
 
   buildTrees(world, trees) {
@@ -61,7 +95,7 @@ export class City {
       const T = TREES[shape];
       const trunks = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y, t.z), s: [T.trunk[0] * t.s, T.trunk[1] * t.s, T.trunk[0] * t.s], c: P.trunk }));
       const crowns = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y + T.lift * t.s, t.z), s: [t.s, t.s * T.squash, t.s], c: t.c }));
-      world.add(instanced(SHAPES.cylinder(), material, trunks), instanced(T.crown(), material, crowns));
+      world.addOutside(instanced(SHAPES.cylinder(), material, trunks), instanced(T.crown(), material, crowns));
     }
   }
 
@@ -74,7 +108,7 @@ export class City {
       for (let i = 0; i < 7; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
     }, { seed: 9 });
     const material = flat('#ffffff', { map: tex });
-    for (const river of waters) world.add(new THREE.Mesh(ribbon(river, level), material));
+    for (const river of waters) world.addOutside(new THREE.Mesh(ribbon(river, level), material));
     return material;
   }
 
@@ -94,17 +128,25 @@ export class City {
     });
     const mesh = instanced(new THREE.PlaneGeometry(1, 1), material, items);
     mesh.visible = false;
-    world.add(mesh);
+    world.addOutside(mesh);
     return mesh;
   }
 
-  /** `view`: { camera, detail } — the details are built within `detail` metres of the camera (0: none). */
+  /**
+   * `view`: { camera, detail, roam }. In free flight (`roam`) all the land is drawn, the whole ground, and the details
+   * are built within `detail` metres of the camera (0: none): chimneys and battlements rise over what Sight knows. A
+   * match and the menu draw the light ground and no details, and none of it while the walls hide it.
+   */
   update(time, night, view) {
     this.water.map.offset.x = (time * this.flow) % 1;
     this.windows.visible = night > 0;
     this.windows.material.opacity = night;
     if (!view) return;
-    if (view.detail > 0) this.detail.update(view.camera, view.detail);
+    const { camera, roam } = view;
+    this.outside.visible = roam || !this.sight.hides(camera.position);
+    this.ground.full.visible = roam;
+    this.ground.light.visible = !roam;
+    if (roam && view.detail > 0) this.detail.update(camera, view.detail);
     else this.detail.clearAll();
   }
 }

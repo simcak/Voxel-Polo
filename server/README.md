@@ -38,6 +38,9 @@ Zprávy jsou JSON ve tvaru `{ t, …payload }`. Jejich jména jsou `MSG` v `src/
   - LAN: `lobby`
   - ONLINE: `quick`
   - zápas: `start` { setup, you }, `snap`, `roster` { riders }, `end` { stats }
+  - `snap` nese hodiny serveru `st` (sekundy kroků simulace, na milisekundy). Stránka podle nich kreslí ostatní
+    jezdce v rytmu serveru, takže zpožděný nebo slepený paket jimi necukne (`net/Mirror.js`, `syncClock`). Stránka
+    bez `st` (starý server) je časuje podle příchodu.
 
 ## Veřejný server
 

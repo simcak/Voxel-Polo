@@ -130,14 +130,14 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 | `ai` | obtížnosti a chování botů (díly jejich skútrů `levels.*.gear`, přesnost, jak dobře čte brankář střely, kam míří do brány, napadání nosiče z boku, uhýbání střelám, majáky a střelba Gunnerů, trestné střílení) |
 | `pitch` | hřiště: rozměry, brána `<=>` (`goal`, `goalFollow`, `goalLook` i neon a běžící LED), zóny bodů (`zones`), voda (`water`: vlny a třpyt), čáry, tráva (`grass`), lavičky a jejich díly (`bench`), výkopové pozice, velikosti (`sizes`) |
 | `daylight` | den a noc: délka dne, režimy (v nastavení; v zápase serveru rozhoduje server), dráha slunce, barvy oblohy a světla podle výšky slunce, měsíc, hvězdy, světlomet a lampy, okna měst |
-| `quality` | kvalita grafiky: úrovně low / medium / high / ultra a auto (rozlišení `renderScale` × hustota displeje, dosah detailů měst `cityDetail`, dohled a mlha `viewFar`, podíl fanoušků, částic, hvězd a pylu, dosah jmenovek `players`, stíny `shadows`, záře `bloom`, vyhlazování hran `msaa`), co znamenaly staré uložené volby (`legacy`) |
-| `detail` | jak se detaily měst stavějí (LOD): dlaždice, časový rozpočet, rozměry oken, dveří, říms, komínů, balkonů a cimbuří |
+| `quality` | kvalita grafiky: úrovně low / medium / high / ultra a auto (rozlišení `renderScale` × hustota displeje, dosah detailů měst `cityDetail`, dohled a mlha `viewFar`, podíl fanoušků, částic, hvězd a pylu, dosah jmenovek `players`, stíny `shadows`, záře `bloom`, vyhlazování hran `msaa`, od jaké hustoty displeje se vyhlazování vynechá `msaaUntil`), co znamenaly staré uložené volby (`legacy`) |
+| `detail` | jak se detaily měst stavějí (LOD, jen při volném letu): dlaždice, časový rozpočet, rozměry oken, dveří, říms, komínů, balkonů a cimbuří; lehčí zem pro zápas (`ground`) a rezerva výpočtu, co je vidět přes zdi arény (`sightMargin`) |
 | `world` | co mají všechny arény společné: výchozí aréna, mraky, pyl |
 | `arenas` | jednotlivé arény (každá s pevným ONLINE zápasem `match`: týmy, velikost hřiště, obtížnost botů): Meadow (terén, stromy, hory, tribuna, obrazovky, stožáry), Colosseum (stavba, ohniště a celý Řím: město kolem `roam`, domy `city`, Tibera `rivers`, akvadukty `aqueducts`, dominanty `landmarks`) a Kraków (Tauron Arena a renesanční Krakov) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
 | `feedback` | kosmetické reakce na události: částice (`bursts`, `glow` svítí), rázové vlny (`rings`), záblesk (`flash`), stopy a jiskry (`trails`), otřesy kamery (i potvrzení zásahu `hitConfirm`), cuknutí zorného pole při zásahu (`punch`), dosah zvuků |
-| `voxels`, `rider`, `scooter`, `ballModels` | modely z kostiček (`src/config/models.js`, popis tvarů v [CLAUDE.md](CLAUDE.md)): velikost kostičky a stínování rohů; jezdec (kostra, části těla, čísla dresu, co nosí každá role); skútr (tvary, svítidla, řídítka a kormidlo, plameny trysek, lišty na střely, skiny); Kometa se svítícími švy a střela |
+| `voxels`, `rider`, `scooter`, `ballModels` | modely z kostiček (`src/config/models.js`, popis tvarů v [CLAUDE.md](CLAUDE.md)): velikost kostičky a stínování rohů, kdy se vzdálený jezdec kreslí z větších kostiček (`far`); jezdec (kostra, části těla, čísla dresu, co nosí každá role); skútr (tvary, svítidla, řídítka a kormidlo, plameny trysek, lišty na střely, skiny); Kometa se svítícími švy a střela |
 | `effects`, `lightTrails` | efekty (`src/config/effects.js`): částice, kostičky (trosky, konfety), rázové vlny, ohňostroj, záblesk; světelné stopy za tryskami a za Kometou |
 | `graphics`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`, kruh střely pro hráče v bráně `shotMarker`, jas všeho svítícího `glow`, stíny od slunce `shadows`, záře `bloom`, barevné ladění `grade`), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací (i roztočení `spin` a let chyceného míče do ruky `catchPull`), barvy (i HUD a vody) |
 | `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, rozsahy posuvníků nastavení (`settingsRanges`), mapa města (`cityMap`: velikost, poloměr, vlastní kontrastní barvy `colors`, sever), tajný kód letu nad městem (`flyCode`) |
@@ -194,9 +194,14 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 **Kvalita grafiky a detaily měst** (`quality`, `detail`)
 
 - Volba **Kvalita grafiky** je v nastavení (menu i pauza): Auto, Low, Medium, High, Ultra (`quality.levels`). Úroveň mění rozlišení (`renderScale` × hustota displeje do `maxPixelRatio`), dosah detailů měst (`cityDetail`), dohled kamery a mlhy (`viewFar`), kolik fanoušků, částic, hvězd a pylu se kreslí a do jaké vzdálenosti jsou vidět ostatní hráči a jejich jmenovky (`players`). Auto začne na `auto.start` a podle FPS (`auto.up`, `auto.down`, průměr za `auto.sample` s) přidává nebo ubírá.
-- Základní město je jednoduché. Blízko kamery (`cityDetail` metrů) dostanou domy okna s okenicemi, dveře nebo krámy, římsy, komíny a balkony, hradby cimbuří a stromy bohatší koruny.
+- Základní město je jednoduché. Při volném letu dostanou domy blízko kamery (`cityDetail` metrů) okna s okenicemi, dveře nebo krámy, římsy, komíny a balkony, hradby cimbuří a stromy bohatší koruny.
 - Svět je rozdělený na čtverce `detail.chunk` metrů. Detaily čtverce se postaví, když se k němu přiblížíš, nejvýš `budget` ms za snímek, a zahodí se za poloměr × `hysteresis`.
 - Fyzika ani server detaily nevidí, jsou jen na pohled. Rozměry detailů jsou v `detail.house`, `detail.wall` a `detail.tree`.
+- Zápas a menu kreslí krajinu kolem arény lehčí: bez detailů a se zemí, která je do `detail.ground.near` metrů od arény stejně jemná jako při volném letu a dál má každou řadu `grow` × širší (čtvrtina trojúhelníků).
+- Zevnitř arény je město vidět jen přes okraj jejích zdí. Dokud je kamera pod nejnižší přímkou, která by přes okraj ještě na něco ve městě dosáhla, krajina se vůbec nekreslí (`world/city/Sight.js`, přesný výpočet z výšek domů, stromů a země, rezerva `sightMargin`). V Koloseu to platí skoro celý zápas. Při volném letu se krajina kreslí vždy celá (komíny a cimbuří detailů jsou vyšší než domy, se kterými výpočet počítá).
+- Na hustém displeji (od `quality.msaaUntil` pixelů na CSS pixel, Retina) se vyhlazování hran vynechá: hrany jsou hladké samy.
+- Shadery všeho ve scéně, i schovaných efektů a průhledných bran, se zkompilují hned po změně světa nebo kvality (`Renderer.warm`), ne až uprostřed zápasu. Každá úroveň kvality kreslí přes PostFX, takže změna úrovně žádné nové shadery nepotřebuje.
+- Jezdec tak daleko od kamery, že by kostička skútru zvětšená `voxels.far.scale`× měřila na obrazovce jen `far.pixels` pixelu, se kreslí z takových větších kostiček: vypadá stejně a má asi čtvrtinu trojúhelníků. Svítící kostičky zůstávají malé.
 
 **Fanoušci a cedule** (`crowd`)
 
@@ -425,12 +430,12 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `control/Tricks.js` | triky a zákroky: otočka, posun o `shift` a `rise`, dojezd `carry`, combo, únava a boost |
 | `control/aiBrains.js`, `AIController.js` | rozhodování a řízení botů |
 | `control/actions.js` | hod, přihrávka, kam mířit do brány, majáky, nabití, výstřel a zásah (sdílí hráč i boti) |
-| `net/realtime.js`, `NetClient.js`, `Mirror.js`, `protocol.js`, `source.js` | jedno websocket spojení (samo se znovu připojí a pošle `hello`), zprávy zápasu, zápas serveru na stránce (jména, skiny a díly podle `roster`), formát a jména zpráv (`MSG`), místa v sestavě (`pickSeat`), odkud je server |
+| `net/realtime.js`, `NetClient.js`, `Mirror.js`, `protocol.js`, `source.js` | jedno websocket spojení (samo se znovu připojí a pošle `hello`), zprávy zápasu, zápas serveru na stránce (jména, skiny a díly podle `roster`, ostatní jezdci v rytmu hodin serveru), formát a jména zpráv (`MSG`), místa v sestavě (`pickSeat`), odkud je server |
 | `server/` | server LAN a ONLINE (vstup `lan.mjs`, lobby `realtime/LanRoom.js`, rychlé zápasy `realtime/QuickMatch.js`, zápas `realtime/MatchHost.js`), podrobně v [server/README.md](server/README.md) |
-| `render/voxels.js` | voxelový engine: tvary z configu → kostičky → jeden mesh se stínováním rohů a svítícími kostičkami |
+| `render/voxels.js` | voxelový engine: tvary z configu → kostičky → jeden mesh se stínováním rohů a svítícími kostičkami, k tomu hrubší dvojče z větších kostiček pro vzdálené jezdce |
 | `render/RiderView.js`, `riderModel.js`, `scooterModel.js`, `models.js`, `BallViews.js` | co je z jezdců, skútrů (skin a díly garáže), míče, majáků a střel vidět, a jak se hýbou (pózy, plameny, řídítka, kormidlo, dýchání, švy Komety) |
 | `render/Effects.js`, `Trails.js` | částice, kostičky, rázové vlny, ohňostroj a záblesk; světelné stopy za tryskami a Kometou |
-| `render/Renderer.js`, `PostFX.js`, `water.js` | vykreslení: stíny od slunce kolem kamery, vyhlazení hran, záře (bloom) a barevné ladění; shader vody v brankovišti |
+| `render/Renderer.js`, `PostFX.js`, `water.js` | vykreslení: stíny od slunce kolem kamery, vyhlazení hran, záře (bloom) a barevné ladění, shadery zkompilované předem (`warm`); shader vody v brankovišti |
 | `tools/viewer.js` | prohlížeč modelů (`viewer.html`) |
 | `render/ScooterPreview.js` | otáčející se skútr v garáži a obrázky jejích dlaždic (jeden vlastní malý WebGL, uvolní se při zavření garáže) |
 | `render/ShotMarker.js` | kruh v rovině brány, kam letí střela (jen pro hráče v bráně) |
@@ -443,7 +448,7 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `world/Terrain.js`, `terrainShape.js`, `geometry.js` | terén arény jako mesh a jako čistá čísla (kopce, jezero, samostatné kopce, řeky, rovné náměstí arény), pomocné funkce pro stavby na elipsách (i fanoušci po sektorech, oblouky) |
 | `world/solids.js` | pevná tělesa (otočené kvádry, válce), odrazy od nich a mřížka pro rychlé hledání |
 | `world/Region.js` | město jako fyzika: terén a voda, okraj mapy, strop, pevné budovy, stěny arény, kdo je v aréně, start nad náměstím. Běží i na serveru |
-| `world/city/` | města: plán ze configu (`plan.js`), modely dominant (`landmarks/renaissance.js`, `landmarks/roman.js`), zem (`ground.js`), vykreslení a okna v noci (`City.js`, `facades.js`), detaily podle vzdálenosti (`CityDetail.js`, `details.js`) |
+| `world/city/` | města: plán ze configu (`plan.js`), modely dominant (`landmarks/renaissance.js`, `landmarks/roman.js`), zem plná a lehká (`ground.js`), vykreslení a okna v noci (`City.js`, `facades.js`), detaily podle vzdálenosti (`CityDetail.js`, `details.js`), kdy zdi arény schovají celé město (`Sight.js`) |
 | `world/arenas/` | scenérie arén (`Meadow.js`, `Colosseum.js`, `Krakow.js`), jejich seznam (`index.js`) a tvary pro fyziku (`shells.js`) |
 | `ui/Hud.js`, `Menus.js`, `menu/`, `SettingsPanel.js`, `NameTags.js`, `Minimap.js`, `CityMap.js`, `Toasts.js`, `icons.js` | HUD (munice, majáky, zaměření, potvrzení zásahu a červený záblesk, zpomalení, tempomat, jméno místa při volném letu), menu po stránkách (`menu/solo.js`, `lan.js`, `online.js`, garáž po krocích `garage.js`, konec zápasu i s tajným kódem `end.js`), nastavení, jmenovky nad lidmi, minimapa hřiště a mapa města, upozornění, ikony |
 | `texts/`, `ui/i18n.js`, `ui/theme.js` | texty v češtině a angličtině a jejich položení přes config; texty stránky; barvy, fonty, velikost písma a světlý/tmavý motiv |

@@ -35,6 +35,8 @@ export class World {
     this.arena = CONFIG.arenas[pitch.arena];
     this.root = new THREE.Group();   // everything built here, so another pitch or arena can replace it
     scene.add(this.root);
+    this.outside = new THREE.Group(); // the land round an arena with a city: hidden while the arena hides it (see City)
+    this.root.add(this.outside);
     this.lights = lights;
     this.rnd = seededRandom(W.seed);
     this.time = 0;
@@ -60,6 +62,11 @@ export class World {
 
   add(...objects) {
     this.root.add(...objects);
+  }
+
+  /** Adds the land outside the arena (the city, its ground): left out of a frame the arena's walls hide it from. */
+  addOutside(...objects) {
+    this.outside.add(...objects);
   }
 
   /** Frees GPU memory before the world is rebuilt for another pitch or arena. */
@@ -280,9 +287,10 @@ export class World {
   /**
    * `dayTime`: the time of day (0..1). `shooterTeam`: the team of the page's own player while holding the Comet (they
    * see the goal faces). `focus`: the page's own rider (null in menus), whom the goals never hide from the camera.
-   * `detail`: metres round the camera within which a city gets its details (see render/Quality).
+   * `detail`: metres round the camera within which a city gets its details (see render/Quality). `roam`: riding round
+   * the city (free flight), where its whole land is drawn; a match and the menu draw it lighter.
    */
-  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0 }) {
+  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0, roam = false }) {
     this.time += dt;
     this.daylight.update(dayTime, camera);
     this.night = this.daylight.night;
@@ -293,7 +301,7 @@ export class World {
     this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
     this.crowd.update(dt);
     this.ads.update(dt);
-    this.scenery.update?.(dt, this.time, this.night, { camera, detail });
+    this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam });
     this.water.uniforms.time.value = this.time;
     const { hemi, sun } = this.lights;     // the water is not lit: it takes the light of the sky and of the sun
     this.water.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity / NOON.hemi);

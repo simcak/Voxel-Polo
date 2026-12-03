@@ -28,7 +28,7 @@ export class Krakow {
     this.shell = arenaShell(cfg, world.pitch.bounds, s);
     this.bands = [];
     this.boxes = [];
-    cityGround(world, cfg, this.plan);
+    this.ground = cityGround(world, cfg, this.plan);
     this.stands = this.buildStands();
     this.buildFacade();
     this.lamps = [];
@@ -38,7 +38,7 @@ export class Krakow {
       new THREE.Mesh(mergeGeometries(this.bands), toon('#ffffff', { vertexColors: true, side: THREE.DoubleSide })),
       instanced(new THREE.BoxGeometry(1, 1, 1), toon('#ffffff'), this.boxes),
     );
-    this.city = new City(world, this.plan, cfg);
+    this.city = new City(world, this.plan, cfg, this.ground);
   }
 
   update(dt, time, night, view) {

@@ -20,8 +20,8 @@ export const DRAW_ORDER = { sky: -9, stars: -8.6, moon: -8.3, sun: -8, ground: -
 /**
  * Owns the WebGL renderer, scene, camera and lights (the light from the sky and the sun, which the world's Daylight
  * moves and recolours through the day). The sun casts real shadows in a square round the action (`placeSun`). The
- * scene is drawn at `scale` (the graphics quality) / pixelSize pixels per CSS pixel; with bloom on (PostFX) it gets
- * smooth edges, glowing lights and a colour grade.
+ * scene is drawn at `scale` (the graphics quality) / pixelSize pixels per CSS pixel through PostFX: smooth edges,
+ * glowing lights (as the quality allows) and a colour grade. `warm()` compiles the shaders before they are needed.
  */
 export class Renderer {
   constructor(container, pixelSize) {
@@ -55,7 +55,6 @@ export class Renderer {
     shadow.normalBias = SH.normalBias;
     this.scene.add(this.lights.hemi, this.lights.sun, this.lights.sun.target);
     this.fx = new PostFX(this.renderer, this.scene, this.camera);
-    this.useFx = true;
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -77,8 +76,23 @@ export class Renderer {
       sun.shadow.map?.dispose();
       sun.shadow.map = null; // made again at the new size
     }
-    this.useFx = q.bloom || q.msaa > 0;
     this.fx.setQuality(q);
+  }
+
+  /**
+   * Compiles the shader of everything in the scene, hidden things too (the pools of effects, a goal's fireworks), for
+   * the way it is drawn now, and in the background also with the sun's shadows switched (the 'auto' quality may switch
+   * them). A shader compiled the first time something shows up stops the game for a moment, much longer on some
+   * computers (Windows compiles slowly); call this after the scene or the quality changed, while nothing moves yet.
+   */
+  warm() {
+    const sun = this.lights.sun;
+    this.renderer.setRenderTarget(this.fx.sceneTarget); // the shaders write for the buffer of PostFX, not the screen
+    this.renderer.compile(this.scene, this.camera);
+    sun.castShadow = !sun.castShadow;
+    this.renderer.compileAsync(this.scene, this.camera); // the driver finishes these on its own threads
+    sun.castShadow = !sun.castShadow;
+    this.renderer.setRenderTarget(null);
   }
 
   /**
@@ -112,7 +126,6 @@ export class Renderer {
   }
 
   render() {
-    if (this.useFx) this.fx.render();
-    else this.renderer.render(this.scene, this.camera);
+    this.fx.render();
   }
 }

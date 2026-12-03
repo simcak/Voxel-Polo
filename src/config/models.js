@@ -13,7 +13,13 @@ export default {
   // build and more to draw); ao: how much darker a corner gets per cube round it;
   // jitter: how much each cube's shade differs from its neighbours (0 = flat colours). roughness and metalness of the
   // lit cubes; glow cubes shine with their own `glow` (× graphics.glow).
-  voxels: { size: { rider: 0.03, scooter: 0.04, ball: 0.03 }, ao: 0.17, jitter: 0.04, roughness: 0.62, metalness: 0.05 },
+  // far: a rider further from the camera than where a scooter's cube of `scale` × its size covers `pixels` pixels is
+  // drawn of such bigger cubes (the same look, about a quarter of the triangles); back to the small ones within
+  // `hysteresis` × that distance.
+  voxels: {
+    size: { rider: 0.03, scooter: 0.04, ball: 0.03 }, ao: 0.17, jitter: 0.04, roughness: 0.62, metalness: 0.05,
+    far: { scale: 2, pixels: 1.2, hysteresis: 0.85 },
+  },
 
   // ── Riders ─────────────────────────────────────────────────────────────────
   // The skeleton (metres): where each joint sits in its parent, and how long the limbs are. The poses that move the
