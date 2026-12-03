@@ -398,3 +398,37 @@ Ve hře v headless Chromiu (kvalita `high`, 1280 × 800) Louka v poledne ~61 fps
 - Ručně: výkon na slabém notebooku (kvalita `low` a `auto`), pocit ze záře a stínů na skutečné grafice.
 - Shader vody má frekvence vln v kódu jako recept vzoru (jako datová tabulka); laditelné jsou `pitch.water`
   `pixel`, `scale`, `speed`, `glint`, `opacity`.
+
+### 2026-12-03: plynulá hra i na slabší grafice, v LAN a ONLINE (větev `perf-smooth-play`, hlášení uživatele: `ultra` se na Intel i7 seká)
+
+**Výsledek:** build ✅, unit testy 53/53 ✅, lint ✅, review ✅ (žádné nepoužité soubory ani exporty, nic nad 600 řádků), E2E
+8/8 z disku ✅ a 2/2 proti serveru ✅, snímky všech arén ve dne i v noci ✅. Hledání výpisů a nedodělků čisté (jen
+výpis startu serveru v `server/lan.mjs` a pixely ikon v `ui/icons.js`). `npm run balance` se nespouštěl: let, díly ani
+boti se neměnily. E2E běžely s nainstalovaným Chromiem jiné revize, revizi Playwrightu stáhne `npx playwright install`.
+
+Měřeno na Apple M5 v headless Chromiu (`ultra`, snímek dokončený na GPU): zápas 4,0 → 2,3 ms na displeji 1×, 8,9 →
+3,6 ms na Retině, 1,9 → 0,52 milionu trojúhelníků. Za 90 s zápasu 0 kompilací shaderů (dřív 5), přepnutí kvality
+0 (dřív až 26). Při kolísání sítě 0–40 ms je cukání jezdců serveru 20× menší (p95 zrychlení 32,7 → 1,5 m/s za snímek),
+bez kolísání beze změny.
+
+**Změny:**
+- Krajina kolem arény s městem je ve `world.outside`. `world/city/Sight.js` z výšek domů, stromů a země spočítá, pod
+  kterou výškou ji zdi arény celou schovají, a tam se nekreslí (0 změněných pixelů v ~27 tisících pohledech). Zápas a
+  menu kreslí lehčí zem (`detail.ground`: kolem arény stejně jemná, dál řidší) a žádné detaily domů. Plná zem a
+  detaily jen při volném letu, kdy se krajina kreslí vždy.
+- Shadery se kompilují při stavbě světa (`Renderer.warm`, i se stíny přepnutými pro `auto` a s průhlednými branami
+  `Goals.whileSeeThrough`). Každá kvalita kreslí přes PostFX, reklamy mají textury předem, detaily měst stejný shader
+  jako město. Volný let kompiluje jen při přechodu (staví se nový svět), za letu nic.
+- MSAA jen do `quality.msaaUntil` pixelů na CSS pixel a jen v bufferu scény (druhý buffer PostFX ho nepotřebuje).
+- Vzdálení jezdci z 2× větších kostiček (`voxels.far`, `RiderView.setFar`), od vzdálenosti, kde vypadají stejně.
+- Síť: server dává do `snap` svůj čas `st`. `Mirror` z něj odhadne hodiny serveru (`NET.clockWindow`) a podle nich
+  interpoluje jezdce i stáří míče, ne podle příchodu zprávy. Starší server bez `st` funguje postaru.
+- `Terrain` po částech (`build`, `mesh`, `buildLake`), `gradedGrid` ve `world/geometry.js`.
+- Z kontroly: výška a rozpětí stromů pro `Sight` se počítají z tvaru koruny (byla to opsaná čísla); při volném letu
+  `Sight` krajinu neschovává, protože komíny a cimbuří detailů jsou vyšší než domy, se kterými počítá.
+
+**Viditelné změny:** v zápase nejsou okna, okenice a další detaily domů (dohodnuto s uživatelem); `low` má barevné
+ladění jako ostatní úrovně; na Retině je vyhlazování hran (MSAA) vypnuté.
+
+**Otevřené:**
+- Ručně: výkon na Intel i7 na `ultra` (měřeno jen na M5), LAN a ONLINE přes skutečnou síť.
