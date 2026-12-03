@@ -16,7 +16,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 > výzvy, odznaky, sdílené město) je pryč. Zůstává ve stavu tagu `v8-open-world` a v `docs/history/v8_*`.
 > Cíl: dotažená, zábavná arkádová létací hra ve stylu Mario Kartu na skútrech s tryskami. Jádrem je sport
 > SKYHOOP 6 na 6. Hraje se SOLO (v prohlížeči s boty), v LAN a ONLINE na různých mapách, se skiny a vybavením.
-> Let nad starým Římem a Krakovem je jen easter egg po zápase, bez herní logiky.
+> Let nad starým Římem a Krakovem je jen skrytý easter egg po zápase (tajný kód), bez herní logiky.
 
 ---
 
@@ -36,6 +36,16 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
   (`pitch.zones`), hraje se do `match.targetScore` (70). Brankoviště s vodou, faul na Wardena, lavička a trestné
   střílení. Střelci nabíjejí naváděné střely psaním na majácích. Výpad, drift s mini-turbem, triky, raketový start,
   psané přihrávky a střely. Podrobně v `README.md` bod 7.
+- **Zásahy jsou cítit** (`missiles.hit`, `physics.ram`): střela nebo výpad, který dopadne, soupeře roztočí (`spinOut`,
+  `rider:spin`, Warden jen `spinShare`) a vždy mu vyrazí Comet. Lehký náraz míč nevyrazí (`physics.knockDv`). Kdo
+  zasáhl, má značku na zaměřovači, nápis, zvuk a cuknutí kamery; kdo byl zasažen, červený záblesk a otřes. Úhyb
+  (`missile:dodged`) a blok chráněného Wardena (`shield:block`) se ukážou obou stranám.
+- **Boost z triků** (`tricks.fatigue`, `minSpeed`): každý další trik po sobě dá méně, ve vznášení nic. Barrel roll
+  uhýbá jen prvních `dodge` sekund (`rider.dodging`).
+- **Warden** (`roles.warden.goalFrame`, `rider.side`): úkrok a zákroky jdou podél brány na stranu obrazovky, zákrok je
+  dlouhý a dojede (`carry`), trik zmáčknutý předem počká (`controls.trickBuffer`). Hráč v bráně vidí, kam letí střela
+  (`rules/shots.js` → `render/ShotMarker.js`). Boti chytají stejným dosahem jako hráč (žádný bonus), chybují o
+  `saveError`.
 - **Arény** (`CONFIG.arenas`): Louka (`meadow`), Koloseum uprostřed antického Říma (`colosseum`), Tauron Arena u
   renesančního Krakova (`krakow`). Hřiště je všude stejné, aréna je všechno kolem. Každá má pevný ONLINE zápas
   (`arenas.*.match`, čte ho `arenaMatch`).
@@ -58,8 +68,8 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
   převezme bota.
 - **Konec zápasu** (`finish`, `ui/menu/end.js`):
   - Hrát znovu: SOLO nový zápas, LAN Zpět do lobby, ONLINE další sestava;
-  - Proletět se nad městem (jen aréna s `roam`);
-  - Změnit tým nebo roli (ONLINE: Změnit arénu, LAN ho nemá, místo se mění v lobby).
+  - Změnit tým nebo roli (ONLINE: Změnit arénu, LAN ho nemá, místo se mění v lobby);
+  - tajný kód `ui.flyCode` napsaný na této obrazovce spustí let nad městem (jen aréna s `roam`). Nikde se neukazuje.
 - **Pauza** (Esc): pokračovat, nastavení, průvodce rolí a Do menu. V zápase serveru Do menu jezdce předá botovi
   (`leaveNetMatch`). Zápas serveru během pauzy běží dál, SOLO stojí.
 - **Bez serveru** (`dist/skyhoop.html` z disku, artefakt) jsou LAN a ONLINE zašedlé a vysvětlí proč
@@ -67,10 +77,12 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 
 ## 3. Garáž a vybavení
 
-- **Garáž** v menu: skin (`SKIN_IDS`, `DEFAULT` jsou barvy týmu) a jeden díl do každého slotu (`garage.slots`:
-  motor, trup, křídla). Všechno je hned k dispozici, bez měny a postupu. Volba se ukládá v `settings` (localStorage)
-  a do LAN a ONLINE jde v `hello`. Otáčející se náhled je `render/ScooterPreview.js` (vlastní malý `WebGLRenderer`,
-  vytvoří se při otevření garáže a uvolní při zavření).
+- **Garáž** v menu jde po krocích jako v Mario Kartu (`ui/menu/garage.js`): lak (skin, `SKIN_IDS`, `DEFAULT` jsou
+  barvy týmu), díl do každého slotu (`garage.slots`: motor, trup, křídla) a souhrn. Dlaždice mají obrázek skútru
+  s tou volbou, najetí ji ukáže na velkém náhledu a staty dopředu, výběr jde dál, Esc o krok zpět. Všechno je hned
+  k dispozici, bez měny a postupu. Volba se ukládá v `settings` (localStorage) a do LAN a ONLINE jde v `hello`.
+  Náhled i obrázky dlaždic kreslí `render/ScooterPreview.js` jedním malým `WebGLRenderer` (obrázek do rohu plátna
+  a hned ven, `garage.preview.views`); vytvoří se při otevření garáže a uvolní při zavření.
 - **Staty** (`garage.stats`): díl je mění o celé pipy, jeden pip násobí stat × (1 ± `perPip`). Součet přes díly se
   ořízne na ±`maxPips`. `rules/gear.js` (`normalizeLoadout`, `pipsOf`, `perfOf`, `botLoadout`) je stejný pro
   stránku i server.
@@ -99,8 +111,10 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 
 ## 4. Volný let nad městem (easter egg)
 
-- Konec zápasu v aréně s `roam` nabídne „Proletět se nad městem“ (`Game.flyAround`). Je to `Simulation.setupRoam`:
-  jeden jezdec nad hlavním náměstím, bez botů a bez zápasu, na stejném hřišti, takže se svět nestaví znovu.
+- Spustí ho jen tajný kód `ui.flyCode` (`iddqd`) napsaný na obrazovce konce zápasu v aréně s `roam`
+  (`ui/menu/end.js` → `Game.flyAround`). Žádné tlačítko, nápověda ani text ve hře o něm neví. Je to
+  `Simulation.setupRoam`: jeden jezdec nad hlavním náměstím, bez botů a bez zápasu, na stejném hřišti, takže se svět
+  nestaví znovu.
 - Nad městem se létá rychleji (`roam.speed`), boost je nekonečný. HUD ukazuje jen jméno místa (`roam.labelRadius`) a
   mapu města (`ui.cityMap`). **Žádné úkoly, kompas, značky zápasu ani odměny.** Tak to zůstane.
 - Let je jen ve stránce. V LAN zůstane místo v lobby (další start hostitele hráče vrátí do zápasu), ONLINE sestava

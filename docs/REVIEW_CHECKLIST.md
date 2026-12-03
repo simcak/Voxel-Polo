@@ -12,7 +12,7 @@ npm run build                       # build hry; dist/ commitni
 npm test                            # unit testy hry (src/test/) i serveru (server/test/)
 npm run lint                        # ESLint celého repa
 npm run review                      # nepoužívané soubory a exporty (chyba), opakované helpery a dlouhé soubory (rada)
-npm run test:e2e                    # produkční build z disku v Chromiu: SOLO, klávesnice, garáž, let nad městy
+npm run test:e2e                    # produkční build z disku v Chromiu: SOLO, klávesnice, garáž po krocích, maják přes gól, tajný let nad městy
 npm run test:e2e:server             # dvě stránky proti skutečnému serveru: LAN lobby a zápas, ONLINE rychlý zápas
 npm run balance                     # po změně dílů garáže, letu nebo botů: žádný díl nevyhrává výrazně častěji
 ```
@@ -46,7 +46,10 @@ piš stejně.
 - [ ] Stejná pravidla pro hráče i boty: nová mechanika jde přes `Simulation` a funguje v SOLO i v zápase serveru.
 - [ ] Díly garáže: každý díl má součet pipů 0 (`src/test/gear.test.js`) a `npm run balance` je v šumu sériového
       skútru.
-- [ ] Volný let nad městem nemá herní logiku: žádné úkoly, značky ani odměny.
+- [ ] Volný let nad městem nemá herní logiku: žádné úkoly, značky ani odměny. Zůstává skrytý: spustí ho jen
+      `ui.flyCode` na obrazovce konce zápasu, žádný text ani tlačítko ve hře o něm neví.
+- [ ] Boti chytají a uhýbají stejnými pravidly jako hráč (žádný bonus k dosahu), obtížnost je jen v jejich
+      rozhodování (`ai.levels`).
 
 **Duplicity**
 - [ ] Nová pomocná funkce už neexistuje jinde (`npm run review`, sekce opakovaných helperů). Sdílené místo:
@@ -338,3 +341,35 @@ checklist 8/8 ✅.
 - `src/test/serverModules.test.js` „a bot match runs headless and both teams score“ dál občas spadne (náhodný zápas
   botů, kde jeden tým nedá gól).
 - Tagy `v7-sport` a `v8-open-world` jsou jen lokálně. Push a merge do `main` čekají na pokyn.
+
+### 2026-12-03: v10 pocit ze hry: Warden, zásahy, turbo, tajný let, garáž po krocích (větev `feat/game-feel`, přání uživatele)
+
+**Výsledek:** build ✅ (`dist/` beze změny proti commitu), unit testy hry i serveru 53/53 ✅, lint ✅, review ✅, E2E 8/8 z
+disku ✅ a 2/2 proti serveru ✅. `npm run balance` (24 zápasů na díl, 4 minuty): díly 7 až 17 výher z 24, jen
+`wings.fins` 21 z 24. Při kontrole na 48 zápasech fins 27 ze 48, sériový proti sériovému 21 ze 48: v šumu. Tempo
+zápasu botů (sériový proti sériovému, 4 minuty): 7,8 gólu místo 6,3, 13,7 zákroku místo 15.
+
+**Změny:**
+- Turbo z triků: únava (`tricks.fatigue`), nic ve vznášení (`tricks.minSpeed`), delší cooldown sudu. Sudy dokola
+  dřív daly asi +0,58 boostu za sekundu proti spotřebě 0,3.
+- Barrel roll uhýbá jen prvních `dodge` sekund (`rider.dodging`), dřív byl jezdec 83 % času nezasažitelný.
+- Zásahy: střela nebo výpad, který dopadne, roztočí (`spinOut`, `rider:spin`, Warden jen `spinShare`) a vždy vyrazí
+  Comet. Lehký náraz míč nevyrazí (`knockDv` 7 → 11). HUD, zvuky a kamera potvrdí zásah oběma stranám, úhyb
+  (`missile:dodged`) a blok (`shield:block` s `by`) se taky ukážou.
+- Opravy: gól už nezruší psaní slova majáku (`interrupt({ keepBeacon })`). Server natáčí jezdce lidí
+  (`MatchHost.applyState` volá `orient`), dřív zásah a náraz online počítaly se směrem z výkopu. Bot Warden už
+  nepálí zákrok na „úhyb“ klávesou, která je pro něj zákrok.
+- Warden: úkrok a zákroky podél brány (`goalFrame`, `rider.side`), delší a rychlejší zákrok s dojezdem (`carry`),
+  buffer kláves triků (`controls.trickBuffer`), kruh střely pro hráče v bráně (`rules/shots.js`,
+  `render/ShotMarker.js`). Boti bez bonusu k dosahu (`catchBonus` a `wardenReach` pryč), `catchRadius` 3 → 2,6,
+  `saveError` 5 / 3 / 2. Chycený míč do ruky doletí (`animation.catchPull`).
+- Let nad městem je tajný kód `ui.flyCode` na konci zápasu, tlačítko a jeho text jsou pryč.
+- Garáž po krocích (lak, motor, trup, křídla, souhrn) s obrázky skútru na dlaždicích, staty dopředu při najetí,
+  Esc o krok zpět, šipky. Obrázky kreslí stejný WebGL jako náhled (`ScooterPreview.thumbnail`).
+- Testy: `tricks.test.js`, `warden.test.js`, nové případy v `hits.test.js` a `protocol.test.js`, e2e
+  `beaconSurvivesGoal`, tajný kód v `flyAround` a `soloMatch`, garáž po krocích v `garagePersists`.
+
+**Otevřené:**
+- Ručně: pocit ze zákroků a kruhu střely s myší, roztočení a zásahy v LAN na dvou počítačích.
+- Tempo zápasu je o čtvrtinu rychlejší (poctivý dosah brankáře). Kdyby zápasy byly moc krátké, ladí se
+  `roles.warden.catchRadius` a `ai.levels.*.saveError`.

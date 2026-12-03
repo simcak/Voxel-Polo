@@ -1,6 +1,6 @@
 # SKYHOOP
 
-Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závodních skútrech s tryskami a hraje se sport SKYHOOP 6 na 6: Comet do soupeřovy brány `<=>`, majáky a naváděné střely, výpady, drift s mini-turbem, triky a raketový start. Hraje se SOLO proti botům, v LAN s kamarády v jedné síti a ONLINE v rychlých zápasech. Na výběr jsou tři arény (Louka, Koloseum, Tauron Arena Kraków), skiny skútrů a díly, které mění, jak skútr létá. Po zápase v Koloseu nebo v Krakově se dá proletět nad starým Římem nebo renesančním Krakovem. Je to jen easter egg bez úkolů.
+Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závodních skútrech s tryskami a hraje se sport SKYHOOP 6 na 6: Comet do soupeřovy brány `<=>`, majáky a naváděné střely, výpady, drift s mini-turbem, triky a raketový start. Hraje se SOLO proti botům, v LAN s kamarády v jedné síti a ONLINE v rychlých zápasech. Na výběr jsou tři arény (Louka, Koloseum, Tauron Arena Kraków), skiny skútrů a díly, které mění, jak skútr létá. Kdo zná tajný kód, proletí se po zápase v Koloseu nebo v Krakově nad starým Římem nebo renesančním Krakovem. Je to jen skrytý easter egg bez úkolů (bod 7, Arény).
 
 `dist/skyhoop.html` hraje dvojklikem i bez internetu (SOLO a garáž). LAN a ONLINE potřebují server (`npm run lan`, viz [server/README.md](server/README.md)).
 
@@ -105,22 +105,22 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 | Sekce | Co ovládá |
 | --- | --- |
 | `match` | na kolik bodů se hraje (`targetScore`), zpomalení po gólu, volitelný časový limit (`maxMinutes`), raketový start (`rocketStart`) |
-| `rules` | brankoviště s vodou (`creaseDepth`), odraz neplatné střely, jistý míč po chycení (`possession`), zpomalení nosiče míče (`carry`), faul na Wardena, lavička a trestné střílení (`penalty`) |
+| `rules` | brankoviště s vodou (`creaseDepth`), střela na cestě k bráně (`shot`: čtou ji brankáři, hráč v bráně ji vidí jako kruh), odraz neplatné střely, jistý míč po chycení (`possession`), zpomalení nosiče míče (`carry`), faul na Wardena, lavička a trestné střílení (`penalty`) |
 | `teams` | čtyři týmy: název, znak (`crest`), barvy dresu a barvy Wardena (`wardenKit`) |
 | `roamer` | jezdec při volném letu nad městem: nemá tým ani roli (`team`, `role`), jeho čísla (`profile`) a barvy (`kit`); skin a díly z garáže má svoje |
 | `lineup` | kolik hráčů které role tým má |
-| `roles` | rychlost, zatáčení, dosah chytání, hmotnost; u Wardena osy kláves (`axes`), rychlosti do stran, nahoru a dopředu, vznášení, zákroky, čas na rozehrání; u Gunnera střely (`missiles`) |
+| `roles` | rychlost, zatáčení, dosah chytání, hmotnost, kolik z roztočení po zásahu role snese (`spinShare`); u Wardena osy kláves (`axes`), úkrok a zákroky podél brány (`goalFrame`), rychlosti do stran, nahoru a dopředu, vznášení, zákroky, čas na rozehrání; u Gunnera střely (`missiles`) |
 | `flight` | rychlosti, zrychlení, přilnavost, náklon, přemety a let hlavou dolů (`loop`), boost, omráčení, zatáčení při dojezdu |
 | `drift` | kdy začne a skončí smyk, samovolné zatáčení, jiskry, mini-turbo |
-| `physics` | srážky jezdců (i s rámy branek a lavičkami): odraz, odkud náraz přišel (`hit`), výpad počítá z kterékoli strany (`ram`), zpomalení, kdy vypadne míč, kdy omráčí, spoluhráči, změkčení při barrel rollu |
+| `physics` | srážky jezdců (i s rámy branek a lavičkami): odraz, odkud náraz přišel (`hit`), výpad počítá z kterékoli strany a soupeře roztočí (`ram`), zpomalení, kdy vypadne míč, kdy omráčí, spoluhráči, změkčení v okně úhybu barrel rollu |
 | `shove` | výpad na soupeře (dosah, kužel míření, síla, nejkratší a nejdelší trvání `time` / `maxTime`, cooldown) |
 | `reach` | natažení pro Comet, kdy levé tlačítko sahá po míči, dojezd po minutí |
 | `ground` | tlumení nad zemí, pád ze skútru, chůze ke skútru (i pomalejší ve vodě), nasednutí a vzlet, varování před zemí, ochrana po lavičce |
-| `controls` | klávesy (i tempomat `cruise`), osy pohybu (`axes`), citlivost myši, rozhlížení, joystick bez zamčené myši, tip pro touchpad na Linuxu (`touchpadHint`), míření do brány (`goalAim`) a asistence přihrávek |
+| `controls` | klávesy (i tempomat `cruise`), osy pohybu (`axes`), citlivost myši, rozhlížení, joystick bez zamčené myši, tip pro touchpad na Linuxu (`touchpadHint`), míření do brány (`goalAim`), asistence přihrávek, kolik předem zmáčknutý trik počká (`trickBuffer`) |
 | `balls` | Comet (hod, přihrávky, dotahování ke spoluhráči) |
-| `beacons`, `missiles` | majáky nad hřištěm, nabíjení psaním a naváděné střely Gunnera (zásah, zpomalení, navádění, vzhled) |
+| `beacons`, `missiles` | majáky nad hřištěm, nabíjení psaním a naváděné střely Gunnera (zásah, roztočení, zpomalení, navádění, vzhled) |
 | `typing` | psané akce: slova, časy, přesnost, síla hodu, bublina, okno pro kliknutí na cíl |
-| `tricks` | triky a zákroky Wardena (o kolik metrů uhnou) |
+| `tricks` | triky a zákroky Wardena (o kolik metrů uhnou, okno úhybu `dodge`, dojezd zákroku `carry`), kolik boostu dají a jak únava (`fatigue`) a nejnižší rychlost (`minSpeed`) brání nekonečnému boostu ze sudů |
 | `ai` | obtížnosti a chování botů (díly jejich skútrů `levels.*.gear`, přesnost, jak dobře čte brankář střely, kam míří do brány, napadání nosiče z boku, uhýbání střelám, majáky a střelba Gunnerů, trestné střílení) |
 | `pitch` | hřiště: rozměry, brána `<=>` (`goal`, `goalFollow`, `goalLook`), zóny bodů (`zones`), voda, čáry, textury, lavičky a jejich díly (`bench`), výkopové pozice, velikosti (`sizes`) |
 | `daylight` | den a noc: délka dne, režimy (v nastavení; v zápase serveru rozhoduje server), dráha slunce, barvy oblohy a světla podle výšky slunce, měsíc, hvězdy, světlomet a lampy, okna měst |
@@ -130,13 +130,13 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 | `arenas` | jednotlivé arény (každá s pevným ONLINE zápasem `match`: týmy, velikost hřiště, obtížnost botů): Meadow (terén, stromy, hory, tribuna, obrazovky, stožáry), Colosseum (stavba, ohniště a celý Řím: město kolem `roam`, domy `city`, Tibera `rivers`, akvadukty `aqueducts`, dominanty `landmarks`) a Kraków (Tauron Arena a renesanční Krakov) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
-| `feedback` | kosmetické reakce na události: částice (`bursts`), stopy a jiskry (`trails`), otřesy kamery, dosah zvuků |
-| `graphics`, `scooter`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`), skútr (díly, plameny trysek, lišty na střely), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací, barvy (i HUD a vody) |
-| `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, rozsahy posuvníků nastavení (`settingsRanges`), mapa města (`cityMap`: velikost, poloměr, vlastní kontrastní barvy `colors`, sever) |
+| `feedback` | kosmetické reakce na události: částice (`bursts`), stopy a jiskry (`trails`), otřesy kamery (i potvrzení zásahu `hitConfirm`), cuknutí zorného pole při zásahu (`punch`), dosah zvuků |
+| `graphics`, `scooter`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift` a kruh střely pro hráče v bráně `shotMarker`), skútr (díly, plameny trysek, lišty na střely), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací (i roztočení `spin` a let chyceného míče do ruky `catchPull`), barvy (i HUD a vody) |
+| `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, rozsahy posuvníků nastavení (`settingsRanges`), mapa města (`cityMap`: velikost, poloměr, vlastní kontrastní barvy `colors`, sever), tajný kód letu nad městem (`flyCode`) |
 | `locale` | jazyky hry (`cs` výchozí, `en`: co je v `src/texts/`); texty samotné jsou tam (bod 7) |
 | `palette.light`, `palette.dark` | barvy čitelných panelů (menu, nastavení, upozornění) ve světlém a tmavém motivu, kontrast WCAG AA |
 | `scooter.skins` | skiny skútrů v garáži (`SKIN_IDS` v `src/rules/kits.js`, `DEFAULT` jsou barvy týmu): barvy trupu a plamenů, případně dalších dílů |
-| `garage` | díly garáže po slotech (`engine`, `body`, `wings`): co mění (`pips` ve statech `speed`, `accel`, `handling`, `boost`, `weight`, jeden pip × `perPip`), jak vypadají (`look`: skrýt a přidat díly modelu), sady pro boty (`presets`), otáčející se skútr v garáži (`preview`) |
+| `garage` | díly garáže po slotech (`engine`, `body`, `wings`): co mění (`pips` ve statech `speed`, `accel`, `handling`, `boost`, `weight`, jeden pip × `perPip`), jak vypadají (`look`: skrýt a přidat díly modelu), sady pro boty (`presets`), otáčející se skútr v garáži a obrázky dlaždic (`preview`: `thumb`, `target`, pohled každého kroku `views`) |
 | `nameTags`, `names`, `toasts` | jmenovky nad ostatními lidmi v zápase serveru (dosah, výška, kolik naráz, mizení), délka přezdívky, upozornění (jak dlouho, kolik naráz) |
 | `server` | kde je server při vývoji (`devOrigin`), cesta websocketu (`wsPath`), opětovné připojení (`reconnect`) |
 
@@ -168,7 +168,7 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
   - Dominanty mají jméno, druh modelu (`kind`), polohu `at` v metrech od středu města (+x na východ, +z na jih), natočení `yaw` a hlavní rozměry. Dominanta, která by stála na náměstí arény, se posune ven na jeho okraj.
   - Kolem arény zůstává volné dlážděné náměstí (u Kolosea `plaza`, u Tauronu `tauron.plaza`) a kopce k němu klesají (`roam.plazaFade`). Tvar arény pro fyziku (`roam.shell`) je v `src/world/arenas/shells.js`.
   - Kde město leží vůči aréně, určuje `roam.origin` (aréna stojí v bodě 0, 0).
-- **Volný let nad městem** (`arenas.*.roam`) je easter egg: konec zápasu v aréně s městem nabídne „Proletět se nad městem“. Aréna i město stojí na stejném hřišti, takže se svět nestaví znovu.
+- **Volný let nad městem** (`arenas.*.roam`) je skrytý easter egg: na obrazovce konce zápasu v aréně s městem napiš `ui.flyCode` (`iddqd`). Hra ho nikde neukazuje ani nezmiňuje, na Louce (bez města) kód nic neudělá. Aréna i město stojí na stejném hřišti, takže se svět nestaví znovu.
   - Let začne nad hlavním náměstím (`roam.spawn`). Nahoře je jméno místa, nad kterým letíš (`roam.labelRadius`), vpravo dole mapa města (`ui.cityMap`). Nejsou tu úkoly, kompas ani značky zápasu.
   - Nad městem se létá rychleji (`roam.speed`) a boost je nekonečný (`roam.infiniteBoost`). Okraj mapy je elipsa `roam.bounds`, strop je `roam.ceiling`. Domy, věže, hradby i stěny arény jsou pevné, kamera se jim vyhýbá (`roam.clearRadius`).
   - Let je jen ve tvém prohlížeči. Esc otevře pauzu s tlačítkem Do menu. V LAN ti zůstane místo v lobby, takže další zápas hostitele tě vrátí do hry.
@@ -236,22 +236,25 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 
 **Warden (brankář)**
 
-- Pohybuje se hlavně v rovině brány: **W a S nahoru a dolů, A a D doleva a doprava, Shift dopředu od brány a C zpátky** (`roles.warden.axes` přemapuje osy z `controls.axes`). Myš otáčí pohled a míří výhozy.
+- Pohybuje se hlavně v rovině brány: **W a S nahoru a dolů, A a D podél brány, Shift dopředu (kam se dívá) a C zpátky** (`roles.warden.axes` přemapuje osy z `controls.axes`). S `goalFrame` jezdí A a D (i zákroky do stran) po čáře brány na stranu obrazovky, i když se Warden dívá šikmo. Myš otáčí pohled a míří výhozy.
 - Rychlosti: do stran `strafe` × `flight.strafeSpeed`, nahoru a dolů `climb` × `flight.climbSpeed`, dopředu nejvýš `forwardSpeed`, dozadu `reverseSpeed`. `grip` je jak svižně se rozjede a zastaví, `drift: false` vypne smyk.
 - Boost (mezerník) Wardenovi zrychlí pohyb do stran i nahoru a dolů (`boostAxes`), dobíjí se `boostRegen`. `idleSpeed: 0` znamená, že se bez kláves vznáší na místě.
 - `holdTime` je kolik sekund má po chycení Cometu na klidné rozehrání. Nikdo ho nesmí napadnout (kolem něj je bublina). Hází myší nebo psanou přihrávkou (T). Když to nestihne, míč přihraje sám nejlepšímu spoluhráči.
 - `ownHalfOnly` ho drží na vlastní polovině (u středové čáry se ukáže hláška).
-- `tricks` přemapuje klávesy Q, E, R a F na zákroky `diveLeft`, `diveRight`, `diveUp` a `diveDown` v `tricks.list`.
-- Brána je velká a brání se těžko. Bot Warden čte každou střelu o `ai.levels.*.saveError` metrů vedle a dosah má × `wardenReach`. Kde stojí, určuje `ai.warden` (`line` před branou, `follow` jak moc jde za míčem do strany, `margin` od okrajů).
+- `tricks` přemapuje klávesy Q, E, R a F na zákroky `diveLeft`, `diveRight`, `diveUp` a `diveDown` v `tricks.list`. Zákrok skočí `shift` (nebo `rise`) metrů, dosah chytání je při něm × `reach` a po skoku Warden ještě dojede rychlostí `carry`. Zákrok zmáčknutý chvíli předem počká `controls.trickBuffer` sekund, takže jdou řetězit.
+- Letí-li střela na tvou bránu (`rules.shot`), uvidíš v rovině brány kruh velikosti svého dosahu (`graphics.shotMarker`): žlutý, když ho máš na dosah, červený, když ne. Kam střela přiletí, počítá `src/rules/shots.js` i s odporem vzduchu a pádem.
+- Zásah střelou Wardena roztočí jen na `spinShare` z `missiles.hit.spin`: ztratí pozici, ale brána nezůstane dlouho prázdná.
+- Brána je velká a brání se těžko. Bot Warden čte každou střelu o `ai.levels.*.saveError` metrů vedle (jednou za střelu) a chytá stejným dosahem jako hráč (`catchRadius`, asi dosah paží), takže když se splete hodně, je to gól. Chycený míč do ruky viditelně doletí (`animation.catchPull`). Kde stojí, určuje `ai.warden` (`line` před branou, `follow` jak moc jde za míčem do strany, `margin` od okrajů).
 - Kamera: `camera.warden` určuje, o kolik dál (`distance`, `height`) a o kolik širší (`fov`, stupně navíc) je pohled nad vodou vlastního brankoviště. Nad vodou platí naplno až k bráně (i za ní), za vodou se během `fade` metrů plynule vrací k normálu, `blend` přechod ještě časově vyhlazuje. Brána, která stojí mezi kamerou a tvým jezdcem, zprůhlední (`camera.seeThrough`). A kamera tě nikdy neztratí ze záběru: tvůj jezdec zůstane do `camera.keepInView` poloviny záběru od středu.
 
 **Gunner: majáky a naváděné střely** (`beacons`, `missiles`)
 
 - Nad hřištěm se objevují svítící majáky (`beacons.count` naráz, poprvé po `first` sekundách, znovu po `respawn`). Stojí mimo brankoviště (`creaseGap`), ve výšce `height` a daleko od sebe (`apart`).
-- Gunner, který do majáku vletí první (do `radius` metrů), dostane slovo (`word` písmen). Když ho stihne napsat, nabije se mu jedna střela na lištu skútru. Když ne (nebo ho trefí střela), maják zmizí a objeví se jinde. Na skútru unese nejvýš `missiles.max` střel. Server čeká na psaní nejvýš `claimTimeout` sekund.
+- Gunner, který do majáku vletí první (do `radius` metrů), dostane slovo (`word` písmen). Když ho stihne napsat, nabije se mu jedna střela na lištu skútru. Když ne (nebo ho trefí střela, spadne, fauluje, začne trest), maják zmizí a objeví se jinde. Gól psaní nepřeruší. Na skútru unese nejvýš `missiles.max` střel. Server čeká na psaní nejvýš `claimTimeout` sekund.
 - Výstřel: soupeř pod zaměřovačem (do `homing.cone` stupňů a do `lockRange` metrů) a levé tlačítko. Pod zaměřovačem svítí „FIRE“ a kolem soupeře zaměřovací rámeček. Střely mezi sebou mají pauzu `cooldown`.
 - Střela pronásleduje soupeře a míří tam, kde bude (nejvýš `maxLead` s dopředu). Zatáčí po kruhu o poloměru `homing.player.radius` od nejhoršího po nejlepší nabití (kvalita psaní), rychlost je `speed` podle rychlosti psaní. Barrel roll zámek zruší, ale dost dobrá střela (`grip`) se vrátí. Po `life` sekundách nebo o cokoli pevného vybuchne.
-- Zásah (`missiles.hit`) soupeři vyrazí Comet (i když ho nemá, zpomalí ho), hned mu nechá jen `brake` rychlosti, odhodí ho do strany a nahoru (`push`, `lift`, nikdy dopředu) a na `slowTime` sekund ho zpomalí na `slow` rychlosti (HUD ukáže „Zpomalený“). Neomráčí. Chráněného Wardena při výhozu nezasáhne, bublinu při psaní prorazí.
+- Zásah (`missiles.hit`) soupeři vždy vyrazí Comet, hned mu nechá jen `brake` rychlosti, odhodí ho do strany a nahoru (`push`, `lift`, nikdy dopředu), na `spin` sekund ho **roztočí** bez kontroly (role snese jen `spinShare` z toho) a pak ho na `slowTime` sekund zpomalí na `slow` rychlosti (HUD ukáže „Zpomalený“). Neomráčí. Chráněného Wardena při výhozu nezasáhne (střelec uvidí ZABLOKOVÁNO), bublinu při psaní prorazí. Jezdcem v okně úhybu barrel rollu proletí (oba uvidí UHNUTO).
+- Zásah a výpad je cítit: kdo zasáhl, uvidí značku na zaměřovači a jméno, uslyší zásah odkudkoli a kamera cukne (`feedback.shake.hitConfirm`, `feedback.punch`). Kdo byl zasažen, uvidí červený záblesk a od koho, kamera se otřese a jeho jezdec se roztočí (`animation.spin`).
 - Boti: `ai.levels.*.loadTime`, `loadSuccess` a `loadQuality` (jak dlouho a jak dobře nabíjejí), `fireChance` (jak ochotně střílí), `ai.gunner` (kdy jedou na maják, na koho a odkud střílí) a `ai.dodge` (kdy uhnou barrel rollem).
 - Vzhled střel a majáků je v `missiles.look` a `beacons.look`, barvy v `palette` (`missile`, `missileTip`, `missileFlame`, `smoke`, `beacon`, `beaconCore`).
 
@@ -259,6 +262,7 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 
 - S Cometem se letí pomaleji: `rules.carry.speed` násobí nejvyšší rychlost, `boost` rychlost boostu a `turbo` mini-turbo a raketový start. Soupeři ho tak doženou a mohou ho srazit z boku nebo trefit střelou.
 - Boost se v aréně dobíjí `flight.boostRegen` za sekundu (role mohou mít vlastní `boostRegen`). Nad městem je mimo arénu nekonečný (`roam.infiniteBoost`).
+- Triky boost doplní jen v rychlosti aspoň `tricks.minSpeed` a každý další trik po sobě dá méně: čerstvost (`tricks.fatigue`) klesne o `cost` za trik a vrací se `recover` za sekundu. Sudy pořád dokola tak boost nedobijí, občasný trik zaplatí celý.
 
 **Raketový start (jako v Mario Kart)**
 
@@ -280,14 +284,14 @@ Při odpočtu drž W. Rozhoduje, kolik sekund před startem jsi ho zmáčkl (a p
 
 ```js
 tricks: { list: {
-  rollLeft:  { ..., duration: 0.5, cooldown: 0.1, boost: 0.07, dodge: true, shift: 5.5 },
+  rollLeft:  { ..., duration: 0.5, cooldown: 0.5, boost: 0.07, dodge: 0.25, shift: 5.5 },
   backflip:  { ..., duration: 0.9, rise: 3 },
-  diveLeft:  { ..., duration: 0.4, shift: 6.5, reach: 1.8, recover: 0.1 },
+  diveLeft:  { ..., duration: 0.32, cooldown: 0.15, shift: 9, carry: 10, reach: 1.7, recover: 0.15 },
 ```
 
 - `shift` je přesně o kolik metrů se jezdec během triku posune do strany (`dir` určuje stranu), `rise` o kolik metrů nahoru (záporné číslo dolů).
-- `duration` je délka triku. Po tu dobu tě s `dodge: true` netrefí střela a nárazy i výpady jsou slabší (`physics.dodgeFactor`).
-- `cooldown` je pauza před dalším trikem, `boost` kolik boostu přidá, `reach` zvětšení dosahu chytání a `recover` dojezd bez kontroly, když zákrok mine.
+- `duration` je délka triku. Prvních `dodge` sekund tě netrefí střela a nárazy i výpady jsou slabší (`physics.dodgeFactor`), úhyb tedy chce načasovat.
+- `cooldown` je pauza před dalším trikem, `boost` kolik boostu přidá (× combo × čerstvost, viz Nosič míče a boost), `reach` zvětšení dosahu chytání, `carry` jakou rychlostí jezdec po triku ještě dojede a `recover` dojezd bez kontroly, když zákrok mine.
 
 **Velikost a tvar hřiště**
 
@@ -329,10 +333,10 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
   - z boku (`side`) ho vyhodí z kurzu, zpomalí (`sideSlow`, nejvýš `maxSideLoss`) a vyrazí mu Comet,
   - čelně (`front`) oba prudce zabrzdí nebo se od sebe odrazí, míč vypadne jen při tvrdé srážce,
   - zezadu (`rear`) ho obyčejný náraz jen postrčí dopředu.
-- Výpad (levé tlačítko na soupeře) je mířený: počítá se z kterékoli strany s vahou `physics.ram.weight` a Comet vyrazí od `physics.ram.knockDv`, takže i nosiče, který ti ulétá, srazíš zezadu. Výpad trvá, dokud podle vzdálenosti a rychlosti soupeře nedoletí (`shove.time` až `shove.maxTime`).
-- Z tvrdosti nárazu `bumpDv` je zakolísání, `knockDv` vyražený Comet a `stunDv` omráčení. `bumpRecover` a `knockRecover` jsou jak dlouho po nárazu jezdec dojíždí bez kontroly.
+- Výpad (levé tlačítko na soupeře) je mířený: počítá se z kterékoli strany s vahou `physics.ram.weight`. Od `physics.ram.knockDv` soupeře roztočí na `ram.spin` sekund a vyrazí mu Comet, takže i nosiče, který ti ulétá, srazíš zezadu. Výpad trvá, dokud podle vzdálenosti a rychlosti soupeře nedoletí (`shove.time` až `shove.maxTime`).
+- Z tvrdosti nárazu `bumpDv` je zakolísání, `knockDv` vyražený Comet (jen opravdová srážka, lehké ťuknutí míč nevyrazí) a `stunDv` omráčení. `bumpRecover` a `knockRecover` jsou jak dlouho po nárazu jezdec dojíždí bez kontroly.
 - Nárazy mezi spoluhráči jsou měkčí (`physics.teammate`), spoluhráč míč prakticky nevyrazí.
-- Míč jistě v rukou: `rules.possession.secure` sekund po chycení Comet nevyrazí žádný náraz ani výpad (jen omráčení nebo střela). Kdo o míč přišel, nechytí ho zpátky `lostHands` sekund.
+- Míč jistě v rukou: `rules.possession.secure` sekund po chycení Comet nevyrazí žádný náraz ani výpad (jen omráčení nebo střela), výpad je pak jen tvrdý náraz bez roztočení. Kdo o míč přišel, nechytí ho zpátky `lostHands` sekund.
 - `shove.speed` a `shove.cooldown` jsou síla a frekvence výpadu, `shove.range` a `shove.cone` odkud se dá mířit. Když by výpad šel z boku, pod zaměřovačem svítí „SIDE RAM“.
 - Boti napadají nosiče jen po jednom (`ai.pressers`). Přiletí mu k boku (`flankOffset`), počkají, až míč přestane být jistý, a narazí ramenem, když je úhel dost boční (`ramSide`). Spoluhráči drží od svého nosiče odstup `carrierSpace`.
 - Hmotnost rolí je v `roles.<role>.mass`.
@@ -355,7 +359,7 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 
 **Obtížnost soupeřů**
 
-- Obtížnost botů se vybírá v SOLO a v LAN, ONLINE hraje `arenas.*.match.difficulty`. `ai.levels.easy`, `normal` a `hard`: díly skútrů (`gear`: `stock` sériové, `random` náhodné, `preset` sada role z `garage.presets`), reakční doba, rychlost, přesnost přihrávek a střel, uhýbání, dosah a čtení střel brankářem (`wardenReach`, `saveError`), výpady, nabíjení a střelba Gunnerů a raketový start.
+- Obtížnost botů se vybírá v SOLO a v LAN, ONLINE hraje `arenas.*.match.difficulty`. `ai.levels.easy`, `normal` a `hard`: díly skútrů (`gear`: `stock` sériové, `random` náhodné, `preset` sada role z `garage.presets`), reakční doba, rychlost, přesnost přihrávek a střel, uhýbání, dosah a čtení střel brankářem (`saveError`), výpady, nabíjení a střelba Gunnerů a raketový start.
 - `ai.personalSpace` a `swerveLead` určují, jak brzy boti uhýbají ostatním, `hoverRange` odkdy se Warden vznáší a jen uskakuje čelem ke hře.
 
 **Ovládání**
@@ -386,8 +390,8 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 
 ## 8. Přidání nového triku
 
-1. Do `tricks.list` přidej záznam, třeba `spinOut: { label: 'SPIN OUT', axis: 'yaw', dir: 1, duration: 0.6, cooldown: 0.3, boost: 0.1, shift: 2 }`.
-2. Do `controls.keys` přidej klávesu se stejným jménem: `spinOut: ['KeyG']`.
+1. Do `tricks.list` přidej záznam, třeba `flatSpin: { label: 'FLAT SPIN', axis: 'yaw', dir: 1, duration: 0.6, cooldown: 0.3, boost: 0.1, shift: 2 }`.
+2. Do `controls.keys` přidej klávesu se stejným jménem: `flatSpin: ['KeyG']`.
 3. Do `ui.controlHelp` v `src/texts/cs.js` i `en.js` přidej řádek, aby byl trik v nápovědě.
 
 ## 9. Kde je logika (když config nestačí)
@@ -401,21 +405,23 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `core/feedback.js` | zvuky, částice a otřesy kamery jako reakce na události hry (čísla v `CONFIG.feedback`) |
 | `core/DayClock.js` | denní doba v jednom z režimů (běží i na serveru) |
 | `core/Input.js` | klávesnice a myš: zamčení myši, joystick, AltGr při psaní |
-| `entities/Rider.js`, `entities/rider/` | let (i osy a rychlosti Wardena, zpomalení nosiče a po zásahu), drift; v `rider/`: tlumení nad zemí, pád, chůze a lavička (`ground.js`), nárazy zvenku (`knocks.js`), výpad, natažení a raketový start (`moves.js`). Díly garáže (`setLoadout`, násobiče `perf`). Stejné pro hráče i boty |
+| `entities/Rider.js`, `entities/rider/` | let (i osy a rychlosti Wardena, úkrok podél brány `side`, zpomalení nosiče a po zásahu), drift; v `rider/`: tlumení nad zemí, pád, chůze a lavička (`ground.js`), nárazy zvenku i roztočení (`knocks.js`), výpad, natažení a raketový start (`moves.js`). Díly garáže (`setLoadout`, násobiče `perf`). Stejné pro hráče i boty |
 | `entities/Comet.js`, `Beacon.js`, `Missile.js` | míč (dotahování přihrávky), majáky (kde se objeví, kdo je zabral) a naváděné střely |
 | `rules/Collisions.js` | srážky jezdců podle směru nárazu a fauly |
-| `rules/Contacts.js` | chytání Cometu, zabrání majáku, zásahy střelami |
+| `rules/Contacts.js` | chytání Cometu, zabrání majáku, zásahy střelami (i úhyb a blok) |
+| `rules/shots.js` | kde střela protne rovinu brány (i s odporem vzduchu a pádem): čtou ji boti v bráně i kruh pro hráče |
 | `rules/Match.js` | skóre, góly podle zón brány, brankoviště, konec zápasu |
 | `rules/gear.js`, `kits.js` | díly garáže (součet pipů, násobiče statů, díly botů podle obtížnosti); dresy a skiny (`SKIN_IDS`, `skinOf`) |
 | `control/PlayerController.js` | myš a klávesnice hráče (osy podle role), co dělá levé tlačítko, míření do brány, psané akce, nabíjení na majáku, trestné střílení |
 | `control/commands.js` | akce hráče (hod, přihrávka, nabití, výstřel): v SOLO hned, v zápase serveru se posílají serveru |
-| `control/Tricks.js` | triky a zákroky: otočka, posun o `shift` a `rise`, combo |
+| `control/Tricks.js` | triky a zákroky: otočka, posun o `shift` a `rise`, dojezd `carry`, combo, únava a boost |
 | `control/aiBrains.js`, `AIController.js` | rozhodování a řízení botů |
 | `control/actions.js` | hod, přihrávka, kam mířit do brány, majáky, nabití, výstřel a zásah (sdílí hráč i boti) |
 | `net/realtime.js`, `NetClient.js`, `Mirror.js`, `protocol.js`, `source.js` | jedno websocket spojení (samo se znovu připojí a pošle `hello`), zprávy zápasu, zápas serveru na stránce (jména, skiny a díly podle `roster`), formát a jména zpráv (`MSG`), místa v sestavě (`pickSeat`), odkud je server |
 | `server/` | server LAN a ONLINE (vstup `lan.mjs`, lobby `realtime/LanRoom.js`, rychlé zápasy `realtime/QuickMatch.js`, zápas `realtime/MatchHost.js`), podrobně v [server/README.md](server/README.md) |
 | `render/RiderView.js`, `riderModel.js`, `scooterModel.js`, `BallViews.js` | co je z jezdců, skútrů (skin a díly garáže), míče, majáků a střel vidět |
-| `render/ScooterPreview.js` | otáčející se skútr v garáži (vlastní malý WebGL, uvolní se při zavření garáže) |
+| `render/ScooterPreview.js` | otáčející se skútr v garáži a obrázky jejích dlaždic (jeden vlastní malý WebGL, uvolní se při zavření garáže) |
+| `render/ShotMarker.js` | kruh v rovině brány, kam letí střela (jen pro hráče v bráně) |
 | `render/Daylight.js`, `Quality.js` | obloha, slunce, měsíc, hvězdy a světla podle denní doby; úroveň kvality grafiky (i automaticky podle FPS) |
 | `render/CameraRig.js` | kamera (i široký pohled Wardena a pohled přes rameno při trestném střílení) |
 | `render/pixelFont.js` | pixelové písmo a loga pro cedule, reklamy a čísla na terčích |
@@ -427,12 +433,12 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `world/Region.js` | město jako fyzika: terén a voda, okraj mapy, strop, pevné budovy, stěny arény, kdo je v aréně, start nad náměstím. Běží i na serveru |
 | `world/city/` | města: plán ze configu (`plan.js`), modely dominant (`landmarks/renaissance.js`, `landmarks/roman.js`), zem (`ground.js`), vykreslení a okna v noci (`City.js`, `facades.js`), detaily podle vzdálenosti (`CityDetail.js`, `details.js`) |
 | `world/arenas/` | scenérie arén (`Meadow.js`, `Colosseum.js`, `Krakow.js`), jejich seznam (`index.js`) a tvary pro fyziku (`shells.js`) |
-| `ui/Hud.js`, `Menus.js`, `menu/`, `SettingsPanel.js`, `NameTags.js`, `Minimap.js`, `CityMap.js`, `Toasts.js`, `icons.js` | HUD (munice, majáky, zaměření, zpomalení, tempomat, jméno místa při volném letu), menu po stránkách (`menu/solo.js`, `lan.js`, `online.js`, `garage.js`, `end.js`), nastavení, jmenovky nad lidmi, minimapa hřiště a mapa města, upozornění, ikony |
+| `ui/Hud.js`, `Menus.js`, `menu/`, `SettingsPanel.js`, `NameTags.js`, `Minimap.js`, `CityMap.js`, `Toasts.js`, `icons.js` | HUD (munice, majáky, zaměření, potvrzení zásahu a červený záblesk, zpomalení, tempomat, jméno místa při volném letu), menu po stránkách (`menu/solo.js`, `lan.js`, `online.js`, garáž po krocích `garage.js`, konec zápasu i s tajným kódem `end.js`), nastavení, jmenovky nad lidmi, minimapa hřiště a mapa města, upozornění, ikony |
 | `texts/`, `ui/i18n.js`, `ui/theme.js` | texty v češtině a angličtině a jejich položení přes config; texty stránky; barvy, fonty, velikost písma a světlý/tmavý motiv |
 
 ## 10. Garáž: skiny a díly
 
-V menu → **Garáž** je všechno hned k dispozici, bez měny a odemykání. Vybereš skin (`DEFAULT` jsou barvy týmu) a jeden díl do každého slotu: motor (`engine`), trup (`body`) a křídla (`wings`). Volba se uloží v prohlížeči a v LAN a ONLINE ji server dostane v `hello`, takže ji vidí i ostatní a platí i pro jejich zápas. Uprostřed se otáčí tvůj skútr a pruhy ukazují, co díly dělají.
+V menu → **Garáž** je všechno hned k dispozici, bez měny a odemykání. Jde se po krocích jako v Mario Kartu: **lak** (skin, `DEFAULT` jsou barvy týmu), **motor** (`engine`), **trup** (`body`), **křídla** (`wings`) a **souhrn**. Každý krok je mřížka dlaždic s obrázkem tvého skútru, jaký by s tou volbou byl (z pohledu, kde je díl vidět, `garage.preview.views`). Najetí myší nebo fokus ukáže volbu na velkém otáčejícím se skútru a pruhy staty dopředu (co by přibylo, co ubylo, blikají). Kliknutí nebo Enter volbu uloží a jde dál, Zpět nebo Esc o krok zpět (z prvního kroku domů), šipky přecházejí mezi dlaždicemi. Volba se uloží v prohlížeči a v LAN a ONLINE ji server dostane v `hello`, takže ji vidí i ostatní a platí i pro jejich zápas.
 
 **Staty a pipy** (`src/config/garage.js`): díl mění staty o celé pipy (`pips`). Jeden pip násobí stat × (1 + `perPip`), mínus pip × (1 − `perPip`). Součet přes všechny díly se ořízne na ±`maxPips`.
 
@@ -459,7 +465,7 @@ npm test                  # unit testy hry i serveru: simulace, díly a rovnová
 npm run lint              # ESLint celého repa (hra, server, skripty)
 npm run review            # nepoužívané soubory a exporty, opakované helpery, příliš dlouhé soubory
 npm run build             # build musí projít; dist/ se commituje
-npm run test:e2e          # produkční build z disku v Chromiu: menu bez serveru, SOLO zápas, řízení, jen klávesnice, garáž po F5, let nad Římem a Krakovem
+npm run test:e2e          # produkční build z disku v Chromiu: menu bez serveru, SOLO zápas, řízení, jen klávesnice, garáž po krocích a po F5, maják přes gól, tajný let nad Římem a Krakovem
 npm run test:e2e:server   # dvě stránky proti skutečnému serveru: LAN lobby a zápas, ONLINE rychlý zápas (jméno, skin a díly druhého, odchod k botovi, konec)
 npm run balance           # zápasy botů: každý díl garáže proti sériovému skútru
 npm run shots             # WebGL screenshoty všech arén ve dne i v noci a letu nad městy (složka z E2E_OUT)
