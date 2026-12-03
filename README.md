@@ -19,7 +19,10 @@ npm install        # jen poprvé (three.js, esbuild, ws; nástroje testů a lint
 npm run build      # hotová hra do dist/skyhoop.html (hraje se dvojklikem, bez internetu: SOLO a garáž)
 npm run lan        # build + server na http://localhost:8080 (hra, LAN a ONLINE na /ws)
 npm run dev        # vývoj na http://localhost:5173: přebuildí se při uložení; LAN a ONLINE mluví se serverem z `npm run lan`
+                   # http://localhost:5173/viewer.html: prohlížeč modelů (jezdci, skútry, díly garáže, míče)
 ```
+
+Jak hra vypadá a jak to jednoduše měnit (modely z kostiček, efekty, záře, stíny): [CLAUDE.md](CLAUDE.md).
 
 - Po uložení čehokoli v `src/` se hra v `npm run dev` sama přebuildí a stránka obnoví. U změn v `styles/game.css` nebo `index.html` dej F5.
 - **`dist/skyhoop.html` a LAN server dostanou změny z configu až po buildu.** `npm run lan` builduje sám, `npm run build` spusť ručně, když hraješ z `dist/`.
@@ -53,7 +56,9 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 
 ```
 /
+├── CLAUDE.md                     grafika jednoduše: kde co je, modely jako data, recepty, pravidla jednoduchého kódu
 ├── index.html, styles/game.css   stránka hry a její styly
+├── viewer.html                   prohlížeč modelů (npm run dev → /viewer.html)
 ├── build.mjs, dev.mjs            build do dist/ a vývojový server (esbuild)
 ├── balance.mjs                   zápasy botů: díl garáže proti sériovému skútru (npm run balance)
 ├── review.mjs, eslint.config.js  automatické kontroly (npm run review, npm run lint)
@@ -63,7 +68,8 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 │   ├── texts/                    texty cs/en položené přes CONFIG
 │   ├── core/                     Game (stránka a smyčka, části v core/game/), Simulation (zápas bez grafiky), vstup, nastavení
 │   ├── entities/, rules/, control/   jezdci a míče; pravidla, srážky, díly garáže; ovládání hráče a boti
-│   ├── world/, render/, audio/   arény a města (data i 3D); kamera, modely, efekty; zvuky
+│   ├── world/, render/, audio/   arény a města (data i 3D); kamera, voxelové modely, efekty, stíny a záře; zvuky
+│   ├── tools/                    prohlížeč modelů (viewer.js)
 │   ├── ui/                       DOM rozhraní: menu po stránkách (ui/menu/), nastavení, HUD, jmenovky, mapy
 │   ├── net/                      spojení se serverem, protokol, zápas serveru na stránce (Mirror)
 │   └── test/                     unit testy (node --test) a E2E scénáře (test/e2e/, Playwright)
@@ -100,7 +106,7 @@ Poznámky:
 
 ## 6. Mapa configu
 
-Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas, pravidla, týmy, role), `flight.js` (let, drift, srážky, země, ovládání), `balls.js` (míče, majáky, střely, psaní, triky), `ai.js`, `pitch.js`, `scenery.js` (den a noc, kvalita grafiky a detail měst, společná scenérie), `arenas.js`, `look.js` (fanoušci, reklamy, grafika, skútr, efekty, kamera, barvy, zvuk, UI), `garage.js` (díly skútru), `net.js` (jmenovky, přezdívky, upozornění, server).
+Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas, pravidla, týmy, role), `flight.js` (let, drift, srážky, země, ovládání), `balls.js` (míče, majáky, střely, psaní, triky), `ai.js`, `pitch.js`, `scenery.js` (den a noc, kvalita grafiky a detail měst, společná scenérie), `arenas.js`, `look.js` (fanoušci, reklamy, grafika, reakce na události, kamera, barvy, zvuk, UI), `models.js` (voxelové modely jezdců, skútrů a míčů), `effects.js` (částice, kostičky, rázové vlny, ohňostroj, světelné stopy), `garage.js` (díly skútru), `net.js` (jmenovky, přezdívky, upozornění, server).
 
 | Sekce | Co ovládá |
 | --- | --- |
@@ -122,20 +128,22 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 | `typing` | psané akce: slova, časy, přesnost, síla hodu, bublina, okno pro kliknutí na cíl |
 | `tricks` | triky a zákroky Wardena (o kolik metrů uhnou, okno úhybu `dodge`, dojezd zákroku `carry`), kolik boostu dají a jak únava (`fatigue`) a nejnižší rychlost (`minSpeed`) brání nekonečnému boostu ze sudů |
 | `ai` | obtížnosti a chování botů (díly jejich skútrů `levels.*.gear`, přesnost, jak dobře čte brankář střely, kam míří do brány, napadání nosiče z boku, uhýbání střelám, majáky a střelba Gunnerů, trestné střílení) |
-| `pitch` | hřiště: rozměry, brána `<=>` (`goal`, `goalFollow`, `goalLook`), zóny bodů (`zones`), voda, čáry, textury, lavičky a jejich díly (`bench`), výkopové pozice, velikosti (`sizes`) |
+| `pitch` | hřiště: rozměry, brána `<=>` (`goal`, `goalFollow`, `goalLook` i neon a běžící LED), zóny bodů (`zones`), voda (`water`: vlny a třpyt), čáry, tráva (`grass`), lavičky a jejich díly (`bench`), výkopové pozice, velikosti (`sizes`) |
 | `daylight` | den a noc: délka dne, režimy (v nastavení; v zápase serveru rozhoduje server), dráha slunce, barvy oblohy a světla podle výšky slunce, měsíc, hvězdy, světlomet a lampy, okna měst |
-| `quality` | kvalita grafiky: úrovně low / medium / high / ultra a auto (rozlišení `renderScale` × hustota displeje, dosah detailů měst `cityDetail`, dohled a mlha `viewFar`, podíl fanoušků, částic, hvězd a pylu, dosah jmenovek `players`), co znamenaly staré uložené volby (`legacy`) |
+| `quality` | kvalita grafiky: úrovně low / medium / high / ultra a auto (rozlišení `renderScale` × hustota displeje, dosah detailů měst `cityDetail`, dohled a mlha `viewFar`, podíl fanoušků, částic, hvězd a pylu, dosah jmenovek `players`, stíny `shadows`, záře `bloom`, vyhlazování hran `msaa`), co znamenaly staré uložené volby (`legacy`) |
 | `detail` | jak se detaily měst stavějí (LOD): dlaždice, časový rozpočet, rozměry oken, dveří, říms, komínů, balkonů a cimbuří |
 | `world` | co mají všechny arény společné: výchozí aréna, mraky, pyl |
 | `arenas` | jednotlivé arény (každá s pevným ONLINE zápasem `match`: týmy, velikost hřiště, obtížnost botů): Meadow (terén, stromy, hory, tribuna, obrazovky, stožáry), Colosseum (stavba, ohniště a celý Řím: město kolem `roam`, domy `city`, Tibera `rivers`, akvadukty `aqueducts`, dominanty `landmarks`) a Kraków (Tauron Arena a renesanční Krakov) |
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
-| `feedback` | kosmetické reakce na události: částice (`bursts`), stopy a jiskry (`trails`), otřesy kamery (i potvrzení zásahu `hitConfirm`), cuknutí zorného pole při zásahu (`punch`), dosah zvuků |
-| `graphics`, `scooter`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift` a kruh střely pro hráče v bráně `shotMarker`), skútr (díly, plameny trysek, lišty na střely), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací (i roztočení `spin` a let chyceného míče do ruky `catchPull`), barvy (i HUD a vody) |
+| `feedback` | kosmetické reakce na události: částice (`bursts`, `glow` svítí), rázové vlny (`rings`), záblesk (`flash`), stopy a jiskry (`trails`), otřesy kamery (i potvrzení zásahu `hitConfirm`), cuknutí zorného pole při zásahu (`punch`), dosah zvuků |
+| `voxels`, `rider`, `scooter`, `ballModels` | modely z kostiček (`src/config/models.js`, popis tvarů v [CLAUDE.md](CLAUDE.md)): velikost kostičky a stínování rohů; jezdec (kostra, části těla, čísla dresu, co nosí každá role); skútr (tvary, svítidla, řídítka a kormidlo, plameny trysek, lišty na střely, skiny); Kometa se svítícími švy a střela |
+| `effects`, `lightTrails` | efekty (`src/config/effects.js`): částice, kostičky (trosky, konfety), rázové vlny, ohňostroj, záblesk; světelné stopy za tryskami a za Kometou |
+| `graphics`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`, kruh střely pro hráče v bráně `shotMarker`, jas všeho svítícího `glow`, stíny od slunce `shadows`, záře `bloom`, barevné ladění `grade`), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací (i roztočení `spin` a let chyceného míče do ruky `catchPull`), barvy (i HUD a vody) |
 | `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, rozsahy posuvníků nastavení (`settingsRanges`), mapa města (`cityMap`: velikost, poloměr, vlastní kontrastní barvy `colors`, sever), tajný kód letu nad městem (`flyCode`) |
 | `locale` | jazyky hry (`cs` výchozí, `en`: co je v `src/texts/`); texty samotné jsou tam (bod 7) |
 | `palette.light`, `palette.dark` | barvy čitelných panelů (menu, nastavení, upozornění) ve světlém a tmavém motivu, kontrast WCAG AA |
-| `scooter.skins` | skiny skútrů v garáži (`SKIN_IDS` v `src/rules/kits.js`, `DEFAULT` jsou barvy týmu): barvy trupu a plamenů, případně dalších dílů |
+| `scooter.skins` | skiny skútrů v garáži (v `src/config/models.js`, `SKIN_IDS` v `src/rules/kits.js`, `DEFAULT` jsou barvy týmu): barvy trupu a plamenů, případně dalších dílů |
 | `garage` | díly garáže po slotech (`engine`, `body`, `wings`): co mění (`pips` ve statech `speed`, `accel`, `handling`, `boost`, `weight`, jeden pip × `perPip`), jak vypadají (`look`: skrýt a přidat díly modelu), sady pro boty (`presets`), otáčející se skútr v garáži a obrázky dlaždic (`preview`: `thumb`, `target`, pohled každého kroku `views`) |
 | `nameTags`, `names`, `toasts` | jmenovky nad ostatními lidmi v zápase serveru (dosah, výška, kolik naráz, mizení), délka přezdívky, upozornění (jak dlouho, kolik naráz) |
 | `server` | kde je server při vývoji (`devOrigin`), cesta websocketu (`wsPath`), opětovné připojení (`reconnect`) |
@@ -419,15 +427,19 @@ Dělá vždy jednu věc, která se právě hodí, a pod zaměřovačem je napsan
 | `control/actions.js` | hod, přihrávka, kam mířit do brány, majáky, nabití, výstřel a zásah (sdílí hráč i boti) |
 | `net/realtime.js`, `NetClient.js`, `Mirror.js`, `protocol.js`, `source.js` | jedno websocket spojení (samo se znovu připojí a pošle `hello`), zprávy zápasu, zápas serveru na stránce (jména, skiny a díly podle `roster`), formát a jména zpráv (`MSG`), místa v sestavě (`pickSeat`), odkud je server |
 | `server/` | server LAN a ONLINE (vstup `lan.mjs`, lobby `realtime/LanRoom.js`, rychlé zápasy `realtime/QuickMatch.js`, zápas `realtime/MatchHost.js`), podrobně v [server/README.md](server/README.md) |
-| `render/RiderView.js`, `riderModel.js`, `scooterModel.js`, `BallViews.js` | co je z jezdců, skútrů (skin a díly garáže), míče, majáků a střel vidět |
+| `render/voxels.js` | voxelový engine: tvary z configu → kostičky → jeden mesh se stínováním rohů a svítícími kostičkami |
+| `render/RiderView.js`, `riderModel.js`, `scooterModel.js`, `models.js`, `BallViews.js` | co je z jezdců, skútrů (skin a díly garáže), míče, majáků a střel vidět, a jak se hýbou (pózy, plameny, řídítka, kormidlo, dýchání, švy Komety) |
+| `render/Effects.js`, `Trails.js` | částice, kostičky, rázové vlny, ohňostroj a záblesk; světelné stopy za tryskami a Kometou |
+| `render/Renderer.js`, `PostFX.js`, `water.js` | vykreslení: stíny od slunce kolem kamery, vyhlazení hran, záře (bloom) a barevné ladění; shader vody v brankovišti |
+| `tools/viewer.js` | prohlížeč modelů (`viewer.html`) |
 | `render/ScooterPreview.js` | otáčející se skútr v garáži a obrázky jejích dlaždic (jeden vlastní malý WebGL, uvolní se při zavření garáže) |
 | `render/ShotMarker.js` | kruh v rovině brány, kam letí střela (jen pro hráče v bráně) |
-| `render/Daylight.js`, `Quality.js` | obloha, slunce, měsíc, hvězdy a světla podle denní doby; úroveň kvality grafiky (i automaticky podle FPS) |
+| `render/Daylight.js`, `Quality.js` | obloha, slunce (i směr stínů), měsíc, hvězdy a světla podle denní doby; úroveň kvality grafiky (i automaticky podle FPS) |
 | `render/CameraRig.js` | kamera (i široký pohled Wardena a pohled přes rameno při trestném střílení) |
 | `render/pixelFont.js` | pixelové písmo a loga pro cedule, reklamy a čísla na terčích |
 | `world/Pitch.js`, `polygon.js` | hřiště jako data: rozměry, brány `<=>` a jejich pevné rámy, zóny, voda, pevné lavičky, výkopové pozice; počty s konvexními mnohoúhelníky |
-| `world/World.js` | vše, co je vidět: obloha, trávník s čarami a vodou, lavičky, mraky, světlomet a lampy a aréna kolem |
-| `world/Goals.js`, `Crowd.js`, `AdBoards.js` | brány (i terč jen pro střelce a průhlednost před kamerou), fanoušci s kartičkami a mozaikami, reklamní plochy |
+| `world/World.js` | vše, co je vidět: obloha, trávník s čarami a vodou (shader z `render/water.js`), lavičky, mraky, světlomet a svítící lampy a aréna kolem |
+| `world/Goals.js`, `Crowd.js`, `AdBoards.js` | brány (neon, běžící LED, které po gólu slaví, terč jen pro střelce a průhlednost před kamerou), fanoušci s kartičkami a mozaikami, reklamní plochy |
 | `world/Terrain.js`, `terrainShape.js`, `geometry.js` | terén arény jako mesh a jako čistá čísla (kopce, jezero, samostatné kopce, řeky, rovné náměstí arény), pomocné funkce pro stavby na elipsách (i fanoušci po sektorech, oblouky) |
 | `world/solids.js` | pevná tělesa (otočené kvádry, válce), odrazy od nich a mřížka pro rychlé hledání |
 | `world/Region.js` | město jako fyzika: terén a voda, okraj mapy, strop, pevné budovy, stěny arény, kdo je v aréně, start nad náměstím. Běží i na serveru |
@@ -488,3 +500,7 @@ npm run shots             # WebGL screenshoty všech arén ve dne i v noci a let
 | `v8-open-world` | vzdělávací otevřený svět o finanční gramotnosti: ekonomika, telefon, podvody, daně, obchody, výzvy, odznaky na Solaně, server na Fastify a SQLite |
 
 Dnešní verze (v9) se vrátila ke hře: otevřený svět je pryč, z novější doby zůstaly herní opravy, nastavení, texty cs/en, jmenovky, skiny a nástroje. Starší stav otevřeš třeba `git checkout v8-open-world`. Zadání všech verzí jsou v `docs/history/`.
+
+Grafika v11 (větev `game-only`): jezdci, skútry a míče jsou detailní modely z kostiček popsané daty (`src/config/models.js`, prohlížeč `viewer.html`), stíny od slunce, záře (bloom), vyhlazování hran, voda se shaderem, neonové brány s LED, světelné stopy, trosky, konfety a ohňostroj. Jak to měnit: [CLAUDE.md](CLAUDE.md).
+
+Hra se teď vyvíjí na větvi **`game-only`** (dřív `feat/game-feel`); `main` zůstává stará verze.

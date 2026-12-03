@@ -1,6 +1,6 @@
 # Kontrolní seznam před merge
 
-Pro lidi i pro Clauda. Projdi ho před každým merge do `main` (a po větším zásahu do kódu). Na konci připiš
+Pro lidi i pro Clauda. Projdi ho před každým merge do `game-only` nebo `main` (a po větším zásahu do kódu). Na konci připiš
 výsledek do sekce **Historie kontrol**, aby bylo vidět, co se od minula změnilo.
 
 ## 1. Automatické kontroly
@@ -373,3 +373,28 @@ zápasu botů (sériový proti sériovému, 4 minuty): 7,8 gólu místo 6,3, 13,
 - Ručně: pocit ze zákroků a kruhu střely s myší, roztočení a zásahy v LAN na dvou počítačích.
 - Tempo zápasu je o čtvrtinu rychlejší (poctivý dosah brankáře). Kdyby zápasy byly moc krátké, ladí se
   `roles.warden.catchRadius` a `ai.levels.*.saveError`.
+
+### 2026-12-03: v11 voxelová grafika: detailní jezdci a skútry, záře, stíny, efekty (větev `game-only`, dřív `feat/game-feel`, přání uživatele)
+
+**Výsledek:** build ✅, unit testy 53/53 ✅, lint ✅, review ✅ (žádné nepoužité soubory ani exporty, nic nad 600
+řádků), E2E 8/8 z disku ✅. `test:e2e:server` a `balance` se nespouštěly: síť, server ani pravidla se neměnily.
+Ve hře v headless Chromiu (kvalita `high`, 1280 × 800) Louka v poledne ~61 fps, Koloseum v noci ~49 fps.
+
+**Změny:**
+- Modely jsou data: `src/config/models.js` (`voxels`, `rider`, `scooter`, `ballModels`) popisuje tvary (kvádr, koule,
+  válec, profil) a `render/voxels.js` z nich staví kostičky se stínováním rohů a svítícími kostičkami. Jezdec má
+  kostru z configu a výbavu podle role, skútr řídítka a kormidlo, která se natáčí v zatáčce, plameny z kostiček.
+  Díly garáže mají `look` ve stejném formátu. Skútr se staví ~15 ms a má ~17 tisíc trojúhelníků.
+- Vykreslení: stíny od slunce kolem kamery, záře (bloom) přes HDR, vyhlazení hran (MSAA) a barevné ladění
+  (`render/PostFX.js`, `graphics` v `look.js`, `shadows` / `bloom` / `msaa` v `quality.levels`).
+- Aréna: voda se shaderem (`render/water.js`), tráva, neonové brány s běžícími LED, které po gólu slaví, svítící lampy.
+- Efekty (`src/config/effects.js`, `render/Effects.js`, `render/Trails.js`): svítící částice, trosky, konfety,
+  rázové vlny, ohňostroj, záblesk světla, světelné stopy za tryskami a Kometou. Všechno z poolů postavených při startu.
+- Prohlížeč modelů `viewer.html` a kořenový `CLAUDE.md`: kde se co mění, formát tvarů, recepty a pravidla
+  jednoduchého kódu. README (body 2, 4, 6, 9, 13) a `docs/CLAUDE.md` na něj odkazují.
+- Stopy uvolní geometrii a materiál starých pásků, když se staví nový zápas.
+
+**Otevřené:**
+- Ručně: výkon na slabém notebooku (kvalita `low` a `auto`), pocit ze záře a stínů na skutečné grafice.
+- Shader vody má frekvence vln v kódu jako recept vzoru (jako datová tabulka); laditelné jsou `pitch.water`
+  `pixel`, `scale`, `speed`, `glint`, `opacity`.

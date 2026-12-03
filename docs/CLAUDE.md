@@ -29,6 +29,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Server LAN a ONLINE | `server/`: `node:http` a `ws` na jednom portu, bez databáze a účtů (`server/README.md`) |
 | Kontroly | `npm test` (`node --test`), `npm run lint` (ESLint), `npm run review`, e2e v Playwrightu, `npm run balance` |
+| Grafika: voxelové modely jako data, efekty, záře, stíny, prohlížeč modelů | [`CLAUDE.md`](../CLAUDE.md) v kořeni repa, `src/config/models.js`, `src/config/effects.js`, `viewer.html` |
 
 ## 1. Hra
 
