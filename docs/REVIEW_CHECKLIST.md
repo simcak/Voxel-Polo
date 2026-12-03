@@ -70,8 +70,9 @@ piš stejně.
 - [ ] Moduly `src/`, které čte server, zůstávají spustitelné v Node bez DOM (`src/test/serverModules.test.js`).
 
 **README a dokumentace**
-- [ ] README odpovídá skutečnosti: příkazy, požadavky, ovládání, režimy, struktura, nové sekce configu (`README.md`
-      body 6, 9 a 10, `server/README.md` pro server a protokol).
+- [ ] README (anglické představení hry: odkaz na web, ovládání, režimy, rychlý start) a `docs/GUIDE.md` odpovídají
+      skutečnosti: příkazy, požadavky, ovládání, režimy, struktura, nové sekce configu (`docs/GUIDE.md` body 6, 9 a 10,
+      `server/README.md` pro server a protokol).
 
 ## 3. Pravidla struktury a pojmenování
 
@@ -432,3 +433,31 @@ ladění jako ostatní úrovně; na Retině je vyhlazování hran (MSAA) vypnut�
 
 **Otevřené:**
 - Ručně: výkon na Intel i7 na `ultra` (měřeno jen na M5), LAN a ONLINE přes skutečnou síť.
+
+### 2026-12-03: Voxel Polo: nový název, SOLO na GitHub Pages, README pro návštěvníky (větev `feat/voxel-polo-web`, přání uživatele)
+
+**Výsledek:** build ✅, unit testy 56/56 ✅ (nový `source.test.js`), lint ✅, review ✅ (žádné nepoužité soubory ani
+exporty, nic nad 600 řádků), E2E 8/8 z disku ✅ a 2/2 proti serveru ✅ (meta tag `voxel-polo-lan`, LAN i ONLINE). Stránka
+servírovaná jako na webu (`http://voxel.localhost`, mimo `devHosts`): druh `web`, LAN a ONLINE zašedlé s „Coming soon“,
+žádný websocket, žádné chyby, SOLO zápas ve všech třech arénách a let nad Římem i Krakovem běží. Starý název nikde (`grep`). Let,
+díly ani boti se neměnili, `npm run balance` se nespouštěl.
+
+**Změny:**
+- Přejmenování všude: balíček, titulky, logo menu (`meta.title: 'VOXEL POLO'`, v úzkém menu se zalomí na dva řádky),
+  texty, server a meta tag `voxel-polo-lan`, build `dist/voxel-polo.html`, klíč nastavení `voxel-polo.settings.v1`
+  (uložené volby začnou jednou od nuly, hra ještě nikde veřejně neběžela), globál `window.voxelPolo`, testy, všechna
+  dokumentace i archiv `docs/history/`.
+- `net/source.js`: nový druh `web` (http(s) stránka mimo server a mimo `devHosts`) se připojí na
+  `server.publicOrigin`; dokud je `null`, hraje jen SOLO a menu píše `menu.webOff`. Dřív se každá http(s) stránka
+  bez meta tagu chovala jako vývojová a zkoušela `localhost:8080` (týkalo se i publikovaného artefaktu).
+- `.github/workflows/pages.yml`: push do `main` → `npm ci`, `npm test`, `npm run build`, nasazení na GitHub Pages
+  (`index.html` = `dist/voxel-polo.html`, `og.jpg` pro náhled odkazu). Žádná zvláštní větev.
+- README je anglické představení hry (obrázky z `npm run shots` v angličtině v `docs/images/`, tlačítko Hrát, role,
+  ovládání, režimy, rychlý start, diagram v Mermaid). Celá dosavadní příručka je beze ztráty v `docs/GUIDE.md` se
+  stejným číslováním bodů; odkazy v `CLAUDE.md`, `docs/CLAUDE.md` a v tomto checklistu na ni ukazují.
+
+**Otevřené:**
+- Jednorázově na GitHubu: Settings → Pages → Source: GitHub Actions (repo musí být veřejné). Pak ověřit první běh
+  workflow a stránku <https://simcak.github.io/Voxel-Polo/>.
+- ONLINE z webu: nasadit `server/` na hosting s WebSockety (`lan.enabled: false`) a jeho adresu dát do
+  `server.publicOrigin`.

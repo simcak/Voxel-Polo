@@ -2,7 +2,7 @@
 
 Tenhle soubor je o tom, jak hra **vypadá** a jak to snadno měnit: jezdci, skútry, míče, efekty, aréna.
 Pravidla hry, architektura a Definition of Done jsou v [docs/CLAUDE.md](docs/CLAUDE.md) (čti ho taky),
-spuštění a ovládání v [README.md](README.md).
+spuštění, ovládání a mapa configu v [docs/GUIDE.md](docs/GUIDE.md), představení hry v [README.md](README.md).
 
 ## 1. Jak se díváš na to, co měníš
 

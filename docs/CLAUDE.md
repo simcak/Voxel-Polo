@@ -11,7 +11,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 # CLAUDE.md — MASTER PROMPT v9: hra na prvním místě
 
 > Soubor je `docs/CLAUDE.md` a čte se jako první. Navazuje na `docs/history/v7_MASTER_PROMPT.md` (sport, jak vznikl)
-> a `README.md` (spuštění, ovládání, mapa configu).
+> a `docs/GUIDE.md` (spuštění, ovládání, mapa configu). `README.md` je anglické představení hry pro návštěvníky.
 > **Fáze 9:** Voxel Polo je zase hra a nic jiného. Otevřený svět fáze 8 (ekonomika, telefon, podvody, daně, obchod,
 > výzvy, odznaky, sdílené město) je pryč. Zůstává ve stavu tagu `v8-open-world` a v `docs/history/v8_*`.
 > Cíl: dotažená, zábavná arkádová létací hra ve stylu Mario Kartu na skútrech s tryskami. Jádrem je sport
@@ -29,6 +29,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Server LAN a ONLINE | `server/`: `node:http` a `ws` na jednom portu, bez databáze a účtů (`server/README.md`) |
 | Kontroly | `npm test` (`node --test`), `npm run lint` (ESLint), `npm run review`, e2e v Playwrightu, `npm run balance` |
+| SOLO na webu | `.github/workflows/pages.yml`: push do `main` → testy, build, GitHub Pages (<https://simcak.github.io/Voxel-Polo/>) |
 | Grafika: voxelové modely jako data, efekty, záře, stíny, prohlížeč modelů | [`CLAUDE.md`](../CLAUDE.md) v kořeni repa, `src/config/models.js`, `src/config/effects.js`, `viewer.html` |
 
 ## 1. Hra
@@ -36,7 +37,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 - **Zápas** 6 na 6 (`lineup`: 3 útočníci, Warden, 2 střelci). Comet do soupeřovy brány `<=>`, body podle zóny
   (`pitch.zones`), hraje se do `match.targetScore` (70). Brankoviště s vodou, faul na Wardena, lavička a trestné
   střílení. Střelci nabíjejí naváděné střely psaním na majácích. Výpad, drift s mini-turbem, triky, raketový start,
-  psané přihrávky a střely. Podrobně v `README.md` bod 7.
+  psané přihrávky a střely. Podrobně v `docs/GUIDE.md` bod 7.
 - **Zásahy jsou cítit** (`missiles.hit`, `physics.ram`): střela nebo výpad, který dopadne, soupeře roztočí (`spinOut`,
   `rider:spin`, Warden jen `spinShare`) a vždy mu vyrazí Comet. Lehký náraz míč nevyrazí (`physics.knockDv`). Kdo
   zasáhl, má značku na zaměřovači, nápis, zvuk a cuknutí kamery; kdo byl zasažen, červený záblesk a otřes. Úhyb
@@ -73,8 +74,9 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
   - tajný kód `ui.flyCode` napsaný na této obrazovce spustí let nad městem (jen aréna s `roam`). Nikde se neukazuje.
 - **Pauza** (Esc): pokračovat, nastavení, průvodce rolí a Do menu. V zápase serveru Do menu jezdce předá botovi
   (`leaveNetMatch`). Zápas serveru během pauzy běží dál, SOLO stojí.
-- **Bez serveru** (`dist/voxel-polo.html` z disku, artefakt) jsou LAN a ONLINE zašedlé a vysvětlí proč
-  (`net/source.js`: `server` → `dev` → `offline`).
+- **Bez serveru** (`dist/voxel-polo.html` z disku, artefakt, GitHub Pages) jsou LAN a ONLINE zašedlé a vysvětlí proč
+  (`net/source.js`: `server` → `offline` → `dev` → `web`). Stránka na webu se připojí na `server.publicOrigin`,
+  dokud je `null`, hraje jen SOLO a píše „Brzy“.
 
 ## 3. Garáž a vybavení
 
