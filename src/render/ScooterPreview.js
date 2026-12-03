@@ -8,6 +8,7 @@ import { createScooter } from './scooterModel.js';
 
 const PV = CONFIG.garage.preview;
 const P = CONFIG.palette;
+const NOON = CONFIG.daylight.keys.find((k) => k.day); // the garage is lit like the arena at noon
 const FOV = 35;                  // degrees: a narrow lens, little distortion on a small picture
 const NEAR = 0.1;
 const FAR = 50;
@@ -16,9 +17,9 @@ const target = new THREE.Vector3(...PV.target);
 
 /** The same light in each scene of the preview: a sky and ground fill and a sun. */
 function lit(scene) {
-  const sun = new THREE.DirectionalLight(P.sun);
+  const sun = new THREE.DirectionalLight(P.sun, NOON.lightIntensity);
   sun.position.set(...SUN);
-  scene.add(new THREE.HemisphereLight(P.hemiSky, P.hemiGround), sun);
+  scene.add(new THREE.HemisphereLight(P.hemiSky, P.hemiGround, NOON.hemi), sun);
   return scene;
 }
 

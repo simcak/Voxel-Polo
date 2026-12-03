@@ -8,7 +8,7 @@ import { dirname, join, normalize } from 'node:path';
 
 const MAX_LINES = 600;
 const MIN_HELPER_LENGTH = 25; // characters of a one-line helper body worth comparing
-const ENTRY = [/^src\/main\.js$/, /^(build|dev|review|balance)\.mjs$/, /^eslint\.config\.js$/, /^server\/lan\.mjs$/, /\.test\.js$/, /^src\/test\/e2e\//];
+const ENTRY = [/^src\/main\.js$/, /^src\/tools\/viewer\.js$/, /^(build|dev|review|balance)\.mjs$/, /^eslint\.config\.js$/, /^server\/lan\.mjs$/, /\.test\.js$/, /^src\/test\/e2e\//];
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .split('\n').filter((f) => /\.(m?js|json)$/.test(f) && !/(^|\/)(dist|node_modules)\//.test(f) && !/package(-lock)?\.json$|[jt]sconfig\.json$/.test(f));

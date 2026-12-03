@@ -14,12 +14,17 @@ export default {
     goal: { x: 76, height: 24, width: 44, span: 16, tip: 9, rim: 0.6 },
     // How a goal looks: pixels per metre of the face, its opacity, the team-coloured band round the frame (gap to it,
     // half its thickness), the hover glows under the bottom edge (count, cone height and radius, pad height, opacity,
-    // pulse share and speed) and how fast a red flash fades (a shot from the crease bouncing off).
+    // pulse share and speed), how fast a red flash fades (a shot from the crease bouncing off), its lights.
     goalLook: {
       facePixels: 3, faceOpacity: 0.82,
       band: { gap: 0.12, tube: 0.16 },
       glow: { count: 3, height: 3.2, radius: 1.6, pad: 0.45, opacity: 0.45, pulse: 0.2, speed: 3.2 },
       flashFade: 1.5,
+      // A neon line round the opening in the light team colour (`width` m, standing `proud` m out of the frame), and
+      // chase lights round the frame: cubes of `size` m every `spacing` m, `waves` waves of light running round at
+      // `speed` rad/s (`sharp`: how short a wave is), `dim` between them; after a goal all blaze for `cheer` s.
+      neon: { width: 0.2, proud: 0.04, glow: 1.35 },
+      leds: { size: 0.3, spacing: 1.4, glow: 1.9, dim: 0.18, waves: 3, speed: 6, sharp: 4, cheer: 2.5 },
       blockedTint: 0.85,        // how red the rival goal gets while you carry the Comet where a shot would not count
     },
     // How the goal follows a bigger pitch. 1 = like the pitch, 0 = not at all.
@@ -39,8 +44,14 @@ export default {
     waterDepth: 0.3,            // the crease is shallow water: its surface is this high over the grass
     // Lines on the grass (m): the edge line this far inside the grass, the centre circle, their widths.
     markings: { edge: 1.5, width: 0.9, centre: 9, centreWidth: 0.7, crease: 1.1 },
-    // Textures: metres per tile of the mown grass; tiles per metre (x, z) of the crease water.
-    texture: { grass: 18.5, water: [3, 6] },
+    // Textures: metres per tile of the mown grass (one light and one dark stripe).
+    texture: { grass: 18.5 },
+    // The grass tile: `pixels` square, blades per pixel, clover leaves and daisies per pixel; anisotropy keeps it
+    // sharp far away.
+    grass: { pixels: 96, blades: 0.1, clover: 0.004, daisies: 0.0008, anisotropy: 8 },
+    // The crease water (render/water.js): waves in pixels of `pixel` m (`scale`: waves per metre, `speed`), from `deep`
+    // to palette.shallows and its crests palette.shallowsLight, glints of the sun `glint` × as bright as white.
+    water: { pixel: 0.35, scale: 0.11, speed: 0.8, deep: '#6cc2da', glint: 2.2, opacity: 0.9 },
     // Penalty boxes: a floating wooden deck per team, solid like the goal frames.
     bench: {
       x: 9,                     // metres from the centre line

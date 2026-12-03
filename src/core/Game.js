@@ -14,6 +14,7 @@ import { Renderer } from '../render/Renderer.js';
 import { Quality } from '../render/Quality.js';
 import { CameraRig } from '../render/CameraRig.js';
 import { Effects } from '../render/Effects.js';
+import { Trails } from '../render/Trails.js';
 import { RiderView } from '../render/RiderView.js';
 import { BeaconView, CometView, MissileViews } from '../render/BallViews.js';
 import { ShotMarker } from '../render/ShotMarker.js';
@@ -42,6 +43,7 @@ const STEERING = ['roam', 'play', 'goal', 'foul', 'penalty'];                   
 const RESUME_GUARD_MS = 400;     // the Esc that unlocked the mouse must not resume the game it paused
 const trailPos = new THREE.Vector3();
 const benchPos = new THREE.Vector3();
+const shadowCenter = new THREE.Vector3();
 
 /**
  * The page: renderer, scenery, views, input, camera, HUD, menus and sound around a Simulation.
@@ -55,7 +57,8 @@ export class Game {
     this.events = createEvents();
     this.renderer = new Renderer(root.querySelector('#stage'), G.pixelSize);
     this.input = new Input(this.renderer.canvas);
-    this.effects = new Effects(this.renderer.scene, this.renderer.camera);
+    this.effects = new Effects(this.renderer.scene, this.renderer.camera, this.renderer.renderer);
+    this.trails = new Trails(this.renderer.scene);
     this.cameraRig = new CameraRig(this.renderer.camera);
     this.sfx = new Sfx(this.settings.volume);
     this.dayClock = new DayClock(this.settings.daytime);
@@ -143,12 +146,14 @@ export class Game {
       this.world?.dispose();
       this.world = new World(scene, ctx.pitch, this.renderer.lights);
       this.cameraRig.setOrbit(this.world.arena.orbit, ctx.pitch.scale);
+      this.effects.ground = (p) => ctx.pitch.surfaceAt(p);
       this.renderer.camera.far = this.world.arena.view?.far ?? G.far;
       this.renderer.camera.updateProjectionMatrix();
     }
     for (const view of this.views.values()) scene.remove(...view.objects);
     this.views.clear();
     for (const r of ctx.riders) this.buildView(r);
+    this.trails.setup(ctx.riders);
     this.syncVisuals(0);
     this.hud.setup();
     if (ctx.player) this.cameraRig.snapTo(ctx.player);
@@ -319,6 +324,10 @@ export class Game {
         detail: quality.cityDetail,
       });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
+      // Real shadows cover a square round what the camera looks at.
+      ctx.camera.getWorldDirection(shadowCenter);
+      shadowCenter.multiplyScalar(G.shadows.radius * G.shadows.ahead).add(ctx.camera.position);
+      this.renderer.placeSun(this.world.daylight.lightDir, shadowCenter);
     }
     this.hud.update(realDt, { locked: this.input.locked, playing: flying, power: this.playerControl.power, phase: sim.phase });
     this.nameTags.update(ctx.camera, this.inNetMatch ? this.mirror.tags() : [], this.hud.visible);
@@ -343,12 +352,13 @@ export class Game {
     }
   }
 
-  /** A level of CONFIG.quality: resolution, view distance, crowd, particles, sky, name tags (when it changes). */
+  /** A level of CONFIG.quality: resolution, shadows, bloom, view distance, crowd, particles, sky, name tags (when it changes). */
   applyQuality(q) {
     if (q === this.shownQuality && this.world === this.qualityWorld) return;
     this.shownQuality = q;
     this.qualityWorld = this.world;
     this.renderer.setScale(q.renderScale * Math.min(window.devicePixelRatio || 1, q.maxPixelRatio));
+    this.renderer.setQuality(q);
     this.world.applyQuality(q, this.renderer.camera);
     this.effects.setLimit(q.particles);
     this.nameTags.reach = q.players;
@@ -389,6 +399,7 @@ export class Game {
     V.comet.update(comet, pitch, ctx.time, dt);
     beacons.forEach((b, i) => V.beacons[i].update(b, ctx.time));
     V.missiles.update(missiles, pitch);
+    this.trails.update(ctx, ctx.time);
     this.shotMarker.update(ctx);
     for (const m of missiles) effects.trail(m.pos, m.target ? P.smoke : P.inkSoft, MS.trail, true);
     if (!comet.holder && comet.vel.length() > T.comet.minSpeed) effects.trail(comet.pos, P.comet, T.comet.life, true);

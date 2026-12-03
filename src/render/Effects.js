@@ -1,50 +1,113 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { rand } from '../core/math.js';
+import { TAU, rand } from '../core/math.js';
+import { voxelMaterials } from './materials.js';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EFFECTS · everything that flies off and fades away
+//
+//  Particles (square "pixels" that shrink or grow and fade out): `soft` ones are dust, smoke and splashes, `glow`
+//  ones add light (sparks, fire, stars). Cubes are little voxels that tumble, fall and bounce (confetti, debris).
+//  Rings are shock waves that grow and fade. Rockets climb and burst into fireworks. A flash lights up the place
+//  of a blast for a moment. All of it is pooled: nothing is created while you play.
+//  How they look: CONFIG.effects. When they happen: core/feedback.js.
+// ─────────────────────────────────────────────────────────────────────────────
 
 const G = CONFIG.graphics;
+const E = CONFIG.effects;
 const color = new THREE.Color();
+const dummy = new THREE.Object3D();
+const v = new THREE.Vector3();
+const at = new THREE.Vector3();
+const buffer = new THREE.Vector2();
 
-/** One pooled Points object: a ring buffer of square particles sharing one size (one draw call). */
+/** Square particles that face the camera; size in metres, faded by their alpha. One draw call per pool. */
+function particleMaterial(additive) {
+  return new THREE.ShaderMaterial({
+    uniforms: { scale: { value: 1 }, ...THREE.UniformsLib.fog },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      attribute vec2 look; // size (m), alpha
+      uniform float scale;
+      varying vec3 vColor;
+      varying float vAlpha;
+      #include <fog_pars_vertex>
+      void main() {
+        vColor = color;
+        vAlpha = look.y;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = look.x * scale / -mvPosition.z;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vColor;
+      varying float vAlpha;
+      #include <fog_pars_fragment>
+      void main() {
+        gl_FragColor = vec4(vColor, vAlpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+}
+
+/** A ring buffer of particles: position, velocity, life, size from → to, colour, gravity, drag. */
 class ParticlePool {
-  constructor(scene, count, size) {
+  constructor(scene, count, additive) {
     this.count = count;
     this.limit = count;            // slots in use (the graphics quality may use fewer)
     this.next = 0;
     this.pos = new Float32Array(count * 3).fill(-1000);
     this.vel = new Float32Array(count * 3);
+    this.col = new Float32Array(count * 3);
+    this.look = new Float32Array(count * 2);
     this.life = new Float32Array(count);
+    this.maxLife = new Float32Array(count).fill(1);
+    this.size = new Float32Array(count * 2);
     this.gravity = new Float32Array(count);
     this.drag = new Float32Array(count);
     const geometry = new THREE.BufferGeometry();
-    this.posAttr = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
-    this.colAttr = new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute('position', this.posAttr);
-    geometry.setAttribute('color', this.colAttr);
-    this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ size, vertexColors: true }));
+    this.attrs = {
+      position: new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage),
+      color: new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage),
+      look: new THREE.BufferAttribute(this.look, 2).setUsage(THREE.DynamicDrawUsage),
+    };
+    for (const [name, attr] of Object.entries(this.attrs)) geometry.setAttribute(name, attr);
+    this.material = particleMaterial(additive);
+    this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false;
     scene.add(this.points);
   }
 
-  spawn(p, v, hex, life, gravity = 0, drag = 1) {
+  /** `size`: [from, to] metres; `glow`: brightness (above 1 blooms). */
+  spawn(p, vel, hex, life, { gravity = 0, drag = 1, size = [0.3, 0.1], glow = 1 } = {}) {
     const i = this.next % this.limit;
     this.next = (i + 1) % this.limit;
     this.pos.set([p.x, p.y, p.z], i * 3);
-    this.vel.set([v.x, v.y, v.z], i * 3);
-    color.set(hex);
-    this.colAttr.array.set([color.r, color.g, color.b], i * 3);
-    this.life[i] = life;
+    this.vel.set([vel.x, vel.y, vel.z], i * 3);
+    color.set(hex).multiplyScalar(glow);
+    this.col.set([color.r, color.g, color.b], i * 3);
+    this.life[i] = this.maxLife[i] = life;
+    this.size.set(size, i * 2);
     this.gravity[i] = gravity;
     this.drag[i] = drag;
   }
 
-  update(dt) {
+  update(dt, scale) {
+    this.material.uniforms.scale.value = scale;
     for (let i = 0; i < this.count; i++) {
       if (this.life[i] <= 0) continue;
       this.life[i] -= dt;
       const k = i * 3;
       if (this.life[i] <= 0) {
         this.pos[k + 1] = -1000;
+        this.look[i * 2 + 1] = 0;
         continue;
       }
       const d = Math.max(0, 1 - this.drag[i] * dt);
@@ -54,51 +117,240 @@ class ParticlePool {
       this.pos[k] += this.vel[k] * dt;
       this.pos[k + 1] += this.vel[k + 1] * dt;
       this.pos[k + 2] += this.vel[k + 2] * dt;
+      const t = 1 - this.life[i] / this.maxLife[i];  // 0 → 1 over its life
+      this.look[i * 2] = this.size[i * 2] + (this.size[i * 2 + 1] - this.size[i * 2]) * t;
+      this.look[i * 2 + 1] = Math.min(1, t * E.fadeIn) * (1 - t * t);
     }
-    this.posAttr.needsUpdate = true;
-    this.colAttr.needsUpdate = true;
+    for (const attr of Object.values(this.attrs)) attr.needsUpdate = true;
   }
 }
 
 /**
- * Square "pixel" particles and camera speed lines. Big squares for bursts and confetti,
- * small ones for sparks, trails and dust (they often fly close to the camera).
+ * Little cubes that tumble, fall and bounce off the ground, shrinking away at the end: lit (debris) or in their own
+ * bright colour (confetti, `lit` false).
+ */
+class CubePool {
+  constructor(scene, count, lit) {
+    this.count = count;
+    this.limit = count;
+    this.next = 0;
+    const material = lit ? voxelMaterials().solid.clone() : new THREE.MeshBasicMaterial();
+    material.vertexColors = false;
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, count);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.items = Array.from({ length: count }, () => ({
+      life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3(),
+      size: new THREE.Vector3(), flutter: 0,
+    }));
+    for (let i = 0; i < count; i++) this.hide(i);
+    this.mesh.setColorAt(0, color.set('#ffffff'));
+    scene.add(this.mesh);
+  }
+
+  hide(i) {
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    this.mesh.setMatrixAt(i, dummy.matrix);
+  }
+
+  /** `size`: [x, y, z] metres; `flutter`: confetti sways and falls slowly (its drag in the air). */
+  spawn(p, vel, hex, life, size, flutter = 0) {
+    const i = this.next % this.limit;
+    this.next = (i + 1) % this.limit;
+    const c = this.items[i];
+    c.life = c.max = life;
+    c.pos.copy(p);
+    c.vel.copy(vel);
+    c.rot.set(rand(0, TAU), rand(0, TAU), rand(0, TAU));
+    c.spin.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(E.cubes.spin);
+    c.size.set(...size);
+    c.flutter = flutter;
+    this.mesh.setColorAt(i, color.set(hex));
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  update(dt, ground) {
+    const C = E.cubes;
+    for (let i = 0; i < this.count; i++) {
+      const c = this.items[i];
+      if (c.life <= 0) continue;
+      c.life -= dt;
+      if (c.life <= 0) {
+        this.hide(i);
+        continue;
+      }
+      const drag = Math.max(0, 1 - (C.drag + c.flutter) * dt);
+      c.vel.multiplyScalar(drag);
+      c.vel.y += C.gravity * dt;
+      if (c.flutter) c.vel.x += Math.sin(c.life * C.sway + i) * c.flutter * dt; // confetti sways as it falls
+      c.pos.addScaledVector(c.vel, dt);
+      const floor = ground(c.pos) + c.size.y / 2;
+      if (c.pos.y < floor) {
+        c.pos.y = floor;
+        c.vel.y = Math.abs(c.vel.y) * C.bounce;
+        c.vel.x *= C.friction;
+        c.vel.z *= C.friction;
+        c.spin.multiplyScalar(C.friction);
+      }
+      c.rot.x += c.spin.x * dt;
+      c.rot.y += c.spin.y * dt;
+      c.rot.z += c.spin.z * dt;
+      const shrink = Math.min(1, c.life / C.shrink);
+      dummy.position.copy(c.pos);
+      dummy.rotation.copy(c.rot);
+      dummy.scale.copy(c.size).multiplyScalar(shrink);
+      dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, dummy.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Shock waves: flat glowing rings that grow and fade, lying down or facing the camera. */
+class RingPool {
+  constructor(scene, count) {
+    const geometry = new THREE.RingGeometry(0.82, 1, 32);
+    this.items = Array.from({ length: count }, () => {
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      mesh.visible = false;
+      scene.add(mesh);
+      return { mesh, life: 0, max: 1, radius: 1, glow: 1, base: new THREE.Color(), face: false };
+    });
+    this.next = 0;
+  }
+
+  spawn(p, hex, { radius = 6, life = 0.5, glow = 2, flat = false } = {}) {
+    const r = this.items[this.next];
+    this.next = (this.next + 1) % this.items.length;
+    Object.assign(r, { life, max: life, radius, glow, face: !flat });
+    r.base.set(hex);
+    r.mesh.position.copy(p);
+    r.mesh.rotation.set(flat ? -Math.PI / 2 : 0, 0, 0);
+    r.mesh.visible = true;
+  }
+
+  update(dt, camera) {
+    for (const r of this.items) {
+      if (r.life <= 0) continue;
+      r.life -= dt;
+      r.mesh.visible = r.life > 0;
+      const t = 1 - r.life / r.max;
+      r.mesh.scale.setScalar(Math.max(0.01, r.radius * (1 - (1 - t) ** 3)));   // fast out, then slower
+      r.mesh.material.color.copy(r.base).multiplyScalar(r.glow * (1 - t) ** 2);
+      if (r.face) r.mesh.quaternion.copy(camera.quaternion);
+    }
+  }
+}
+
+/**
+ * Square "pixel" particles, tumbling cubes, shock-wave rings, fireworks, a flash of light and the camera's speed
+ * lines. The API is small on purpose: burst, spark, daze, trail, debris, confetti, ring, fireworks, flash.
  */
 export class Effects {
-  constructor(scene, camera) {
+  constructor(scene, camera, renderer) {
     const n = G.maxParticles;
-    this.coarse = new ParticlePool(scene, Math.ceil(n * 0.6), 0.32);
-    this.fine = new ParticlePool(scene, Math.ceil(n * 0.4), 0.14);
+    this.camera = camera;
+    this.renderer = renderer;
+    this.soft = new ParticlePool(scene, Math.ceil(n * E.share.soft), false);
+    this.glow = new ParticlePool(scene, Math.ceil(n * E.share.glow), true);
+    this.cubes = new CubePool(scene, E.cubes.count, true);
+    this.cards = new CubePool(scene, E.confetti.pool, false);
+    this.rings = new RingPool(scene, E.rings.count);
+    this.rockets = [];
+    this.ground = () => 0;         // the height of the ground under a point (the world sets the pitch's)
+    this.light = new THREE.PointLight('#ffffff', 0, E.flash.range, E.flash.decay);
+    scene.add(this.light);
     this.createSpeedLines(camera);
   }
 
   /** Uses this share of graphics.maxParticles (the graphics quality); particles beyond it just fade out. */
   setLimit(share) {
-    for (const pool of [this.coarse, this.fine]) pool.limit = Math.max(1, Math.round(pool.count * share));
+    for (const pool of [this.soft, this.glow, this.cubes, this.cards]) pool.limit = Math.max(1, Math.round(pool.count * share));
   }
 
-  burst(p, colors, { count = 16, speed = 6, life = 0.8, gravity = -4, drag = 1.5 } = {}) {
+  /** Particles flying out from `p`: { count, speed, life, gravity, drag, size, glow } (CONFIG.feedback.bursts). */
+  burst(p, colors, { count = 16, speed = 6, life = 0.8, gravity = -4, drag = 1.5, size = E.burst.size, glow = 0 } = {}) {
     const list = Array.isArray(colors) ? colors : [colors];
-    const v = new THREE.Vector3();
+    const pool = glow ? this.glow : this.soft;
     for (let k = 0; k < count; k++) {
       v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.4, 1));
-      this.coarse.spawn(p, v, list[k % list.length], life * rand(0.6, 1.2), gravity, drag);
+      pool.spawn(p, v, list[k % list.length], life * rand(0.6, 1.2), { gravity, drag, size, glow: glow || 1 });
     }
   }
 
-  /** A spark that keeps pace with a moving rider (so it never streaks past the camera). */
+  /** A glowing spark that keeps pace with a moving rider (so it never streaks past the camera). */
   spark(p, vel, hex, life = 0.25) {
-    this.fine.spawn(p, { x: vel.x * 0.85 + rand(-2, 2), y: vel.y * 0.85 + rand(-1, 1.5), z: vel.z * 0.85 + rand(-2, 2) }, hex, life, -14, 0);
+    const S = E.spark;
+    v.set(vel.x * S.keep + rand(-2, 2), vel.y * S.keep + rand(-1, 1.5), vel.z * S.keep + rand(-2, 2));
+    this.glow.spawn(p, v, hex, life, { gravity: S.gravity, drag: 0, size: S.size, glow: S.glow });
   }
 
   /** Little stars rising over a dazed rider's head. */
   daze(p, hex) {
-    this.fine.spawn({ x: p.x + rand(-0.5, 0.5), y: p.y + 1, z: p.z + rand(-0.5, 0.5) }, { x: rand(-0.8, 0.8), y: rand(0.6, 1.2), z: rand(-0.8, 0.8) }, hex, 0.7, 0, 0.5);
+    v.set(rand(-0.8, 0.8), rand(0.6, 1.2), rand(-0.8, 0.8));
+    this.glow.spawn({ x: p.x + rand(-0.5, 0.5), y: p.y + 1, z: p.z + rand(-0.5, 0.5) }, v, hex, E.daze.life, { drag: 0.5, size: E.daze.size, glow: E.daze.glow });
   }
 
-  /** A lingering puff behind a ball or rider. `big` uses the coarse squares (easier to see from afar). */
+  /** A lingering puff behind a ball or rider that grows as it fades. `big`: easier to see from afar (smoke). */
   trail(p, hex, life = 0.5, big = false) {
-    (big ? this.coarse : this.fine).spawn(p, { x: rand(-0.4, 0.4), y: rand(-0.4, 0.4), z: rand(-0.4, 0.4) }, hex, life, 0, 2);
+    v.set(rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4));
+    this.soft.spawn(p, v, hex, life, { drag: 2, size: big ? E.trail.big : E.trail.small });
+  }
+
+  /** Lit cubes blown out of `p` (a blast, a crash): { count, speed, life, size } (CONFIG.effects.debris). */
+  debris(p, colors, { count, speed, life, size } = E.debris) {
+    for (let k = 0; k < count; k++) {
+      v.set(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.5, 1));
+      const s = size * rand(0.5, 1.2);
+      this.cubes.spawn(p, v, colors[k % colors.length], life * rand(0.7, 1.2), [s, s, s]);
+    }
+  }
+
+  /** Confetti: flat little cards that rain down and sway (a goal, a win). */
+  confetti(p, colors, { count, spread, speed, life, size } = E.confetti) {
+    for (let k = 0; k < count; k++) {
+      at.set(p.x + rand(-spread, spread), p.y + rand(0, spread / 2), p.z + rand(-spread, spread));
+      v.set(rand(-1, 1), rand(0.2, 1), rand(-1, 1)).multiplyScalar(speed);
+      this.cards.spawn(at, v, colors[k % colors.length], life * rand(0.7, 1.2), size, E.confetti.flutter);
+    }
+  }
+
+  /** A shock wave out of `p`: { radius, life, glow, flat } (lying on the ground when flat). */
+  ring(p, hex, options) {
+    this.rings.spawn(p, hex, options);
+  }
+
+  /** Rockets from `from` (points round the stands) bursting into fireworks of `colors` (CONFIG.effects.fireworks). */
+  fireworks(from, colors) {
+    const F = E.fireworks;
+    from.forEach((p, k) => this.rockets.push({
+      pos: p.clone(), vel: new THREE.Vector3(rand(-1, 1), F.climb, rand(-1, 1)), fuse: F.fuse * rand(0.7, 1.3) + k * F.stagger, color: colors[k % colors.length],
+    }));
+  }
+
+  /** A moment of light at `p` (a blast, a goal). */
+  flash(p, hex, strength = 1) {
+    this.light.position.copy(p);
+    this.light.color.set(hex);
+    this.light.intensity = E.flash.intensity * strength;
+  }
+
+  updateRockets(dt) {
+    const F = E.fireworks;
+    for (const r of this.rockets) {
+      r.fuse -= dt;
+      r.vel.y += E.cubes.gravity * F.gravity * dt;
+      r.pos.addScaledVector(r.vel, dt);
+      this.glow.spawn(r.pos, v.set(0, -2, 0), F.tail, F.tailLife, { size: F.tailSize, glow: F.glow });
+      if (r.fuse > 0) continue;
+      for (let k = 0; k < F.sparks; k++) {
+        v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(F.speed * rand(0.8, 1));
+        this.glow.spawn(r.pos, v, k % 3 ? r.color : F.tail, F.life * rand(0.7, 1.2), { gravity: F.fall, drag: F.drag, size: F.size, glow: F.glow });
+      }
+      this.rings.spawn(r.pos, r.color, F.ring);
+    }
+    this.rockets = this.rockets.filter((r) => r.fuse > 0);
   }
 
   createSpeedLines(camera) {
@@ -123,8 +375,15 @@ export class Effects {
   }
 
   update(dt, speed, speed01) {
-    this.coarse.update(dt);
-    this.fine.update(dt);
+    // Pixels per metre at one metre away: particles keep their size in metres whatever the screen.
+    const scale = this.renderer.getDrawingBufferSize(buffer).y / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    this.soft.update(dt, scale);
+    this.glow.update(dt, scale);
+    this.cubes.update(dt, this.ground);
+    this.cards.update(dt, this.ground);
+    this.rings.update(dt, this.camera);
+    this.updateRockets(dt);
+    this.light.intensity = Math.max(0, this.light.intensity - E.flash.fade * E.flash.intensity * dt);
 
     // Speed lines fade in above cruising speed.
     const intensity = Math.max(0, (speed01 - 0.25) / 0.75);

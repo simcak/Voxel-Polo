@@ -37,6 +37,7 @@ export class Daylight {
       .sort((a, b) => a.sun - b.sun);
     this.now = { ...Object.fromEntries(COLORS.map((c) => [c, new THREE.Color()])), ...Object.fromEntries(NUMBERS.map((n) => [n, 0])) };
     this.night = 0;
+    this.lightDir = new THREE.Vector3(0, 1, 0); // towards the sun, or by night the moon
 
     // The path: up from the horizon where the sun rises, over towards the noon point, down where it sets.
     const az = D.path.azimuth * DEG;
@@ -132,7 +133,7 @@ export class Daylight {
     hemi.intensity = now.hemi;
     sun.color.copy(now.light);
     sun.intensity = now.lightIntensity * smoothstep(0, D.horizonFade, Math.abs(height));
-    sun.position.copy(height >= 0 ? dir : opposite).multiplyScalar(SKY_RADIUS);
+    this.lightDir.copy(height >= 0 ? dir : opposite); // the Renderer puts the light there (placeSun)
 
     // The stars turn with the sky and fade in as it darkens.
     this.stars.position.copy(camera.position);

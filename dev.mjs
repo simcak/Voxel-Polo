@@ -1,11 +1,12 @@
 // Development server: rebuilds src/ on every save and reloads the page by itself.
-//   npm run dev  →  http://localhost:5173   (CSS and HTML changes need a manual refresh)
+//   npm run dev  →  http://localhost:5173              the game (CSS and HTML changes need a manual refresh)
+//                   http://localhost:5173/viewer.html  every rider, scooter and ball, to look at while you edit them
 import { context } from 'esbuild';
 
 const PORT = Number(process.env.PORT) || 5173;
 
 const ctx = await context({
-  entryPoints: ['src/main.js'],
+  entryPoints: { main: 'src/main.js', 'tools/viewer': 'src/tools/viewer.js' },
   bundle: true,
   format: 'esm',
   outdir: 'dev',

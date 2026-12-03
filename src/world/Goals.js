@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toonFresh, unlit } from '../render/materials.js';
+import { glowMaterial, toonFresh, unlit } from '../render/materials.js';
 import { damp } from '../core/math.js';
 import { GLYPH_HEIGHT, drawText, textWidth } from '../render/pixelFont.js';
 import { edgeDistance, gauge, offsetPolygon } from './polygon.js';
@@ -13,6 +13,8 @@ const goalColor = new THREE.Color(P.goal);
 const blockedColor = new THREE.Color(P.goalBlocked);
 const white = new THREE.Color('#ffffff');
 const crossing = new THREE.Vector3();
+const ledColor = new THREE.Color();
+const dummy = new THREE.Object3D();
 const SNAP = 0.002;              // a blend this close to its goal jumps there (the goal turns solid again exactly)
 
 /** The goal face: the zones of CONFIG.pitch.zones as smaller copies of the <=>, points written on each ring. */
@@ -94,6 +96,11 @@ export class Goals {
     const B = L.band;
     const bandInner = offsetPolygon(outer, B.gap);
     const band = upright(new THREE.Mesh(polygonRing(bandInner, offsetPolygon(bandInner, 2 * B.tube), 2 * B.tube), toonFresh(CONFIG.teams[team].color)));
+    const neon = upright(new THREE.Mesh(
+      polygonRing(face, offsetPolygon(face, L.neon.width), 2 * (rim + L.neon.proud)),
+      glowMaterial(CONFIG.teams[team].light, L.neon.glow),
+    ));
+    const leds = upright(this.buildLeds(face, outer, rim));
     const faceMesh = upright(new THREE.Mesh(
       new THREE.PlaneGeometry(2 * goal.halfWidth, 2 * goal.halfHeight),
       new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, opacity: L.faceOpacity, depthWrite: false, side: THREE.DoubleSide }),
@@ -105,7 +112,7 @@ export class Goals {
     const bottom = Math.min(...outer.map(([, v]) => v));
     const flat = Math.min(...outer.filter(([, v]) => v === bottom).map(([u]) => Math.abs(u))); // half the bottom edge
     const padMaterial = toonFresh(P.screen);
-    const glowMaterial = unlit(P.goalGlow, { transparent: true, opacity: G.opacity, depthWrite: false, side: THREE.DoubleSide });
+    const coneMaterial = unlit(P.goalGlow, { transparent: true, opacity: G.opacity, depthWrite: false, side: THREE.DoubleSide });
     const padGeometry = new THREE.CylinderGeometry(G.radius * 0.6, G.radius * 0.8, G.pad, 8);
     const glowGeometry = new THREE.ConeGeometry(G.radius, G.height, 12, 1, true).translate(0, -G.height / 2, 0);
     for (let k = 0; k < G.count; k++) {
@@ -113,17 +120,64 @@ export class Goals {
       const holder = upright(new THREE.Group());
       const pad = new THREE.Mesh(padGeometry, padMaterial);
       pad.position.set(across, bottom - G.pad / 2, 0);
-      const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+      const glow = new THREE.Mesh(glowGeometry, coneMaterial);
       glow.position.set(across, bottom - G.pad, 0);
       holder.add(pad, glow);
     }
+    frame.castShadow = band.castShadow = true;
     return {
-      group, frame, face: faceMesh, glowMaterial, goal,
-      solids: [frame.material, band.material, padMaterial],
+      group, frame, face: faceMesh, glowMaterial: coneMaterial, goal, leds, neon,
+      teamLight: new THREE.Color(CONFIG.teams[team].light),
+      solids: [frame.material, band.material, padMaterial, neon.material, leds.material],
       bottom, flat,
       hang: bottom - G.pad - G.height,  // the lowest point of the glows (below the middle of the face)
-      clear: 1, tint: 0, flash: 0,
+      clear: 1, tint: 0, flash: 0, cheer: 0,
     };
+  }
+
+  /**
+   * Chase lights: glowing cubes every `leds.spacing` m round the middle of the frame, on its front and its back. Their
+   * colours are set every frame (update).
+   */
+  buildLeds(face, outer, rim) {
+    const D = L.leds;
+    const mid = face.map(([u, v], i) => [(u + outer[i][0]) / 2, (v + outer[i][1]) / 2]);
+    const spots = [];
+    mid.forEach(([u0, v0], i) => {
+      const [u1, v1] = mid[(i + 1) % mid.length];
+      const n = Math.max(1, Math.round(Math.hypot(u1 - u0, v1 - v0) / D.spacing));
+      for (let k = 0; k < n; k++) spots.push([u0 + ((u1 - u0) * k) / n, v0 + ((v1 - v0) * k) / n]);
+    });
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(D.size, D.size, D.size), new THREE.MeshBasicMaterial(), spots.length * 2);
+    spots.forEach(([u, v], i) => {
+      for (const [k, z] of [[0, rim], [1, -rim]]) {
+        dummy.position.set(u, v, z);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i * 2 + k, dummy.matrix);
+        mesh.setColorAt(i * 2 + k, ledColor.set('#ffffff'));
+      }
+    });
+    mesh.userData.spots = spots.length;
+    return mesh;
+  }
+
+  /** A wave of light runs round the frame; red while blocked or flashing, all bright for a moment after a goal. */
+  updateLeds(v, time, red) {
+    const D = L.leds;
+    const n = v.leds.userData.spots;
+    for (let i = 0; i < n; i++) {
+      const wave = Math.max(0, Math.sin((i / n) * Math.PI * 2 * D.waves - time * D.speed)) ** D.sharp;
+      ledColor.copy(v.teamLight).lerp(blockedColor, red).multiplyScalar(D.glow * (D.dim + (1 - D.dim) * Math.max(wave, v.cheer)));
+      v.leds.setColorAt(i * 2, ledColor);
+      v.leds.setColorAt(i * 2 + 1, ledColor);
+    }
+    v.leds.instanceColor.needsUpdate = true;
+  }
+
+  /** The goal just went in: its lights blaze for `leds.cheer` seconds. */
+  cheer(team) {
+    const v = this.views[team];
+    if (v) v.cheer = 1;
   }
 
   /** How solid a goal is drawn (1, or SEE.opacity while it stands between the camera and the player). */
@@ -187,6 +241,8 @@ export class Goals {
         v.face.material.opacity = L.faceOpacity * v.clear;
       }
       v.glowMaterial.opacity = v.clear * (G.opacity + Math.sin(time * G.speed + v.group.position.x) * G.pulse * G.opacity);
+      v.cheer = Math.max(0, v.cheer - dt / L.leds.cheer);
+      this.updateLeds(v, time, k);
     }
   }
 

@@ -12,7 +12,8 @@ const F = CONFIG.flight;
 const A = CONFIG.animation;
 const G = CONFIG.graphics;
 const P = CONFIG.palette;
-const J = CONFIG.scooter.jets;
+const SC = CONFIG.scooter;
+const J = SC.jets;
 const bubbleGeometry = new THREE.IcosahedronGeometry(2.1, 1);
 const bubbleMaterial = new THREE.MeshLambertMaterial({
   color: P.bubble, transparent: true, opacity: G.bubbleOpacity, flatShading: true, depthWrite: false,
@@ -77,6 +78,7 @@ export class RiderView {
 
   update(rider, ctx, time, dt) {
     const m = this.model;
+    this.dt = dt;
     const onScooter = rider.mode === 'fly' || rider.mode === 'bench';
     const speed01 = clamp(Math.abs(rider.speed) / F.maxSpeed, 0, 1.5);
 
@@ -140,13 +142,24 @@ export class RiderView {
    * hovering; both flicker, and splutter after a botched rocket start. Missiles sit on the rails as loaded.
    */
   updateJets(rider, time, speed01) {
-    const { rear, lift, rails } = this.model.scooter;
+    const { rear, lift, rails, parts } = this.model.scooter;
     const flicker = 1 + Math.sin(time * J.flickerSpeed + this.bobPhase) * J.flicker;
     const power = rider.stall > 0 ? Math.abs(Math.sin(time * J.stallSpeed)) : flicker;
     const boost = rider.boosting || rider.turbo.time > 0;
     rear.scale.z = Math.max(0.01, (boost ? J.length[2] : lerp(J.length[0], J.length[1], clamp(speed01, 0, 1))) * power);
     lift.scale.y = Math.max(0.01, lerp(J.liftLength[1], J.liftLength[0], clamp(speed01, 0, 1)) * power);
+    // The flames spin round their axis and breathe a little wider and thinner: they crackle.
+    const spin = time * J.spin + this.bobPhase;
+    const breathe = 1 + Math.sin(time * J.flickerSpeed * 0.7 + this.bobPhase) * J.flicker;
+    for (const flame of [...rear.children, ...lift.children]) {
+      flame.rotation.z = spin;
+      flame.scale.set(breathe, breathe, 1);
+    }
     rails.forEach((m, i) => (m.visible = i < rider.ammo.length));
+    // The handlebars and the rudder follow the turning (left is positive).
+    const steer = clamp(rider.turnRate / (SC.turn.full * DEG), -1, 1);
+    if (parts.bars) parts.bars.rotation.y = damp(parts.bars.rotation.y, steer * SC.turn.bars * DEG, A.steer, this.dt);
+    if (parts.rudder) parts.rudder.rotation.y = damp(parts.rudder.rotation.y, -steer * SC.turn.rudder * DEG, A.steer, this.dt);
   }
 
   /** Picks the target joint angles: a base pose for the rider's state plus blended actions. */
@@ -170,6 +183,10 @@ export class RiderView {
 
     copyPose(t, BASE_POSES.ride);
     blendPose(t, BASE_POSES.hover, 1 - clamp(speed01, 0, 1));
+    // Alive while hovering: breathing, and a slow look round.
+    const calm = 1 - clamp(speed01, 0, 1);
+    t['spine.lean'] += Math.sin(time * A.breath[0] + this.bobPhase) * A.breath[1];
+    t['head.yaw'] += Math.sin(time * A.lookAround[0] + this.bobPhase) * A.lookAround[1] * calm;
     const a = rider.anim;
     if (rider.stun > 0 || a.spin > 0) return blendPose(t, ACTION_POSES.flail, 1);
     if (rider.mode === 'bench') return blendPose(t, ACTION_POSES.bench, 1);

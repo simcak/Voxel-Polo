@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { seededRandom } from '../core/math.js';
 import { flat, toon, pixelTexture, speckle } from '../render/materials.js';
+import { createWaterMaterial } from '../render/water.js';
 import { DRAW_ORDER } from '../render/Renderer.js';
 import { Daylight } from '../render/Daylight.js';
 import { ellipseRing, instanced } from './geometry.js';
@@ -19,7 +20,8 @@ const color = new THREE.Color();
 const lampOff = new THREE.Color(DL.lamps.off);
 const lampOn = new THREE.Color(DL.lamps.on);
 const LINE = CONFIG.pitch.markings;
-const WATER_FLOW = [0.03, 0.015];  // how fast the shallow water drifts (texture repeats per second)
+const GRASS = CONFIG.pitch.grass;
+const NOON = DL.keys.find((k) => k.day);
 
 /**
  * Everything you see around the players: the sky through the day and night, the pitch with its lines, water and
@@ -33,6 +35,7 @@ export class World {
     this.arena = CONFIG.arenas[pitch.arena];
     this.root = new THREE.Group();   // everything built here, so another pitch or arena can replace it
     scene.add(this.root);
+    this.lights = lights;
     this.rnd = seededRandom(W.seed);
     this.time = 0;
     this.night = 0;
@@ -48,6 +51,7 @@ export class World {
     this.buildClouds();
     this.buildPollen();
     this.buildNightLights(this.scenery.lamps ?? []);
+    this.root.traverse((o) => o.isMesh && (o.receiveShadow = true)); // the sun's shadows fall on all of it
   }
 
   r(a = 0, b = 1) {
@@ -123,14 +127,23 @@ export class World {
   buildPitch() {
     const { a, b } = this.pitch.surface;
     const TX = CONFIG.pitch.texture;
-    const tex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
+    // Mown stripes of fine pixel grass: blades darker and lighter than the turf, a few clover leaves and daisies.
+    const tex = pixelTexture(GRASS.pixels, GRASS.pixels, (ctx, w, h, rnd) => {
       ctx.fillStyle = P.pitch;
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = P.pitchStripe;
       ctx.fillRect(w / 2, 0, w / 2, h);
-      speckle(ctx, w, h, rnd, P.grassDark, 10);
-      speckle(ctx, w, h, rnd, P.grassHigh, 6);
+      for (let i = 0; i < w * h * GRASS.blades; i++) {
+        const x = Math.floor(rnd() * w);
+        const y = Math.floor(rnd() * h);
+        const light = x < w / 2;                     // the light stripe gets darker blades, the dark one lighter
+        ctx.fillStyle = rnd() < 0.7 ? (light ? P.pitchStripe : P.pitch) : light ? P.grassDark : P.grassHigh;
+        ctx.fillRect(x, y, 1, rnd() < 0.5 ? 2 : 1); // a blade is one or two pixels tall
+      }
+      speckle(ctx, w, h, rnd, P.leafDark, w * h * GRASS.clover);
+      speckle(ctx, w, h, rnd, P.paper, w * h * GRASS.daisies);
     }, { repeat: [(2 * a) / TX.grass, (2 * b) / TX.grass], seed: 11 });
+    tex.anisotropy = GRASS.anisotropy;
     const surface = new THREE.Mesh(
       new THREE.CircleGeometry(1, 72).scale(a, b, 1).rotateX(-Math.PI / 2),
       flat('#ffffff', { map: tex, depthTest: false, depthWrite: false }),
@@ -153,14 +166,7 @@ export class World {
     const depth = CONFIG.pitch.waterDepth;
     const zoneX = this.pitch.creaseX;
     const zoneHalf = (b - LINE.edge) * Math.sqrt(Math.max(0, 1 - (zoneX / (a - LINE.edge)) ** 2));
-    const waterTex = pixelTexture(16, 16, (ctx, w, h, rnd) => {
-      ctx.fillStyle = P.shallows;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = P.shallowsLight;
-      for (let i = 0; i < 6; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 3, 1);
-      speckle(ctx, w, h, rnd, P.paper, 4);
-    }, { repeat: TX.water, seed: 5 });
-    this.water = flat('#ffffff', { map: waterTex, transparent: true, opacity: 0.88, depthWrite: false });
+    this.water = createWaterMaterial();
     const foam = flat(P.paper, { transparent: true }); // drawn with the transparent water, after it
     const t0 = Math.acos(Math.min(1, zoneX / a));
     const steps = 24;
@@ -281,14 +287,17 @@ export class World {
     this.daylight.update(dayTime, camera);
     this.night = this.daylight.night;
     this.floodlight.intensity = DL.floodlight.intensity * this.night;
-    this.lampMaterial.color.copy(lampOff).lerp(lampOn, this.night);
+    this.lampMaterial.color.copy(lampOff).lerp(lampOn, this.night).multiplyScalar(1 + (DL.lamps.glow - 1) * this.night);
 
     this.updateClouds(dt);
     this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
     this.crowd.update(dt);
     this.ads.update(dt);
     this.scenery.update?.(dt, this.time, this.night, { camera, detail });
-    this.water.map.offset.set((this.time * WATER_FLOW[0]) % 1, (this.time * WATER_FLOW[1]) % 1);
+    this.water.uniforms.time.value = this.time;
+    const { hemi, sun } = this.lights;     // the water is not lit: it takes the light of the sky and of the sun
+    this.water.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity / NOON.hemi);
+    this.water.uniforms.sun.value = Math.min(1, sun.intensity / NOON.lightIntensity) * (1 - this.night);
 
     const { a, b, top } = this.pitch.bounds;
     const p = this.pollen;

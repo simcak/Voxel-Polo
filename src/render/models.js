@@ -1,53 +1,73 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { toon, unlit } from './materials.js';
+import { glowMaterial, voxelMaterials } from './materials.js';
 import { DRAW_ORDER } from './Renderer.js';
 import { teamKit } from '../rules/kits.js';
+import { voxelize } from './voxels.js';
 
-// Mesh factories for balls, missiles, beacons and shadows (riders live in riderModel.js, goals in world/Goals.js).
-// Every model faces +Z; one unit is one metre.
+// Models of the balls (the Comet, missiles, beacons) and blob shadows (riders live in riderModel.js, goals in
+// world/Goals.js). Every model faces +Z; one unit is one metre.
 
 const P = CONFIG.palette;
+const V = CONFIG.voxels;
+const BM = CONFIG.ballModels;
 const geo = {
-  shadow: new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
+  shadow: new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
 };
-const FIN_THICKNESS = 0.02;      // metres: the fins of a missile are thin plates
+const cache = new Map();
 
-export function createComet() {
-  const r = CONFIG.balls.comet.radius;
+/** Voxel geometries built once per key. */
+function cached(key, build) {
+  if (!cache.has(key)) cache.set(key, build());
+  return cache.get(key);
+}
+
+/**
+ * A group with the lit and the glowing meshes of voxel geometries. `ownGlow`: its glow has its own material
+ * (group.userData.glow), so the model can pulse without the others.
+ */
+function voxelGroup({ solid, glow }, ownGlow = false) {
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), toon(P.comet)));
-  const seam = new THREE.TorusGeometry(r * 1.01, 0.045, 4, 14);
-  const seamMat = toon(P.cometSeam);
-  group.add(new THREE.Mesh(seam, seamMat));
-  const seam2 = new THREE.Mesh(seam, seamMat);
-  seam2.rotation.y = Math.PI / 2;
-  group.add(seam2);
+  const materials = voxelMaterials();
+  if (solid) group.add(Object.assign(new THREE.Mesh(solid, materials.solid), { castShadow: true }));
+  if (glow) {
+    group.userData.glow = ownGlow ? materials.glow.clone() : materials.glow;
+    group.add(new THREE.Mesh(glow, group.userData.glow));
+  }
   return group;
 }
 
-/** A missile facing +Z: body, a red nose, four fins in the team colour and (in flight) a flame. */
+/** The Comet: a red voxel ball with three glowing seams round it (they pulse: userData.glow). */
+export function createComet() {
+  const r = CONFIG.balls.comet.radius;
+  const C = BM.comet;
+  const geometries = cached('comet', () => voxelize([
+    { ball: r, color: 'comet' },
+    ...[[1, 1, 1], [-1, 1, -1], [1, -1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ ball: r * C.patches, at: [x * r * 0.6, y * r * 0.6, z * r * 0.6], color: 'shade', paint: true })),
+    ...['x', 'y', 'z'].map((axis) => ({ tube: r * 1.2, length: C.seam, axis, color: 'seam', paint: true })),
+  ], C.colors, V.size.ball, V));
+  return voxelGroup(geometries, true);
+}
+
+/** A missile facing +Z: body, a red nose, fins in the team colour, a glowing nozzle and (in flight) a flame. */
 export function createMissile(team, flame = true) {
   const L = CONFIG.missiles.look;
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(L.radius, L.radius, L.length, 8).rotateX(Math.PI / 2), toon(P.missile));
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(L.radius, L.nose, 8).rotateX(Math.PI / 2), toon(P.missileTip));
-  nose.position.z = (L.length + L.nose) / 2;
-  group.add(body, nose);
   const [size, reach] = L.fin;
-  const fin = new THREE.BoxGeometry(FIN_THICKNESS, reach, size);
-  const finMaterial = toon(teamKit(team).color);
-  for (let k = 0; k < 4; k++) {
-    const f = new THREE.Mesh(fin, finMaterial);
-    const a = (k * Math.PI) / 2;
-    f.position.set(Math.sin(a) * (L.radius + reach / 2), Math.cos(a) * (L.radius + reach / 2), -L.length / 2 + size / 2);
-    f.rotation.z = -a;
-    group.add(f);
-  }
+  const back = -L.length / 2;
+  const geometries = cached(`missile|${team}`, () => voxelize([
+    { tube: L.radius, length: L.length, axis: 'z', color: 'body' },
+    { tube: L.radius, tip: 0, length: L.nose, axis: 'z', at: [0, 0, (L.length + L.nose) / 2], color: 'tip' },
+    { tube: L.radius * 1.2, length: V.size.ball, axis: 'z', at: [0, 0, L.length / 4], color: 'band', paint: true },
+    { box: [2 * (L.radius + reach), V.size.ball, size], at: [0, 0, back + size / 2], color: 'team' },
+    { box: [V.size.ball, 2 * (L.radius + reach), size], at: [0, 0, back + size / 2], color: 'team' },
+    { tube: L.radius * 0.6, length: V.size.ball * 2, axis: 'z', at: [0, 0, back], color: 'flame' },
+  ], { ...BM.missile.colors, team: teamKit(team).color }, V.size.ball, V));
+  const group = voxelGroup(geometries);
   if (flame) {
     const [radius, length] = L.flame;
-    const glow = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 6).rotateX(-Math.PI / 2), unlit(P.missileFlame));
-    glow.position.z = -(L.length + length) / 2;
+    const material = cached('missileFlame', () => glowMaterial(P.missileFlame, BM.missile.colors.flame.glow, { additive: true }));
+    const glow = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 6).rotateX(-Math.PI / 2), material);
+    glow.position.z = back - length / 2;
     group.add(glow);
   }
   return group;
@@ -57,12 +77,13 @@ export function createMissile(team, flame = true) {
 export function createBeacon() {
   const L = CONFIG.beacons.look;
   const group = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(L.core, 0), unlit(P.beaconCore));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(L.ring[0], L.ring[1], 6, 24), unlit(P.beacon));
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(L.core, 0), glowMaterial(P.beaconCore, L.glow[0]));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(L.ring[0], L.ring[1], 6, 24), glowMaterial(P.beacon, L.glow[1]));
   const column = new THREE.Mesh(
     new THREE.CylinderGeometry(L.column[0], L.column[0], L.column[1], 10, 1, true),
-    unlit(P.beacon, { transparent: true, opacity: L.opacity, depthWrite: false, side: THREE.DoubleSide }),
+    glowMaterial(P.beacon, 1, { additive: true, opacity: L.opacity }),
   );
+  column.material.side = THREE.DoubleSide;
   group.add(core, ring, column);
   return { group, core, ring, column };
 }

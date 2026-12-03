@@ -14,7 +14,7 @@ export default {
     // (src/test/gear.test.js). Something better always costs something else.
     partPips: 2,
     // The first part of each slot is the stock one. `look` changes the model: `hide` parts of scooter.parts by id,
-    // `add` parts like those of scooter.parts (colours too).
+    // `add` shapes like those of scooter.parts (src/config/models.js; colours too).
     parts: {
       engine: {
         stock: { pips: {} },
@@ -23,51 +23,98 @@ export default {
           look: {
             hide: ['thrusters', 'nozzles'],
             add: [
-              { cylinder: 0.2, length: 0.5, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },
-              { cylinder: 0.23, length: 0.07, axis: 'z', at: [0.24, -0.56, -1.55], color: 'teamShade', mirror: true },
+              { tube: 0.2, length: 0.5, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },
+              { tube: 0.215, length: 0.04, axis: 'z', at: [0.24, -0.56, -1.14], color: 'teamShade', mirror: true },
+              { tube: 0.215, length: 0.04, axis: 'z', at: [0.24, -0.56, -1.3], color: 'dark', mirror: true },
+              { tube: 0.215, length: 0.04, axis: 'z', at: [0.24, -0.56, -1.46], color: 'teamShade', mirror: true },
+              { tube: 0.23, tip: 0.25, length: 0.1, axis: 'z', at: [0.24, -0.56, -1.58], color: 'teamShade', mirror: true },
+              { tube: 0.15, length: 0.08, axis: 'z', at: [0.24, -0.56, -1.61], cut: true, mirror: true },
+              { tube: 0.15, length: 0.03, axis: 'z', at: [0.24, -0.56, -1.55], color: 'jet', mirror: true },
             ],
           },
         },
         sprint: {
           pips: { accel: 2, speed: -1, boost: -1 },
-          look: { add: [{ cylinder: 0.09, length: 0.4, axis: 'z', at: [0.15, -0.3, -1.25], color: 'nozzle', mirror: true }] },
+          look: {
+            add: [
+              { tube: 0.09, length: 0.4, axis: 'z', at: [0.15, -0.3, -1.25], color: 'nozzle', mirror: true },
+              { tube: 0.05, length: 0.04, axis: 'z', at: [0.15, -0.3, -1.44], color: 'jet', mirror: true },
+            ],
+          },
         },
         tank: {
           pips: { boost: 2, speed: -1, accel: -1 },
-          look: { add: [{ cylinder: 0.16, length: 0.5, axis: 'x', at: [0, -0.28, -1.05], color: 'teamLight' }] },
+          look: {
+            add: [
+              { tube: 0.16, length: 0.5, axis: 'x', at: [0, -0.28, -1.05], color: 'teamLight' },
+              { tube: 0.17, length: 0.04, axis: 'x', at: [0.25, -0.28, -1.05], color: 'chrome', mirror: true },
+              { box: [0.06, 0.06, 0.06], at: [0, -0.12, -1.05], color: 'screen' },
+            ],
+          },
         },
       },
       body: {
         stock: { pips: {} },
         armour: {
           pips: { weight: 2, accel: -1, handling: -1 },
-          look: { add: [{ size: [0.08, 0.3, 1.6], at: [0.47, -0.6, 0.1], color: 'dark', mirror: true }] },
+          look: {
+            add: [
+              { box: [0.08, 0.3, 1.6], at: [0.5, -0.6, 0.1], color: 'dark', mirror: true },
+              { box: [0.09, 0.04, 1.61], at: [0.5, -0.5, 0.1], color: 'teamShade', paint: true, mirror: true },
+              { box: [0.1, 0.05, 0.05], at: [0.5, -0.66, 0.6], color: 'chrome', mirror: true },
+              { box: [0.1, 0.05, 0.05], at: [0.5, -0.66, 0.1], color: 'chrome', mirror: true },
+              { box: [0.1, 0.05, 0.05], at: [0.5, -0.66, -0.4], color: 'chrome', mirror: true },
+            ],
+          },
         },
         light: {
           pips: { accel: 1, handling: 1, weight: -2 },
-          look: { hide: ['cowl'], add: [{ profile: [[0.28, -0.42], [0.28, -0.2], [1.3, -0.42]], width: 0.3, at: [0], color: 'teamShade' }] },
+          look: {
+            hide: ['cowl'],
+            add: [
+              { profile: [[0.28, -0.42], [0.28, -0.2], [1.3, -0.42]], width: 0.3, at: [0], color: 'teamShade' },
+              { box: [0.08, 0.06, 0.08], at: [0, -0.36, 1.2], color: 'headlight', paint: true },
+            ],
+          },
         },
         arrow: {
           pips: { speed: 1, weight: -1 },
-          look: { add: [{ profile: [[1.6, -0.5], [2.2, -0.56], [1.6, -0.64]], width: 0.3, at: [0], color: 'teamLight' }] },
+          look: {
+            add: [
+              { profile: [[1.6, -0.5], [2.2, -0.56], [1.6, -0.64]], width: 0.3, at: [0], color: 'teamLight' },
+              { box: [0.32, 0.03, 0.4], at: [0, -0.56, 1.85], color: 'teamShade', paint: true },
+            ],
+          },
         },
       },
       wings: {
         stock: { pips: {} },
         fins: {
           pips: { handling: 2, speed: -1, boost: -1 },
-          look: { add: [{ size: [0.5, 0.05, 0.35], at: [0.6, -0.5, -1.0], color: 'teamShade', mirror: true }] },
+          look: {
+            add: [
+              { box: [0.5, 0.05, 0.35], at: [0.6, -0.5, -1.0], color: 'teamShade', mirror: true },
+              { box: [0.06, 0.12, 0.3], at: [0.84, -0.46, -1.0], color: 'teamLight', mirror: true },
+            ],
+          },
         },
         glider: {
           pips: { boost: 1, handling: 1, accel: -1, weight: -1 },
-          look: { add: [{ size: [0.9, 0.04, 0.45], at: [0.85, -0.45, -0.1], color: 'teamLight', mirror: true }] },
+          look: {
+            add: [
+              { box: [0.9, 0.04, 0.45], at: [0.85, -0.45, -0.1], color: 'teamLight', mirror: true },
+              { box: [0.5, 0.05, 0.08], at: [0.75, -0.45, 0.1], color: 'teamShade', paint: true, mirror: true },
+              { box: [0.06, 0.06, 0.1], at: [1.3, -0.45, -0.1], color: 'tailLight', mirror: true },
+            ],
+          },
         },
         spoiler: {
           pips: { handling: 1, weight: 1, speed: -1, boost: -1 },
           look: {
             add: [
-              { size: [0.9, 0.05, 0.22], at: [0, 0, -1.15], color: 'dark' },
-              { size: [0.05, 0.4, 0.08], at: [0.35, -0.2, -1.15], color: 'dark', mirror: true },
+              { box: [0.9, 0.05, 0.22], at: [0, 0, -1.15], color: 'dark' },
+              { box: [0.91, 0.02, 0.06], at: [0, 0.02, -1.06], color: 'teamLight', paint: true },
+              { box: [0.05, 0.4, 0.08], at: [0.35, -0.2, -1.15], color: 'dark', mirror: true },
             ],
           },
         },

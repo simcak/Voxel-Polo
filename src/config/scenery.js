@@ -34,9 +34,9 @@ export default {
     moon: { size: 34, glow: 60, glowOpacity: 0.16, distance: 1080, color: '#eef2ff' },
     stars: { count: 900, size: 2, distance: 1000, color: '#ffffff', seed: 99 },
     // At night a floodlight high over the pitch lights the match (`height` × the goal height scale, intensity × night);
-    // the arenas' lamps glow from `off` to `on`.
+    // the arenas' lamps glow from `off` to `on` (`glow` × as bright as white at night: they bloom).
     floodlight: { color: '#fff3dc', intensity: 1.6, height: 150, spill: 1.15, penumbra: 0.35 },
-    lamps: { off: '#5d5a73', on: '#ffe7a8' },
+    lamps: { off: '#5d5a73', on: '#ffe7a8', glow: 3 },
     windows: { color: '#ffcf7a', share: 0.5 }, // lit windows of the cities at night: colour, share of them lit
   },
 
@@ -48,13 +48,15 @@ export default {
   // A level: renderScale × min(devicePixelRatio, maxPixelRatio) is how many pixels the 3D world is drawn at per CSS
   // pixel; cityDetail metres round the camera within which houses get windows and doors (0: none, see detail);
   // viewFar × how far the camera and the fog reach; shares of the fans (crowd), of graphics.maxParticles (particles),
-  // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius). `legacy`: what older versions stored, as a level now.
+  // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius); shadows:
+  // the size of the sun's shadow map (0: no real shadows); bloom: lights glow; msaa: samples of smooth edges (0: none).
+  // `legacy`: what older versions stored, as a level now.
   quality: {
     levels: [
-      { id: 'low', renderScale: 0.5, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6 },
-      { id: 'medium', renderScale: 0.75, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.8, crowd: 0.7, particles: 0.7, stars: 0.7, pollen: 0.6, players: 0.8 },
-      { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1 },
-      { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1.3 },
+      { id: 'low', renderScale: 0.6, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6, shadows: 0, bloom: false, msaa: 0 },
+      { id: 'medium', renderScale: 0.85, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.8, crowd: 0.7, particles: 0.7, stars: 0.7, pollen: 0.6, players: 0.8, shadows: 1024, bloom: true, msaa: 0 },
+      { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1, shadows: 2048, bloom: true, msaa: 4 },
+      { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1.3, shadows: 4096, bloom: true, msaa: 4 },
     ],
     default: 'auto',
     auto: { start: 2, up: 55, down: 40, sample: 2.5 },

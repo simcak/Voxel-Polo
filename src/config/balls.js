@@ -20,6 +20,7 @@ export default {
       passTime: 3,              // seconds a pass keeps bending towards its receiver
       shadow: 0.7,              // size of its blob shadow (m)
       spin: 0.6,                // how fast it tumbles in flight (turns per metre flown)
+      glowSpeed: 30,            // m/s at which its seams burn brightest (ballModels.comet)
     },
   },
 
@@ -41,8 +42,8 @@ export default {
     tries: 30,                  // random spots tried for a new beacon (the last one is taken if none is far enough)
     // Looks (m): the glowing core, the ring spinning round it (radius, thickness), the column of light below and above
     // it (radius, height), its opacity, turns per second of the ring, how far and how fast (rad/s) it bobs up and down,
-    // and how fast (rad/s) a claimed one pulses.
-    look: { core: 0.9, ring: [2.2, 0.18], column: [0.55, 34], opacity: 0.3, spin: 0.8, bob: 0.4, bobSpeed: 2, pulse: 8 },
+    // how fast (rad/s) a claimed one pulses, and how bright the core and the ring glow.
+    look: { core: 0.9, ring: [2.2, 0.18], column: [0.55, 34], opacity: 0.3, spin: 0.8, bob: 0.4, bobSpeed: 2, pulse: 8, glow: [4, 2.5] },
   },
   // A missile chases the rival it was fired at: it aims where he will be when it gets there (at most `maxLead`
   // seconds ahead) and turns on a circle whose radius shrinks with the loading quality (typing accuracy and speed,

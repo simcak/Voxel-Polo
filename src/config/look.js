@@ -1,4 +1,4 @@
-// The look and sound: fans, ads, graphics, the scooter, feedback, camera, palette, audio, UI.
+// The look and sound: fans, ads, graphics, feedback, camera, palette, audio, UI (the models: src/config/models.js).
 // A part of CONFIG (src/config.js); the same units and rules as there.
 export default {
   // ── Fans (in every arena) ──────────────────────────────────────────────────
@@ -32,6 +32,15 @@ export default {
   // ── Graphics ───────────────────────────────────────────────────────────────
   graphics: {
     pixelSize: 1,               // 1 = full resolution, higher = chunkier pixels
+    glow: 1,                    // brightness of everything that glows (lights, jets, seams; above 1 it blooms)
+    // Real shadows of the sun (or the moon) in a square `radius` m round the point `ahead` × radius in front of the
+    // camera: the light looks from `distance` m
+    // away; `bias` and `normalBias` keep the cubes from shadowing themselves in stripes. The size of the shadow map
+    // is a part of the graphics quality (quality.levels.*.shadows).
+    shadows: { radius: 42, ahead: 0.7, distance: 220, bias: -0.0004, normalBias: 0.035 },
+    // Everything brighter than `threshold` (1 = a white wall in full sun) glows: `strength`, how far (`radius`, 0..1).
+    bloom: { strength: 0.5, radius: 0.35, threshold: 1.02 },
+    grade: { saturation: 1.12, vignette: 0.35 },  // the colour grade: more colour (1 = as is), darker corners
     fov: 68,
     fovBoost: 16,               // extra FOV at full boost speed
     near: 0.3,
@@ -57,56 +66,6 @@ export default {
     shadowLift: 0.1,
   },
 
-  // ── Jet scooter ────────────────────────────────────────────────────────────
-  // The racing jet scooter every rider sits on, like a jet ski with thrusters (metres before graphics.riderScale;
-  // +z forward, y up from the seat). Parts work like the bench parts: a box has a size and a centre `at`; a profile
-  // is a side outline [z, y] extruded `width` across (centred on `at`[0] = x); a cylinder has a radius, a length along
-  // its `axis` and a centre. Parts of different colours never share a face. Colours: team | teamLight | teamShade
-  // (the rider's kit) or a key of `colors`. An `id` lets a part of the garage (garage.parts.*.look) hide it.
-  scooter: {
-    colors: { seat: '#2b2a3a', metal: '#c4cad4', dark: '#3a3848', nozzle: '#5d5a73', glass: '#33465c' },
-    parts: [
-      { profile: [[-1.2, -0.72], [-1.2, -0.42], [0.55, -0.42], [1.25, -0.4], [1.75, -0.5], [1.35, -0.7], [-0.95, -0.78]], width: 0.86, at: [0], color: 'team' }, // hull
-      { size: [0.88, 0.04, 1.7], at: [0, -0.42, -0.3], color: 'teamLight' },              // deck stripe
-      { size: [0.38, 0.38, 1.25], at: [0, -0.23, -0.35], color: 'seat' },                 // seat
-      { id: 'cowl', profile: [[0.28, -0.42], [0.28, -0.08], [0.75, -0.12], [1.5, -0.42]], width: 0.62, at: [0], color: 'teamShade' },
-      { size: [0.5, 0.16, 0.05], at: [0, 0.0, 0.82], color: 'glass' },                    // windscreen
-      { size: [0.1, 0.34, 0.1], at: [0, 0.07, 0.68], color: 'dark' },                     // steering column
-      { size: [0.76, 0.06, 0.07], at: [0, 0.24, 0.72], color: 'metal' },                  // handlebar…
-      { size: [0.13, 0.08, 0.09], at: [0.33, 0.24, 0.72], color: 'dark', mirror: true },  // …and its grips
-      { size: [0.12, 0.1, 1.5], at: [0.58, -0.56, -0.05], color: 'dark', mirror: true },  // missile rails
-      { id: 'thrusters', cylinder: 0.15, length: 0.45, axis: 'z', at: [0.24, -0.56, -1.3], color: 'metal', mirror: true },   // rear thrusters…
-      { id: 'nozzles', cylinder: 0.17, length: 0.06, axis: 'z', at: [0.24, -0.56, -1.55], color: 'nozzle', mirror: true }, // …their nozzles
-      { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, 0.75], color: 'dark' },  // lift jets under the hull
-      { cylinder: 0.17, length: 0.08, axis: 'y', at: [0, -0.82, -0.6], color: 'dark' },
-      { profile: [[-1.18, -0.42], [-1.18, -0.1], [-0.88, -0.42]], width: 0.06, at: [0], color: 'teamLight' }, // tail fin
-    ],
-    // The flames of the jets (in the light team colour): the rear ones from `rear` (nozzle exits) backwards, growing
-    // from length[0] (idle) to length[1] (full throttle) and length[2] (boost); the lift jets downwards from `lift`.
-    jets: {
-      rear: [[0.24, -0.56, -1.58], [-0.24, -0.56, -1.58]],
-      lift: [[0, -0.86, 0.75], [0, -0.86, -0.6]],
-      radius: 0.13,
-      length: [0.25, 0.9, 1.9],
-      liftLength: [0.3, 0.8],
-      flicker: 0.12,            // share the flames flicker by…
-      flickerSpeed: 37,         // …this fast (rad/s); spluttering after a botched rocket start, they pulse at stallSpeed
-      stallSpeed: 23,
-      opacity: 0.85,
-    },
-    rails: [[0.58, -0.43, 0], [-0.58, -0.43, 0]], // where the loaded missiles sit (left and right)
-    exhaust: 0.6,               // chance per frame of an exhaust puff behind a boosting rival
-    // Skins picked in the garage (ids: SKIN_IDS in src/rules/kits.js; DEFAULT = the team kit). They paint
-    // the scooter only and change nothing else. `colors` repaints parts of `colors` above.
-    skins: {
-      SUNSET: { color: '#ff7a3d', shade: '#c4492a', light: '#ffd8a8' },
-      MINT: { color: '#3fc8a0', shade: '#24997a', light: '#c8fbe9' },
-      NIGHT: { color: '#2c3466', shade: '#1b2147', light: '#9fb4ff', colors: { seat: '#141729', glass: '#7fa6ff' } },
-      GOLD: { color: '#e8b830', shade: '#b4861a', light: '#fff1b0', colors: { metal: '#fff6cf' } },
-      DRAGON: { color: '#2f8a3b', shade: '#1d5c27', light: '#ffb347', colors: { seat: '#7a1e1e', nozzle: '#c43c2a' } },
-    },
-  },
-
   // Rider animation timing (poses themselves live in src/render/riderPoses.js).
   animation: {
     blend: 12,                  // how fast joints follow a new pose
@@ -117,6 +76,9 @@ export default {
     cheer: 2.5,
     spin: 14,                   // rad/s a spun-out rider whirls round at the start (it unwinds to a stop as control returns)
     catchPull: 0.12,            // seconds a caught Comet takes to fly into the hand (drawn only: the catch is at once)
+    steer: 10,                  // how fast the handlebars and the rudder follow the turning
+    breath: [2.4, 0.035],       // rad/s and radians the chest rises and falls
+    lookAround: [0.6, 0.35],    // rad/s and radians a hovering rider looks round
   },
 
   // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),
@@ -130,10 +92,11 @@ export default {
     punch: { hit: -5, hurt: 8 },
     celebrate: { afterGoal: 1, matchOver: 6 }, // seconds the stands celebrate: beyond match.goalCelebration; the winner
     bursts: {
-      catch: { count: 10, speed: 4, life: 0.4, gravity: 0 },
-      beaconClaim: { count: 14, speed: 5, life: 0.5, gravity: 0 },
-      missileFire: { count: 10, speed: 4, life: 0.35, gravity: 0 },
-      missileHit: { count: 26, speed: 9, life: 0.6, gravity: -3 },
+      catch: { count: 14, speed: 4, life: 0.45, gravity: 0, glow: 2 },
+      beaconClaim: { count: 20, speed: 6, life: 0.6, gravity: 0, glow: 2.4 },
+      missileFire: { count: 12, speed: 4, life: 0.35, gravity: 0, glow: 2.2 },
+      missileHit: { count: 36, speed: 10, life: 0.6, gravity: -3, glow: 2.6, size: [0.6, 0.12] },
+      missileSmoke: { count: 18, speed: 3, life: 1.3, gravity: 1.5, size: [0.6, 1.6] },
       missileBlast: { count: 12, speed: 5, life: 0.5, gravity: 0 },
       fall: { count: 26, speed: 6, life: 0.7, gravity: -8 },
       foulVictim: { count: 16, speed: 5, life: 0.6, gravity: 0 },
@@ -141,12 +104,24 @@ export default {
       unbenched: { count: 12, speed: 4, life: 0.5, gravity: 0 },
       goalDenied: { count: 20, speed: 6, life: 0.5, gravity: 0 },
       stall: { count: 18, speed: 3, life: 0.8, gravity: 1 },
-      trickStart: { count: 6, speed: 3, life: 0.4, gravity: 0 },
-      goal: { count: 120, speed: 16, life: 1.8, gravity: -7 },
+      trickStart: { count: 10, speed: 3, life: 0.4, gravity: 0, glow: 1.8 },
+      turbo: { count: 16, speed: 5, life: 0.4, gravity: 0, glow: 2.4 },
+      goal: { count: 160, speed: 18, life: 1.8, gravity: -7, glow: 2.2, size: [0.5, 0.1] },
       splash: { count: 5, speed: 2.5, life: 0.4, gravity: -9 },   // walking in the water (ground.splash: how often)
       bump: { count: 4, countPerDv: 1.2, maxCount: 24, speed: 3, speedPerDv: 0.4, life: 0.4, gravity: 0 },
       solidBump: { count: 4, countPerDv: 1, maxCount: 24, speed: 3, speedPerDv: 0.3, life: 0.4, gravity: 0 },
     },
+    // Shock waves (CONFIG.effects.rings): radius (m), life (s), glow; flat ones lie on the ground.
+    rings: {
+      goal: { radius: 26, life: 0.9, glow: 2.5 },
+      missileHit: { radius: 7, life: 0.45, glow: 2.5 },
+      catch: { radius: 2.6, life: 0.3, glow: 1.8 },
+      beaconClaim: { radius: 6, life: 0.5, glow: 2 },
+      trick: { radius: 3, life: 0.35, glow: 1.4 },
+      turbo: { radius: 4, life: 0.4, glow: 2 },
+      fall: { radius: 4, life: 0.5, glow: 1, flat: true },
+    },
+    flash: { goal: 1.5, missileHit: 1 },  // how strong the flash of light is (× effects.flash.intensity)
     // Trails and sparks every frame: chances per frame, lives in seconds. Drift sparks per stage, dust before the
     // first stage; jets of others boosting (scooter.exhaust: how often), stalling, on the way to the bench; dizzy
     // stars over a fallen or spun-out rider (a second); the flying Comet above minSpeed m/s.

@@ -4,6 +4,7 @@ import { TAU } from '../core/math.js';
 import { createBeacon, createComet, createMissile, createShadow, placeShadow } from './models.js';
 
 const C = CONFIG.balls.comet;
+const CM = CONFIG.ballModels.comet;
 const A = CONFIG.animation;
 const ML = CONFIG.missiles.look;
 const BL = CONFIG.beacons.look;
@@ -47,6 +48,10 @@ export class CometView extends BallView {
     if (this.pull > 0) this.mesh.position.lerpVectors(comet.pos, this.from, this.pull / A.catchPull);
     this.mesh.rotation.x += comet.vel.length() * dt * C.spin;
     this.mesh.rotation.y += dt;
+    // The seams breathe while it is free, and burn brighter the faster it flies.
+    const fast = Math.min(1, comet.vel.length() / C.glowSpeed);
+    const pulse = comet.holder ? 0 : (Math.sin(time * CM.pulse) * 0.5 + 0.5) * CM.pulseShare;
+    this.mesh.userData.glow.color.setScalar(CONFIG.graphics.glow * (1 + pulse + fast * CM.fastShare));
   }
 }
 
@@ -98,7 +103,7 @@ export class BeaconView {
     group.position.copy(beacon.pos);
     group.position.y += Math.sin(time * BL.bobSpeed + this.phase) * BL.bob;
     ring.rotation.set(Math.PI / 2, time * BL.spin * TAU, 0);
-    ring.material.color.copy(beacon.state === 'claimed' ? claimedColor : beaconColor);
+    ring.material.color.copy(beacon.state === 'claimed' ? claimedColor : beaconColor).multiplyScalar(BL.glow[1]);
     column.material.opacity = BL.opacity * (beacon.state === 'claimed' ? 0.5 + Math.abs(Math.sin(time * BL.pulse)) : 1);
   }
 }

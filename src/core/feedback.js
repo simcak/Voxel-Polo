@@ -1,9 +1,12 @@
+import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { teamKit } from '../rules/kits.js';
 
 const P = CONFIG.palette;
 const FB = CONFIG.feedback;
 const B = FB.bursts;
+const RG = FB.rings;
+const FW = CONFIG.effects.fireworks;
 
 /** A burst that grows with the strength of a hit (m/s): see CONFIG.feedback.bursts.bump. */
 const scaled = (b, strength) => ({
@@ -22,15 +25,30 @@ export function bindFeedback(game) {
   const punch = (degrees) => game.cameraRig.addPunch(degrees);
   const mine = (rider) => !!rider && rider === ctx.player;
   const bumpSound = (strength) => (strength >= CONFIG.physics.knockDv ? 'crash' : 'bump');
+  // A mini-turbo or a rocket start: a ring of light and a puff of sparks out of the jets.
+  const turbo = (rider) => {
+    effects.ring(rider.pos, teamKit(rider.team).light, RG.turbo);
+    effects.burst(rider.pos, [teamKit(rider.team).light, P.paper], B.turbo);
+  };
+  // Rockets from round the stands, bursting over the pitch.
+  const fireworks = (colors) => {
+    const { a, b } = ctx.pitch.bounds;
+    effects.fireworks(Array.from({ length: FW.count }, (_, k) => {
+      const t = (k / FW.count) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(t) * a * FW.out, 0, Math.sin(t) * b * FW.out);
+    }), colors);
+  };
 
   events.on('catch', ({ rider, kind }) => {
     effects.burst(ctx.comet.pos, [P.comet, P.cometSeam], B.catch);
+    effects.ring(ctx.comet.pos, P.cometSeam, RG.catch);
     if (near(rider.pos, rider)) sfx.play(kind === 'pass' ? 'pass' : 'catch');
   });
   events.on('throw', ({ rider }) => near(rider.pos, rider) && sfx.play('throw'));
   events.on('beacon:spawn', ({ beacon }) => live() && ctx.player?.roleCfg.missiles && near(beacon.pos, ctx.player) && sfx.play('beacon'));
   events.on('beacon:claim', ({ rider, beacon }) => {
     effects.burst(beacon.pos, [P.beacon, P.beaconCore], B.beaconClaim);
+    effects.ring(beacon.pos, P.beacon, RG.beaconClaim);
     if (mine(rider)) sfx.play('beacon');
   });
   events.on('missile:load', ({ rider, success }) => mine(rider) && sfx.play(success ? 'load' : 'typeBad'));
@@ -40,7 +58,11 @@ export function bindFeedback(game) {
     shake(rider, FB.shake.missileFire);
   });
   events.on('missile:hit', ({ rider, pos }) => {
-    effects.burst(pos, [P.missileFlame, P.danger, P.paper, P.inkSoft], B.missileHit);
+    effects.burst(pos, [P.missileFlame, P.danger, P.paper], B.missileHit);
+    effects.burst(pos, [P.smoke, P.inkSoft], B.missileSmoke);
+    effects.debris(pos, [P.missile, P.inkSoft, P.missileTip, teamKit(rider.team).color]);
+    effects.ring(pos, P.missileFlame, RG.missileHit);
+    effects.flash(pos, P.missileFlame, FB.flash.missileHit);
     if (near(rider.pos, rider)) sfx.play('blast');
     shake(rider, FB.shake.missileHit);
   });
@@ -74,6 +96,8 @@ export function bindFeedback(game) {
   events.on('rider:fell', ({ rider }) => {
     const wet = ctx.pitch.inWater(rider.pos);
     effects.burst(rider.pos, wet ? [P.shallows, P.shallowsLight, P.paper] : [P.grassDark, P.pitch, P.paper], B.fall);
+    effects.debris(rider.pos, wet ? [P.shallowsLight, P.paper] : [P.grassDark, P.pitch, P.shore]);
+    effects.ring(rider.pos, P.paper, RG.fall);
     if (near(rider.pos, rider)) sfx.play(wet ? 'splash' : 'crash');
     shake(rider, FB.shake.fall);
   });
@@ -101,6 +125,7 @@ export function bindFeedback(game) {
     if (!mine(rider)) return;
     sfx.play(kind === 'stall' ? 'grabMiss' : 'turbo');
     if (kind === 'stall') effects.burst(rider.pos, [P.inkSoft, P.paperShade], B.stall);
+    else turbo(rider);
   });
   events.on('warden:autopass', ({ rider }) => mine(rider) && sfx.play('pass'));
   events.on('penalty:start', ({ team }) => {
@@ -111,10 +136,16 @@ export function bindFeedback(game) {
   events.on('penalty:end', ({ result }) => live() && result === 'saved' && sfx.play('denied'));
   events.on('drift:start', ({ rider }) => mine(rider) && sfx.play('skid'));
   events.on('drift:stage', ({ rider }) => mine(rider) && sfx.play('spark'));
-  events.on('drift:turbo', ({ rider }) => mine(rider) && sfx.play('turbo'));
+  events.on('drift:turbo', ({ rider }) => {
+    turbo(rider);
+    if (mine(rider)) sfx.play('turbo');
+  });
   events.on('shield:block', ({ rider, by }) => (near(rider.pos, rider) || mine(by)) && sfx.play('bubble'));
   events.on('shield:pop', ({ rider }) => near(rider.pos, rider) && sfx.play('pop'));
-  events.on('trick:start', ({ rider }) => effects.burst(rider.pos, P.paper, B.trickStart));
+  events.on('trick:start', ({ rider }) => {
+    effects.burst(rider.pos, [P.paper, teamKit(rider.team).light], B.trickStart);
+    effects.ring(rider.pos, teamKit(rider.team).light, RG.trick);
+  });
   events.on('trick', ({ rider, combo }) => mine(rider) && sfx.play(combo > 1 ? 'combo' : 'trick'));
   events.on('typing:start', () => sfx.play('aim'));
   events.on('typing:key', ({ correct }) => sfx.play(correct ? 'key' : 'keyError'));
@@ -122,12 +153,19 @@ export function bindFeedback(game) {
   events.on('aim:open', () => sfx.play('aim'));
   events.on('goal', ({ team }) => {
     const T = CONFIG.teams[team];
-    effects.burst(ctx.comet.pos, [T.color, T.light, P.paper, P.accent], B.goal);
+    const colors = [T.color, T.light, P.paper, P.accent];
+    effects.burst(ctx.comet.pos, colors, B.goal);
+    effects.ring(ctx.comet.pos, T.light, RG.goal);
+    effects.flash(ctx.comet.pos, T.light, FB.flash.goal);
+    effects.confetti(ctx.comet.pos, colors);
+    fireworks(colors);
+    game.world?.goals.cheer(ctx.pitch.otherTeam(team));
     game.world?.celebrate(team, CONFIG.match.goalCelebration + FB.celebrate.afterGoal);
     if (live()) sfx.play('goal');
   });
   events.on('match:over', ({ winner }) => {
     if (winner) game.world?.celebrate(winner, FB.celebrate.matchOver);
+    if (winner) fireworks([CONFIG.teams[winner].color, CONFIG.teams[winner].light, P.paper, P.accent]);
     if (live()) sfx.play('victory');
   });
 }

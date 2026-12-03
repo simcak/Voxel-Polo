@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  SKYHOOP · every tunable value of the game: CONFIG, put together here from the parts in src/config/*.js
-//  (match, flight, balls, ai, pitch, scenery, arenas, look, net, garage). Code always imports CONFIG from here.
+//  (match, flight, balls, ai, pitch, scenery, arenas, look, models, effects, net, garage). Code always imports CONFIG from here.
 //  Units: metres, seconds, degrees (converted in code). Colours: CSS hex.
 //  After a change: `npm run dev` reloads by itself, or run `npm run build` again.
 //  Every text the player reads lives in src/texts/cs.js and src/texts/en.js (the same tree as CONFIG):
@@ -18,6 +18,8 @@ import pitch from './config/pitch.js';
 import scenery from './config/scenery.js';
 import arenas from './config/arenas.js';
 import look from './config/look.js';
+import models from './config/models.js';
+import effects from './config/effects.js';
 import net from './config/net.js';
 import garage from './config/garage.js';
 
@@ -35,6 +37,8 @@ export const CONFIG = {
   ...scenery,
   ...arenas,
   ...look,
+  ...models,
+  ...effects,
   ...net,
   ...garage,
 };

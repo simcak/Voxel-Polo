@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config.js';
 
 // Shared materials and tiny procedural pixel textures.
 // Everything is cached so 14 riders do not create 14 copies of the same material.
@@ -64,4 +65,33 @@ export function pixelTexture(width, height, paint, { repeat = [1, 1], seed = 1 }
 export function speckle(ctx, w, h, rnd, color, amount) {
   ctx.fillStyle = color;
   for (let i = 0; i < amount; i++) ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1);
+}
+
+let voxel = null;
+
+/**
+ * The shared materials of the voxel models (render/voxels.js): `solid` for the lit cubes in their vertex colours,
+ * `glow` for the cubes that shine (not lit by the sun, bright enough to bloom: × graphics.glow).
+ */
+export function voxelMaterials() {
+  if (!voxel) {
+    const V = CONFIG.voxels;
+    voxel = {
+      solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: V.roughness, metalness: V.metalness }),
+      glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    };
+    voxel.glow.color.setScalar(CONFIG.graphics.glow);
+    for (const m of Object.values(voxel)) m.userData.shared = true; // never disposed with a world rebuild
+  }
+  return voxel;
+}
+
+/** A glowing material: unlit, `color` × `glow` (above 1 it blooms). Additive ones add light (flames, beams). */
+export function glowMaterial(color, glow, { additive = false, opacity = 1, vertexColors = false } = {}) {
+  const m = new THREE.MeshBasicMaterial({
+    color, vertexColors, transparent: additive || opacity < 1, opacity, depthWrite: !additive && opacity >= 1,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  m.color.multiplyScalar(glow);
+  return m;
 }
