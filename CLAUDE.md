@@ -91,6 +91,3 @@ Platí pro lidi i pro Clauda. Kolegové musí kód přečíst a změnit bez vysv
 
 `npm test`, `npm run lint`, `npm run review`, `npm run build` a po změně menu nebo HUD `npm run test:e2e`.
 Screenshoty všech arén ve dne i v noci: `npm run shots`. Před merge `docs/REVIEW_CHECKLIST.md`.
-
-**Větve:** hra (i tahle grafika) se vyvíjí na větvi `game-only`; nové věci na ni nebo na krátké větve z ní.
-`main` zůstává stará verze, do `main` nemerguj, dokud se tým nedohodne jinak.
