@@ -19,7 +19,7 @@ export const netPart = {
     this.netName = null;          // the nickname the server shows others (it may refuse ours)
     this.wantLan = false;
     this.wantQuick = null;        // { arena, role } of the line-up asked for
-    const source = pickSource();
+    const source = (this.netSource = pickSource()); // the menu tells a web page from the file on the disk
     if (!source.origin) return;
     const realtime = (this.realtime = new Realtime(() => new WebSocket(wsUrl(source.origin))));
     const net = (this.net = new NetClient(realtime));

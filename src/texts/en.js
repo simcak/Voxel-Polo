@@ -357,7 +357,7 @@ export default {
       lanTitle: 'LAN match', onlineTitle: 'Online', yourName: 'Your name',
       nameNote: 'The others see this name in LAN and online. Never use your real name.', places: 'Places', startLan: 'Start the match', daytime: 'Time of day',
       solo: 'Solo', soloSub: 'You and bots', lan: 'LAN', lanSub: 'Friends on your network', online: 'Online', onlineSub: 'A quick match with anyone',
-      serverOff: 'Needs a server (npm run lan)', back: 'Back', soloTitle: 'Solo',
+      serverOff: 'Needs a server (npm run lan)', webOff: 'Coming soon · play Solo for now', back: 'Back', soloTitle: 'Solo',
       yourTeam: 'Your team', rivalTeam: 'Rival team', yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', play: 'Play',
       settings: 'Settings', howto: 'How to play', touchNote: 'Voxel Polo is made for keyboard and mouse.',
     },

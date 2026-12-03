@@ -357,7 +357,7 @@ export default {
       lanTitle: 'Zápas v LAN', onlineTitle: 'Online', yourName: 'Tvoje jméno',
       nameNote: 'Toto jméno vidí ostatní v LAN a online. Nikdy nepoužívej své skutečné jméno.', places: 'Místa', startLan: 'Spustit zápas', daytime: 'Denní doba',
       solo: 'Sólo', soloSub: 'Ty a boti', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti', online: 'Online', onlineSub: 'Rychlý zápas s kýmkoli',
-      serverOff: 'Potřebuje server (npm run lan)', back: 'Zpět', soloTitle: 'Sólo',
+      serverOff: 'Potřebuje server (npm run lan)', webOff: 'Brzy · teď hraj Sólo', back: 'Zpět', soloTitle: 'Sólo',
       yourTeam: 'Tvůj tým', rivalTeam: 'Soupeř', yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', play: 'Hrát',
       settings: 'Nastavení', howto: 'Jak hrát', touchNote: 'Voxel Polo je dělané pro klávesnici a myš.',
     },

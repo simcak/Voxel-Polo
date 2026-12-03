@@ -76,7 +76,7 @@ export class Menus {
     const server = !!this.game.net;
     for (const mode of ['lan', 'online']) {
       $(`[data-mode="${mode}"]`).disabled = !server;
-      if (!server) $(`[data-${mode}-sub]`).textContent = MENU.serverOff;
+      if (!server) $(`[data-${mode}-sub]`).textContent = this.game.netSource.kind === 'web' ? MENU.webOff : MENU.serverOff;
     }
     $('[data-back]').addEventListener('click', () => {
       this.game.sfx.play('click');

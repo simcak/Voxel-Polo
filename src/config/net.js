@@ -12,9 +12,13 @@ export default {
   toasts: { life: 7, max: 4 },
 
   // The server of LAN and ONLINE (src/net/source.js): a page the server sent (it adds a meta tag) talks to its own
-  // origin; a development page on http(s) to `devOrigin`; the dist file opened from the disk is offline (SOLO only).
+  // origin; a development page (on one of `devHosts`) to `devOrigin`; the dist file opened from the disk is offline
+  // (SOLO only). Any other web page (GitHub Pages) talks to `publicOrigin`, e.g. 'https://voxel-polo.example.com' of a
+  // hosted server/; while it is null that page plays SOLO only.
   server: {
     devOrigin: 'http://localhost:8080',
+    devHosts: ['localhost', '127.0.0.1'],
+    publicOrigin: null,
     wsPath: '/ws',
     reconnect: [1, 15],         // seconds before the connection tries again (doubling up to the second value)
   },
