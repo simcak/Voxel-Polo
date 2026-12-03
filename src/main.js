@@ -11,8 +11,8 @@ applyTheme(settings);
 applyDomTexts();
 
 try {
-  // Exposed for tinkering from the browser console, e.g. skyhoop.ctx.player.boost = 1
-  window.skyhoop = new Game(document.getElementById('app'));
+  // Exposed for tinkering from the browser console, e.g. voxelPolo.ctx.player.boost = 1
+  window.voxelPolo = new Game(document.getElementById('app'));
 } catch (err) {
   console.error(err);
   document.getElementById('menu').hidden = true;

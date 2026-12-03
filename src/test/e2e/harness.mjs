@@ -1,4 +1,4 @@
-// Browser tests of the game in Chromium with WebGL, always on the production build (dist/skyhoop.html, built first):
+// Browser tests of the game in Chromium with WebGL, always on the production build (dist/voxel-polo.html, built first):
 // opened from the disk like a double-click (SOLO only), or with --server from the real server (server/app.js) for LAN
 // and ONLINE.
 //   E2E_PORT (default 5199) · E2E_OUT: where screenshots go (default a temp folder) · E2E_HEADED=1 shows the browser.
@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const PORT = Number(process.env.E2E_PORT) || 5199;
-export const OUT = process.env.E2E_OUT || join(tmpdir(), 'skyhoop-e2e');
+export const OUT = process.env.E2E_OUT || join(tmpdir(), 'voxel-polo-e2e');
 const VIEWPORT = { width: 1280, height: 800 };
 // WebGL in headless Chromium: ANGLE on Metal on a Mac, its default elsewhere.
 const ARGS = ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])];
@@ -25,7 +25,7 @@ const buildDist = () => execFileSync(process.execPath, ['build.mjs'], { cwd: ROO
 /** The production build opened from the disk: no server, so SOLO and the garage only. */
 export function openFromDisk() {
   buildDist();
-  return { url: pathToFileURL(join(ROOT, 'dist/skyhoop.html')).href, hub: null, stop: async () => {} };
+  return { url: pathToFileURL(join(ROOT, 'dist/voxel-polo.html')).href, hub: null, stop: async () => {} };
 }
 
 /** The production build from the real server; `hub` is its lobby and line-ups, for the hooks of the scenarios. */
@@ -54,10 +54,10 @@ export async function openGame(browser, url) {
 }
 
 /** Waits for the state of the page: 'menu' | 'playing' | 'paused' | 'over'. */
-export const waitForUi = (page, ui) => page.waitForFunction((u) => window.skyhoop?.ui === u, ui, { timeout: SIM_WAIT_MS });
+export const waitForUi = (page, ui) => page.waitForFunction((u) => window.voxelPolo?.ui === u, ui, { timeout: SIM_WAIT_MS });
 
 /** Waits for the phase of the match the page plays ('countdown', 'play', 'roam' …). */
-export const waitForPhase = (page, phase) => page.waitForFunction((p) => window.skyhoop.sim.phase === p, phase, { timeout: SIM_WAIT_MS });
+export const waitForPhase = (page, phase) => page.waitForFunction((p) => window.voxelPolo.sim.phase === p, phase, { timeout: SIM_WAIT_MS });
 
 /** A mode of the main menu (solo, lan, online, garage), clicked. */
 export const clickMode = (page, mode) => page.click(`[data-mode="${mode}"]`);

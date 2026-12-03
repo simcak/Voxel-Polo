@@ -1,5 +1,5 @@
 // Bundles the game into single HTML files that run without a server.
-//   node build.mjs  →  dist/skyhoop.html   (open by double-click)
+//   node build.mjs  →  dist/voxel-polo.html   (open by double-click)
 //                      dist/artifact.html  (page body only, for hosts that add their own <html>/<head>)
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,6 @@ const head = standalone.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<meta[^>]*
 const body = standalone.match(/<body>([\s\S]*?)<\/body>/)[1];
 
 mkdirSync('dist', { recursive: true });
-writeFileSync('dist/skyhoop.html', standalone);
+writeFileSync('dist/voxel-polo.html', standalone);
 writeFileSync('dist/artifact.html', `${head.trim()}\n${body.trim()}\n`);
-console.log(`dist/skyhoop.html  ${(standalone.length / 1024).toFixed(0)} KB`);
+console.log(`dist/voxel-polo.html  ${(standalone.length / 1024).toFixed(0)} KB`);

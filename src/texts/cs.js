@@ -1,8 +1,8 @@
-// SKYHOOP · české texty. Stejný strom jako src/config.js: src/texts/apply.js je položí přes CONFIG.
+// Voxel Polo · české texty. Stejný strom jako src/config.js: src/texts/apply.js je položí přes CONFIG.
 // Klíče cs.js a en.js musí být stejné. Zástupné {name} se doplní za běhu.
 // Nápisy davu a reklam kreslí pixelový font jen s A-Z, 0-9 a pár znaky, proto jsou bez háčků a čárek.
 export default {
-  meta: { title: 'SKYHOOP', tagline: 'Tryskáčová liga · 6 na 6' },
+  meta: { title: 'VOXEL POLO', tagline: 'Tryskáčová liga · 6 na 6' },
   teams: {
     supernova: { name: 'Supernova' },
     eclipse: { name: 'Eclipse' },
@@ -359,7 +359,7 @@ export default {
       solo: 'Sólo', soloSub: 'Ty a boti', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti', online: 'Online', onlineSub: 'Rychlý zápas s kýmkoli',
       serverOff: 'Potřebuje server (npm run lan)', back: 'Zpět', soloTitle: 'Sólo',
       yourTeam: 'Tvůj tým', rivalTeam: 'Soupeř', yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', play: 'Hrát',
-      settings: 'Nastavení', howto: 'Jak hrát', touchNote: 'Skyhoop je dělaný pro klávesnici a myš.',
+      settings: 'Nastavení', howto: 'Jak hrát', touchNote: 'Voxel Polo je dělané pro klávesnici a myš.',
     },
     hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený', cruise: 'Tempomat · {key}' },
     // Tips shown once when the game notices a problem.
@@ -419,7 +419,7 @@ export default {
     },
     error: {
       title: 'WebGL není k dispozici',
-      body: 'Skyhoop potřebuje WebGL. Otevři ho v aktuálním Chromu, Edge, Firefoxu nebo Safari se zapnutou hardwarovou akcelerací.',
+      body: 'Voxel Polo potřebuje WebGL. Otevři ho v aktuálním Chromu, Edge, Firefoxu nebo Safari se zapnutou hardwarovou akcelerací.',
     },
     // Názvy kláves a tlačítek myši v tabulce ovládání a v nápovědách.
     keys: {

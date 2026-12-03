@@ -1,4 +1,4 @@
-# SKYHOOP server
+# Voxel Polo server
 
 Server servíruje hru a rozhoduje zápasy LAN a ONLINE. Je to jen `node:http` a `ws` na jednom portu. Nemá databázi ani účty: kdo letí, říká každá stránka ve zprávě `hello` (přezdívka, skin a díly z garáže).
 
@@ -7,7 +7,7 @@ npm run lan          # build hry a server na http://localhost:8080 (PORT=… jin
 npm test             # testy hry i serveru (server/test/)
 ```
 
-Stránka ze serveru má v hlavičce meta tag `skyhoop-lan`. Podle něj ví, že může hrát LAN a ONLINE na stejné adrese (`/ws`).
+Stránka ze serveru má v hlavičce meta tag `voxel-polo-lan`. Podle něj ví, že může hrát LAN a ONLINE na stejné adrese (`/ws`).
 
 ## Soubory
 

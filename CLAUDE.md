@@ -1,4 +1,4 @@
-# SKYHOOP · grafika jednoduše
+# Voxel Polo · grafika jednoduše
 
 Tenhle soubor je o tom, jak hra **vypadá** a jak to snadno měnit: jezdci, skútry, míče, efekty, aréna.
 Pravidla hry, architektura a Definition of Done jsou v [docs/CLAUDE.md](docs/CLAUDE.md) (čti ho taky),

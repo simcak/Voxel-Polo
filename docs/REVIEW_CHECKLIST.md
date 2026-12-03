@@ -243,7 +243,7 @@ mockům i serveru ✅, integrační checklist 8/8 ✅.
 integrační checklist 8/8 ✅ (třikrát po sobě).
 
 **Změny:**
-- Adresa: stránka ukáže jen pravé odznaky SKYHOOP, ostatní tokeny na adrese vynechá (dřív je vypsala jako nepravé, což
+- Adresa: stránka ukáže jen pravé odznaky Voxel Polo, ostatní tokeny na adrese vynechá (dřív je vypsala jako nepravé, což
   vedle pravého odznaku působilo divně). ID transakce: jen ten jeden odznak, který vyrazila (`mintedBadge`).
 - Z ukázkových dat (`solanaSample.json`) zmizel podstrčený cizí token FREESOL; cizího vydavatele hlídá unit test.
 - Integrační test: čeká, až HUD po omezení za daně překreslí boost (občas ho kontroloval o snímek dřív).

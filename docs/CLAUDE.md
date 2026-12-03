@@ -12,10 +12,10 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 
 > Soubor je `docs/CLAUDE.md` a čte se jako první. Navazuje na `docs/history/v7_MASTER_PROMPT.md` (sport, jak vznikl)
 > a `README.md` (spuštění, ovládání, mapa configu).
-> **Fáze 9:** SKYHOOP je zase hra a nic jiného. Otevřený svět fáze 8 (ekonomika, telefon, podvody, daně, obchod,
+> **Fáze 9:** Voxel Polo je zase hra a nic jiného. Otevřený svět fáze 8 (ekonomika, telefon, podvody, daně, obchod,
 > výzvy, odznaky, sdílené město) je pryč. Zůstává ve stavu tagu `v8-open-world` a v `docs/history/v8_*`.
 > Cíl: dotažená, zábavná arkádová létací hra ve stylu Mario Kartu na skútrech s tryskami. Jádrem je sport
-> SKYHOOP 6 na 6. Hraje se SOLO (v prohlížeči s boty), v LAN a ONLINE na různých mapách, se skiny a vybavením.
+> Voxel Polo 6 na 6. Hraje se SOLO (v prohlížeči s boty), v LAN a ONLINE na různých mapách, se skiny a vybavením.
 > Let nad starým Římem a Krakovem je jen skrytý easter egg po zápase (tajný kód), bez herní logiky.
 
 ---
@@ -24,7 +24,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 
 | Co | Kde |
 |---|---|
-| Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/skyhoop.html` (jeden soubor, hraje i offline) |
+| Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/voxel-polo.html` (jeden soubor, hraje i offline) |
 | Jediný zdroj laditelných hodnot | `src/config.js` (skládá `CONFIG` z `src/config/*.js`), texty cs/en v `src/texts/` položené přes něj; `server/config.js` pro server |
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Server LAN a ONLINE | `server/`: `node:http` a `ws` na jednom portu, bez databáze a účtů (`server/README.md`) |
@@ -73,7 +73,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
   - tajný kód `ui.flyCode` napsaný na této obrazovce spustí let nad městem (jen aréna s `roam`). Nikde se neukazuje.
 - **Pauza** (Esc): pokračovat, nastavení, průvodce rolí a Do menu. V zápase serveru Do menu jezdce předá botovi
   (`leaveNetMatch`). Zápas serveru během pauzy běží dál, SOLO stojí.
-- **Bez serveru** (`dist/skyhoop.html` z disku, artefakt) jsou LAN a ONLINE zašedlé a vysvětlí proč
+- **Bez serveru** (`dist/voxel-polo.html` z disku, artefakt) jsou LAN a ONLINE zašedlé a vysvětlí proč
   (`net/source.js`: `server` → `dev` → `offline`).
 
 ## 3. Garáž a vybavení
@@ -136,7 +136,7 @@ detailni informace o projektu jsou v `docs/history/vX_MASTER_PROMPT.md`, kde nej
 - **Zápas serveru na stránce:** `this.sim` je buď `localSim` (SOLO, demo, volný let), nebo `mirror` (`net/Mirror.js`:
   vlastní jezdec hned, ostatní interpolovaně ze snímků, míče předpovídané, události přehrané pro zvuk a HUD).
   `inNetMatch` je `sim === mirror`.
-- **Server** (`server/`): `app.js` (stránka na `/` s meta tagem `skyhoop-lan`, `ws` na `/ws`, hodiny
+- **Server** (`server/`): `app.js` (stránka na `/` s meta tagem `voxel-polo-lan`, `ws` na `/ws`, hodiny
   `server.tickHz`), `realtime/hub.js` (spojení `{id, ws, profile, room}`, směrování podle `MSG`, limit zpráv),
   `LanRoom.js`, `QuickMatch.js` (`QuickMatches`: otevřená sestava arény nebo nová), `MatchRun.js` (zápas s lidmi:
   `start`, snímky, `roster`, `end`), `MatchHost.js` a `matchLoop.js`. `lan.enabled: false` na veřejném serveru.

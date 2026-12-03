@@ -1,6 +1,6 @@
-# Master prompt v7 – SKYHOOP
+# Master prompt v7 – Voxel Polo
 
-> Navazuješ na projekt SKYHOOP (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
+> Navazuješ na projekt Voxel Polo (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
 
 **0. Oproti v6**
 - Košťata nahradily závodní skútry s tryskami. Chytač (Tracker) a Glint jsou pryč, hraje se 6 na 6 (`lineup`: 3 Strikeři, Warden, 2 Gunneři).

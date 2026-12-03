@@ -1,4 +1,4 @@
-// The connection of the page to a SKYHOOP server (LAN, ONLINE): one websocket, open while the LAN or ONLINE page or a
+// The connection of the page to a Voxel Polo server (LAN, ONLINE): one websocket, open while the LAN or ONLINE page or a
 // match of the server needs it. Being in the LAN lobby or an ONLINE line-up is a wish the page keeps, so it is sent
 // again whenever the connection opens (after a reconnect too).
 // A part of Game (core/Game.js adds these members to its prototype).

@@ -1,4 +1,4 @@
-// The connection to a SKYHOOP server (LAN, ONLINE) and what the page shows of other people.
+// The connection to a Voxel Polo server (LAN, ONLINE) and what the page shows of other people.
 // A part of CONFIG (src/config.js); the same units and rules as there.
 
 export default {

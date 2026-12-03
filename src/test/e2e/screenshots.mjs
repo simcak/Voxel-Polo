@@ -14,7 +14,7 @@ for (const [arena, cfg] of Object.entries(CONFIG.arenas)) {
   for (const daytime of DAYTIMES) {
     const { page, errors } = await openGame(browser, server.url);
     await page.evaluate(([a, d]) => {
-      const game = window.skyhoop;
+      const game = window.voxelPolo;
       Object.assign(game.settings, { arena: a, daytime: d });
       game.startSolo();
     }, [arena, daytime]);
@@ -23,7 +23,7 @@ for (const [arena, cfg] of Object.entries(CONFIG.arenas)) {
     const shots = [join(OUT, `arena-${arena}-${daytime}.png`)];
     await page.screenshot({ path: shots[0] });
     if (cfg.roam) {
-      await page.evaluate(() => window.skyhoop.flyAround());
+      await page.evaluate(() => window.voxelPolo.flyAround());
       await waitForUi(page, 'playing');
       await wait(BUILD);
       shots.push(join(OUT, `city-${arena}-${daytime}.png`));

@@ -14,7 +14,7 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 
 > Soubor je `docs/CLAUDE.md` a obě větve ho čtou jako první. Navazuje na `docs/history/v7_MASTER_PROMPT.md`
 > (stav hry před touto fází) a `README.md` (spuštění a mapa configu).
-> **Fáze 8:** SKYHOOP se mění ze sportovní hry na vzdělávací multiplayer open world o finanční gramotnosti.
+> **Fáze 8:** Voxel Polo se mění ze sportovní hry na vzdělávací multiplayer open world o finanční gramotnosti.
 > Zápas 6 na 6 v aréně zůstává jako jedno místo živého města s ekonomikou.
 > Backend a frontend vznikají paralelně na dvou zařízeních (`feature/backend`, `feature/frontend`) a pak se
 > mergují do `main`. Všechno níže je navržené tak, aby merge proběhl bez konfliktů.
@@ -25,13 +25,13 @@ budeme spojovat to co mame s novou strukturou, kterou popisujeme nize do detailu
 
 | Co | Kde |
 |---|---|
-| Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/skyhoop.html` (jeden soubor, hraje i offline) |
+| Hra v prohlížeči: three.js, ES moduly, esbuild, žádný framework | `src/`, `index.html`, `styles/`, `dev.mjs` (`:5173`), `build.mjs` → `dist/voxel-polo.html` (jeden soubor, hraje i offline) |
 | Jediný zdroj laditelných hodnot | `src/config.js` (skládá `CONFIG` z částí v `src/config/*.js`); `ui/theme.js` z něj plní CSS proměnné |
 | Simulace bez grafiky, stejná pravidla pro hráče i boty | `core/Simulation.js`, event bus `core/events.js`. Běží v prohlížeči i v Node |
 | Město jako hlavní místo hry (`roam`) | antický Řím (`arenas.colosseum`), renesanční Krakov (`arenas.krakow`). `world/Region.js` (fyzika města), `world/city/plan.js` (deterministický plán, `houses[]`, dominanty), `ui/CityMap.js`. Aréna je jedno místo města se stejným hřištěm (`Pitch.pitchFor`) |
 | Autoritativní server | `server/lan.mjs` + `server/realtime/` (`WorldHost` svět města, `ArenaHost` jeho aréna, `MatchHost` zápas), `ws` na `/ws`, zprávy `{ t, … }` (`net/protocol.js` pro zápas). LAN je tentýž server v místní síti, hráči se přihlásí jako hosté |
 | UI | DOM (`ui/Menus.js` minimální menu, `ui/SettingsPanel.js`, `ui/Hud.js`, panel arény `ui/ArenaPanel.js`, jmenovky `ui/NameTags.js`), pixelové fonty |
-| Ověřování | headless zápasy botů (Simulation v Node), WebGL screenshoty v Playwright Chromiu (`window.skyhoop`) |
+| Ověřování | headless zápasy botů (Simulation v Node), WebGL screenshoty v Playwright Chromiu (`window.voxelPolo`) |
 
 **Nepřepisujeme.** Žádný React, žádná migrace do TypeScriptu, žádný nový engine. Pravidla sportu, fyzika
 a protokol zápasu zůstávají. Nové systémy se k nim přidávají jako další moduly ve stejném stylu.
@@ -43,7 +43,7 @@ a protokol zápasu zůstávají. Nové systémy se k nim přidávají jako dalš
 Vzdělávací multiplayer open-world hra o finanční gramotnosti. Mix stylu Drama/roleplay, GTA a Minecraftu,
 atmosféra rušného tržiště (jako ve filmu Valerian). Hráči létají na závodních skútrech s tryskami nad
 sdíleným městem (Řím, Krakov). Obchodují, podnikají, plní questy a učí se pracovat s penězi: daně, půjčky,
-investice, krypto a hlavně rozpoznávání podvodů. Uprostřed města stojí aréna, kde se hraje SKYHOOP 6 na 6.
+investice, krypto a hlavně rozpoznávání podvodů. Uprostřed města stojí aréna, kde se hraje Voxel Polo 6 na 6.
 
 **Hlavní princip:** hráči sdílí svět a ekonomiku, ale **nekomunikují spolu textem** (ochrana před
 zneužitím a manipulací, cílovka jsou i nezletilí). Jediný kontakt mezi hráči jsou předdefinované emotikony
@@ -77,7 +77,7 @@ kolik hráč vydělal **před a po zdanění** a **co by se stalo, kdyby zvolil 
   Vzlétnout, Nastavení, Jak hrát. Hráč se objeví nad hlavním náměstím města (`roam.spawn`) ve sdíleném online
   světě. Každé město s `roam` je samostatný svět, jeho `worldId` je id arény (`colosseum`, `krakow`). Meadow nemá
   město a v menu není (zůstává pro testy botů).
-- **Bez serveru** (`dist/skyhoop.html` dvojklikem nebo publikovaný artefakt) hráč létá nad městem sám a v aréně
+- **Bez serveru** (`dist/voxel-polo.html` dvojklikem nebo publikovaný artefakt) hráč létá nad městem sám a v aréně
   trénuje s boty. Telefon ukáže „offline“ a ekonomika je vypnutá.
 - **Ve městě** se dá zaparkovat (B, nízko a pomalu), chodit a běhat (Shift); ostatní vidí chůzi i zaparkovaný
   skútr. Nad ostatními hráči jsou jejich přezdívky, jejich skiny jsou vidět všude.
@@ -258,7 +258,7 @@ prodávat i pronajímat.
    SLM). Tajné hodnoty jsou jen v `.env`. Hodnoty, které potřebují obě strany, jsou **jen**
    v `shared/src/constants.js` a nikde se neopakují. Server smí číst `src/config.js` (fyzika, arény).
    Žádná magická čísla.
-7. **Porty:** server `8080` (REST `/api`, realtime `/ws`, stránka `dist/skyhoop.html` jako dnes), vývojový
+7. **Porty:** server `8080` (REST `/api`, realtime `/ws`, stránka `dist/voxel-polo.html` jako dnes), vývojový
    frontend `5173`. Server povoluje CORS pro `http://localhost:5173`.
 8. `dist/` builduje a commituje jen frontend. Backend ho jen servíruje.
 9. Commity jsou malé, s prefixem `feat(backend):`, `feat(frontend):`, `fix(...)`, `test(...)`.
@@ -426,7 +426,7 @@ Když tě uživatel požádá o „Fázi 0“, udělej přesně toto a nic víc 
    a nahlášení → nákup v obchodě s DPH → nezaplacená daň: bez boostu a pomaleji, po zaplacení zpět
    → aukce budovy a vlastní podnik → výzva s kruhy a žebříček → emote mezi klienty → oba v aréně Krakova se
    přihlásí do jednoho zápasu → jeden odejde (zpět ve městě, kde byl jezdec) a převezme bota znovu → prémie s daní
-   v panelu arény → oba zpět v aréně bez nového načtení města → `dist/skyhoop.html` dvojklikem: město a trénink.
+   v panelu arény → oba zpět v aréně bez nového načtení města → `dist/voxel-polo.html` dvojklikem: město a trénink.
 6. Kontroly z v7 platí dál: zápasy botů ve 3 arénách × 5 velikostech × 3 obtížnostech, WebGL screenshoty
    obou měst (den i noc) s novými značkami.
 

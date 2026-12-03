@@ -6,7 +6,7 @@ import { STOCK, normalizeLoadout } from '../rules/gear.js';
 // Player preferences that override CONFIG defaults at runtime.
 // Stored per browser; the game works the same when storage is unavailable. Only the keys below are kept: what older
 // versions stored (the open world's welcome, the match mode…) is dropped when it is read.
-const STORAGE_KEY = 'skyhoop.settings.v1';
+const STORAGE_KEY = 'voxel-polo.settings.v1';
 
 const defaults = () => ({
   mouseSensitivity: CONFIG.controls.mouseSensitivity,

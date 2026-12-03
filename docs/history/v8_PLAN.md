@@ -22,7 +22,7 @@ there are multiple problems we want to fix:
 
 Tady je Plan, ktery nam dal Claude:
 
-# SKYHOOP: open world first, the arena as one place in it, plus 17 player-reported fixes
+# Voxel Polo: open world first, the arena as one place in it, plus 17 player-reported fixes
 
 ## Context
 
@@ -421,7 +421,7 @@ Bots use the same rules. Check balance with headless bot matches (steals and hit
 
 ### B8. `test(e2e)`: the arena flow
 - **`run.mjs`** gets three new scenarios:
-  - `arenaPractice`: the panel is visible, `ui` stays `playing`, the lock is kept, practice → over → roam in the arena, and `skyhoop.world` is the same object.
+  - `arenaPractice`: the panel is visible, `ui` stays `playing`, the lock is kept, practice → over → roam in the arena, and `voxelPolo.world` is the same object.
   - `parkAndWalk`.
   - `skinSeenByOthers`: two pages; equip a skin on A, and B's `WorldPlayers` rider has it.
 - **`integration.mjs`**: two players in Kraków → join → same `matchId` → prize → both back in the arena (not at the square). Plus a late join and a leave. The LAN step is removed; the offline dist goes to practice.
@@ -485,7 +485,7 @@ The new tests are listed in each phase: arena.test, simulation.test, palette.tes
 - The phone works with arrow keys and has no giveaways.
 - The map is readable.
 - Quality visibly changes resolution and draw distance.
-- `dist/skyhoop.html` by double-click: offline city plus practice.
+- `dist/voxel-polo.html` by double-click: offline city plus practice.
 - On Linux with a touchpad: cruise plus the tip.
 
 **WebGL screenshots** of both cities, day and night (`npm run shots`).

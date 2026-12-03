@@ -1,7 +1,7 @@
 {
-  "name": "skyhoop",
+  "name": "voxel-polo",
   "version": "1.0.0",
-  "description": "SKYHOOP - an arcade flying sport on scooters for the browser: solo against bots, on a LAN or online",
+  "description": "Voxel Polo - an arcade flying sport on scooters for the browser: solo against bots, on a LAN or online",
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs",

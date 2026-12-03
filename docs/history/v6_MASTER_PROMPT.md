@@ -1,6 +1,6 @@
-# Master prompt v6 – SKYHOOP
+# Master prompt v6 – Voxel Polo
 
-> Navazuješ na projekt SKYHOOP (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
+> Navazuješ na projekt Voxel Polo (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
 
 **0. Oproti v5**
 - Třetí aréna je Tauron Arena Kraków (`arenas.krakow`). Stojí vedle stylizovaného renesančního Krakova kolem roku 1600.

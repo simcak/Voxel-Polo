@@ -43,7 +43,7 @@ test('the page comes with the meta tag that tells it a server is behind it', asy
   const server = await startServer();
   try {
     const res = await fetch(`http://127.0.0.1:${server.port}/`);
-    if (res.status === 200) assert.match(await res.text(), /name="skyhoop-lan"/);
+    if (res.status === 200) assert.match(await res.text(), /name="voxel-polo-lan"/);
     else assert.equal(res.status, 404); // no build yet
     assert.equal((await fetch(`http://127.0.0.1:${server.port}/api/anything`)).status, 404);
   } finally {

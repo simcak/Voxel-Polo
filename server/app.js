@@ -22,7 +22,7 @@ export function createServer() {
       return;
     }
     if (!existsSync(page)) {
-      res.writeHead(NOT_FOUND, { 'content-type': 'text/plain' }).end('dist/skyhoop.html is missing: run `npm run build`.');
+      res.writeHead(NOT_FOUND, { 'content-type': 'text/plain' }).end('dist/voxel-polo.html is missing: run `npm run build`.');
       return;
     }
     const html = readFileSync(page, 'utf8').replace('<head>', `<head>${C.lanMetaTag}`);

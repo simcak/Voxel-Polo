@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  SKYHOOP · every tunable value of the game: CONFIG, put together here from the parts in src/config/*.js
+//  Voxel Polo · every tunable value of the game: CONFIG, put together here from the parts in src/config/*.js
 //  (match, flight, balls, ai, pitch, scenery, arenas, look, models, effects, net, garage). Code always imports CONFIG from here.
 //  Units: metres, seconds, degrees (converted in code). Colours: CSS hex.
 //  After a change: `npm run dev` reloads by itself, or run `npm run build` again.

@@ -1,6 +1,6 @@
-# Master prompt v4 – SKYHOOP
+# Master prompt v4 – Voxel Polo
 
-> Navazuješ na projekt SKYHOOP (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
+> Navazuješ na projekt Voxel Polo (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i boty, LAN s autoritativním serverem). Zachovej architekturu. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.** Žádné názvy chráněné autorským právem.
 
 **0. Oproti v3**
 - Díry v hřišti jsou pryč celé: tunely, jámy, brány i okruh kolem stadionu. Kolem hřiště je neviditelná stěna na elipse `pitch.bounds`, podlaha je všude rovná (`Pitch.groundAt`).
@@ -33,5 +33,5 @@
 - Kreslená v měřítku, jedno měřítko pro obě osy: prostor letu, trávník s čarami, voda, terče, lavičky. Comet je vidět i v rukou nosiče, hráč je šipka. Hráč útočí doprava.
 
 **6. Dodávka**
-- `npm run build` → `dist/skyhoop.html` a `dist/artifact.html`. README je česky a popisuje úpravy přes config (i jak přidat arénu) a spuštění (i LAN).
+- `npm run build` → `dist/voxel-polo.html` a `dist/artifact.html`. README je česky a popisuje úpravy přes config (i jak přidat arénu) a spuštění (i LAN).
 - Hotovo znamená: build projde, headless zápasy botů ve všech arénách, velikostech a obtížnostech projdou, vynucený faul projde trestným střílením, v konzoli prohlížeče nejsou chyby, hra je znovu publikovaná.

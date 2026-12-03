@@ -17,4 +17,4 @@ const ctx = await context({
 });
 await ctx.watch();
 await ctx.serve({ servedir: '.', port: PORT });
-console.log(`\n  SKYHOOP dev server → http://localhost:${PORT}\n`);
+console.log(`\n  Voxel Polo dev server → http://localhost:${PORT}\n`);

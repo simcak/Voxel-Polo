@@ -1,6 +1,6 @@
-# Master prompt v2 – SKYHOOP
+# Master prompt v2 – Voxel Polo
 
-> Navazuješ na projekt SKYHOOP (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i AI). Zachovej architekturu, prostředí i HUD. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.**
+> Navazuješ na projekt Voxel Polo (three.js, ES moduly, jediný zdroj nastavení `src/config.js`, event bus, stejná pravidla pro hráče i AI). Zachovej architekturu, prostředí i HUD. **Každá nová hodnota patří do `config.js`, žádná magická čísla v kódu.**
 
 **0. Vývoj:** `npm run dev` = server s esbuild watch a live reloadem, `npm run build` = `dist`. README popisuje jen úpravy přes kód: co který parametr dělá, typické úpravy (triky, úhyb, velikost hřiště, obtížnost) a jak změnu uvidět.
 

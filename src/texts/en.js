@@ -1,7 +1,7 @@
-// SKYHOOP · English texts. The same tree as src/config.js: src/texts/apply.js lays it over CONFIG.
+// Voxel Polo · English texts. The same tree as src/config.js: src/texts/apply.js lays it over CONFIG.
 // Keep the keys of cs.js and en.js the same. {name} placeholders are filled in at runtime.
 export default {
-  meta: { title: 'SKYHOOP', tagline: 'Jet league · 6 vs 6' },
+  meta: { title: 'VOXEL POLO', tagline: 'Jet league · 6 vs 6' },
   teams: {
     supernova: { name: 'Supernova' },
     eclipse: { name: 'Eclipse' },
@@ -359,7 +359,7 @@ export default {
       solo: 'Solo', soloSub: 'You and bots', lan: 'LAN', lanSub: 'Friends on your network', online: 'Online', onlineSub: 'A quick match with anyone',
       serverOff: 'Needs a server (npm run lan)', back: 'Back', soloTitle: 'Solo',
       yourTeam: 'Your team', rivalTeam: 'Rival team', yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', play: 'Play',
-      settings: 'Settings', howto: 'How to play', touchNote: 'Skyhoop is made for keyboard and mouse.',
+      settings: 'Settings', howto: 'How to play', touchNote: 'Voxel Polo is made for keyboard and mouse.',
     },
     hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed', cruise: 'Cruise · {key}' },
     // Tips shown once when the game notices a problem.
@@ -419,7 +419,7 @@ export default {
     },
     error: {
       title: 'WebGL is not available',
-      body: 'Skyhoop needs WebGL. Open it in a recent Chrome, Edge, Firefox or Safari with hardware acceleration turned on.',
+      body: 'Voxel Polo needs WebGL. Open it in a recent Chrome, Edge, Firefox or Safari with hardware acceleration turned on.',
     },
     // Names of keys and mouse buttons in the controls table and the hints.
     keys: {

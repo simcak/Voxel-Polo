@@ -6,8 +6,8 @@ export const SERVER_CONFIG = {
   server: {
     port: 8080,                       // when PORT is not set
     host: '0.0.0.0',                  // every network interface: the computers of the LAN reach it
-    page: 'dist/skyhoop.html',        // the game, relative to the repository root
-    lanMetaTag: '<meta name="skyhoop-lan" content="1">', // tells the page a server is behind it
+    page: 'dist/voxel-polo.html',     // the game, relative to the repository root
+    lanMetaTag: '<meta name="voxel-polo-lan" content="1">', // tells the page a server is behind it
     tickHz: 120,                      // the clock of the lobby, the line-ups and their matches
   },
 

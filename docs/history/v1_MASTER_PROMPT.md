@@ -1,9 +1,9 @@
-# Master prompt – SKYHOOP (3D závod na košťatech)
+# Master prompt – Voxel Polo (3D závod na košťatech)
 
 > Jsi senior herní vývojář (three.js, čistá architektura, game feel). Napiš kompletní, hratelnou 3D prohlížečovou hru inspirovanou „sportem na košťatech z kouzelnických knih“, ale **plně originální**: žádná chráněná jména, termíny, loga ani postavy. Hra musí jít spustit okamžitě v prohlížeči (jako fly.pieter.com), ale být hezčí, přehlednější a zábavnější.
 
 ## 1. Originální svět (copyright)
-- Název hry: **SKYHOOP**. Týmy: **Sunfinch** (oranžová) × **Tidewing** (modrá).
+- Název hry: **Voxel Polo**. Týmy: **Sunfinch** (oranžová) × **Tidewing** (modrá).
 - Míče: **Comet** (skórovací míč, 10 bodů průletem obručí), 2× **Stinger** (útočné míče, které pronásledují hráče a omračují je), **Glint** (malá zlatá jiskra s křidélky, chycení = +150 bodů a konec zápasu).
 - Role: **Striker** (útočník s Cometem), **Warden** (brankář), **Swatter** (odráží Stingery pálkou), **Tracker** (loví Glint). Sestava 3 Striker, 1 Warden, 2 Swatter, 1 Tracker = 7 na tým, 14 hráčů. Hráč si volí roli a tým, zbytek hraje AI.
 

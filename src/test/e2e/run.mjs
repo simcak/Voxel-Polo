@@ -30,7 +30,7 @@ async function playSolo(page, arena = 'meadow') {
 /** The first team gets a point ahead and the match ends (as if it reached the target): the end screen comes. */
 async function endSolo(page) {
   await game(page, () => {
-    const m = window.skyhoop.ctx.match;
+    const m = window.voxelPolo.ctx.match;
     m.score[m.teams[0]] += 1;
     m.finish('target');
   });
@@ -41,7 +41,7 @@ async function endSolo(page) {
 async function pauseByEsc(page) {
   await page.keyboard.press('Escape');
   await waitForUi(page, 'paused');
-  await page.waitForFunction(() => !window.skyhoop.input.locked);
+  await page.waitForFunction(() => !window.voxelPolo.input.locked);
 }
 
 /** Presses Tab until `selector` has the focus. */
@@ -70,7 +70,7 @@ async function flyAround(page, arena) {
   await flightHidden(page);
   await page.keyboard.type(CONFIG.ui.flyCode);
   await waitForUi(page, 'playing');
-  check((await game(page, () => window.skyhoop.sim.phase)) === 'roam', 'just flying: no match');
+  check((await game(page, () => window.voxelPolo.sim.phase)) === 'roam', 'just flying: no match');
   check(await game(page, () => document.querySelector('#hud').classList.contains('is-roam')), 'the HUD of the flight');
   await page.waitForFunction(() => document.querySelector('[data-place]').textContent.trim() !== '');
   check(await page.isVisible('[data-citymap]'), 'the map of the city');
@@ -91,7 +91,7 @@ async function rename(page, name) {
 
 /** A skin and a part of the garage for this browser (the garage scenario clicks them; here they only travel). */
 const equip = (page) => game(page, ([skin, [slot, part]]) => {
-  const g = window.skyhoop;
+  const g = window.voxelPolo;
   g.settings.skinId = skin;
   g.settings.gear[slot] = part;
   g.profileChanged();
@@ -99,13 +99,13 @@ const equip = (page) => game(page, ([skin, [slot, part]]) => {
 
 /** On `page` the rider of `name` as the server says: a person (or a bot now), the skin, the parts. */
 const riderOf = (page, name) => game(page, (n) => {
-  const r = window.skyhoop.ctx.riders.find((x) => x.name === n);
-  return r && { human: r.human, skinId: r.skinId, loadout: r.loadout, tagged: window.skyhoop.mirror.tags().some((t) => t.name === n) };
+  const r = window.voxelPolo.ctx.riders.find((x) => x.name === n);
+  return r && { human: r.human, skinId: r.skinId, loadout: r.loadout, tagged: window.voxelPolo.mirror.tags().some((t) => t.name === n) };
 }, name);
 
 /** The other person's rider on `page` wears their skin and parts and has a name tag. */
 async function seesSecond(page) {
-  await page.waitForFunction(() => window.skyhoop.ctx.riders.some((r) => r.name === 'Second' && r.human));
+  await page.waitForFunction(() => window.voxelPolo.ctx.riders.some((r) => r.name === 'Second' && r.human));
   const r = await riderOf(page, 'Second');
   check(r.skinId === SKIN, `their skin (${r.skinId})`);
   check(r.loadout[PART[0]] === PART[1], `their parts (${JSON.stringify(r.loadout)})`);
@@ -117,7 +117,7 @@ async function secondLeaves(page, second) {
   await pauseByEsc(second);
   await second.click('[data-quit]');
   await waitForUi(second, 'menu');
-  await page.waitForFunction(() => !window.skyhoop.ctx.riders.some((r) => r.name === 'Second'));
+  await page.waitForFunction(() => !window.voxelPolo.ctx.riders.some((r) => r.name === 'Second'));
 }
 
 const offline = {
@@ -128,30 +128,30 @@ const offline = {
       check(await page.isDisabled(`[data-mode="${mode}"]`), `${mode} is greyed out`);
       check((await page.textContent(`[data-${mode}-sub]`)) === CONFIG.ui.menu.serverOff, `${mode} says why`);
     }
-    check((await game(page, () => window.skyhoop.sim.phase)) === 'play', 'bots play behind the menu');
+    check((await game(page, () => window.voxelPolo.sim.phase)) === 'play', 'bots play behind the menu');
     await page.screenshot({ path: join(OUT, 'e2e-menu.png') });
   },
 
   /** A SOLO match from the menu: the role and team picked, the end screen, Play again; no flight round a meadow. */
   async soloMatch(page) {
     await clickMode(page, 'solo');
-    const pick = await game(page, () => ({ team: window.skyhoop.settings.team, role: window.skyhoop.settings.role }));
+    const pick = await game(page, () => ({ team: window.voxelPolo.settings.team, role: window.voxelPolo.settings.role }));
     await pickArena(page, 'meadow');
     await page.click('[data-play]');
     await waitForUi(page, 'playing');
-    check((await game(page, () => window.skyhoop.sim.phase)) === 'countdown', 'the match counts down');
+    check((await game(page, () => window.voxelPolo.sim.phase)) === 'countdown', 'the match counts down');
     await waitForPhase(page, 'play');
-    const me = await game(page, () => ({ team: window.skyhoop.ctx.player.team, role: window.skyhoop.ctx.player.role }));
+    const me = await game(page, () => ({ team: window.voxelPolo.ctx.player.team, role: window.voxelPolo.ctx.player.role }));
     check(me.team === pick.team && me.role === pick.role, `the team and role picked (${me.team} ${me.role})`);
     await page.screenshot({ path: join(OUT, 'e2e-solo.png') });
     await endSolo(page);
     check(await page.isVisible('#end [data-end-title]'), 'the end screen');
     await flightHidden(page);
     await page.keyboard.type(CONFIG.ui.flyCode);
-    check((await game(page, () => window.skyhoop.ui)) === 'over', 'the code does nothing on a meadow: no city to fly round');
+    check((await game(page, () => window.voxelPolo.ui)) === 'over', 'the code does nothing on a meadow: no city to fly round');
     await page.click('[data-again]');
     await waitForUi(page, 'playing');
-    check((await game(page, () => Object.values(window.skyhoop.ctx.match.score).every((s) => s === 0))), 'Play again: a new match');
+    check((await game(page, () => Object.values(window.voxelPolo.ctx.match.score).every((s) => s === 0))), 'Play again: a new match');
   },
 
   /**
@@ -162,7 +162,7 @@ const offline = {
     await playSolo(page);
     for (const mode of ['locked', 'joystick']) {
       const r = await page.evaluate(async ([m, steerFor]) => {
-        const { input, ctx } = window.skyhoop;
+        const { input, ctx } = window.voxelPolo;
         const p = ctx.player;
         p.vel.set(0, 0, 0);
         Object.assign(input, m === 'locked' ? { locked: true, lockedAt: 0 } : { locked: false, lockErrors: 2 });
@@ -215,7 +215,7 @@ const offline = {
   async garagePersists(page) {
     const [slot, part] = PART;
     const tiles = page.locator('[data-garage-tiles] .tile');
-    const step = () => game(page, () => window.skyhoop.menus.garageStep);
+    const step = () => game(page, () => window.voxelPolo.menus.garageStep);
     const speed = page.locator('[data-garage-stats] tr').nth(CONFIG.garage.stats.indexOf('speed'));
     const up = CONFIG.garage.parts[slot][part].pips.speed;
 
@@ -240,12 +240,12 @@ const offline = {
     for (let i = 0; i < CONFIG.garage.slots.length + 1; i++) await page.click('[data-garage-next]');
     check((await page.locator('.garage__summary').count()) === 1, 'Ready: the summary');
     await page.click('[data-garage-next]');
-    check((await game(page, () => window.skyhoop.menus.mode)) === 'home', 'Done: home');
+    check((await game(page, () => window.voxelPolo.menus.mode)) === 'home', 'Done: home');
     check((await page.locator('[data-garage-preview] canvas').count()) === 0, 'the preview lets its WebGL go');
 
     await page.reload();
     await waitForUi(page, 'menu');
-    const saved = await game(page, () => window.skyhoop.settings);
+    const saved = await game(page, () => window.voxelPolo.settings);
     check(saved.skinId === SKIN && saved.gear[slot] === part, `kept after a reload (${saved.skinId}, ${JSON.stringify(saved.gear)})`);
     await clickMode(page, 'garage');
     const picked = page.locator('[data-garage-tiles] .tile[aria-pressed="true"]');
@@ -257,10 +257,10 @@ const offline = {
     check(await tiles.nth(SKIN_IDS.indexOf(next)).evaluate((n) => n === document.activeElement), 'an arrow key moves to the next tile');
     check(name === (CONFIG.scooter.skins[next]?.name ?? CONFIG.ui.garage.teamSkin), `and the scooter shows it (${name})`);
     await page.keyboard.press('Escape');
-    check((await game(page, () => window.skyhoop.menus.mode)) === 'home', 'Esc on the first step: home');
+    check((await game(page, () => window.voxelPolo.menus.mode)) === 'home', 'Esc on the first step: home');
     await playSolo(page);
     const me = await game(page, () => {
-      const p = window.skyhoop.ctx.player;
+      const p = window.voxelPolo.ctx.player;
       return { skinId: p.skinId, loadout: p.loadout, speed: p.perf.speed };
     });
     check(me.skinId === SKIN && me.loadout[slot] === part && me.speed > 1, `the match flies them (${JSON.stringify(me)})`);
@@ -268,23 +268,23 @@ const offline = {
 
   /** A gunner typing the word of a beacon types on through a goal (the word has nothing to do with the Comet). */
   async beaconSurvivesGoal(page) {
-    await game(page, () => (window.skyhoop.settings.role = 'gunner'));
+    await game(page, () => (window.voxelPolo.settings.role = 'gunner'));
     await playSolo(page);
-    await page.waitForFunction(() => window.skyhoop.ctx.beacons.some((b) => b.free));
+    await page.waitForFunction(() => window.voxelPolo.ctx.beacons.some((b) => b.free));
     await game(page, () => {
-      const { ctx } = window.skyhoop;
+      const { ctx } = window.voxelPolo;
       ctx.player.pos.copy(ctx.beacons.find((b) => b.free).pos);
     });
-    await page.waitForFunction(() => window.skyhoop.ctx.typing.active);
+    await page.waitForFunction(() => window.voxelPolo.ctx.typing.active);
     const state = () => game(page, () => {
-      const { ctx, playerControl } = window.skyhoop;
+      const { ctx, playerControl } = window.voxelPolo;
       const p = ctx.player;
       return { typing: ctx.typing.active, claimed: p.claiming?.claimedBy === p, shield: p.shield, beacon: !!playerControl.beacon };
     });
     const before = await state();
     check(before.typing && before.claimed && before.shield && before.beacon, `typing the word of a beacon (${JSON.stringify(before)})`);
     await game(page, () => {
-      const { ctx } = window.skyhoop;
+      const { ctx } = window.voxelPolo;
       ctx.events.emit('goal', { team: ctx.match.teams[1], scorer: null, points: 1 });
     });
     const after = await state();
@@ -309,27 +309,27 @@ const online = {
    */
   async lanTwoPages(page, browser, server) {
     await clickMode(page, 'lan');
-    await page.waitForFunction(() => window.skyhoop.isHost);
+    await page.waitForFunction(() => window.voxelPolo.isHost);
     await rename(page, 'First');
     const second = await openGame(browser, server.url);
     try {
       await equip(second.page);
       await clickMode(second.page, 'lan');
       await rename(second.page, 'Second');
-      await page.waitForFunction(() => window.skyhoop.lobby?.players.length === 2);
-      check(!(await game(second.page, () => window.skyhoop.isHost)), 'the second page is a guest');
+      await page.waitForFunction(() => window.voxelPolo.lobby?.players.length === 2);
+      check(!(await game(second.page, () => window.voxelPolo.isHost)), 'the second page is a guest');
       check(await second.page.isHidden('[data-lan-start]') && await second.page.isVisible('[data-lan-status]'), 'a guest sees what the host set');
       await page.locator('.lan__team').nth(0).locator('.lan__slot').first().click();
       await second.page.locator('.lan__team').nth(1).locator('.lan__slot').first().click();
-      await page.waitForFunction(() => window.skyhoop.lobby.players.every((p) => p.slot));
+      await page.waitForFunction(() => window.voxelPolo.lobby.players.every((p) => p.slot));
       await page.screenshot({ path: join(OUT, 'e2e-lan-lobby.png') });
       await page.click('[data-lan-start]');
       await Promise.all([waitForUi(page, 'playing'), waitForUi(second.page, 'playing')]);
-      check(await game(page, () => window.skyhoop.inNetMatch && window.skyhoop.mode === 'lan'), 'a match of the server');
+      check(await game(page, () => window.voxelPolo.inNetMatch && window.voxelPolo.mode === 'lan'), 'a match of the server');
       await seesSecond(page);
       await page.screenshot({ path: join(OUT, 'e2e-lan-match.png') });
       await secondLeaves(page, second.page);
-      check(await game(second.page, () => window.skyhoop.menus.mode === 'lan' && window.skyhoop.lobby?.running), 'the second page is back in the lobby');
+      check(await game(second.page, () => window.voxelPolo.menus.mode === 'lan' && window.voxelPolo.lobby?.running), 'the second page is back in the lobby');
       check(second.errors.length === 0, `second page errors: ${second.errors.join(' | ')}`);
     } finally {
       await second.page.close();
@@ -337,10 +337,10 @@ const online = {
     server.hub.lan.run.host.ctx.match.finish('target');
     await waitForUi(page, 'over');
     check((await page.textContent('[data-again]')) === CONFIG.ui.end.backToLobby && await page.isHidden('[data-change]'), 'LAN: back to the lobby');
-    await page.waitForFunction(() => !window.skyhoop.inNetMatch); // the server's `end`
+    await page.waitForFunction(() => !window.voxelPolo.inNetMatch); // the server's `end`
     await page.click('[data-again]');
     await waitForUi(page, 'menu');
-    check(await game(page, () => window.skyhoop.menus.mode === 'lan' && !window.skyhoop.lobby?.running), 'the lobby, ready for the next match');
+    check(await game(page, () => window.voxelPolo.menus.mode === 'lan' && !window.voxelPolo.lobby?.running), 'the lobby, ready for the next match');
   },
 
   /**
@@ -353,19 +353,19 @@ const online = {
       await rename(p, name);
       await p.waitForSelector('[data-quick-find]:not([disabled])');
       await p.click('[data-quick-find]');
-      await p.waitForFunction(() => window.skyhoop.menus.mySeat());
+      await p.waitForFunction(() => window.voxelPolo.menus.mySeat());
     };
     await find(page, 'First');
     const second = await openGame(browser, server.url);
     try {
       await equip(second.page);
       await find(second.page, 'Second');
-      await page.waitForFunction(() => window.skyhoop.quick?.seats.length === 2);
+      await page.waitForFunction(() => window.voxelPolo.quick?.seats.length === 2);
       await page.screenshot({ path: join(OUT, 'e2e-quick-lineup.png') });
       await page.click('[data-quick-ready]');
       await second.page.click('[data-quick-ready]');
       await Promise.all([waitForUi(page, 'playing'), waitForUi(second.page, 'playing')]);
-      check(await game(page, () => window.skyhoop.inNetMatch && window.skyhoop.mode === 'online'), 'a match of the server');
+      check(await game(page, () => window.voxelPolo.inNetMatch && window.voxelPolo.mode === 'online'), 'a match of the server');
       await seesSecond(page);
       await secondLeaves(page, second.page);
       check(second.errors.length === 0, `second page errors: ${second.errors.join(' | ')}`);
@@ -375,9 +375,9 @@ const online = {
     server.hub.quick.list[0].run.host.ctx.match.finish('target');
     await waitForUi(page, 'over');
     check((await page.textContent('[data-change]')) === CONFIG.ui.end.changeArena, 'ONLINE: another arena');
-    await page.waitForFunction(() => !window.skyhoop.inNetMatch); // the server's `end`
+    await page.waitForFunction(() => !window.voxelPolo.inNetMatch); // the server's `end`
     await page.click('[data-again]');
-    await page.waitForFunction(() => window.skyhoop.quick?.phase === 'GATHERING' && window.skyhoop.menus.mySeat());
+    await page.waitForFunction(() => window.voxelPolo.quick?.phase === 'GATHERING' && window.voxelPolo.menus.mySeat());
   },
 };
 

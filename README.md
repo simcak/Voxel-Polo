@@ -1,8 +1,8 @@
-# SKYHOOP
+# Voxel Polo
 
-Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závodních skútrech s tryskami a hraje se sport SKYHOOP 6 na 6: Comet do soupeřovy brány `<=>`, majáky a naváděné střely, výpady, drift s mini-turbem, triky a raketový start. Hraje se SOLO proti botům, v LAN s kamarády v jedné síti a ONLINE v rychlých zápasech. Na výběr jsou tři arény (Louka, Koloseum, Tauron Arena Kraków), skiny skútrů a díly, které mění, jak skútr létá. Kdo zná tajný kód, proletí se po zápase v Koloseu nebo v Krakově nad starým Římem nebo renesančním Krakovem. Je to jen skrytý easter egg bez úkolů (bod 7, Arény).
+Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závodních skútrech s tryskami a hraje se sport Voxel Polo 6 na 6: Comet do soupeřovy brány `<=>`, majáky a naváděné střely, výpady, drift s mini-turbem, triky a raketový start. Hraje se SOLO proti botům, v LAN s kamarády v jedné síti a ONLINE v rychlých zápasech. Na výběr jsou tři arény (Louka, Koloseum, Tauron Arena Kraków), skiny skútrů a díly, které mění, jak skútr létá. Kdo zná tajný kód, proletí se po zápase v Koloseu nebo v Krakově nad starým Římem nebo renesančním Krakovem. Je to jen skrytý easter egg bez úkolů (bod 7, Arény).
 
-`dist/skyhoop.html` hraje dvojklikem i bez internetu (SOLO a garáž). LAN a ONLINE potřebují server (`npm run lan`, viz [server/README.md](server/README.md)).
+`dist/voxel-polo.html` hraje dvojklikem i bez internetu (SOLO a garáž). LAN a ONLINE potřebují server (`npm run lan`, viz [server/README.md](server/README.md)).
 
 Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu a popis hry pro vývoj jsou v [docs/CLAUDE.md](docs/CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md).
 
@@ -16,7 +16,7 @@ Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `
 
 ```bash
 npm install        # jen poprvé (three.js, esbuild, ws; nástroje testů a lintu)
-npm run build      # hotová hra do dist/skyhoop.html (hraje se dvojklikem, bez internetu: SOLO a garáž)
+npm run build      # hotová hra do dist/voxel-polo.html (hraje se dvojklikem, bez internetu: SOLO a garáž)
 npm run lan        # build + server na http://localhost:8080 (hra, LAN a ONLINE na /ws)
 npm run dev        # vývoj na http://localhost:5173: přebuildí se při uložení; LAN a ONLINE mluví se serverem z `npm run lan`
                    # http://localhost:5173/viewer.html: prohlížeč modelů (jezdci, skútry, díly garáže, míče)
@@ -25,9 +25,9 @@ npm run dev        # vývoj na http://localhost:5173: přebuildí se při ulože
 Jak hra vypadá a jak to jednoduše měnit (modely z kostiček, efekty, záře, stíny): [CLAUDE.md](CLAUDE.md).
 
 - Po uložení čehokoli v `src/` se hra v `npm run dev` sama přebuildí a stránka obnoví. U změn v `styles/game.css` nebo `index.html` dej F5.
-- **`dist/skyhoop.html` a LAN server dostanou změny z configu až po buildu.** `npm run lan` builduje sám, `npm run build` spusť ručně, když hraješ z `dist/`.
+- **`dist/voxel-polo.html` a LAN server dostanou změny z configu až po buildu.** `npm run lan` builduje sám, `npm run build` spusť ručně, když hraješ z `dist/`.
 - `index.html` dvojklikem nefunguje. Prohlížeč z disku nenačte moduly, použij `npm run dev`.
-- **Pozor na uložené volby.** Volby menu (tým, soupeř, role, boti, aréna, hřiště, denní doba), garáž (skin a díly), přezdívku a nastavení (citlivost, invert, hlasitost, kvalita grafiky, písmo, barvy, jazyk) si prohlížeč pamatuje (localStorage, klíč `skyhoop.settings.v1`). Mají přednost před výchozími hodnotami v configu. Když změníš třeba `world.defaultArena`, `daylight.default` nebo `quality.default` a nic se neděje, přepni to v menu nebo tu položku smaž (DevTools → Application → Local Storage).
+- **Pozor na uložené volby.** Volby menu (tým, soupeř, role, boti, aréna, hřiště, denní doba), garáž (skin a díly), přezdívku a nastavení (citlivost, invert, hlasitost, kvalita grafiky, písmo, barvy, jazyk) si prohlížeč pamatuje (localStorage, klíč `voxel-polo.settings.v1`). Mají přednost před výchozími hodnotami v configu. Když změníš třeba `world.defaultArena`, `daylight.default` nebo `quality.default` a nic se neděje, přepni to v menu nebo tu položku smaž (DevTools → Application → Local Storage).
 
 ## 3. Ovládání
 
@@ -102,7 +102,7 @@ Poznámky:
 - Server drží i denní dobu zápasu, takže všichni vidí stejnou oblohu.
 - Ostatní vidí tvou přezdívku (jmenovka nad jezdcem), skin a díly skútru. Přezdívku, která vypadá jako osobní údaj (telefon, e-mail, adresa…) nebo je sprostá, server nahradí jménem `Pilot` s číslem.
 - Zpomalení při psaní (`typing.slowMo`) funguje jen v SOLO, v zápase serveru čas běží všem stejně.
-- `dist/skyhoop.html` otevřený dvojklikem a publikovaný artefakt nemají server: LAN a ONLINE jsou v menu zašedlé.
+- `dist/voxel-polo.html` otevřený dvojklikem a publikovaný artefakt nemají server: LAN a ONLINE jsou v menu zašedlé.
 
 ## 6. Mapa configu
 
@@ -501,7 +501,7 @@ npm run shots             # WebGL screenshoty všech arén ve dne i v noci a let
 
 | Tag | Co je v něm |
 | --- | --- |
-| `v7-sport` | sport SKYHOOP se SOLO a LAN před otevřeným světem |
+| `v7-sport` | sport Voxel Polo se SOLO a LAN před otevřeným světem |
 | `v8-open-world` | vzdělávací otevřený svět o finanční gramotnosti: ekonomika, telefon, podvody, daně, obchody, výzvy, odznaky na Solaně, server na Fastify a SQLite |
 
 Dnešní verze (v9) se vrátila ke hře: otevřený svět je pryč, z novější doby zůstaly herní opravy, nastavení, texty cs/en, jmenovky, skiny a nástroje. Starší stav otevřeš třeba `git checkout v8-open-world`. Zadání všech verzí jsou v `docs/history/`.
