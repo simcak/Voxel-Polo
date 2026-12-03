@@ -142,7 +142,7 @@ The developer docs are in Czech.
 | Document | What is in it |
 | --- | --- |
 | [docs/GUIDE.md](docs/GUIDE.md) | the full guide: the config map, common changes, where the logic lives, the garage, tests |
-| [CLAUDE.md](CLAUDE.md) | the project rules, the architecture, the game rules and the voxel models as data |
+| [docs/CLAUDE.md](docs/CLAUDE.md) | the project rules, the architecture, the game rules and the voxel models as data |
 | [server/README.md](server/README.md) | the LAN and ONLINE server and its protocol |
 | [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md) | the checklist before every merge |
 

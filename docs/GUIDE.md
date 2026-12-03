@@ -6,7 +6,7 @@ Arkádová létací hra v prohlížeči ve stylu Mario Kartu. Létá se na závo
 
 SOLO se hraje rovnou na webu: <https://simcak.github.io/Voxel-Polo/> (nasazuje se z `main`, viz bod 12). `dist/voxel-polo.html` hraje dvojklikem i bez internetu (SOLO a garáž). LAN a ONLINE potřebují server (`npm run lan`, viz [server/README.md](../server/README.md)).
 
-Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu, architektura a popis hry pro vývoj jsou v [CLAUDE.md](../CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md).
+Skoro vše, co jde ve hře měnit, je v configu: **`src/config.js`** (skládá `CONFIG` z částí v `src/config/`). Texty jsou v `src/texts/`. Pravidla projektu, architektura a popis hry pro vývoj jsou v [CLAUDE.md](CLAUDE.md), kontrola před každým merge v [docs/REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md).
 
 ## 1. Požadavky
 
@@ -24,7 +24,7 @@ npm run dev        # vývoj na http://localhost:5173: přebuildí se při ulože
                    # http://localhost:5173/viewer.html: prohlížeč modelů (jezdci, skútry, díly garáže, míče)
 ```
 
-Jak hra vypadá a jak to jednoduše měnit (modely z kostiček, efekty, záře, stíny): [CLAUDE.md](../CLAUDE.md).
+Jak hra vypadá a jak to jednoduše měnit (modely z kostiček, efekty, záře, stíny): [CLAUDE.md](CLAUDE.md).
 
 - Po uložení čehokoli v `src/` se hra v `npm run dev` sama přebuildí a stránka obnoví. U změn v `styles/game.css` nebo `index.html` dej F5.
 - **`dist/voxel-polo.html` a LAN server dostanou změny z configu až po buildu.** `npm run lan` builduje sám, `npm run build` spusť ručně, když hraješ z `dist/`.
@@ -58,7 +58,6 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 
 ```
 /
-├── CLAUDE.md                     pravidla projektu, příkazy, architektura, hra, modely jako data a recepty
 ├── index.html, styles/game.css   stránka hry a její styly
 ├── viewer.html                   prohlížeč modelů (npm run dev → /viewer.html)
 ├── build.mjs, dev.mjs            build do dist/ a vývojový server (esbuild)
@@ -77,7 +76,7 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 │   ├── net/                      spojení se serverem, protokol, zápas serveru na stránce (Mirror)
 │   └── test/                     unit testy (node --test) a E2E scénáře (test/e2e/, Playwright)
 ├── server/                       server LAN a ONLINE: node:http a ws na jednom portu, bez databáze (README)
-└── docs/                         GUIDE.md (tahle příručka), REVIEW_CHECKLIST.md, images/ (obrázky README)
+└── docs/                         GUIDE.md (tahle příručka), REVIEW_CHECKLIST.md, CLAUDE.md (pravidla projektu, příkazy, architektura, hra, modely jako data a recepty) images/ (obrázky README)
 ```
 
 Podrobně, který soubor co dělá, je v bodě 9 a pro server v [server/README.md](../server/README.md).
@@ -141,7 +140,7 @@ Sekce `CONFIG` jsou podle tématu v souborech `src/config/`: `match.js` (zápas,
 | `crowd` | fanoušci na tribunách: velikost, kartičky, jak často zvedají cedule a mozaiky, texty na nich |
 | `ads` | reklamy na obrazovkách a praporech: jak často se střídají a co na nich je |
 | `feedback` | kosmetické reakce na události: částice (`bursts`, `glow` svítí), rázové vlny (`rings`), záblesk (`flash`), stopy a jiskry (`trails`), otřesy kamery (i potvrzení zásahu `hitConfirm`), cuknutí zorného pole při zásahu (`punch`), dosah zvuků |
-| `voxels`, `rider`, `scooter`, `ballModels` | modely z kostiček (`src/config/models.js`, popis tvarů v [CLAUDE.md](../CLAUDE.md)): velikost kostičky a stínování rohů, kdy se vzdálený jezdec kreslí z větších kostiček (`far`); jezdec (kostra, části těla, čísla dresu, co nosí každá role); skútr (tvary, svítidla, řídítka a kormidlo, plameny trysek, lišty na střely, skiny); Kometa se svítícími švy a střela |
+| `voxels`, `rider`, `scooter`, `ballModels` | modely z kostiček (`src/config/models.js`, popis tvarů v [CLAUDE.md](CLAUDE.md)): velikost kostičky a stínování rohů, kdy se vzdálený jezdec kreslí z větších kostiček (`far`); jezdec (kostra, části těla, čísla dresu, co nosí každá role); skútr (tvary, svítidla, řídítka a kormidlo, plameny trysek, lišty na střely, skiny); Kometa se svítícími švy a střela |
 | `effects`, `lightTrails` | efekty (`src/config/effects.js`): částice, kostičky (trosky, konfety), rázové vlny, ohňostroj, záblesk; světelné stopy za tryskami a za Kometou |
 | `graphics`, `camera`, `animation`, `palette` | vzhled (i výška stínů `shadowLift`, kruh střely pro hráče v bráně `shotMarker`, jas všeho svítícího `glow`, stíny od slunce `shadows`, záře `bloom`, barevné ladění `grade`), kamera (i široký pohled Wardena, průhledné branky a pohled při trestném střílení), rychlost animací (i roztočení `spin` a let chyceného míče do ruky `catchPull`), barvy (i HUD a vody) |
 | `audio`, `ui` | hlasitost motoru, větru a varování před střelou, fonty (pixelové pro nadpisy a čísla, čitelný `fontRead` pro vše, co se čte), velikosti písma `fontSize` a jejich násobky `fontScale`, motivy `themes`, rozsahy posuvníků nastavení (`settingsRanges`), mapa města (`cityMap`: velikost, poloměr, vlastní kontrastní barvy `colors`, sever), tajný kód letu nad městem (`flyCode`) |
@@ -511,6 +510,6 @@ npm run shots             # WebGL screenshoty všech arén ve dne i v noci a let
 
 Dnešní verze (v9) se vrátila ke hře: otevřený svět je pryč, z novější doby zůstaly herní opravy, nastavení, texty cs/en, jmenovky, skiny a nástroje. Starší stav otevřeš třeba `git checkout v8-open-world`.
 
-Grafika v11: jezdci, skútry a míče jsou detailní modely z kostiček popsané daty (`src/config/models.js`, prohlížeč `viewer.html`), stíny od slunce, záře (bloom), vyhlazování hran, voda se shaderem, neonové brány s LED, světelné stopy, trosky, konfety a ohňostroj. Jak to měnit: [CLAUDE.md](../CLAUDE.md).
+Grafika v11: jezdci, skútry a míče jsou detailní modely z kostiček popsané daty (`src/config/models.js`, prohlížeč `viewer.html`), stíny od slunce, záře (bloom), vyhlazování hran, voda se shaderem, neonové brány s LED, světelné stopy, trosky, konfety a ohňostroj. Jak to měnit: [CLAUDE.md](CLAUDE.md).
 
 Hra se vyvíjí na `main` a odtud se SOLO nasazuje na web.
