@@ -92,9 +92,12 @@ export default {
         { box: [0.19, 0.04, 0.3], at: [0, -0.475, 0.05], color: 'sole' },
         { box: [0.08, 0.1, 0.05], at: [0, -0.35, 0.18], color: 'lace', paint: true },
       ],
+      // Wider than the chest (0.44) so it reads as a cape from behind, and a cube wider on each side every row down.
       cape: [
-        { id: 'cape', box: [0.4, 0.62, 0.03], at: [0, -0.31, 0], color: 'kit' },
-        { id: 'cape', box: [0.41, 0.06, 0.04], at: [0, -0.55, 0], color: 'kitLight', paint: true },
+        { id: 'cape', box: [0.48, 0.24, 0.03], at: [0, -0.12, 0], color: 'kit' },
+        { id: 'cape', box: [0.54, 0.22, 0.03], at: [0, -0.35, 0], color: 'kit' },
+        { id: 'cape', box: [0.6, 0.2, 0.03], at: [0, -0.56, 0], color: 'kit' },
+        { id: 'cape', box: [0.61, 0.06, 0.04], at: [0, -0.63, 0], color: 'kitLight', paint: true },        // hem
       ],
     },
     // The jersey number: on the back (`pixel`: metres per pixel of the 3×5 digit, `at`: the middle of the digit) and
@@ -106,7 +109,6 @@ export default {
     // What each role wears over that: `hide` shapes by id, `add` shapes to a part, `colors` change colours.
     roles: {
       striker: {
-        hide: ['cape'],
         colors: { glove: 'ink' },
         add: {
           head: [
@@ -117,11 +119,6 @@ export default {
             { tube: 0.035, length: 0.03, axis: 'z', at: [0.075, 0.31, 0.19], color: 'lens', mirror: true },
           ],
           spine: [{ box: [0.27, 0.07, 0.25], at: [0, 0.575, 0], color: 'kitLight' }],                  // scarf
-          cape: [
-            { box: [0.14, 0.5, 0.03], at: [0.06, -0.25, 0], color: 'kitLight' },                         // scarf ends
-            { box: [0.15, 0.04, 0.04], at: [0.06, -0.2, 0], color: 'kit', paint: true },
-            { box: [0.15, 0.04, 0.04], at: [0.06, -0.38, 0], color: 'kit', paint: true },
-          ],
         },
       },
       warden: {
