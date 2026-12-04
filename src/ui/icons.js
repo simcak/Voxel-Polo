@@ -65,6 +65,16 @@ export function flagIcon(locale, height = 20) {
   return art ? `<svg class="flag" viewBox="0 0 60 40" width="${Math.round(height * 1.5)}" height="${height}" aria-hidden="true">${art}</svg>` : '';
 }
 
+/** Paints the pixels of an icon onto a 2D canvas at (x, y), `scale` canvas pixels per pixel (a team's crest on its flag). */
+export function paintIcon(g, name, x, y, scale = 1) {
+  const art = ICONS[name];
+  art?.rows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (!art.colors[ch]) return;
+    g.fillStyle = art.colors[ch];
+    g.fillRect(x + c * scale, y + r * scale, scale, scale);
+  }));
+}
+
 export function pixelIcon(name, size = 32) {
   const art = ICONS[name];
   if (!art) return '';

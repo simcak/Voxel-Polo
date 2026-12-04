@@ -108,6 +108,7 @@ export class World {
     camera.far = (this.arena.view?.far ?? G.far) * q.viewFar;
     camera.updateProjectionMatrix();
     this.crowd.setShare(q.crowd);
+    this.crowd.setDetail(q.crowdDetail);
     this.daylight.stars.geometry.setDrawRange(0, Math.round(this.daylight.stars.geometry.attributes.position.count * q.stars));
     this.pollenPoints.geometry.setDrawRange(0, Math.round((this.pollen.length / 3) * q.pollen));
   }
@@ -176,14 +177,17 @@ export class World {
     }
 
     // The creases: shallow water between the crease line and the end of the pitch. No goals from here, slow going on foot.
+    // The crease line is in the colour of the team whose goal it guards.
     const depth = CONFIG.pitch.waterDepth;
     const zoneX = this.pitch.creaseX;
     const zoneHalf = (b - LINE.edge) * Math.sqrt(Math.max(0, 1 - (zoneX / (a - LINE.edge)) ** 2));
     this.water = createWaterMaterial();
-    const foam = flat(P.paper, { transparent: true }); // drawn with the transparent water, after it
+
     const t0 = Math.acos(Math.min(1, zoneX / a));
     const steps = 24;
     for (const side of [-1, 1]) {
+      const team = this.pitch.teams.find((t) => this.pitch.defendSide(t) === side);
+      const foam = flat(CONFIG.teams[team].color, { transparent: true }); // drawn with the transparent water, after it
       const shape = new THREE.Shape();
       for (let k = 0; k <= steps; k++) {
         const t = -t0 + (2 * t0 * k) / steps;
@@ -295,9 +299,10 @@ export class World {
    * `dayTime`: the time of day (0..1). `shooterTeam`: the team of the page's own player while holding the Comet (they
    * see the goal faces). `focus`: the page's own rider (null in menus), whom the goals never hide from the camera.
    * `detail`: metres round the camera within which a city gets its details (see render/Quality). `roam`: riding round
-   * the city (free flight), where its whole land is drawn; a match and the menu draw it lighter.
+   * the city (free flight), where its whole land is drawn; a match and the menu draw it lighter. `ball`: where the
+   * Comet is (the fans watch it).
    */
-  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0, roam = false }) {
+  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0, roam = false, ball = null }) {
     this.time += dt;
     this.daylight.update(dayTime, camera);
     this.night = this.daylight.night;
@@ -306,7 +311,7 @@ export class World {
 
     this.updateClouds(dt);
     this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
-    this.crowd.update(dt);
+    this.crowd.update(dt, ball);
     this.ads.update(dt);
     this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam, reach: this.scene.fog.far });
     this.water.uniforms.time.value = this.time;

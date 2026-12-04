@@ -349,6 +349,7 @@ export class Game {
         focus: own?.pos ?? null,
         detail: quality.cityDetail,
         roam: sim.phase === 'roam',
+        ball: ctx.comet.dead ? null : ctx.comet.pos,
       });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
       // Real shadows cover a square round what the camera looks at.

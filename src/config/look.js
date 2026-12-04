@@ -5,8 +5,17 @@ export default {
   // Every now and then fans raise cards: a whole section together (each card is one tile of a big mosaic
   // slogan, readable from the pitch) or a few fans alone with small signs. {team} becomes the team name.
   // Letters: A-Z, 0-9, space and ! ? . , - ' : ♥ (see src/render/pixelFont.js).
+  // Fans live in the graphics card (render/crowdMaterial.js): they bob, watch the Comet, stand up and wave their arms
+  // when it nears the goal their team attacks (within `excite` m), send a Mexican wave round the stands now and then
+  // (`wave`: every [s], running at `speed` rad/s round the middle, `width` rad wide, for `laps` laps), and jump (or hang
+  // their heads) after a goal.
   crowd: {
-    fan: { width: 0.62, height: 0.78, head: 0.4 },
+    // A fan (m): a body `width` × `height`, a `head`; with the detail of the graphics quality also arms (`arm` box,
+    // hanging from `shoulder`: x out from the middle, height) and a cap of `hair`. `bob`: m they sway at rest,
+    // `stand`: m they rise for a wave or a chance, `armRest`: radians their arms hang forward at rest.
+    fan: { width: 0.62, height: 0.78, head: 0.4, arm: [0.16, 0.5, 0.16], shoulder: [0.39, 0.72], hair: [0.44, 0.12, 0.44], bob: 0.03, stand: 0.32, armRest: 0.3 },
+    wave: { every: [24, 45], speed: 1.8, width: 0.35, laps: 1.25 },
+    excite: 38,
     // Metres over the seat where a mosaic card or a single sign is held, and the size of a single sign.
     card: { lift: 1.15, singleLift: 1.75, single: [1.7, 0.85] },
     tile: 6,                    // pixels of the mosaic picture per card (height; the width follows the card)

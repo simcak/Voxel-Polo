@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { glowMaterial, toonFresh, unlit } from '../render/materials.js';
+import { glowMaterial, pixelTexture, toonFresh, unlit } from '../render/materials.js';
+import { paintIcon } from '../ui/icons.js';
 import { damp } from '../core/math.js';
 import { GLYPH_HEIGHT, drawText, textWidth } from '../render/pixelFont.js';
 import { edgeDistance, gauge, offsetPolygon } from './polygon.js';
@@ -9,8 +10,9 @@ const PC = CONFIG.pitch;
 const L = PC.goalLook;
 const P = CONFIG.palette;
 const SEE = CONFIG.camera.seeThrough;
-const goalColor = new THREE.Color(P.goal);
+const blockedFrame = new THREE.Color(L.blocked);
 const blockedColor = new THREE.Color(P.goalBlocked);
+const ICON_PIXELS = 8;           // a crest is 8 × 8 pixels (ui/icons.js)
 const white = new THREE.Color('#ffffff');
 const crossing = new THREE.Vector3();
 const ledColor = new THREE.Color();
@@ -74,6 +76,7 @@ export class Goals {
   constructor(world) {
     const shape = world.pitch.goalShape;
     this.texture = faceTexture(shape);
+    this.flagTime = { value: 0 }; // the flags wave in their vertex shader
     this.views = {};
     for (const team of world.pitch.teams) {
       const view = this.build(world.pitch.goalOf(team));
@@ -92,10 +95,11 @@ export class Goals {
       group.add(mesh);
       return mesh;
     };
-    const frame = upright(new THREE.Mesh(polygonRing(face, outer, 2 * rim), toonFresh(P.goal)));
+    const T = CONFIG.teams[team];
+    const frame = upright(new THREE.Mesh(polygonRing(face, outer, 2 * rim), toonFresh(T.color)));
     const B = L.band;
     const bandInner = offsetPolygon(outer, B.gap);
-    const band = upright(new THREE.Mesh(polygonRing(bandInner, offsetPolygon(bandInner, 2 * B.tube), 2 * B.tube), toonFresh(CONFIG.teams[team].color)));
+    const band = upright(new THREE.Mesh(polygonRing(bandInner, offsetPolygon(bandInner, 2 * B.tube), 2 * B.tube), toonFresh(T.light)));
     const neon = upright(new THREE.Mesh(
       polygonRing(face, offsetPolygon(face, L.neon.width), 2 * (rim + L.neon.proud)),
       glowMaterial(CONFIG.teams[team].light, L.neon.glow),
@@ -111,8 +115,8 @@ export class Goals {
     const G = L.glow;
     const bottom = Math.min(...outer.map(([, v]) => v));
     const flat = Math.min(...outer.filter(([, v]) => v === bottom).map(([u]) => Math.abs(u))); // half the bottom edge
-    const padMaterial = toonFresh(P.screen);
-    const coneMaterial = unlit(P.goalGlow, { transparent: true, opacity: G.opacity, depthWrite: false, side: THREE.DoubleSide });
+    const padMaterial = toonFresh(T.shade);
+    const coneMaterial = unlit(T.light, { transparent: true, opacity: G.opacity, depthWrite: false, side: THREE.DoubleSide });
     const padGeometry = new THREE.CylinderGeometry(G.radius * 0.6, G.radius * 0.8, G.pad, 8);
     const glowGeometry = new THREE.ConeGeometry(G.radius, G.height, 12, 1, true).translate(0, -G.height / 2, 0);
     for (let k = 0; k < G.count; k++) {
@@ -125,14 +129,58 @@ export class Goals {
       holder.add(pad, glow);
     }
     frame.castShadow = band.castShadow = true;
+    const flags = this.buildFlags(team, outer, upright);
     return {
       group, frame, face: faceMesh, glowMaterial: coneMaterial, goal, leds, neon,
-      teamLight: new THREE.Color(CONFIG.teams[team].light),
-      solids: [frame.material, band.material, padMaterial, neon.material, leds.material],
+      teamColor: new THREE.Color(T.color),
+      teamLight: new THREE.Color(T.light),
+      solids: [frame.material, band.material, padMaterial, neon.material, leds.material, ...flags],
       bottom, flat,
       hang: bottom - G.pad - G.height,  // the lowest point of the glows (below the middle of the face)
       clear: 1, tint: 0, flash: 0, cheer: 0,
     };
+  }
+
+  /**
+   * The team's flags on the top corners of the frame: a pole each and a cloth with the crest, hanging out to the side
+   * and waving (in the vertex shader, goalLook.flags). Returns their materials (they fade with a see-through goal).
+   */
+  buildFlags(team, outer, upright) {
+    const F = L.flags;
+    const T = CONFIG.teams[team];
+    const [w, h] = F.size;
+    const [pw, ph] = [Math.round(w * F.pixels), Math.round(h * F.pixels)];
+    const map = pixelTexture(pw, ph, (g) => {
+      g.fillStyle = T.color;
+      g.fillRect(0, 0, pw, ph);
+      g.fillStyle = T.light;
+      g.fillRect(0, ph - Math.max(1, Math.round(ph / 6)), pw, Math.max(1, Math.round(ph / 6)));
+      const scale = Math.max(1, Math.floor((ph * 0.7) / ICON_PIXELS));
+      paintIcon(g, T.crest, Math.round((pw - ICON_PIXELS * scale) / 2), Math.round((ph - ICON_PIXELS * scale) / 2), scale);
+    });
+    const cloth = toonFresh('#ffffff', { map, side: THREE.DoubleSide });
+    cloth.onBeforeCompile = (shader) => {
+      shader.uniforms.uFlagTime = this.flagTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uFlagTime;')
+        .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+          transformed.z += sin(uv.x * ${(F.ripples * Math.PI * 2).toFixed(3)} - uFlagTime * ${F.speed.toFixed(3)}) * ${F.wave.toFixed(3)} * uv.x;`);
+    };
+    const pole = toonFresh(P.screen);
+    const clothGeometry = new THREE.PlaneGeometry(w, h, 8, 1).translate(w / 2, -h / 2, 0);
+    const poleGeometry = new THREE.CylinderGeometry(F.poleRadius, F.poleRadius, F.pole, 6).translate(0, F.pole / 2, 0);
+    const top = Math.max(...outer.map(([, v]) => v));
+    for (const [u] of outer.filter(([, v]) => v === top)) {
+      const holder = upright(new THREE.Group());
+      const inner = new THREE.Group(); // the cloth hangs outwards from the pole, away from the middle of the goal
+      inner.position.set(u, top, 0);
+      inner.rotation.y = u < 0 ? Math.PI : 0;
+      const flag = new THREE.Mesh(clothGeometry, cloth);
+      flag.position.y = F.pole;
+      inner.add(new THREE.Mesh(poleGeometry, pole), flag);
+      holder.add(inner);
+    }
+    return [cloth, pole];
   }
 
   /**
@@ -239,6 +287,7 @@ export class Goals {
    */
   update(dt, time, shooterTeam, eye = null, focus = null) {
     const G = L.glow;
+    this.flagTime.value = time;
     for (const [team, v] of Object.entries(this.views)) {
       const showFace = !!shooterTeam && team !== shooterTeam;
       const want = focus && this.inTheWay(v, eye, focus) ? SEE.opacity : 1;
@@ -246,7 +295,7 @@ export class Goals {
       if (clear !== v.clear) this.setClear(v, clear);
       v.flash = Math.max(0, v.flash - dt * L.flashFade);
       const k = Math.max(v.tint, v.flash);
-      v.frame.material.color.copy(goalColor).lerp(blockedColor, k);
+      v.frame.material.color.copy(v.teamColor).lerp(blockedFrame, k);
       v.face.visible = showFace;
       if (showFace) {
         v.face.material.color.copy(white).lerp(blockedColor, v.tint);
