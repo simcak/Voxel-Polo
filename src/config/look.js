@@ -72,13 +72,31 @@ export default {
     throw: 0.35,
     catch: 0.3,
     shove: 0.4,
-    walkCycle: 0.55,            // seconds per step pair
     cheer: 2.5,
     spin: 14,                   // rad/s a spun-out rider whirls round at the start (it unwinds to a stop as control returns)
     catchPull: 0.12,            // seconds a caught Comet takes to fly into the hand (drawn only: the catch is at once)
     steer: 10,                  // how fast the handlebars and the rudder follow the turning
     breath: [2.4, 0.035],       // rad/s and radians the chest rises and falls
     lookAround: [0.6, 0.35],    // rad/s and radians a hovering rider looks round
+    // On foot (RiderView): a full stride (two steps) every `stride` m, the body leaning `lean` forward and bobbing
+    // `bounce` m; legs swing `leg`, knees bend `knee`, arms pump `arm` with elbows at `elbow` (radians at full speed,
+    // ground.runSpeed); the run picks up and settles at `follow`.
+    run: { stride: 3, lean: 0.35, bounce: 0.08, leg: 0.95, knee: 1.5, arm: 1.05, elbow: 1.4, twist: 0.15, follow: 8 },
+    // Hanging off the scooter (missiles.stagger): the rider slides `offset` (m: out to the side, down, forward) off the
+    // seat and leans out `roll` radians, struggling (`wobble`: rad/s, radians); slides off and back at `slide`.
+    hang: { offset: [0.5, -0.4, 0.05], roll: 0.55, wobble: [9, 0.1], slide: 10 },
+    // Thrown off (missiles.knock): rider and scooter tumble at `spin` × knock.spin round x, y, z, the rider pulled
+    // `lift` m off the seat (up, back).
+    tumble: { spin: [0.55, 0.2, 1], lift: [0, 0.35, -0.3] },
+    // Lying after a fall: he drops flat at `fall`, gets up through a kneel in the last `getUp` s of ground.dazeTime.
+    // His scooter lies on its side (`roll` degrees, `drop` m lower than upright).
+    fall: 10,
+    getUp: 0.7,
+    lying: { roll: 78, drop: 0.38 },
+    // Climbing back on (ground.mountTime): he steps to the scooter's left, `side` m from the seat, and has it back on
+    // its skids at `lift` of the way, then swings into the saddle; the jets fire up and lift it to the take-off
+    // height from `rise`.
+    mount: { lift: 0.4, rise: 0.8, side: 0.75 },
   },
 
   // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),

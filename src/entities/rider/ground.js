@@ -25,10 +25,10 @@ export const groundPart = {
 
   updateWalk(dt, pitch) {
     const i = this.intent;
-    const speed = G.walkSpeed * (pitch.inWater(this.pos) ? G.waterWalk : 1);
+    const speed = G.runSpeed * (pitch.inWater(this.pos) ? G.waterWalk : 1);
     flat.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(i.throttle).addScaledVector(this.right, i.strafe);
     if (flat.lengthSq() > 1) flat.normalize();
-    this.vel.lerp(flat.multiplyScalar(speed), dampFactor(10, dt));
+    this.vel.lerp(flat.multiplyScalar(speed), dampFactor(G.runGrip, dt));
     this.pos.addScaledVector(this.vel, dt);
     pitch.confine(this.pos, this.vel);
     pitch.clearFlat(this.pos, PH.riderRadius);
