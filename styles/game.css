@@ -36,7 +36,10 @@ body {
 :root { --outline: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink); }
 
 /* ── HUD ─────────────────────────────────────────────────────────────────── */
-.hud { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
+.hud {
+  position: absolute; inset: 0; pointer-events: none; font-size: 14px;
+  --prompt-top: calc(108px + env(safe-area-inset-top, 0px)); /* under the score and the "outside" warning */
+}
 
 .scoreboard {
   position: absolute;
@@ -240,7 +243,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% + 44px);
+  top: calc(var(--prompt-top) + 30px);
   text-align: center;
   font-family: var(--font-display);
   font-size: 30px;
@@ -252,10 +255,12 @@ body {
 .grade[data-quality='bad'] { color: var(--danger); }
 .grade.is-shown { animation: popup 1.4s steps(10) both; }
 
+/* The word to type and the target to click sit high under the score, over the sky: the riders and what is ahead of
+   them stay in sight below. */
 .typing {
   position: absolute;
   left: 50%;
-  top: calc(50% + 48px);
+  top: var(--prompt-top);
   transform: translateX(-50%);
   min-width: 280px;
   padding: 10px 20px 14px;
@@ -358,7 +363,7 @@ body {
 .aim {
   position: absolute;
   left: 50%;
-  top: calc(50% + 48px);
+  top: var(--prompt-top);
   transform: translateX(-50%);
   min-width: 260px;
   padding: 8px 16px 12px;
