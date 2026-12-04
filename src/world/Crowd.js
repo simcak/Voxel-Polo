@@ -139,6 +139,15 @@ export class Crowd {
     this.atlasSize = [canvas.width, canvas.height];
   }
 
+  /** Another language: the mosaics and signs painted again (cards held up now keep their place on the atlas). */
+  retext() {
+    if (!this.fans.length) return;
+    const old = this.texture;
+    this.buildAtlas();
+    this.cards.material.map = this.texture;
+    old.dispose();
+  }
+
   /** UV rectangle (u, v, width, height) of a pixel rectangle of the atlas (the canvas is flipped on upload). */
   uv(x, y, w, h) {
     const [W, H] = this.atlasSize;

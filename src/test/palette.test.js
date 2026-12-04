@@ -1,5 +1,5 @@
 // Text the player reads must stand out from what it is written on: WCAG AA (4.5:1) for every text/background pair the
-// styles use, in both themes of the tips and on the HUD (styles/game.css, variables from src/ui/theme.js).
+// styles use, in both themes of the menus and the tips and on the HUD (styles/game.css, variables from src/ui/theme.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../config.js';
@@ -21,7 +21,7 @@ const contrast = (a, b) => {
 };
 
 /** [text, background] keys of palette.light / palette.dark (--ui-*). */
-const PANEL_PAIRS = [['text', 'surface'], ['textSoft', 'surface'], ['warning', 'surface'], ['focus', 'surface']];
+const PANEL_PAIRS = [['text', 'surface'], ['textSoft', 'surface'], ['warning', 'surface'], ['focus', 'surface'], ['text', 'shade']];
 /** [text, background] keys of the palette used by the HUD and the menus (the same in both themes). */
 const HUD_PAIRS = [['ink', 'paper'], ['paper', 'ink'], ['inkSoft', 'paper'], ['ink', 'paperShade'], ['ink', 'accent'], ['paper', 'alert']];
 

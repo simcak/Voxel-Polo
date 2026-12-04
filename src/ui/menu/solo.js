@@ -15,7 +15,7 @@ export const soloPart = {
     const teamItems = TEAM_IDS.map((id) => ({
       id,
       cls: 'choice--team',
-      html: `<span class="crest" style="--team:${CONFIG.teams[id].color}">${pixelIcon(CONFIG.teams[id].crest, 20)}</span><span>${teamName(id)}</span>`,
+      html: () => `<span class="crest" style="--team:${CONFIG.teams[id].color}">${pixelIcon(CONFIG.teams[id].crest, 20)}</span><span>${teamName(id)}</span>`,
     }));
     this.choices($('[data-team-choices]'), teamItems, (id) => s.team === id, (id) => {
       if (s.rival === id) s.rival = s.team; // swap
@@ -43,7 +43,7 @@ export const soloPart = {
       s.pitchSize = id;
       this.matchChanged(true);
     });
-    this.choices($('[data-daytime-choices]'), Object.entries(CONFIG.daylight.modes).map(([id, m]) => ({ id, cls: 'choice--level', html: `<span>${m.name}</span>` })),
+    this.choices($('[data-daytime-choices]'), Object.entries(CONFIG.daylight.modes).map(([id, m]) => ({ id, cls: 'choice--level', html: () => `<span>${m.name}</span>` })),
       (id) => s.daytime === id, (id) => {
         s.daytime = id;
         this.matchChanged(false);
@@ -69,19 +69,19 @@ export const soloPart = {
     return Object.entries(CONFIG.roles).map(([id, role]) => ({
       id,
       cls: 'choice--role',
-      html: `${pixelIcon(role.icon, 32)}<span class="choice__text"><strong>${role.name}</strong><small>${role.blurb}</small></span>`,
+      html: () => `${pixelIcon(role.icon, 32)}<span class="choice__text"><strong>${role.name}</strong><small>${role.blurb}</small></span>`,
     }));
   },
 
   levelItems() {
-    return Object.entries(CONFIG.ai.levels).map(([id, level]) => ({ id, cls: 'choice--level', html: `<span>${level.name ?? id}</span>` }));
+    return Object.entries(CONFIG.ai.levels).map(([id, level]) => ({ id, cls: 'choice--level', html: () => `<span>${level.name ?? id}</span>` }));
   },
 
   arenaItems() {
-    return Object.entries(CONFIG.arenas).map(([id, arena]) => ({ id, cls: 'choice--level', html: `<span>${arena.name}</span>` }));
+    return Object.entries(CONFIG.arenas).map(([id, arena]) => ({ id, cls: 'choice--level', html: () => `<span>${arena.name}</span>` }));
   },
 
   sizeItems() {
-    return CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: `<span>${size.name}</span>` }));
+    return CONFIG.pitch.sizes.map((size) => ({ id: size.id, cls: 'choice--level', html: () => `<span>${size.name}</span>` }));
   },
 };

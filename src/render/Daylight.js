@@ -16,6 +16,24 @@ const dir = new THREE.Vector3();
 const opposite = new THREE.Vector3();
 const tmp = new THREE.Color();
 
+/** How high the sun stands at `time` of the day (-1 straight down … 1 straight up). */
+const sunHeight = (time) => Math.sin((time - 0.25) * TAU) * Math.cos(D.path.tilt * DEG);
+
+/**
+ * The colours of the sky at `time` (0..1) as CSS: { top, horizon }, blended from CONFIG.daylight.keys like the sky over
+ * an arena (with the palette's day sky). For the pictures of the times of day in the settings.
+ */
+export function skyAt(time) {
+  const keys = D.keys.map((k) => (k.day ? { skyTop: P.skyTop, skyHorizon: P.skyHorizon, ...k } : k)).sort((a, b) => a.sun - b.sun);
+  const height = sunHeight(time);
+  let b = keys.findIndex((k) => k.sun >= height);
+  if (b < 0) b = keys.length - 1;
+  const a = Math.max(0, b - 1);
+  const k = keys[b].sun > keys[a].sun ? Math.min(1, Math.max(0, (height - keys[a].sun) / (keys[b].sun - keys[a].sun))) : 1;
+  const mix = (name) => tmp.set(keys[a][name]).lerp(new THREE.Color(keys[b][name]), k).getStyle();
+  return { top: mix('skyTop'), horizon: mix('skyHorizon') };
+}
+
 /**
  * The sky over an arena at any time of day: the dome with its gradient, the sun and the moon running round on opposite
  * sides of their path, the stars turning with them, and the light, the fog and the background that go with it

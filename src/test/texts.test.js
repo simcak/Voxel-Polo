@@ -36,13 +36,13 @@ test('applyTexts merges in place, so kept references see the new language', () =
   assert.deepEqual(target.list[0], { id: 'a', n: 1, name: 'A' });
 });
 
-test('useLocale switches CONFIG texts and falls back to the default', () => {
+test('useLocale switches CONFIG texts and falls back to the default (English)', () => {
   const texts = CONFIG.ui.texts;
-  assert.equal(useLocale('en'), 'en');
-  assert.equal(texts.go, en.ui.texts.go);
-  assert.equal(CONFIG.roles.striker.name, en.roles.striker.name);
-  assert.equal(useLocale('xx'), CONFIG.locale.default);
+  assert.equal(useLocale('cs'), 'cs');
   assert.equal(texts.go, cs.ui.texts.go);
+  assert.equal(CONFIG.roles.striker.name, cs.roles.striker.name);
+  assert.equal(useLocale('xx'), 'en');
+  assert.equal(texts.go, en.ui.texts.go);
 });
 
 // Texts the player reads live in src/texts/: Czech written straight into the code shows up in English mode.

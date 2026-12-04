@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
+import { CONFIG, useLocale } from '../config.js';
 import { createEvents } from './events.js';
 import { bindFeedback } from './feedback.js';
 import { matchPart } from './game/match.js';
 import { netPart } from './game/net.js';
 import { Input } from './Input.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, localizeName, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
 import { DEG, clamp, smoothstep } from './math.js';
 import { fmt } from './format.js';
@@ -29,6 +29,8 @@ import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { Toasts } from '../ui/Toasts.js';
 import { NameTags } from '../ui/NameTags.js';
+import { applyDomTexts } from '../ui/i18n.js';
+import { slotName } from '../net/protocol.js';
 import { PerfMeter } from '../ui/PerfMeter.js';
 import { teamKit } from '../rules/kits.js';
 
@@ -217,12 +219,29 @@ export class Game {
     this.menus.show('menu');
   }
 
-  /** A new language: every text of the page is built in it, so the page loads again. */
+  /**
+   * A new language: every text of the page is written in it again, the menus, the HUD, the riders' names and the
+   * signs in the arena; the match (or the menu behind it) goes on.
+   */
   switchLocale(locale) {
     if (locale === this.settings.locale) return;
-    this.settings.locale = locale;
+    this.settings.locale = useLocale(locale);
+    localizeName(this.settings);
     saveSettings(this.settings);
-    location.reload();
+    applyDomTexts();
+    this.renameRiders();
+    this.menus.retext();
+    this.hud.retext();
+    this.world?.retext();
+  }
+
+  /** The player and the bots of this page's own match get their names in the language of the page (the server names its own). */
+  renameRiders() {
+    if (this.sim !== this.localSim) return;
+    for (const r of this.ctx.riders) {
+      if (r.controller === 'local') r.name = TX.playerName;
+      else if (r.controller === 'ai') r.name = slotName(r.slot.role, r.slot.index);
+    }
   }
 
   // ── Event wiring ─────────────────────────────────────────────────────────

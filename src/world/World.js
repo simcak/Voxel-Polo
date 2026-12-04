@@ -97,6 +97,12 @@ export class World {
    * The graphics quality (CONFIG.quality.levels): how far the camera and the fog reach, how many fans, stars and
    * pollen are drawn. The city details follow `cityDetail` through update().
    */
+  /** Another language: the fans' cards and the ads are painted again in it. */
+  retext() {
+    this.crowd.retext();
+    this.ads.retext();
+  }
+
   applyQuality(q, camera) {
     this.scene.fog.far = this.fogFar * q.viewFar;
     camera.far = (this.arena.view?.far ?? G.far) * q.viewFar;

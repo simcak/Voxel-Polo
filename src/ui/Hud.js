@@ -87,15 +87,7 @@ export class Hud {
 
   /** Called when a match is built: team names, colours and the player's role card. */
   setup() {
-    const p = this.ctx.player;
-    this.ctx.pitch.teams.forEach((id, i) => {
-      const slot = this.el.slots[i];
-      if (!slot) return;
-      slot.style.setProperty('--team', CONFIG.teams[id].color);
-      slot.querySelector('.scoreboard__name').textContent = teamName(id);
-      slot.querySelector('.swatch').innerHTML = pixelIcon(CONFIG.teams[id].crest, 14);
-      slot.classList.toggle('is-mine', p?.team === id);
-    });
+    this.fillTeams();
     this.el.feed.replaceChildren();
     this.el.popups.replaceChildren();
     this.el.banner.className = 'banner';
@@ -105,6 +97,26 @@ export class Hud {
     this.joystickNoteLeft = 8;
     this.markers.forEach((m) => m.remove());
     this.markers.clear();
+    this.roleCard();
+  }
+
+  fillTeams() {
+    const p = this.ctx.player;
+    this.ctx.pitch.teams.forEach((id, i) => {
+      const slot = this.el.slots[i];
+      if (!slot) return;
+      slot.style.setProperty('--team', CONFIG.teams[id].color);
+      slot.querySelector('.scoreboard__name').textContent = teamName(id);
+      slot.querySelector('.swatch').innerHTML = pixelIcon(CONFIG.teams[id].crest, 14);
+      slot.classList.toggle('is-mine', p?.team === id);
+    });
+  }
+
+  /** Another language in the middle of a match: what the HUD wrote once (the rest is written as it happens). */
+  retext() {
+    this.el.look.textContent = TX.look;
+    if (!this.ctx.pitch) return;
+    this.fillTeams();
     this.roleCard();
   }
 

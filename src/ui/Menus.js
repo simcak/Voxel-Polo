@@ -6,9 +6,11 @@ import { garagePart } from './menu/garage.js';
 import { lanPart } from './menu/lan.js';
 import { onlinePart } from './menu/online.js';
 import { soloPart } from './menu/solo.js';
+import { watchFlyCode } from './secretCode.js';
 
 const TX = CONFIG.ui.texts;
 const MENU = CONFIG.ui.menu;
+const WIDE = ['garage', 'settings']; // pages that spread out
 
 /**
  * The main menu (the modes SOLO, LAN and ONLINE, then the page of one; the settings, how to play), the pause screen and
@@ -32,12 +34,14 @@ export class Menus {
     this.buildEnd();
     this.buildHelp();
     this.buildGuides();
+    watchFlyCode(game);
   }
 
   show(name) {
     for (const [key, node] of Object.entries(this.screens)) node.hidden = key !== name;
     const home = { menu: '[data-menu-settings]', pause: '[data-pause-settings]' }[name];
     if (home) this.settingsPanel.mountIn(this.$(home));
+    this.shown = name;
     if (name === 'menu') {
       this.renderNet();
       this.focusMenu(); // the page of a mode hides the mode buttons, so not the first [data-autofocus]
@@ -65,18 +69,12 @@ export class Menus {
 
   buildMenu() {
     const $ = this.$;
-    $('[data-title]').textContent = CONFIG.meta.title;
-    $('[data-tagline]').textContent = CONFIG.meta.tagline;
+    this.fillMenu();
     for (const b of this.screens.menu.querySelectorAll('[data-mode]')) {
       b.addEventListener('click', () => {
         this.game.sfx.play('click');
         this.setMode(b.dataset.mode);
       });
-    }
-    const server = !!this.game.net;
-    for (const mode of ['lan', 'online']) {
-      $(`[data-mode="${mode}"]`).disabled = !server;
-      if (!server) $(`[data-${mode}-sub]`).textContent = this.game.netSource.kind === 'web' ? MENU.webOff : MENU.serverOff;
     }
     $('[data-back]').addEventListener('click', () => {
       this.game.sfx.play('click');
@@ -96,6 +94,34 @@ export class Menus {
     this.updatePage();
   }
 
+  /** The texts of the main menu the page cannot fill by itself (data-text): the title, LAN and ONLINE without a server. */
+  fillMenu() {
+    const $ = this.$;
+    $('[data-title]').textContent = CONFIG.meta.title;
+    $('[data-tagline]').textContent = CONFIG.meta.tagline;
+    const server = !!this.game.net;
+    for (const mode of ['lan', 'online']) {
+      $(`[data-mode="${mode}"]`).disabled = !server;
+      if (!server) $(`[data-${mode}-sub]`).textContent = this.game.netSource.kind === 'web' ? MENU.webOff : MENU.serverOff;
+    }
+    $('[data-page-title]').textContent = MENU[`${this.mode}Title`] ?? '';
+  }
+
+  /**
+   * The page in another language (Game.switchLocale): every text built by the menus again, nothing else changes. The
+   * texts of the page itself (data-text) are filled by applyDomTexts.
+   */
+  retext() {
+    this.fillMenu();
+    this.buildHelp();
+    this.buildGuides();
+    this.retextGarage();
+    this.settingsPanel.build();
+    if (this.shown === 'pause') this.fillPauseGuide();
+    if (this.shown) this.show(this.shown);
+    this.refreshChoices();
+  }
+
   /** Switches the main menu between the mode picker ('home') and the page of a mode (LAN joins its lobby). */
   setMode(mode) {
     if (mode === this.mode) return;
@@ -108,8 +134,9 @@ export class Menus {
     if (mode === 'online') this.game.openOnline();
     if (mode === 'garage') this.openGarage();
     $('[data-page-title]').textContent = MENU[`${mode}Title`] ?? '';
-    this.screens.menu.querySelector('.menu').classList.toggle('is-wide', mode === 'garage'); // the garage spreads out
+    this.screens.menu.querySelector('.menu').classList.toggle('is-wide', WIDE.includes(mode)); // the garage and the settings spread out
     this.refreshChoices();
+    if (mode === 'settings') this.settingsPanel.refresh();
     this.renderNet();
     this.focusMenu();
     this.screens.menu.querySelector('.menu').scrollTop = 0;
@@ -157,6 +184,11 @@ export class Menus {
 
   /** The pause screen with the guide of the role played. */
   showPause() {
+    this.fillPauseGuide();
+    this.show('pause');
+  }
+
+  fillPauseGuide() {
     const role = this.game.ctx.player?.role;
     const guide = !!CONFIG.roles[role];
     this.$('[data-guide-box]').hidden = !guide;
@@ -164,7 +196,6 @@ export class Menus {
       this.$('[data-guide-title]').textContent = fmt(TX.guideTitle, { role: CONFIG.roles[role].name });
       this.$('[data-guide]').replaceChildren(this.guide(role, false));
     }
-    this.show('pause');
   }
 
   buildHelp() {

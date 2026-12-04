@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, TEXTS } from '../config.js';
 import { TEAM_IDS } from '../world/Pitch.js';
 import { SKIN_IDS } from '../rules/kits.js';
 import { STOCK, normalizeLoadout } from '../rules/gear.js';
@@ -53,7 +53,13 @@ export function loadSettings() {
   if (!CONFIG.locale.available.includes(s.locale)) s.locale = base.locale;
   if (!CONFIG.ui.fontScale.steps.includes(s.fontScale)) s.fontScale = base.fontScale;
   if (!CONFIG.ui.themes.list.includes(s.theme)) s.theme = base.theme;
+  localizeName(s);
   return s;
+}
+
+/** A nickname nobody picked (the default of some language) follows the language of the page. */
+export function localizeName(settings) {
+  if (Object.values(TEXTS).some((t) => t.ui.defaultName === settings.name)) settings.name = CONFIG.ui.defaultName;
 }
 
 export function saveSettings(settings) {

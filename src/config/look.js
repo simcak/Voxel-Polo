@@ -239,9 +239,10 @@ export default {
     accent: '#f2b33d',
     danger: '#e5534b',
     alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
-    // The tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA contrast against `surface`.
-    light: { surface: '#fffaf0', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
-    dark: { surface: '#1f1d2b', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
+    // The menus, the pause and the tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA
+    // contrast against `surface` and `shade` (buttons, frames of tiles); the HUD over the game stays as it is.
+    light: { surface: '#fffaf0', shade: '#efe3cc', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
+    dark: { surface: '#1f1d2b', shade: '#36334a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
   },
 
   audio: {
@@ -262,7 +263,7 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    flyCode: 'iddqd',           // typed on the end screen of an arena with a city: a free flight round it (a secret)
+    flyCode: 'iddqd',           // typed on the end screen, the SOLO page or a paused SOLO match of an arena with a city: a free flight round it (a secret)
     // The map of the city on the HUD in free flight: one picture of the whole map at `metresPerPixel`, its ground
     // sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per `hillStep` metres, at most
     // `hillShadeMax`). It shows `radius` metres round you on `size` px, north up (its letter `northSize` px, bold). Its own high-contrast colours, the same in every city: ground and town darker than the

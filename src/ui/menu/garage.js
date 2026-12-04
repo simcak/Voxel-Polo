@@ -29,7 +29,8 @@ export const garagePart = {
     this.garageStep = 0;
     $('[data-garage-prev]').addEventListener('click', () => this.garageGo(this.garageStep - 1));
     $('[data-garage-next]').addEventListener('click', () => this.garageGo(this.garageStep + 1));
-    this.stepButtons = STEPS.map((step, i) => el('button', { type: 'button', class: 'garage__step', onclick: () => this.garageGo(i) }, `${i + 1} ${GT.steps[step]}`));
+    this.stepButtons = STEPS.map((step, i) => el('button', { type: 'button', class: 'garage__step', onclick: () => this.garageGo(i) }));
+    this.retextGarage();
     $('[data-garage-steps]').replaceChildren(...this.stepButtons.map((b) => el('li', {}, b)));
     const tiles = $('[data-garage-tiles]');
     tiles.addEventListener('keydown', (e) => this.tileKeys(e));
@@ -39,6 +40,11 @@ export const garagePart = {
       e.stopPropagation();
       this.garageGo(this.garageStep - 1);
     });
+  },
+
+  /** The names of the steps, in the language of the page. */
+  retextGarage() {
+    this.stepButtons.forEach((b, i) => (b.textContent = `${i + 1} ${GT.steps[STEPS[i]]}`));
   },
 
   openGarage() {

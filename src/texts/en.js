@@ -66,12 +66,12 @@ export default {
   },
   quality: {
     levels: [
-      { name: 'Low', about: 'Half resolution, a shorter view, fewer fans and particles. For slow computers.' },
-      { name: 'Medium', about: 'Three quarters of the resolution, plain cities, a shorter view.' },
-      { name: 'High', about: 'Full resolution (sharper on fine screens), windows and doors of the houses around you.' },
-      { name: 'Ultra', about: 'The sharpest picture, city details far out, the longest view and other players from afar.' },
+      { name: 'Low', about: 'For laptops and older computers: smooth play first.' },
+      { name: 'Medium', about: 'A good balance for most computers.' },
+      { name: 'High', about: 'A sharp picture for a gaming computer.' },
+      { name: 'Ultra', about: 'Everything at full: for a strong graphics card.' },
     ],
-    auto: { name: 'Auto', about: 'The game picks the level by itself from how smoothly it runs.' },
+    auto: { name: 'Auto', about: 'Picks the level by how smoothly the game runs on this computer.' },
   },
   arenas: {
     meadow: { name: 'Meadow' },
@@ -365,7 +365,8 @@ export default {
       solo: 'Solo', soloSub: 'You and bots', lan: 'LAN', lanSub: 'Friends on your network', online: 'Online', onlineSub: 'A quick match with anyone',
       serverOff: 'Needs a server (npm run lan)', webOff: 'Coming soon · play Solo for now', back: 'Back', soloTitle: 'Solo',
       yourTeam: 'Your team', rivalTeam: 'Rival team', yourRole: 'Your role', bots: 'Bots', arena: 'Arena', pitch: 'Pitch', play: 'Play',
-      settings: 'Settings', howto: 'How to play', touchNote: 'Voxel Polo is made for keyboard and mouse.',
+      settings: 'Settings', settingsSub: 'Graphics, sound, colours and language', settingsTitle: 'Settings',
+      howto: 'How to play', touchNote: 'Voxel Polo is made for keyboard and mouse.',
     },
     hud: { boost: 'Boost', power: 'Power', clickTarget: 'Click your target', slowed: 'Slowed', cruise: 'Cruise · {key}' },
     // Tips shown once when the game notices a problem.
@@ -419,9 +420,17 @@ export default {
     },
     settings: {
       sensitivity: 'Mouse sensitivity', invert: 'Invert mouse Y', volume: 'Volume', quality: 'Graphics quality', daytime: 'Time of day',
-      fontSize: 'Text size', theme: 'Colours', language: 'Language', languageNote: 'A new language reloads the game.',
+      fontSize: 'Text size', theme: 'Colours', language: 'Language',
+      groups: { controls: 'Controls and sound', graphics: 'Graphics', daytime: 'Time of day', look: 'Look', language: 'Language' },
       themes: { auto: 'System', light: 'Light', dark: 'Dark' },
       languages: { cs: 'Čeština', en: 'English' },
+      fontSizes: ['Small', 'Normal', 'Large', 'Largest'],
+      daytimeNet: 'In a match on the server everybody shares the sky of the host.',
+      // What a quality level does, from its numbers (CONFIG.quality.levels).
+      chips: {
+        scale: 'Resolution {n} %', shadows: 'Real shadows', noShadows: 'No shadows', bloom: 'Glowing lights', noBloom: 'No glow',
+        smooth: 'Smooth edges', view: 'View {n} %', crowd: 'Fans {n} %', city: 'Detailed houses', now: 'Now: {level}',
+      },
     },
     error: {
       title: 'WebGL is not available',
