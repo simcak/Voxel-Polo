@@ -41,6 +41,11 @@ Zprávy jsou JSON ve tvaru `{ t, …payload }`. Jejich jména jsou `MSG` v `src/
   - `snap` nese hodiny serveru `st` (sekundy kroků simulace, na milisekundy). Stránka podle nich kreslí ostatní
     jezdce v rytmu serveru, takže zpožděný nebo slepený paket jimi necukne (`net/Mirror.js`, `syncClock`). Stránka
     bez `st` (starý server) je časuje podle příchodu.
+  - Jezdec (`packRider` v `src/net/protocol.js`) nese i `stagger` (jak daleko má zasažený ještě do sedla, znaménko je
+    strana, ze které visí) a bit `tumbling` (padá se skútrem k zemi). Obojí určuje server (`missileHit`) a vlastníkovi
+    to pošle jako efekt `staggerBy` nebo `knockOff`. Hráč šplhá psaním u sebe; server od jeho `state` přijme kratší
+    zbytek nejvýš tak rychle, jak dovolí `missiles.stagger.minTime` (`MatchHost.takeClimb`). `tumbling` skončí, když
+    stránka pošle, že jezdec leží (`mode: down`).
 
 ## Veřejný server
 
