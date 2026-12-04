@@ -28,7 +28,7 @@ export const TEXTS = { cs, en };
 
 export const CONFIG = {
   // Languages of the game: one per file of src/texts/. The player picks one in the settings.
-  locale: { default: 'cs', available: Object.keys(TEXTS) },
+  locale: { default: 'en', available: Object.keys(TEXTS) },
   ...match,
   ...flight,
   ...balls,

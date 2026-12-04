@@ -11,6 +11,11 @@ body {
 }
 .app { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .stage { position: absolute; inset: 0; background: linear-gradient(var(--sky-top), var(--sky-horizon)); }
+/* The lowest quality draws without PostFX (render/PostFX.js): this dark rim stands in for the grade's vignette. */
+.stage.is-direct::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / var(--vignette)) 100%);
+}
 .stage__canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; outline: none; cursor: crosshair; }
 [hidden] { display: none !important; }
 
@@ -31,7 +36,10 @@ body {
 :root { --outline: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink); }
 
 /* ── HUD ─────────────────────────────────────────────────────────────────── */
-.hud { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
+.hud {
+  position: absolute; inset: 0; pointer-events: none; font-size: 14px;
+  --prompt-top: calc(66px + env(safe-area-inset-top, 0px)); /* right under the score */
+}
 
 .scoreboard {
   position: absolute;
@@ -235,7 +243,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% + 44px);
+  top: calc(var(--prompt-top) + 30px);
   text-align: center;
   font-family: var(--font-display);
   font-size: 30px;
@@ -247,10 +255,12 @@ body {
 .grade[data-quality='bad'] { color: var(--danger); }
 .grade.is-shown { animation: popup 1.4s steps(10) both; }
 
+/* The word to type and the target to click sit high under the score, over the sky: the riders and what is ahead of
+   them stay in sight below. */
 .typing {
   position: absolute;
   left: 50%;
-  top: calc(50% + 48px);
+  top: var(--prompt-top);
   transform: translateX(-50%);
   min-width: 280px;
   padding: 10px 20px 14px;
@@ -294,9 +304,7 @@ body {
   position: absolute;
   right: 20px;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  width: auto;              /* the map is drawn to scale: its width follows the pitch */
-  height: 132px;
-  image-rendering: pixelated;
+  height: 132px;            /* the map is drawn to scale: its width follows the pitch (ui/Minimap.js) */
 }
 
 .vignette {
@@ -355,7 +363,7 @@ body {
 .aim {
   position: absolute;
   left: 50%;
-  top: calc(50% + 48px);
+  top: var(--prompt-top);
   transform: translateX(-50%);
   min-width: 260px;
   padding: 8px 16px 12px;
@@ -399,7 +407,7 @@ body {
 }
 
 /* ── Screens ─────────────────────────────────────────────────────────────── */
-.screen { position: absolute; inset: 0; display: flex; align-items: center; padding: 16px; overflow-y: auto; }
+.screen { position: absolute; inset: 0; display: flex; align-items: center; padding: 16px; overflow-y: auto; color: var(--ink); }
 .screen--menu { justify-content: flex-start; padding-left: clamp(16px, 5vw, 72px); }
 .screen--center { justify-content: center; background: color-mix(in srgb, var(--paper) 45%, transparent); }
 .menu {
@@ -510,14 +518,66 @@ body {
 .touch-note { display: none; margin: 0; font-size: var(--fs-small); color: var(--ink-soft); }
 @media (pointer: coarse) { .touch-note { display: block; } }
 
-.settings { display: flex; flex-direction: column; gap: 12px; }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-base); }
-.setting input[type='range'] { width: 170px; accent-color: var(--ink); }
-.setting--check { justify-content: flex-start; }
-.setting--check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
-.setting--choices { flex-direction: column; align-items: stretch; gap: 6px; }
-.setting--choices .choices { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+/* Settings (src/ui/SettingsPanel.js): cards of tiles in two columns, one below the other on a narrow screen. */
+.settings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.settings__column { display: flex; flex-direction: column; gap: 14px; flex: 1 1 300px; min-width: 0; }
+.settings__card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px 14px; background: var(--paper); box-shadow: inset 0 0 0 3px var(--paper-shade); }
+.settings__heading { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-display); font-size: 13px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
+.settings__label { margin: 2px 0 -4px; font-size: var(--fs-small); color: var(--ink-soft); }
+.settings__rows { display: flex; flex-direction: column; gap: 10px; }
+.settings__tiles { gap: 8px; }
+.settings__tiles--quality { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.settings__tiles--quality .choice { flex-direction: column; align-items: flex-start; gap: 2px; }
+.settings__tiles--quality strong { font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: uppercase; }
+.settings__tiles--quality small { font-size: 12px; line-height: 1.3; color: var(--ink-soft); }
+.settings__tiles--sky { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.settings__tiles--theme, .settings__tiles--font { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.settings__tiles--language { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings__chip { padding: 3px 8px; background: var(--paper-shade); color: var(--ink); font-size: 12px; }
+.choice--sky {
+  flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 76px; padding: 8px 4px 6px; text-align: center;
+  background: linear-gradient(var(--sky-b), var(--sky-a)); font-size: 12px;
+}
+.choice--sky span { padding: 1px 4px; background: color-mix(in srgb, var(--paper) 85%, transparent); color: var(--ink); }
+.choice--sky .px-icon { margin-bottom: auto; }
+.choice--sky[aria-pressed='true'] { background: linear-gradient(var(--sky-b), var(--sky-a)); box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper); }
+.choice--theme, .choice--font, .choice--language { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; text-align: center; font-size: 13px; }
+.theme-sample { display: flex; width: 100%; height: 30px; font-weight: 700; box-shadow: 0 0 0 2px var(--ink-soft); }
+.theme-sample i { display: grid; flex: 1; place-items: center; font-style: normal; background: var(--s1); color: var(--t1); }
+.theme-sample i + i { background: var(--s2); color: var(--t2); }
+.font-sample { display: grid; place-items: end center; height: 30px; font-weight: 700; line-height: 1; }
+.choice--language { flex-direction: row; gap: 10px; }
+.flag { flex: none; box-shadow: 0 0 0 2px var(--ink); }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; font-size: var(--fs-base); }
+.setting--range { grid-template-columns: minmax(0, 1fr) 3.5em; }
+.setting--range span { grid-column: 1 / -1; }
+.setting input[type='range'] { width: 100%; accent-color: var(--ink); }
+.setting__value { font-family: var(--font-display); font-size: 12px; text-align: right; }
+.setting--check { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
+.switch { appearance: none; position: relative; width: 44px; height: 24px; margin: 0; background: var(--paper-shade); box-shadow: inset 0 0 0 2px var(--ink); cursor: pointer; }
+.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; background: var(--ink); transition: transform 0.15s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(20px); }
+.switch:focus-visible { outline: 3px dashed var(--ink); outline-offset: 3px; }
 .setting__note { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-soft); }
+
+/* The pause: what to do and how to play on the left, the settings beside it. */
+.menu--pause { flex-direction: row; align-items: flex-start; gap: 20px; width: min(1120px, 100%); }
+.pause__side { display: flex; flex-direction: column; gap: 14px; flex: 0 0 250px; }
+.pause__settings { flex: 1; min-width: 0; }
+.actions--stack { flex-direction: column; }
+.actions--stack .btn { flex: none; }
+@media (max-width: 980px) {
+  .menu--pause { flex-direction: column; align-items: stretch; }
+  .pause__side { flex: none; }
+}
+
+/* The dark colours (settings → Colours) for the menus and the pause; the HUD over the game keeps its own. */
+[data-theme='dark'] .screen {
+  --paper: var(--ui-surface); --paper-shade: var(--ui-shade); --ink: var(--ui-text); --ink-soft: var(--ui-text-soft);
+}
+.btn--primary { color: var(--on-accent); }
 
 .screen__title { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; }
 
@@ -605,6 +665,11 @@ body {
    A legible font (--font-read) at --fs-* sizes (× the player's font scale) and the light or dark reading colours
    (--ui-*, see palette.light / palette.dark). */
 .icon { display: inline-flex; flex: none; }
+/* The performance meter (?perf in the address, ui/PerfMeter.js). */
+.perf {
+  position: absolute; top: 8px; left: 8px; z-index: 40; margin: 0; padding: 6px 8px; pointer-events: none;
+  background: rgb(0 0 0 / 0.6); color: #fff; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace;
+}
 .toasts { position: absolute; top: 80px; right: 16px; z-index: 25; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100% - 32px)); pointer-events: none; }
 .toast {
   display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; pointer-events: auto;

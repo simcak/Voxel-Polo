@@ -43,17 +43,19 @@ export class TypingChallenge {
   }
 
   /**
-   * kind: 'pass' | 'shot' | 'load'. The word comes from `length` ([min, max] letters) or else from a `distance`.
-   * onDone(quality, { reason: 'done' | 'timeout', speed01 }).
+   * kind: 'pass' | 'shot' | 'load' | 'climb'. The word comes from `length` ([min, max] letters) or else from a
+   * `distance`. `limit`: seconds to type it (default: typing.timeLimit + perLetter per letter; Infinity: until
+   * cancelled). onKey(typed, length) after every right letter; onDone(quality, { reason: 'done' | 'timeout', speed01 }).
    */
-  start({ distance = 0, length = null, kind, label = '', onDone }) {
+  start({ distance = 0, length = null, kind, label = '', limit = null, onKey = null, onDone }) {
     this.word = length ? wordOf(length[0], length[1], this.previous) : wordFor(distance, this.previous);
     this.previous = this.word;
     this.kind = kind;
     this.index = 0;
     this.errors = 0;
     this.elapsed = 0;
-    this.limit = T.timeLimit + this.word.length * T.perLetter;
+    this.limit = limit ?? T.timeLimit + this.word.length * T.perLetter;
+    this.onKey = onKey;
     this.onDone = onDone;
     this.active = true;
     this.input.setTextHandler((ch) => this.type(ch));
@@ -65,6 +67,7 @@ export class TypingChallenge {
     if (ch.toLowerCase() === this.word[this.index]) {
       this.index++;
       this.events.emit('typing:key', { index: this.index, correct: true });
+      this.onKey?.(this.index, this.word.length);
       if (this.index >= this.word.length) this.finish('done');
       return;
     }

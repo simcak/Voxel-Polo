@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
+import { CONFIG, useLocale } from '../config.js';
 import { createEvents } from './events.js';
 import { bindFeedback } from './feedback.js';
 import { matchPart } from './game/match.js';
 import { netPart } from './game/net.js';
 import { Input } from './Input.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, localizeName, saveSettings } from './settings.js';
 import { DayClock } from './DayClock.js';
 import { DEG, clamp, smoothstep } from './math.js';
 import { fmt } from './format.js';
 import { Simulation } from './Simulation.js';
 import { Renderer } from '../render/Renderer.js';
-import { Quality } from '../render/Quality.js';
+import { Quality, gpuName } from '../render/Quality.js';
 import { CameraRig } from '../render/CameraRig.js';
 import { Effects } from '../render/Effects.js';
 import { Trails } from '../render/Trails.js';
@@ -29,6 +29,9 @@ import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { Toasts } from '../ui/Toasts.js';
 import { NameTags } from '../ui/NameTags.js';
+import { applyDomTexts } from '../ui/i18n.js';
+import { slotName } from '../net/protocol.js';
+import { PerfMeter } from '../ui/PerfMeter.js';
 import { teamKit } from '../rules/kits.js';
 
 const F = CONFIG.flight;
@@ -62,7 +65,7 @@ export class Game {
     this.cameraRig = new CameraRig(this.renderer.camera);
     this.sfx = new Sfx(this.settings.volume);
     this.dayClock = new DayClock(this.settings.daytime);
-    this.quality = new Quality();
+    this.quality = new Quality(gpuName(this.renderer.renderer.getContext()));
     this.views = new Map();
     this.world = null;
 
@@ -90,6 +93,7 @@ export class Game {
     this.menus = new Menus(root, this);
     this.toasts = new Toasts(root, this);
     this.nameTags = new NameTags(root);
+    this.perf = new PerfMeter(root, this.renderer.renderer);
     this.ui = 'menu';
     this.mode = 'solo';                   // the kind of the match being played or just over: 'solo' | 'lan' | 'online'
     this.lastCount = null;
@@ -215,12 +219,29 @@ export class Game {
     this.menus.show('menu');
   }
 
-  /** A new language: every text of the page is built in it, so the page loads again. */
+  /**
+   * A new language: every text of the page is written in it again, the menus, the HUD, the riders' names and the
+   * signs in the arena; the match (or the menu behind it) goes on.
+   */
   switchLocale(locale) {
     if (locale === this.settings.locale) return;
-    this.settings.locale = locale;
+    this.settings.locale = useLocale(locale);
+    localizeName(this.settings);
     saveSettings(this.settings);
-    location.reload();
+    applyDomTexts();
+    this.renameRiders();
+    this.menus.retext();
+    this.hud.retext();
+    this.world?.retext();
+  }
+
+  /** The player and the bots of this page's own match get their names in the language of the page (the server names its own). */
+  renameRiders() {
+    if (this.sim !== this.localSim) return;
+    for (const r of this.ctx.riders) {
+      if (r.controller === 'local') r.name = TX.playerName;
+      else if (r.controller === 'ai') r.name = slotName(r.slot.role, r.slot.index);
+    }
   }
 
   // ── Event wiring ─────────────────────────────────────────────────────────
@@ -269,15 +290,20 @@ export class Game {
 
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
-    const realDt = Math.min(G.maxFrameStep, Math.max(0, (now - this.last) / 1000));
+    const interval = now - this.last;
+    const realDt = Math.min(G.maxFrameStep, Math.max(0, interval / 1000));
     this.last = now;
+    const start = performance.now();
+    this.perf.begin();
     this.tick(realDt);
+    this.perf.end(interval, performance.now() - start, this.shownQuality?.id);
     this.input.endFrame();
   }
 
   /** In this page only: optional slow motion while typing (a match of the server never slows down for one player). */
   typingScale() {
-    return this.ctx.typing.active && CONFIG.typing.slowMo < 1 && this.sim === this.localSim ? CONFIG.typing.slowMo : 1;
+    const typed = this.ctx.typing.active && this.ctx.typing.kind !== 'climb'; // climbing back on is no time to slow down
+    return typed && CONFIG.typing.slowMo < 1 && this.sim === this.localSim ? CONFIG.typing.slowMo : 1;
   }
 
   tick(realDt) {
@@ -323,6 +349,7 @@ export class Game {
         focus: own?.pos ?? null,
         detail: quality.cityDetail,
         roam: sim.phase === 'roam',
+        ball: ctx.comet.dead ? null : ctx.comet.pos,
       });
       this.effects.update(realDt * sim.timeScale(), flying ? speed : 0, flying ? speed01 : 0);
       // Real shadows cover a square round what the camera looks at.
@@ -396,9 +423,9 @@ export class Game {
     const { ctx, effects } = this;
     const sparks = CONFIG.drift.sparkColors;
     const T = CONFIG.feedback.trails;
-    const far = this.farDistance();
+    const far = this.farDistance() * (this.shownQuality?.riderLod ?? 1);
     for (const r of ctx.riders) {
-      this.views.get(r)?.update(r, ctx, ctx.time, dt, far);
+      this.views.get(r)?.update(r, ctx, ctx.time, dt, r === ctx.player ? Infinity : far);
       const tail = () => this.exhaust(r, trailPos);
       if (r.drift.active) {
         if (r.drift.stage > 0) Math.random() < T.sparkChance && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);
@@ -410,7 +437,7 @@ export class Game {
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
         effects.trail(r.pos, teamKit(r.team).light, T.bench, true); // sent off: on the way to the bench
       }
-      if ((r.mode === 'down' || r.anim.spin > 0) && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars
+      if ((r.mode === 'down' || r.tumbling || r.anim.spin > 0) && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
         effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], CONFIG.feedback.bursts.splash);
       }

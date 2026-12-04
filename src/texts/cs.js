@@ -67,12 +67,12 @@ export default {
   },
   quality: {
     levels: [
-      { name: 'Nízká', about: 'Poloviční rozlišení, kratší dohled, méně fanoušků a částic. Pro slabé počítače.' },
-      { name: 'Střední', about: 'Tři čtvrtiny rozlišení, města bez detailů, kratší dohled.' },
-      { name: 'Vysoká', about: 'Plné rozlišení (ostřejší na jemných displejích), okna a dveře domů kolem tebe.' },
-      { name: 'Ultra', about: 'Nejostřejší obraz, detaily měst do dálky, nejdelší dohled a ostatní hráči zdaleka.' },
+      { name: 'Nízká', about: 'Pro notebooky a starší počítače: hlavně plynulost.' },
+      { name: 'Střední', about: 'Dobrý kompromis pro většinu počítačů.' },
+      { name: 'Vysoká', about: 'Ostrý obraz pro herní počítač.' },
+      { name: 'Ultra', about: 'Všechno naplno: pro silnou grafickou kartu.' },
     ],
-    auto: { name: 'Auto', about: 'Hra si úroveň volí sama podle plynulosti.' },
+    auto: { name: 'Auto', about: 'Úroveň volí podle toho, jak plynule hra na tomhle počítači běží.' },
   },
   arenas: {
     meadow: { name: 'Louka' },
@@ -233,6 +233,8 @@ export default {
       target: 'Brána',
       typePass: 'Napiš slovo a přihraj: {name}',
       typeLoad: 'Napiš slovo a nabij střelu',
+      typeClimb: 'Napiš slovo a vyšplhej zpátky do sedla',
+      climbed: 'ZPÁTKY V SEDLE!',
       loaded: 'STŘELA NABITA · {grade}',
       beaconLost: 'MAJÁK ZTRACEN',
       needMissile: 'Nemáš nabito · leť do majáku',
@@ -256,6 +258,9 @@ export default {
       autoPass: 'AUTOMATICKÁ PŘIHRÁVKA',
       benched: 'Zpátky ve hře!',
       hitConfirm: 'ZÁSAH · {name}',
+      knockedOff: 'SHOZEN ZE SKÚTRU · {name}',
+      loadStopped: 'NABÍJENÍ PŘERUŠENO · {name}',
+      knockedOffBy: 'SHODIL TĚ {name}',
       ramConfirm: 'NÁRAZ · {name}',
       hitBy: 'ZÁSAH OD {name}',
       rammedBy: 'NÁRAZ OD {name}',
@@ -275,6 +280,7 @@ export default {
     },
     hints: {
       stunned: 'Omráčen!',
+      staggered: 'Visíš ze skútru! Napiš slovo a vyšplhej zpátky',
       fallen: 'Spadl jsi! Dojdi ke skútru · W A S D + myš',
       mount: 'Nasedáš…',
       bench: 'Vyloučen za faul · zpět za {seconds} s',
@@ -359,7 +365,7 @@ export default {
       solo: 'Sólo', soloSub: 'Ty a boti', lan: 'LAN', lanSub: 'Kamarádi ve tvé síti', online: 'Online', onlineSub: 'Rychlý zápas s kýmkoli',
       serverOff: 'Potřebuje server (npm run lan)', webOff: 'Brzy · teď hraj Sólo', back: 'Zpět', soloTitle: 'Sólo',
       yourTeam: 'Tvůj tým', rivalTeam: 'Soupeř', yourRole: 'Tvoje role', bots: 'Boti', arena: 'Aréna', pitch: 'Hřiště', play: 'Hrát',
-      settings: 'Nastavení', howto: 'Jak hrát', touchNote: 'Voxel Polo je dělané pro klávesnici a myš.',
+      settings: 'Nastavení', settingsSub: 'Grafika, zvuk, barvy a jazyk', settingsTitle: 'Nastavení', howto: 'Jak hrát', touchNote: 'Voxel Polo je dělané pro klávesnici a myš.',
     },
     hud: { boost: 'Boost', power: 'Síla', clickTarget: 'Klikni na cíl', slowed: 'Zpomalený', cruise: 'Tempomat · {key}' },
     // Tips shown once when the game notices a problem.
@@ -413,9 +419,17 @@ export default {
     },
     settings: {
       sensitivity: 'Citlivost myši', invert: 'Obrátit osu Y myši', volume: 'Hlasitost', quality: 'Kvalita grafiky', daytime: 'Denní doba',
-      fontSize: 'Velikost písma', theme: 'Barvy', language: 'Jazyk', languageNote: 'Nový jazyk hru znovu načte.',
+      fontSize: 'Velikost písma', theme: 'Barvy', language: 'Jazyk',
+      groups: { controls: 'Ovládání a zvuk', graphics: 'Grafika', daytime: 'Denní doba', look: 'Vzhled', language: 'Jazyk' },
       themes: { auto: 'Podle systému', light: 'Světlé', dark: 'Tmavé' },
       languages: { cs: 'Čeština', en: 'English' },
+      fontSizes: ['Malé', 'Normální', 'Velké', 'Největší'],
+      daytimeNet: 'V zápase na serveru mají všichni oblohu hostitele.',
+      // Co úroveň kvality dělá, z jejích čísel (CONFIG.quality.levels).
+      chips: {
+        scale: 'Rozlišení {n} %', shadows: 'Skutečné stíny', noShadows: 'Bez stínů', bloom: 'Zářící světla', noBloom: 'Bez záře',
+        smooth: 'Vyhlazené hrany', view: 'Dohled {n} %', crowd: 'Diváci {n} %', city: 'Detailní domy', now: 'Teď: {level}',
+      },
     },
     error: {
       title: 'WebGL není k dispozici',
@@ -426,6 +440,7 @@ export default {
       Space: 'Mezerník', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
       ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', mouse: 'Myš', buttons: ['LTM', 'STM', 'PTM'],
     },
+    perf: { fps: 'sn./s', frame: 'snímek', cpu: 'cpu', calls: 'volání', triangles: 'trojúhelníky', quality: 'kvalita' },
     toasts: { close: 'Zavřít' },
     defaultName: 'Hráč',
   },

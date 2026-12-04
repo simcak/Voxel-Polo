@@ -80,8 +80,9 @@
         <button type="button" class="mode" data-mode="lan"><strong data-text="menu.lan"></strong><small data-lan-sub data-text="menu.lanSub"></small></button>
         <button type="button" class="mode" data-mode="online"><strong data-text="menu.online"></strong><small data-online-sub data-text="menu.onlineSub"></small></button>
         <button type="button" class="mode" data-mode="garage"><strong data-text="menu.garage"></strong><small data-text="menu.garageSub"></small></button>
+        <button type="button" class="mode" data-mode="settings"><strong data-text="menu.settings"></strong><small data-text="menu.settingsSub"></small></button>
       </div>
-      <div class="pagehead" data-show="solo lan online garage">
+      <div class="pagehead" data-show="solo lan online garage settings">
         <button type="button" class="btn btn--back" data-back data-text-aria="menu.back">&larr;</button>
         <h2 class="pagehead__title" data-page-title></h2>
       </div>
@@ -148,10 +149,7 @@
           </div>
         </div>
       </div>
-      <details class="howto" data-show="home">
-        <summary data-text="menu.settings"></summary>
-        <div data-menu-settings></div>
-      </details>
+      <div data-show="settings" data-menu-settings></div>
       <details class="howto" data-show="home">
         <summary data-text="menu.howto"></summary>
         <p data-howto-intro></p>
@@ -165,21 +163,23 @@
 
   <!-- Pause -->
   <section id="pause" class="screen screen--center" hidden>
-    <div class="menu menu--narrow px-panel">
-      <h2 class="screen__title" data-text="pause.title"></h2>
-      <div class="actions">
-        <button type="button" class="btn btn--primary" data-resume data-autofocus data-text="pause.resume"></button>
-        <button type="button" class="btn" data-quit data-text="pause.quit"></button>
+    <div class="menu menu--pause px-panel">
+      <div class="pause__side">
+        <h2 class="screen__title" data-text="pause.title"></h2>
+        <div class="actions actions--stack">
+          <button type="button" class="btn btn--primary" data-resume data-autofocus data-text="pause.resume"></button>
+          <button type="button" class="btn" data-quit data-text="pause.quit"></button>
+        </div>
+        <details class="howto" data-guide-box>
+          <summary data-guide-title></summary>
+          <div data-guide></div>
+        </details>
+        <details class="howto">
+          <summary data-text="pause.controls"></summary>
+          <table class="keys" data-help></table>
+        </details>
       </div>
-      <div data-pause-settings></div>
-      <details class="howto" data-guide-box open>
-        <summary data-guide-title></summary>
-        <div data-guide></div>
-      </details>
-      <details class="howto">
-        <summary data-text="pause.controls"></summary>
-        <table class="keys" data-help></table>
-      </details>
+      <div class="pause__settings" data-pause-settings></div>
     </div>
   </section>
 

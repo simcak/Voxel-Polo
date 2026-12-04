@@ -177,6 +177,7 @@ export class PlayerController {
     pitch += input.axis('pitchDown', 'pitchUp') * K.keyTurnRate * DEG * realDt;
 
     this.clearIntent();
+    this.updateClimb();
     if (r.frozen) return; // standing still through a penalty shot
     if (r.mode === 'walk') {
       i.yaw = yaw;
@@ -408,6 +409,29 @@ export class PlayerController {
     });
   }
 
+  // ── Hanging off the scooter after a hit: type a word to climb back on ────────
+  /**
+   * While the player hangs off the scooter (missiles.stagger), the keyboard types a word: every right letter climbs a
+   * share of what is left, the last one the rest. Without it he climbs back on his own, slower.
+   */
+  updateClimb() {
+    const { player: r, typing } = this.ctx;
+    const climbing = typing.active && typing.kind === 'climb';
+    if (!r.stagger) {
+      if (climbing) typing.cancel();
+      return;
+    }
+    if (climbing) return;
+    typing.cancel();
+    typing.start({
+      length: CONFIG.missiles.stagger.word,
+      kind: 'climb',
+      limit: Infinity, // over when he is back in the saddle, however he got there
+      onKey: (typed, length) => r.climb(Math.abs(r.stagger) / (length - typed + 1)),
+      onDone: (quality, { reason }) => reason === 'done' && r.climb(1),
+    });
+  }
+
   // ── Beacons (gunner): type the word to load a missile ─────────────────────
   /** Claimed a beacon: type its word (in a typing bubble) to load a missile; too slow and it is lost. */
   startLoading(beacon) {
@@ -451,7 +475,8 @@ export class PlayerController {
     if (r.mode === 'down' || r.mode === 'walk') return [{ key: 'fallen' }];
     if (r.mode === 'mount') return [{ key: 'mount' }];
     if (r.mode === 'bench') return [{ key: 'bench', vars: { seconds: Math.ceil(r.modeTime) } }];
-    if (r.stun > 0) return [{ key: 'stunned' }];
+    if (r.stun > 0 || r.tumbling) return [{ key: 'stunned' }];
+    if (r.stagger) return [{ key: 'staggered' }];
     const plan = this.primary;
     const ram = plan?.kind === 'ram' ? { key: 'shove', vars: { name: plan.target.name } } : null;
     const lines = [];

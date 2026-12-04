@@ -4,7 +4,7 @@ import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
 import { isMatchRole, kitOf } from '../rules/kits.js';
-import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
+import { clock, el, fmt, hintKeys, keysFor, teamName, trackSize } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
@@ -62,6 +62,7 @@ export class Hud {
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
     this.markers = new Map();
+    this.hudSize = trackSize(this.el.hud);
     this.hintTimer = 0;
     this.lastHints = '';
     this.joystickNoteLeft = 8;
@@ -86,15 +87,7 @@ export class Hud {
 
   /** Called when a match is built: team names, colours and the player's role card. */
   setup() {
-    const p = this.ctx.player;
-    this.ctx.pitch.teams.forEach((id, i) => {
-      const slot = this.el.slots[i];
-      if (!slot) return;
-      slot.style.setProperty('--team', CONFIG.teams[id].color);
-      slot.querySelector('.scoreboard__name').textContent = teamName(id);
-      slot.querySelector('.swatch').innerHTML = pixelIcon(CONFIG.teams[id].crest, 14);
-      slot.classList.toggle('is-mine', p?.team === id);
-    });
+    this.fillTeams();
     this.el.feed.replaceChildren();
     this.el.popups.replaceChildren();
     this.el.banner.className = 'banner';
@@ -104,6 +97,26 @@ export class Hud {
     this.joystickNoteLeft = 8;
     this.markers.forEach((m) => m.remove());
     this.markers.clear();
+    this.roleCard();
+  }
+
+  fillTeams() {
+    const p = this.ctx.player;
+    this.ctx.pitch.teams.forEach((id, i) => {
+      const slot = this.el.slots[i];
+      if (!slot) return;
+      slot.style.setProperty('--team', CONFIG.teams[id].color);
+      slot.querySelector('.scoreboard__name').textContent = teamName(id);
+      slot.querySelector('.swatch').innerHTML = pixelIcon(CONFIG.teams[id].crest, 14);
+      slot.classList.toggle('is-mine', p?.team === id);
+    });
+  }
+
+  /** Another language in the middle of a match: what the HUD wrote once (the rest is written as it happens). */
+  retext() {
+    this.el.look.textContent = TX.look;
+    if (!this.ctx.pitch) return;
+    this.fillTeams();
     this.roleCard();
   }
 
@@ -133,7 +146,7 @@ export class Hud {
       E.typing.hidden = false;
       E.typing.dataset.kind = kind;
       E.typingWord.classList.remove('is-error');
-      const template = { shot: TX.typeShot, load: TX.typeLoad }[kind] ?? TX.typePass;
+      const template = { shot: TX.typeShot, load: TX.typeLoad, climb: TX.typeClimb }[kind] ?? TX.typePass;
       E.typingLabel.textContent = fmt(template, { name: label });
       E.typingWord.replaceChildren(...[...word].map((ch, i) => el('span', { class: i === 0 ? 'is-next' : '' }, ch)));
     });
@@ -149,6 +162,7 @@ export class Hud {
     events.on('typing:end', ({ grade, quality, reason, kind }) => {
       E.typing.hidden = true;
       if (kind === 'load') return; // the loaded missile (or the lost beacon) tells the story
+      if (kind === 'climb') return this.popup(TX.climbed);
       this.grade(grade, reason !== 'done' ? 'bad' : quality >= 0.7 ? 'good' : quality >= 0.45 ? 'ok' : 'bad');
     });
     events.on('typing:cancel', () => (E.typing.hidden = true));
@@ -196,16 +210,19 @@ export class Hud {
       if (mine(rider) || mine(by) || hadComet) this.feed(fmt(TX.missileHit, { name: rider.name }), by?.team ?? null);
     });
     // Hits you land or take: a marker on the crosshair or a red flash, and who it was.
-    events.on('rider:spin', ({ rider, by, cause, hadComet }) => {
+    // A missile throws him half off the scooter or off it ('down'), and may stop him loading a missile.
+    events.on('rider:spin', ({ rider, by, cause, hadComet, outcome, wasLoading }) => {
       const ram = cause === 'ram';
+      const down = outcome === 'down';
       if (mine(by)) {
         this.restartAnimation(E.reticle, 'is-hit');
-        this.popup(fmt(ram ? TX.ramConfirm : TX.hitConfirm, { name: rider.name }), 'hit');
+        this.popup(fmt(ram ? TX.ramConfirm : down ? TX.knockedOff : TX.hitConfirm, { name: rider.name }), 'hit');
         if (hadComet) this.popup(TX.cometLoose, 'hit');
+        if (wasLoading) this.popup(fmt(TX.loadStopped, { name: rider.name }), 'hit');
       }
       if (mine(rider)) {
         this.restartAnimation(E.hurt, 'is-shown');
-        this.popup(fmt(ram ? TX.rammedBy : TX.hitBy, { name: by?.name ?? '' }), 'danger');
+        this.popup(fmt(ram ? TX.rammedBy : down ? TX.knockedOffBy : TX.hitBy, { name: by?.name ?? '' }), 'danger');
       }
     });
     events.on('missile:dodged', ({ rider, by }) => (mine(rider) || mine(by)) && this.popup(TX.dodged));
@@ -297,7 +314,10 @@ export class Hud {
     const charge = this.pc.chargeLevel;
     E.charge.hidden = charge <= 0;
     E.chargeFill.style.width = `${Math.round(charge * 100)}%`;
-    if (ctx.typing.active) E.typingTimer.style.width = `${Math.round(ctx.typing.timeLeft01 * 100)}%`;
+    if (ctx.typing.active) {
+      const left = ctx.typing.kind === 'climb' ? Math.abs(p.stagger) : ctx.typing.timeLeft01; // the climb that is left
+      E.typingTimer.style.width = `${Math.round(left * 100)}%`;
+    }
 
     // Typed power: a gauge shown while aiming and a moment after.
     E.power.hidden = power.time <= 0;
@@ -412,8 +432,7 @@ export class Hud {
       if (plan?.kind === 'fire') items.push({ id: 'lock', pos: plan.target.pos, onlyOnScreen: true });
     }
 
-    const w = this.el.hud.clientWidth;
-    const h = this.el.hud.clientHeight;
+    const { w, h } = this.hudSize;
     cam.getWorldDirection(camDir);
     const seen = new Set();
     for (const item of items) {

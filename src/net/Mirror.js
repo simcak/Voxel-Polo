@@ -331,7 +331,8 @@ export class Mirror {
       r.turnRate = ob.turnRate;
       r.mode = ob.mode;
       r.modeTime = ob.modeTime;
-      Object.assign(r, { boosting: ob.boosting, shield: ob.shield, atHalfLine: ob.atHalfLine });
+      Object.assign(r, { boosting: ob.boosting, shield: ob.shield, atHalfLine: ob.atHalfLine, tumbling: ob.tumbling });
+      r.stagger = lerp(oa.stagger ?? ob.stagger, ob.stagger, k);
       Object.assign(r, { stun: ob.stun, recover: ob.recover, protectedTime: ob.protectedTime, charge01: ob.charge01 });
       Object.assign(r, { shoveTime: ob.shoveTime, reachTime: ob.reachTime, invuln: ob.invuln, boost: ob.boost });
       Object.assign(r.anim, ob.anim);

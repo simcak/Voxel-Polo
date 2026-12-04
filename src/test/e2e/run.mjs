@@ -291,6 +291,63 @@ const offline = {
     check(JSON.stringify(after) === JSON.stringify(before), `still typing it after a goal (${JSON.stringify(after)})`);
   },
 
+  /** The settings page: wide, a tile for every quality level, what the picked one does, a picture of every time of day. */
+  async settingsPage(page) {
+    await clickMode(page, 'settings');
+    check(await page.locator('#menu .menu').evaluate((n) => n.classList.contains('is-wide')), 'the settings spread out');
+    const quality = page.locator('.settings__tiles--quality .choice');
+    check((await quality.count()) === CONFIG.quality.levels.length + 1, 'Auto and every level');
+    await quality.nth(1).click();
+    check((await game(page, () => window.voxelPolo.settings.quality)) === CONFIG.quality.levels[0].id, 'the lowest level picked');
+    const scale = String(Math.round(CONFIG.quality.levels[0].renderScale * 100));
+    check((await page.textContent('.settings__chips')).includes(scale), `what it does: resolution ${scale} %`);
+    check((await page.locator('.settings__tiles--sky .choice').count()) === Object.keys(CONFIG.daylight.modes).length, 'every time of day');
+    await page.screenshot({ path: join(OUT, 'e2e-settings.png') });
+  },
+
+  /** Another language in the pause of a SOLO match: every text in it at once, no reload, the same match goes on. */
+  async languageWithoutReload(page) {
+    await playSolo(page);
+    const before = await game(page, () => ({ origin: performance.timeOrigin }));
+    await pauseByEsc(page);
+    const other = CONFIG.locale.available.find((id) => id !== CONFIG.locale.default);
+    await page.locator('.settings__tiles--language .choice').nth(CONFIG.locale.available.indexOf(other)).click();
+    const now = await game(page, () => ({ origin: performance.timeOrigin, lang: document.documentElement.lang, resume: document.querySelector('[data-resume]').textContent }));
+    check(now.origin === before.origin, 'no reload');
+    check(now.lang === other, `the page speaks ${now.lang}`);
+    check(now.resume !== CONFIG.ui.pause.resume, `the pause too (${now.resume})`);
+    await page.click('[data-resume]');
+    await waitForUi(page, 'playing');
+    check((await game(page, () => window.voxelPolo.sim.phase)) === 'play', 'the same match goes on');
+    await pauseByEsc(page);
+    await page.locator('.settings__tiles--language .choice').nth(CONFIG.locale.available.indexOf(CONFIG.locale.default)).click();
+    check((await page.textContent('[data-resume]')) === CONFIG.ui.pause.resume, 'and back');
+  },
+
+  /** The secret code typed on the SOLO page flies you round the city of the arena picked. */
+  async secretFromSolo(page) {
+    await clickMode(page, 'solo');
+    await pickArena(page, 'krakow');
+    await page.keyboard.type(CONFIG.ui.flyCode);
+    await waitForUi(page, 'playing');
+    check((await game(page, () => window.voxelPolo.sim.phase)) === 'roam', 'just flying over Kraków');
+  },
+
+  /** Hit by a missile the player hangs off the scooter; typing the word gets him back into the saddle at once. */
+  async climbBack(page) {
+    await playSolo(page);
+    await game(page, () => {
+      const p = window.voxelPolo.ctx.player;
+      p.staggerBy(p.right.clone());
+    });
+    await page.waitForFunction(() => window.voxelPolo.ctx.typing.active && window.voxelPolo.ctx.typing.kind === 'climb');
+    check(await page.isVisible('[data-typing]'), 'the word to type');
+    const word = await game(page, () => window.voxelPolo.ctx.typing.word);
+    await page.keyboard.type(word);
+    await page.waitForFunction(() => !window.voxelPolo.ctx.player.stagger);
+    check(await game(page, () => window.voxelPolo.ctx.player.controllable), 'back in the saddle, in control');
+  },
+
   /** The end screen of the Colosseum: a flight over Rome. */
   async flyOverRome(page) {
     await flyAround(page, 'colosseum');

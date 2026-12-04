@@ -40,7 +40,9 @@ Priorita: stručnost, správnost, efektivita. Žádné spaghetti, magická čís
 9. **Síť je nedůvěryhodná.** Server zprávu, která neprojde (`MSG`, platné místo, `normalizeLoadout`, limit zpráv),
    zahodí. `JSON.parse` cizích dat je v `try`.
 10. **Výkon hlídej čísly.** Velikost kostičky `voxels.size` je kompromis detail/výkon (skútr se staví ~15 ms a má
-    ~17 tisíc trojúhelníků). Novou grafiku zkontroluj na kvalitě `low` i `ultra` (`quality.levels`).
+    ~17 tisíc trojúhelníků). Novou grafiku zkontroluj na kvalitě `low` i `ultra` (`quality.levels`): `npm run perf` a
+    v prohlížeči `?perf` (volání, trojúhelníky, čas CPU). Co se hýbe po tisících (diváci), patří do vertex shaderu,
+    ne do přenosu bufferů za snímek.
 
 ## 2. Příkazy a Definition of Done
 
@@ -55,6 +57,7 @@ npm run test:e2e           # build z disku v Chromiu: menu, SOLO, klávesnice, g
 npm run test:e2e:server    # dvě stránky proti skutečnému serveru: LAN lobby a zápas, ONLINE rychlý zápas
 npm run balance            # zápasy botů: každý díl garáže proti sériovému skútru
 npm run shots              # screenshoty všech arén ve dne i v noci a letu nad městy (E2E_OUT=složka)
+npm run perf               # výkon každé arény na nejnižší a nejvyšší kvalitě (menu i SOLO); ?perf v adrese hry
 ```
 
 **Hotovo je, když:**
@@ -99,9 +102,12 @@ npm run shots              # screenshoty všech arén ve dne i v noci a letu nad
   (`pitch.zones`), hraje se do `match.targetScore` (70). Brankoviště s vodou, faul na Wardena, lavička a trestné
   střílení. Střelci nabíjejí naváděné střely psaním na majácích. Výpad, drift s mini-turbem, triky, raketový start,
   psané přihrávky a střely.
-- **Zásahy jsou cítit** (`missiles.hit`, `physics.ram`): střela nebo výpad, který dopadne, soupeře roztočí (`spinOut`,
-  `rider:spin`, Warden jen `spinShare`) a vždy mu vyrazí Comet. Lehký náraz míč nevyrazí (`physics.knockDv`). Kdo
-  zasáhl, má značku na zaměřovači, nápis, zvuk a cuknutí kamery; kdo byl zasažen, červený záblesk a otřes. Úhyb
+- **Zásahy jsou cítit** (`missiles.hit`, `physics.ram`): výpad, který dopadne, soupeře roztočí (`spinOut`). Střela
+  ho napůl shodí (`rider.stagger`, `missiles.stagger`): visí z boku skútru, neřídí, nechytá, nestřílí a šplhá zpátky;
+  hráč rychleji psaním slova, boti za `ai.levels.*.climbTime`, Warden za `spinShare` času. Druhá střela, dokud visí,
+  nebo silná střela (`knock.strongPower`) do nosiče Komety ho shodí i se skútrem (`rider.tumbling` → `fall`). Obojí
+  vždy vyrazí Comet; lehký náraz míč nevyrazí (`physics.knockDv`). Kdo zasáhl, má značku na zaměřovači, nápis (i
+  SHOZEN a NABÍJENÍ PŘERUŠENO), zvuk a cuknutí kamery; kdo byl zasažen, červený záblesk a otřes. Úhyb
   (`missile:dodged`) a blok chráněného Wardena (`shield:block`) se ukážou oběma stranám.
 - **Boost z triků** (`tricks.fatigue`, `minSpeed`): každý další trik po sobě dá méně, ve vznášení nic. Barrel roll
   uhýbá jen prvních `dodge` sekund (`rider.dodging`).
@@ -118,8 +124,8 @@ npm run shots              # screenshoty všech arén ve dne i v noci a letu nad
   role, takže Warden má dál vlastní pohyb. `rules/gear.js` (`normalizeLoadout`, `perfOf`, `botLoadout`) je společný
   pro stránku i server. Boti dostávají díly podle `ai.levels.*.gear` (`stock`, `random`, `preset`). Náhled kreslí
   `render/ScooterPreview.js` jedním malým `WebGLRenderer`, který se při zavření garáže uvolní.
-- **Volný let (easter egg):** spustí ho jen tajný kód `ui.flyCode` napsaný na obrazovce konce zápasu v aréně s `roam`
-  (`ui/menu/end.js` → `Game.flyAround`). Žádné tlačítko, nápověda ani text ve hře o něm neví. Je to
+- **Volný let (easter egg):** spustí ho jen tajný kód `ui.flyCode` napsaný na obrazovce konce zápasu, na stránce SOLO
+  nebo v pauze SOLO zápasu v aréně s `roam` (`ui/secretCode.js` → `Game.flyAround`). Žádné tlačítko, nápověda ani text ve hře o něm neví. Je to
   `Simulation.setupRoam`: jeden jezdec nad náměstím, bez botů a zápasu, na stejném hřišti. Rychlejší let
   (`roam.speed`), nekonečný boost, HUD jen jméno místa a mapa města (`ui.cityMap`). Jen ve stránce, ne na serveru.
 
@@ -127,7 +133,8 @@ npm run shots              # screenshoty všech arén ve dne i v noci a letu nad
 
 `Game.ui` je `menu | playing | paused | over`, `Game.mode` (co se hrálo naposled) `solo | lan | online`.
 
-- **Menu** (`ui/Menus.js`): režimy SOLO, LAN, ONLINE a Garáž, nastavení a Jak hrát. Za menu hrají boti zápas podle
+- **Menu** (`ui/Menus.js`): režimy SOLO, LAN, ONLINE, Garáž a Nastavení (široká stránka v kartách, stejný panel je v
+  pauze), Jak hrát. Výchozí jazyk je angličtina; přepnutí jazyka přepíše texty na místě (`Game.switchLocale`). Za menu hrají boti zápas podle
   voleb SOLO (`startDemo`). Celé jde ovládat klávesnicí, Esc na stránce režimu vrací domů.
 - **SOLO** (`startSolo`): celý zápas běží ve stránce. **LAN** (`joinLobby`): jedna lobby na server, první je hostitel
   a jeho volby jsou volby lobby, místa se berou kliknutím na bota, po zápase jsou všichni zpět v lobby. **ONLINE**

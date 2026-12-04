@@ -68,6 +68,7 @@ export class Comet extends Ball {
       !this.holder &&
       rider.canCatch &&
       rider.ready &&
+      !rider.stagger &&
       !rider.frozen &&
       rider.cooldowns.catch <= 0 &&
       !(rider === this.blockedRider && this.blockTimer > 0)

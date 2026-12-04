@@ -33,6 +33,8 @@ export function applyTheme(settings, root = document.documentElement) {
     '--font-code': UI.fontCode,
     '--font-read': UI.fontRead,
     '--wood': P.wood,
+    '--on-accent': P.ink,
+    '--vignette': String(CONFIG.graphics.grade.vignette),
   };
   for (const [k, px] of Object.entries(UI.fontSize)) vars[`--fs-${kebab(k)}`] = `${px * settings.fontScale}px`;
   const theme = resolveTheme(settings.theme);

@@ -38,17 +38,19 @@ the rival side and throw it through their big hexagonal goal `<=>` from outside 
 The closer to the middle you hit, the more points you get. The first team to **70 points** wins.
 
 It plays like a kart racer turned into a team sport: drift into turns, chain tricks for boost, ram rivals to knock
-the Comet loose, or type a word on a beacon to load a homing missile.
+the Comet loose, or type a word on a beacon to load a homing missile. A hit leaves the rider hanging off his scooter
+until he types his way back into the saddle; a second hit throws him to the ground, scooter and all.
 
 |  |  |
 | --- | --- |
 | ⚽ **6 vs 6 team sport** | 3 Strikers, a Warden in goal and 2 Gunners per team, against smart bots |
 | 🚀 **Arcade flight** | drift with mini-turbo, barrel rolls and flips, a rocket start, rams from any side |
-| ⌨️ **Typing in the action** | type a word to pass, shoot or load a missile; the faster and cleaner, the better |
+| ⌨️ **Typing in the action** | type a word to pass, shoot, load a missile or climb back on; the faster and cleaner, the better |
 | 🛠️ **Garage** | 6 paint jobs, plus engine, body and wing parts that change how your scooter flies |
 | 🏟️ **3 arenas, day and night** | the Meadow, the Colosseum and the Tauron Arena Kraków, with a real sun, moon and stars |
-| 🤫 **A secret** | type the right code after a match and fly free over ancient Rome or Renaissance Kraków |
-| 🌍 **Two languages** | English and Czech, switch any time in the settings |
+| 🤫 **A secret** | type the right code and fly free over ancient Rome or Renaissance Kraków |
+| 🌍 **Two languages** | English and Czech, switch any time in the settings, even mid-match |
+| 💻 **Runs on laptops** | auto quality starts low on built-in graphics; add `?perf` to the address to see the numbers |
 
 ## 📸 Gallery
 

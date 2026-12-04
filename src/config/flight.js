@@ -101,15 +101,16 @@ export default {
     cushionHeight: 4,           // below this height the scooter brakes a dive by itself…
     cushion: 30,                // …with this much upward acceleration (m/s²) right above the grass
     dazeTime: 1.4,
-    walkSpeed: 5.5,
-    waterWalk: 0.55,            // walking speed multiplier in the shallow water of the crease
+    runSpeed: 8,                // m/s on foot (a run)…
+    runGrip: 6,                 // …picked up and dropped this fast (higher: snappier starts and stops)
+    waterWalk: 0.55,            // running speed multiplier in the shallow water of the crease
     splash: 6,                  // splashes per second while wading
     standHeight: 1.05,
     lieHeight: 0.35,            // height of a rider lying on the ground after a fall
     scooterSlide: [3, 9],       // how far the scooter lands from you (m)…
     slideShare: 0.35,           // …this share of your speed over the ground, within those limits
     pickupRadius: 1.5,
-    mountTime: 0.7,
+    mountTime: 1.1,             // seconds from reaching the scooter to taking off: lifting it up, the leg over, the jets
     mountLift: 0.3,             // metres over the standing height you climb back on at
     takeoffSpeed: 8,
     warnAltitude: 8,            // HUD warns when diving this close to the ground…

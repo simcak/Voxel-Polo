@@ -12,7 +12,8 @@
     "balance": "node balance.mjs",
     "test:e2e": "node src/test/e2e/run.mjs",
     "test:e2e:server": "node src/test/e2e/run.mjs --server",
-    "shots": "node src/test/e2e/screenshots.mjs"
+    "shots": "node src/test/e2e/screenshots.mjs",
+    "perf": "node src/test/e2e/perf.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 
 const P = CONFIG.palette;
 // Colours of the small icons of the tips (info, warning), all from the palette.
-const C = { X: P.ink, w: P.paper, y: P.highlight, b: P.water };
+const C = { X: P.ink, w: P.paper, y: P.highlight, b: P.water, o: P.accent, r: P.danger, s: P.inkSoft, m: P.marker, g: P.pitch };
 const icon = (keys, rows) => ({ colors: Object.fromEntries([...keys].map((k) => [k, C[k]])), rows });
 
 // 8×8 pixel-art icons. Each character maps to a colour; '.' is transparent.
@@ -39,7 +39,41 @@ const ICONS = {
   // Tips (always shown with a word, never colour alone)
   warning: icon('Xy', ['...yy...', '..yyyy..', '..yXXy..', '.yyXXyy.', '.yyXXyy.', 'yyyyyyyy', 'yyyXXyyy', 'yyyyyyyy']),
   info: icon('bw', ['..bbbb..', '.bbwwbb.', 'bbbbbbbb', 'bbbwwbbb', 'bbbwwbbb', 'bbbwwbbb', '.bbwwbb.', '..bbbb..']),
+  // The settings: the time of day, the cards' headings
+  sunrise: icon('yoX', ['...yy...', 'y..yy..y', '.y....y.', '...oo...', '..oooo..', '.oooooo.', 'XXXXXXXX', '........']),
+  sun: icon('yo', ['y..yy..y', '..yyyy..', '.yyooyy.', 'yyooooyy', 'yyooooyy', '.yyooyy.', '..yyyy..', 'y..yy..y']),
+  sunset: icon('roXs', ['........', '.r....r.', '...oo...', '..oooo..', '.oooooo.', 'XXXXXXXX', '.ssssss.', '..ssss..']),
+  moon: icon('my', ['...mmm..', '..mm...y', '.mm.....', '.mm..y..', '.mm.....', '.mm.....', '..mm...m', '...mmmm.']),
+  cycle: icon('ym', ['..yy....', '.yyyy.mm', 'yyyy.mm.', 'yyy..mm.', 'yyy..mm.', 'yyyy.mm.', '.yyyy.mm', '..yy....']),
+  mouse: icon('Xw', ['..XXXX..', '.XwXwwX.', '.XwXwwX.', '.XXXXXX.', '.XwwwwX.', '.XwwwwX.', '.XwwwwX.', '..XXXX..']),
+  screen: icon('Xbg', ['XXXXXXXX', 'XbbbbbbX', 'XbbbbbbX', 'XggbbggX', 'XggggggX', 'XXXXXXXX', '...XX...', '.XXXXXX.']),
+  brush: icon('Xory', ['.....XX.', '....XyX.', '...XyX..', '..XyX...', '.oXX....', 'oorX....', 'ooo.....', 'oo......']),
+  globe: icon('bgX', ['..XXXX..', '.XbggbX.', 'XbggbbbX', 'XbbgggbX', 'XgbbggbX', 'XggbbbbX', '.XbbgbX.', '..XXXX..']),
 };
+
+// Flags of the languages (src/texts/), drawn as vectors: 3:2, any language without a flag gets none.
+const FLAGS = {
+  cs: '<rect width="60" height="20" fill="#ffffff"/><rect y="20" width="60" height="20" fill="#d7141a"/><path d="M0 0L30 20L0 40z" fill="#11457e"/>',
+  en: '<rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#ffffff" stroke-width="8"/>'
+    + '<path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#ffffff" stroke-width="12"/>'
+    + '<path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/>',
+};
+
+/** The flag of a language, `height` px tall (3:2), or '' when it has none. */
+export function flagIcon(locale, height = 20) {
+  const art = FLAGS[locale];
+  return art ? `<svg class="flag" viewBox="0 0 60 40" width="${Math.round(height * 1.5)}" height="${height}" aria-hidden="true">${art}</svg>` : '';
+}
+
+/** Paints the pixels of an icon onto a 2D canvas at (x, y), `scale` canvas pixels per pixel (a team's crest on its flag). */
+export function paintIcon(g, name, x, y, scale = 1) {
+  const art = ICONS[name];
+  art?.rows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (!art.colors[ch]) return;
+    g.fillStyle = art.colors[ch];
+    g.fillRect(x + c * scale, y + r * scale, scale, scale);
+  }));
+}
 
 export function pixelIcon(name, size = 32) {
   const art = ICONS[name];

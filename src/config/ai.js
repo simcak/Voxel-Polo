@@ -9,22 +9,23 @@ export default {
     // with the same reach as a player, so a big misread is a goal).
     // Gunners: loadTime / loadSuccess = how long they type a beacon's word and how often they manage, loadQuality = the
     // quality (0..1) of the missiles they load, fireChance = how likely they fire when a rival is in their sights.
+    // climbTime: seconds a bot hanging off its scooter after a hit takes to climb back on (the player types a word).
     // gear: the parts of their scooters, 'stock', 'random' or the 'preset' of their role (garage.presets).
     levels: {
       easy: {
         reaction: 0.45, speed: 0.88, passQuality: [0.45, 0.8], shotQuality: [0.3, 0.7],
         dodgeChance: 0.15, saveError: 5, shoveChance: 0.25, rocketStart: [0.1, 0.35, 0.15],
-        loadTime: [2.8, 4.6], loadSuccess: 0.65, loadQuality: [0.3, 0.6], fireChance: 0.3, gear: 'stock',
+        loadTime: [2.8, 4.6], loadSuccess: 0.65, loadQuality: [0.3, 0.6], fireChance: 0.3, climbTime: [2.6, 3.6], gear: 'stock',
       },
       normal: {
         reaction: 0.28, speed: 0.95, passQuality: [0.6, 0.92], shotQuality: [0.45, 0.85],
         dodgeChance: 0.35, saveError: 3, shoveChance: 0.45, rocketStart: [0.25, 0.4, 0.08],
-        loadTime: [2.2, 3.6], loadSuccess: 0.78, loadQuality: [0.45, 0.8], fireChance: 0.45, gear: 'random',
+        loadTime: [2.2, 3.6], loadSuccess: 0.78, loadQuality: [0.45, 0.8], fireChance: 0.45, climbTime: [1.9, 2.9], gear: 'random',
       },
       hard: {
         reaction: 0.16, speed: 1.02, passQuality: [0.75, 1], shotQuality: [0.6, 0.95],
         dodgeChance: 0.6, saveError: 2, shoveChance: 0.65, rocketStart: [0.45, 0.35, 0.05],
-        loadTime: [1.6, 2.8], loadSuccess: 0.9, loadQuality: [0.6, 0.95], fireChance: 0.6, gear: 'preset',
+        loadTime: [1.6, 2.8], loadSuccess: 0.9, loadQuality: [0.6, 0.95], fireChance: 0.6, climbTime: [1.3, 2.2], gear: 'preset',
       },
     },
     thinkStart: 0.3,            // seconds: bots make their first decision at a random moment up to this late…

@@ -100,6 +100,8 @@ export class MatchHost {
       r.modeTime = o.modeTime;
     }
     if (wasFlying && r.mode === 'down') this.ctx.events.emit('rider:fell', { rider: r });
+    if (r.mode !== 'fly') r.tumbling = false; // thrown off by a missile (the server's call), now on the ground
+    this.takeClimb(r, o.stagger);
     r.boosting = o.boosting;
     r.shield = o.shield;
     r.atHalfLine = o.atHalfLine;
@@ -123,6 +125,17 @@ export class MatchHost {
     r.stun = Math.max(r.stun, o.stun);
     r.recover = Math.max(r.recover, o.recover);
     r.remoteAge = 0;
+  }
+
+  /**
+   * The player types his way back into the saddle in his browser: the server takes the shorter climb that is left,
+   * but no faster than missiles.stagger.minTime from the hit (and keeps the side he hangs off).
+   */
+  takeClimb(r, stagger) {
+    if (!r.stagger || typeof stagger !== 'number') return;
+    const floor = Math.max(0, 1 - r.staggerAge / CONFIG.missiles.stagger.minTime);
+    const left = Math.max(floor, Math.min(Math.abs(r.stagger), Math.abs(stagger)));
+    r.stagger = left > 0 ? Math.sign(r.stagger) * left : 0;
   }
 
   command(owner, name, payload) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { el } from './text.js';
+import { el, trackSize } from './text.js';
 
 const NT = CONFIG.nameTags;
 const at = new THREE.Vector3();
@@ -16,17 +16,20 @@ export class NameTags {
   constructor(root) {
     this.layer = root.querySelector('[data-nametags]');
     this.pool = [];
+    this.size = trackSize(this.layer);
+    this.shown = 0;               // nodes of the pool on screen after the last update
     this.reach = 1;               // × nameTags.radius (the graphics quality)
   }
 
   /** `tags`: [{ id, name, pos }] of who to name; `camera` the view; hidden when `shown` is false. */
   update(camera, tags, shown) {
+    if (!this.shown && (!shown || !tags.length)) return; // nothing to name, nothing named
     const radius = NT.radius * this.reach;
     const near = shown ? tags.map((t) => ({ ...t, d: t.pos.distanceTo(camera.position) })).filter((t) => t.d < radius) : [];
     near.sort((a, b) => a.d - b.d);
     const list = near.slice(0, NT.max);
-    const w = this.layer.clientWidth;
-    const h = this.layer.clientHeight;
+    const { w, h } = this.size;
+    this.shown = list.length;
     camera.getWorldDirection(camDir);
     while (this.pool.length < list.length) this.pool.push(this.layer.appendChild(el('span', { class: 'nametag' })));
     this.pool.forEach((node, i) => {

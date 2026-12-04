@@ -47,7 +47,8 @@ piš stejně.
 - [ ] Díly garáže: každý díl má součet pipů 0 (`src/test/gear.test.js`) a `npm run balance` je v šumu sériového
       skútru.
 - [ ] Volný let nad městem nemá herní logiku: žádné úkoly, značky ani odměny. Zůstává skrytý: spustí ho jen
-      `ui.flyCode` na obrazovce konce zápasu, žádný text ani tlačítko ve hře o něm neví.
+      `ui.flyCode` na obrazovce konce zápasu, na stránce SOLO nebo v pauze SOLO zápasu, žádný text ani tlačítko ve
+      hře o něm neví.
 - [ ] Boti chytají a uhýbají stejnými pravidly jako hráč (žádný bonus k dosahu), obtížnost je jen v jejich
       rozhodování (`ai.levels`).
 
@@ -470,3 +471,38 @@ díly ani boti se neměnili, `npm run balance` se nespouštěl.
 
 - Archiv zadání `docs/history/` uživatel smazal. Odkazy na něj a na `docs/CLAUDE.md` v README, `docs/GUIDE.md` a v
   živých částech checklistu jsou pryč; starší záznamy historie kontrol zůstávají, jak byly.
+
+### 2026-12-04: zásahy, animace, nastavení, jazyk, výkon, brány, diváci (větve `fix/performance` → `feat/goals-crowd`, přání uživatele)
+
+**Výsledek:** unit testy 62/62 ✅, lint ✅, review ✅, `test:e2e` 12/12 ✅ (nové: `settingsPage`,
+`languageWithoutReload`, `secretFromSolo`, `climbBack`), `test:e2e:server` 2/2 ✅, `npm run balance` v šumu (sériový
+proti sériovému −1,0 až +7,8 gólu rozdílu, díly −8,6 až +9,6).
+
+**Výkon** (`npm run perf`, MacBook s Apple GPU, Chromium s ANGLE/Metal, 1280×800): snímky drží obnovovací frekvenci
+displeje (120), CPU kolem 2 ms na snímek, takže rozhodují trojúhelníky, volání a přenosy. Menu (kamera kolem arény,
+stabilní záběr), trojúhelníky před → po:
+
+| aréna | low | ultra |
+|---|---|---|
+| Louka | 187k → 186k | 213k → 264k (diváci s rukama) |
+| Koloseum | 863k → 604k | 933k → 1006k |
+| Krakov | 527k → 385k | 615k → 714k |
+
+Navíc bez čísla v tabulce: `low` kreslí bez PostFX (bez HalfFloat bufferu a dvou průchodů přes pixely), diváci
+neposílají ~1 MB matic za snímek (animace ve vertex shaderu), stopy, částice a kostičky nic nenahrávají, když se nic
+nehýbe, HUD a jmenovky nečtou layout každý snímek, auto kvalita začne na integrované grafice na `low`.
+
+**Změny:**
+- Zásah střelou: napůl shozený (`stagger`), šplhání psaním, druhý nebo silný zásah shodí i se skútrem (`knock`);
+  nápisy SHOZEN a NABÍJENÍ PŘERUŠENO. Protokol nese `stagger` a bit `tumbling` (`server/README.md`).
+- Animace: visení a šplhání, pád se skútrem, vstávání přes klek, běh, nasedání z boku (`riderPoses.js`,
+  `animation.*`).
+- Nastavení v kartách (stránka menu a pauza), tmavý motiv i pro menu, angličtina výchozí, jazyk bez reloadu, iddqd i
+  ze SOLO, ostrá minimapa.
+- Brány v barvách týmů s vlajkami, čára brankoviště v barvě týmu; diváci s rukama a vlasy, mexická vlna, sledují
+  Kometu.
+
+**Otevřené:**
+- Ověřit na skutečném slabém notebooku (`?perf`): stroj s Apple GPU frekvenci neomezí, rozhoduje integrovaná grafika.
+- Jména botů v zápase serveru zůstávají v jazyce serveru (server jména nepřekládá).
+

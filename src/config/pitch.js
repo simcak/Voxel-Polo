@@ -25,7 +25,13 @@ export default {
       // `speed` rad/s (`sharp`: how short a wave is), `dim` between them; after a goal all blaze for `cheer` s.
       neon: { width: 0.2, proud: 0.04, glow: 1.35 },
       leds: { size: 0.3, spacing: 1.4, glow: 1.9, dim: 0.18, waves: 3, speed: 6, sharp: 4, cheer: 2.5 },
-      blockedTint: 0.85,        // how red the rival goal gets while you carry the Comet where a shot would not count
+      blockedTint: 0.85,        // how much the rival goal gets `blocked` while you carry the Comet where a shot would not count
+      // The frame is in the colour of the team that defends the goal (its band, pads and glows in its light colour):
+      // nobody has to ask which goal is whose. While a shot would not count it turns `blocked` (its lights red).
+      blocked: '#8a8796',
+      // On each top corner a flag of the team with its crest: a pole `pole` m tall (`poleRadius`), the cloth `size` m
+      // (`pixels` per metre), waving `wave` m at `speed` rad/s in `ripples` waves along it.
+      flags: { pole: 4.5, poleRadius: 0.12, size: [4.2, 2.8], pixels: 8, wave: 0.35, speed: 5, ripples: 1.6 },
     },
     // How the goal follows a bigger pitch. 1 = like the pitch, 0 = not at all.
     goalFollow: {

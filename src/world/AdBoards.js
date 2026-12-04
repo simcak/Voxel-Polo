@@ -71,11 +71,22 @@ export class AdBoards {
       world.add(mesh);
       return { mesh, slot };
     });
-    // Every ad for every face is painted now: nothing is drawn on a canvas while the match runs.
-    for (let i = 0; i < ADS.list.length; i++) for (const { slot } of this.faces) this.texture(i, slot);
     this.index = 0;
     this.timer = ADS.rotate;
+    this.paint();
+  }
+
+  /** Every ad for every face is painted now (and again in a new language): nothing is drawn while the match runs. */
+  paint() {
+    for (let i = 0; i < ADS.list.length; i++) for (const { slot } of this.faces) this.texture(i, slot);
     this.show();
+  }
+
+  retext() {
+    this.dispose();
+    this.textures.clear();
+    this.index %= Math.max(1, ADS.list.length);
+    this.paint();
   }
 
   texture(index, slot) {

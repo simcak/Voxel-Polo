@@ -5,8 +5,17 @@ export default {
   // Every now and then fans raise cards: a whole section together (each card is one tile of a big mosaic
   // slogan, readable from the pitch) or a few fans alone with small signs. {team} becomes the team name.
   // Letters: A-Z, 0-9, space and ! ? . , - ' : ♥ (see src/render/pixelFont.js).
+  // Fans live in the graphics card (render/crowdMaterial.js): they bob, watch the Comet, stand up and wave their arms
+  // when it nears the goal their team attacks (within `excite` m), send a Mexican wave round the stands now and then
+  // (`wave`: every [s], running at `speed` rad/s round the middle, `width` rad wide, for `laps` laps), and jump (or hang
+  // their heads) after a goal.
   crowd: {
-    fan: { width: 0.62, height: 0.78, head: 0.4 },
+    // A fan (m): a body `width` × `height`, a `head`; with the detail of the graphics quality also arms (`arm` box,
+    // hanging from `shoulder`: x out from the middle, height) and a cap of `hair`. `bob`: m they sway at rest,
+    // `stand`: m they rise for a wave or a chance, `armRest`: radians their arms hang forward at rest.
+    fan: { width: 0.62, height: 0.78, head: 0.4, arm: [0.16, 0.5, 0.16], shoulder: [0.39, 0.72], hair: [0.44, 0.12, 0.44], bob: 0.03, stand: 0.32, armRest: 0.3 },
+    wave: { every: [24, 45], speed: 1.8, width: 0.35, laps: 1.25 },
+    excite: 38,
     // Metres over the seat where a mosaic card or a single sign is held, and the size of a single sign.
     card: { lift: 1.15, singleLift: 1.75, single: [1.7, 0.85] },
     tile: 6,                    // pixels of the mosaic picture per card (height; the width follows the card)
@@ -72,13 +81,31 @@ export default {
     throw: 0.35,
     catch: 0.3,
     shove: 0.4,
-    walkCycle: 0.55,            // seconds per step pair
     cheer: 2.5,
     spin: 14,                   // rad/s a spun-out rider whirls round at the start (it unwinds to a stop as control returns)
     catchPull: 0.12,            // seconds a caught Comet takes to fly into the hand (drawn only: the catch is at once)
     steer: 10,                  // how fast the handlebars and the rudder follow the turning
     breath: [2.4, 0.035],       // rad/s and radians the chest rises and falls
     lookAround: [0.6, 0.35],    // rad/s and radians a hovering rider looks round
+    // On foot (RiderView): a full stride (two steps) every `stride` m, the body leaning `lean` forward and bobbing
+    // `bounce` m; legs swing `leg`, knees bend `knee`, arms pump `arm` with elbows at `elbow` (radians at full speed,
+    // ground.runSpeed); the run picks up and settles at `follow`.
+    run: { stride: 3, lean: 0.35, bounce: 0.08, leg: 0.95, knee: 1.5, arm: 1.05, elbow: 1.4, twist: 0.15, follow: 8 },
+    // Hanging off the scooter (missiles.stagger): the rider slides `offset` (m: out to the side, down, forward) off the
+    // seat and leans out `roll` radians, struggling (`wobble`: rad/s, radians); slides off and back at `slide`.
+    hang: { offset: [0.5, -0.4, 0.05], roll: 0.55, wobble: [9, 0.1], slide: 10 },
+    // Thrown off (missiles.knock): rider and scooter tumble at `spin` × knock.spin round x, y, z, the rider pulled
+    // `lift` m off the seat (up, back).
+    tumble: { spin: [0.55, 0.2, 1], lift: [0, 0.35, -0.3] },
+    // Lying after a fall: he drops flat at `fall`, gets up through a kneel in the last `getUp` s of ground.dazeTime.
+    // His scooter lies on its side (`roll` degrees, `drop` m lower than upright).
+    fall: 10,
+    getUp: 0.7,
+    lying: { roll: 78, drop: 0.38 },
+    // Climbing back on (ground.mountTime): he steps to the scooter's left, `side` m from the seat, and has it back on
+    // its skids at `lift` of the way, then swings into the saddle; the jets fire up and lift it to the take-off
+    // height from `rise`.
+    mount: { lift: 0.4, rise: 0.8, side: 0.75 },
   },
 
   // Purely cosmetic reactions to game events (core/feedback.js). Particle bursts: { count, speed (m/s), life (s),
@@ -221,9 +248,10 @@ export default {
     accent: '#f2b33d',
     danger: '#e5534b',
     alert: '#b8322b',           // danger behind small HUD text (paper on it passes WCAG AA, on `danger` it would not)
-    // The tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA contrast against `surface`.
-    light: { surface: '#fffaf0', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
-    dark: { surface: '#1f1d2b', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
+    // The menus, the pause and the tips in the corner (src/ui/Toasts.js) in the light and the dark theme, WCAG AA
+    // contrast against `surface` and `shade` (buttons, frames of tiles); the HUD over the game stays as it is.
+    light: { surface: '#fffaf0', shade: '#efe3cc', text: '#1f1d2b', textSoft: '#4a475c', border: '#2b2a3a', focus: '#1f5fbf', warning: '#8a5a00' },
+    dark: { surface: '#1f1d2b', shade: '#36334a', text: '#f5f1e8', textSoft: '#c9c4d6', border: '#0e0d14', focus: '#8fc1ff', warning: '#ffcf66' },
   },
 
   audio: {
@@ -244,7 +272,7 @@ export default {
     popupLongLife: 1.8,
     feedFade: 0.4,
     missileMark: 40,            // metres: a rival missile this close gets an arrow at the edge of the screen
-    flyCode: 'iddqd',           // typed on the end screen of an arena with a city: a free flight round it (a secret)
+    flyCode: 'iddqd',           // typed on the end screen, the SOLO page or a paused SOLO match of an arena with a city: a free flight round it (a secret)
     // The map of the city on the HUD in free flight: one picture of the whole map at `metresPerPixel`, its ground
     // sampled every `sample` pixels and smoothed, darker up the hills (`hillShade` per `hillStep` metres, at most
     // `hillShadeMax`). It shows `radius` metres round you on `size` px, north up (its letter `northSize` px, bold). Its own high-contrast colours, the same in every city: ground and town darker than the
@@ -266,5 +294,8 @@ export default {
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
     // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
     settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },
+    // The performance meter (ui/PerfMeter.js), shown when the page's address has ?`param`: its numbers refresh every
+    // `every` seconds and average the last `frames` frames.
+    perf: { param: 'perf', every: 0.5, frames: 120 },
   },
 };

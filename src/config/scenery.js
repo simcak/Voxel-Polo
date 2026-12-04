@@ -44,24 +44,31 @@ export default {
   // The cities are built plain; close to the camera (quality.*.cityDetail) their houses, walls and towers get windows,
   // doors, shutters, cornices, chimneys, balconies and battlements.
   // Graphics quality (the settings: menu and pause): a level of `levels`, or 'auto', which starts at level `auto.start`
-  // and steps up while the frame rate averaged over `auto.sample` s stays above `auto.up`, down below `auto.down`.
+  // (`auto.weakStart` when the name of the graphics chip matches one of `auto.weak`: chips built into the processor)
+  // and steps up while the frame rate averaged over `auto.sample` s stays above `auto.up`, down below `auto.down`; a level
+  // it had to step down from is not tried again (render/Quality.js).
   // A level: renderScale × min(devicePixelRatio, maxPixelRatio) is how many pixels the 3D world is drawn at per CSS
   // pixel; cityDetail metres round the camera within which houses get windows and doors (0: none, see detail);
-  // viewFar × how far the camera and the fog reach; shares of the fans (crowd), of graphics.maxParticles (particles),
-  // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius); shadows:
+  // viewFar × how far the camera and the fog reach; shares of the fans (crowd; crowdDetail: with arms and hair), of
+  // graphics.maxParticles (particles),
+  // of the stars and the pollen drawn; players × how far the names over other people show (nameTags.radius); riderLod ×
+  // the distance beyond which other riders are drawn of their coarser cubes (Game.farDistance); shadows:
   // the size of the sun's shadow map (0: no real shadows); bloom: lights glow; msaa: samples of smooth edges (0: none).
   // From `msaaUntil` pixels per CSS pixel up (a Retina screen) the edges are smooth enough on their own: no msaa there.
   // `legacy`: what older versions stored, as a level now.
   quality: {
     levels: [
-      { id: 'low', renderScale: 0.6, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6, shadows: 0, bloom: false, msaa: 0 },
-      { id: 'medium', renderScale: 0.85, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.8, crowd: 0.7, particles: 0.7, stars: 0.7, pollen: 0.6, players: 0.8, shadows: 1024, bloom: true, msaa: 0 },
-      { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1, shadows: 2048, bloom: true, msaa: 4 },
-      { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, particles: 1, stars: 1, pollen: 1, players: 1.3, shadows: 4096, bloom: true, msaa: 4 },
+      { id: 'low', renderScale: 0.6, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.6, crowd: 0.35, crowdDetail: false, particles: 0.35, stars: 0.4, pollen: 0.25, players: 0.6, riderLod: 0.4, shadows: 0, bloom: false, msaa: 0 },
+      { id: 'medium', renderScale: 0.85, maxPixelRatio: 1, cityDetail: 0, viewFar: 0.8, crowd: 0.7, crowdDetail: false, particles: 0.7, stars: 0.7, pollen: 0.6, players: 0.8, riderLod: 0.7, shadows: 1024, bloom: true, msaa: 0 },
+      { id: 'high', renderScale: 1, maxPixelRatio: 1.5, cityDetail: 280, viewFar: 1, crowd: 1, crowdDetail: true, particles: 1, stars: 1, pollen: 1, players: 1, riderLod: 1, shadows: 2048, bloom: true, msaa: 4 },
+      { id: 'ultra', renderScale: 1, maxPixelRatio: 2, cityDetail: 520, viewFar: 1.25, crowd: 1, crowdDetail: true, particles: 1, stars: 1, pollen: 1, players: 1.3, riderLod: 1, shadows: 4096, bloom: true, msaa: 4 },
     ],
     msaaUntil: 1.75,
     default: 'auto',
-    auto: { start: 2, up: 55, down: 40, sample: 2.5 },
+    auto: {
+      start: 2, weakStart: 0, up: 55, down: 40, sample: 2.5,
+      weak: ['intel', 'iris', 'uhd graphics', 'radeon\\(tm\\) graphics', 'radeon graphics', 'vega \\d+ graphics', 'mali', 'adreno', 'powervr', 'swiftshader', 'llvmpipe', 'software'],
+    },
     legacy: { base: 'medium', high: 'high', ultra: 'ultra' },
   },
 
@@ -75,7 +82,7 @@ export default {
     chunk: 120,
     hysteresis: 1.25,
     budget: 3,
-    ground: { near: 1500, grow: 1.06 },
+    ground: { near: 800, grow: 1.06 },
     sightMargin: 1,
     // A house: storeys `storey` m high above a ground floor of `ground` m, a window every `spacing` m (size: width,
     // height; sill over the storey's floor), `margin` m clear at the corners. Windows sit `inset` m into the wall (dark
@@ -98,7 +105,7 @@ export default {
     seed: 7,
     groundSize: 2400,
     groundSegments: 120,
-    clouds: { count: 30, minY: 85, maxY: 140, spread: 650, drift: 1.4 },
+    clouds: { count: 30, minY: 85, maxY: 140, spread: 650, drift: 1.4, every: 0.1 }, // every: seconds between their moves
     pollen: 160,
   },
 };

@@ -97,11 +97,18 @@ export class World {
    * The graphics quality (CONFIG.quality.levels): how far the camera and the fog reach, how many fans, stars and
    * pollen are drawn. The city details follow `cityDetail` through update().
    */
+  /** Another language: the fans' cards and the ads are painted again in it. */
+  retext() {
+    this.crowd.retext();
+    this.ads.retext();
+  }
+
   applyQuality(q, camera) {
     this.scene.fog.far = this.fogFar * q.viewFar;
     camera.far = (this.arena.view?.far ?? G.far) * q.viewFar;
     camera.updateProjectionMatrix();
     this.crowd.setShare(q.crowd);
+    this.crowd.setDetail(q.crowdDetail);
     this.daylight.stars.geometry.setDrawRange(0, Math.round(this.daylight.stars.geometry.attributes.position.count * q.stars));
     this.pollenPoints.geometry.setDrawRange(0, Math.round((this.pollen.length / 3) * q.pollen));
   }
@@ -170,14 +177,17 @@ export class World {
     }
 
     // The creases: shallow water between the crease line and the end of the pitch. No goals from here, slow going on foot.
+    // The crease line is in the colour of the team whose goal it guards.
     const depth = CONFIG.pitch.waterDepth;
     const zoneX = this.pitch.creaseX;
     const zoneHalf = (b - LINE.edge) * Math.sqrt(Math.max(0, 1 - (zoneX / (a - LINE.edge)) ** 2));
     this.water = createWaterMaterial();
-    const foam = flat(P.paper, { transparent: true }); // drawn with the transparent water, after it
+
     const t0 = Math.acos(Math.min(1, zoneX / a));
     const steps = 24;
     for (const side of [-1, 1]) {
+      const team = this.pitch.teams.find((t) => this.pitch.defendSide(t) === side);
+      const foam = flat(CONFIG.teams[team].color, { transparent: true }); // drawn with the transparent water, after it
       const shape = new THREE.Shape();
       for (let k = 0; k <= steps; k++) {
         const t = -t0 + (2 * t0 * k) / steps;
@@ -205,12 +215,8 @@ export class World {
   }
 
   /** The clouds of every arena (CONFIG.world.clouds), with the arena's own changes. */
-  get cloudCfg() {
-    return { ...W.clouds, ...this.arena.clouds };
-  }
-
   buildClouds() {
-    const C = this.cloudCfg;
+    const C = (this.cloudCfg = { ...W.clouds, ...this.arena.clouds });
     this.clouds = [];
     const parts = [];
     for (let i = 0; i < C.count; i++) {
@@ -268,16 +274,21 @@ export class World {
     this.crowd.penalty(shooterTeam);
   }
 
+  /** The clouds drift slowly and far away: they move every `clouds.every` seconds, not every frame. */
   updateClouds(dt) {
     const C = this.cloudCfg;
+    this.cloudWait = (this.cloudWait ?? 0) + dt;
+    if (this.cloudWait < C.every) return;
+    const step = this.cloudWait;
+    this.cloudWait = 0;
     for (const cloud of this.clouds) {
-      cloud.x += C.drift * dt;
+      cloud.x += C.drift * step;
       if (cloud.x > C.spread) cloud.x -= C.spread * 2;
     }
     this.cloudParts.forEach((part, i) => {
       dummy.position.set(part.cloud.x + part.ox, part.cloud.y + part.oy, part.cloud.z + part.oz);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(...part.s);
+      dummy.scale.fromArray(part.s);
       dummy.updateMatrix();
       this.cloudMesh.setMatrixAt(i, dummy.matrix);
     });
@@ -288,9 +299,10 @@ export class World {
    * `dayTime`: the time of day (0..1). `shooterTeam`: the team of the page's own player while holding the Comet (they
    * see the goal faces). `focus`: the page's own rider (null in menus), whom the goals never hide from the camera.
    * `detail`: metres round the camera within which a city gets its details (see render/Quality). `roam`: riding round
-   * the city (free flight), where its whole land is drawn; a match and the menu draw it lighter.
+   * the city (free flight), where its whole land is drawn; a match and the menu draw it lighter. `ball`: where the
+   * Comet is (the fans watch it).
    */
-  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0, roam = false }) {
+  update(dt, camera, { dayTime, shooterTeam = null, focus = null, detail = 0, roam = false, ball = null }) {
     this.time += dt;
     this.daylight.update(dayTime, camera);
     this.night = this.daylight.night;
@@ -299,9 +311,9 @@ export class World {
 
     this.updateClouds(dt);
     this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
-    this.crowd.update(dt);
+    this.crowd.update(dt, ball);
     this.ads.update(dt);
-    this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam });
+    this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam, reach: this.scene.fog.far });
     this.water.uniforms.time.value = this.time;
     const { hemi, sun } = this.lights;     // the water is not lit: it takes the light of the sky and of the sun
     this.water.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity / NOON.hemi);
