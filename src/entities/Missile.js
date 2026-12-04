@@ -12,8 +12,11 @@ const axis = new THREE.Vector3();
  * Pure game logic, like every ball.
  */
 export class Missile extends Ball {
-  /** `homing`: { radius (turning circle, m), grip (keeps its lock through a barrel roll) }, see actions.missileHoming. */
-  constructor({ id, from, dir, speed, shooter, target, homing }) {
+  /**
+   * `homing`: { radius (turning circle, m), grip (keeps its lock through a barrel roll) }, see actions.missileHoming.
+   * `power`: 0..1, how fast its word was typed (a strong one throws the Comet carrier off, missiles.knock).
+   */
+  constructor({ id, from, dir, speed, shooter, target, homing, power = 0 }) {
     super(MS.radius);
     this.id = id;
     this.pos.copy(from);
@@ -25,6 +28,7 @@ export class Missile extends Ball {
     this.grip = homing.grip;
     this.life = MS.life;
     this.alive = true;
+    this.power = power;
     this.dodged = false;          // flew through a rival's barrel roll (told once, see Contacts)
   }
 

@@ -10,12 +10,13 @@ const F = CONFIG.flight;
 const G = CONFIG.ground;
 const PH = CONFIG.physics;
 const FOUL = CONFIG.rules.foul;
+const KO = CONFIG.missiles.knock;
 const flat = new THREE.Vector3();
 
 export const groundPart = {
   /** Near the ground the scooter flares by itself, so only a steep, fast dive throws you off. */
   cushion(dt, pitch) {
-    if (this.stun > 0 || this.vel.y >= 0) return;
+    if (this.stun > 0 || this.tumbling || this.vel.y >= 0) return;
     const height = this.pos.y - pitch.groundAt(this.pos);
     if (height >= G.cushionHeight) return;
     const k = 1 - clamp((height - F.minAltitude) / (G.cushionHeight - F.minAltitude), 0, 1);
@@ -86,9 +87,13 @@ export const groundPart = {
     this.yaw = wrapAngle(trip.yaw + wrapAngle(seated - trip.yaw) * smoothstep(FOUL.benchTurn[0], FOUL.benchTurn[1], k));
   },
 
-  /** Thrown off the scooter: dazed, then walks to where the scooter landed. */
+  /**
+   * Thrown off the scooter: dazed, then walks to where the scooter landed (slid on; right beside him after a fall
+   * with it, missiles.knock.slide).
+   */
   fall(pitch) {
-    const slide = clamp(Math.hypot(this.vel.x, this.vel.z) * G.slideShare, G.scooterSlide[0], G.scooterSlide[1]);
+    const [near, far] = this.tumbling ? KO.slide : G.scooterSlide;
+    const slide = clamp(Math.hypot(this.vel.x, this.vel.z) * G.slideShare, near, far);
     flat.set(this.vel.x, 0, this.vel.z);
     if (flat.lengthSq() < 0.01) flat.set(this.forward.x, 0, this.forward.z);
     flat.normalize();
@@ -100,7 +105,8 @@ export const groundPart = {
     this.scooterYaw = rand(0, Math.PI * 2);
     this.mode = 'down';
     this.modeTime = G.dazeTime;
-    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
+    this.stun = this.recover = this.shoveTime = this.reachTime = this.stagger = 0;
+    this.tumbling = false;
     this.shield = false;
     this.trick = null;
     this.trickRotation.set(0, 0, 0);
@@ -126,7 +132,8 @@ export const groundPart = {
     this.pitch = 0;
     this.glide = null;
     this.rideToBench(0);
-    this.stun = this.recover = this.shoveTime = this.reachTime = 0;
+    this.stun = this.recover = this.shoveTime = this.reachTime = this.stagger = 0;
+    this.tumbling = false;
     this.shield = false;
     this.trick = null;
     this.trickRotation.set(0, 0, 0);

@@ -51,7 +51,7 @@ function beacons(ctx) {
     }
     if (!b.free || !armed(ctx)) continue;
     for (const r of ctx.riders) {
-      if (!r.roleCfg.missiles || !r.ready || r.frozen || r.claiming || r.ammo.length >= MS.max) continue;
+      if (!r.roleCfg.missiles || !r.ready || r.stagger || r.frozen || r.claiming || r.ammo.length >= MS.max) continue;
       if (r.pos.distanceTo(b.pos) > B.radius) continue;
       claimBeacon(ctx, r, b);
       break;

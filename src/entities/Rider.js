@@ -16,6 +16,8 @@ const CARRY = CONFIG.rules.carry;
 const SH = CONFIG.shove;
 const RE = CONFIG.reach;
 const PH = CONFIG.physics;
+const ST = CONFIG.missiles.stagger;
+const KO = CONFIG.missiles.knock;
 const desired = new THREE.Vector3();
 const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false }; // hovering on the spot, turning only
 
@@ -25,6 +27,7 @@ const PINNED = { throttle: -1, strafe: 0, lift: 0, boost: false, reverse: false 
  *
  * mode: 'fly' on the scooter · 'down' fell off, dazed · 'walk' on foot to the scooter
  *       'mount' climbing back on · 'bench' sitting out a foul
+ * Flying, a missile can leave him hanging off the scooter (`stagger`) or falling to the ground with it (`tumbling`).
  * controller: 'ai' | 'local' (the player in this browser) | 'remote' (a LAN player, see Simulation)
  */
 export class Rider {
@@ -58,6 +61,9 @@ export class Rider {
     this.glide = null;                // gliding to a spot (penalty shot line-up): { from, to, fromYaw, toYaw, fromPitch, t, time }
     this.stun = 0;
     this.recover = 0;                 // coasting without control (after a miss or a hard bump)
+    this.stagger = 0;                 // hanging off the scooter after a missile: how much of the climb back is left (1..0),
+    this.staggerAge = 0;              //   its sign the side he hangs off (+ right); seconds since the hit
+    this.tumbling = false;            // thrown off by a missile: falling to the ground with the scooter
     this.invuln = 0;
     this.shield = false;              // typing bubble
     this.protectedTime = 0;           // a warden's protected throw-out
@@ -129,9 +135,9 @@ export class Rider {
     else this.side.copy(this.right);
   }
 
-  /** On the scooter and not stunned: can be hit, can catch. */
+  /** On the scooter, not stunned and not falling off it: can be hit, can catch. */
   get ready() {
-    return this.mode === 'fly' && this.stun <= 0;
+    return this.mode === 'fly' && this.stun <= 0 && !this.tumbling;
   }
 
   /** Nobody can hurt or tackle this rider right now (typing bubble, warden throw-out). */
@@ -139,9 +145,14 @@ export class Rider {
     return this.shield || this.protectedTime > 0;
   }
 
-  /** Ready and not coasting: responds to its controller. */
+  /** Ready, not coasting and in the saddle: responds to its controller. */
   get controllable() {
-    return this.ready && this.recover <= 0;
+    return this.ready && this.recover <= 0 && !this.stagger;
+  }
+
+  /** Seconds the climb back into the saddle takes without help (missiles.stagger.time × the role's spinShare). */
+  get staggerTime() {
+    return ST.time * (this.roleCfg.spinShare ?? 1);
   }
 
   get reaching() {
@@ -202,7 +213,8 @@ export class Rider {
     this.pitch = 0;
     this.speed = 0;
     this.mode = 'fly';
-    this.stun = this.recover = this.invuln = this.protectedTime = this.stall = 0;
+    this.stun = this.recover = this.invuln = this.protectedTime = this.stall = this.stagger = 0;
+    this.tumbling = false;
     this.reachTime = this.shoveTime = this.slow.time = 0;
     this.turbo.time = 0;
     this.kickoff.pressedAt = null;
@@ -218,8 +230,8 @@ export class Rider {
   /** How much of the controller's turning gets through: none while stunned or off the scooter, a little while coasting. */
   get turnAuthority() {
     if (this.mode === 'walk') return 1;
-    if (this.mode !== 'fly' || this.stun > 0) return 0;
-    return this.recover > 0 ? F.recoverTurn : 1;
+    if (!this.ready) return 0;
+    return this.recover > 0 || this.stagger ? F.recoverTurn : 1;
   }
 
   /** Applies this frame's steering once (not per physics sub-step). A drift keeps carving by itself. */
@@ -245,6 +257,7 @@ export class Rider {
     this.recover = Math.max(0, this.recover - dt);
     this.turbo.time = Math.max(0, this.turbo.time - dt);
     this.slow.time = Math.max(0, this.slow.time - dt);
+    this.unstagger(dt);
     if (this.reachTime > 0) {
       this.reachTime -= dt;
       if (this.reachTime <= 0 && !this.reachHit) {
@@ -268,7 +281,14 @@ export class Rider {
     const R = this.roleCfg;
     const P = this.perf;
     const slow = this.slowFactor;
-    if (this.stun > 0) {
+    if (this.tumbling) {
+      // Thrown off: rider and scooter drop to the ground, no control, the air slowing the sideways flight.
+      this.boosting = false;
+      this.speed = 0;
+      this.vel.x *= Math.max(0, 1 - F.stunDrag * dt);
+      this.vel.z *= Math.max(0, 1 - F.stunDrag * dt);
+      this.vel.y -= KO.gravity * dt;
+    } else if (this.stun > 0) {
       this.stun -= dt;
       this.boosting = false;
       this.drift.active = false;
@@ -279,9 +299,9 @@ export class Rider {
       this.shoveTime -= dt;
       this.vel.lerp(desired.copy(this.shoveDir).multiplyScalar(SH.speed), dampFactor(20, dt));
       if (this.shoveTime <= 0 && !this.shoveHit) this.recover = SH.missRecover;
-    } else if (this.recover > 0) {
+    } else if (this.recover > 0 || this.stagger) {
       this.boosting = false;
-      this.endDrift(false); // a bump or a miss breaks the slide
+      this.endDrift(false); // a bump, a miss or a hit breaks the slide
       this.vel.multiplyScalar(Math.max(0, 1 - F.coastDrag * dt)); // coast, no grip
       this.speed = this.vel.dot(this.forward);
     } else {
@@ -379,7 +399,7 @@ export class Rider {
     this.atHalfLine = false;
     const ground = pitch.groundAt(this.pos);
     if (this.pos.y < ground + F.minAltitude) {
-      if (this.stun > 0 || -this.vel.y > G.crashSpeed) {
+      if (this.stun > 0 || this.tumbling || -this.vel.y > G.crashSpeed) {
         this.fall(pitch);
         return;
       }
@@ -416,6 +436,7 @@ export class Rider {
     this.recover = Math.max(0, this.recover - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.slow.time = Math.max(0, this.slow.time - dt);
+    this.unstagger(dt);
     for (const k in this.cooldowns) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     for (const k in this.anim) this.anim[k] = Math.max(0, this.anim[k] - dt);
     if (this.mode === 'bench') {

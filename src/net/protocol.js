@@ -56,11 +56,12 @@ const vec = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 // ── Riders ────────────────────────────────────────────────────────────────
 // [id, x,y,z, vx,vy,vz, yaw, pitch, speed, mode, flags, trick, trickT, drift, stun, recover, protected,
 //  scooterX, scooterY, scooterZ, scooterYaw, modeTime, charge, animThrow, animCatch, animCheer, animSpin, ammo,
-//  shove, reach, turnRate, invuln, boost, turbo, slow, slowFactor]
-const FLAG = { boosting: 1, shield: 2, atHalfLine: 4 };
+//  shove, reach, turnRate, invuln, boost, turbo, slow, slowFactor, stagger]
+const FLAG = { boosting: 1, shield: 2, atHalfLine: 4, tumbling: 8 };
 
 export function packRider(r) {
-  const flags = (r.boosting ? FLAG.boosting : 0) | (r.shield ? FLAG.shield : 0) | (r.atHalfLine ? FLAG.atHalfLine : 0);
+  const flags = (r.boosting ? FLAG.boosting : 0) | (r.shield ? FLAG.shield : 0) | (r.atHalfLine ? FLAG.atHalfLine : 0)
+    | (r.tumbling ? FLAG.tumbling : 0);
   const trick = r.trick ? TRICKS.indexOf(r.trick.key ?? keyOf(r.trick.def)) + 1 : 0;
   const drift = r.drift.active ? r.drift.dir * (r.drift.stage + 1) : 0;
   return [
@@ -68,7 +69,7 @@ export function packRider(r) {
     trick, r2(r.trick?.t ?? 0), drift, r2(r.stun), r2(r.recover), r2(r.protectedTime),
     ...vec(r.scooterPos), r2(r.scooterYaw), r2(r.modeTime), r2(r.charge01),
     r2(r.anim.throw), r2(r.anim.catch), r2(r.anim.cheer), r2(r.anim.spin), r.ammo.length, r2(r.shoveTime), r2(r.reachTime),
-    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), r2(r.slow.time), r2(r.slow.factor),
+    r2(r.turnRate), r2(r.invuln), r2(r.boost), r2(r.turbo.time), r2(r.slow.time), r2(r.slow.factor), r2(r.stagger),
   ];
 }
 
@@ -82,6 +83,7 @@ export function unpackRider(a) {
   o.boosting = !!(flags & FLAG.boosting);
   o.shield = !!(flags & FLAG.shield);
   o.atHalfLine = !!(flags & FLAG.atHalfLine);
+  o.tumbling = !!(flags & FLAG.tumbling);
   const trick = n();
   o.trick = trick ? TRICKS[trick - 1] : null;
   o.trickT = n();
@@ -89,7 +91,7 @@ export function unpackRider(a) {
   o.drift = { active: drift !== 0, dir: Math.sign(drift), stage: Math.max(0, Math.abs(drift) - 1) };
   Object.assign(o, { stun: n(), recover: n(), protectedTime: n(), scooterPos: v3(), scooterYaw: n(), modeTime: n(), charge01: n() });
   o.anim = { throw: n(), catch: n(), cheer: n(), spin: n() };
-  Object.assign(o, { ammo: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n(), slow: n(), slowFactor: n() });
+  Object.assign(o, { ammo: n(), shoveTime: n(), reachTime: n(), turnRate: n(), invuln: n(), boost: n(), turbo: n(), slow: n(), slowFactor: n(), stagger: n() });
   return o;
 }
 

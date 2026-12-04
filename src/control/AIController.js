@@ -55,6 +55,7 @@ export class AIController {
         continue;
       }
       this.loading(r, m, level, dt);
+      this.climbing(r, m, level, dt);
       if (!r.controllable || r.frozen) {
         i.yaw = i.pitch = i.throttle = 0;
         continue;
@@ -114,6 +115,19 @@ export class AIController {
     m.loadTimer = undefined;
     const quality = randIn(level.loadQuality);
     loadMissile(this.ctx, r, beacon, Math.random() < level.loadSuccess, quality, quality);
+  }
+
+  /**
+   * Hanging off its scooter after a hit, a bot climbs back on in its level's climbTime (the player types a word):
+   * faster than the climb on its own (Rider.unstagger) by the difference.
+   */
+  climbing(r, m, level, dt) {
+    if (!r.stagger) {
+      m.climbRate = undefined;
+      return;
+    }
+    m.climbRate ??= Math.max(0, 1 / randIn(level.climbTime) - 1 / r.staggerTime);
+    r.climb(m.climbRate * dt);
   }
 
   walkToScooter(r, dt) {

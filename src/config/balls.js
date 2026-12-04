@@ -65,10 +65,20 @@ export default {
       player: { radius: [12, 3], grip: 0.6 },
       bot: { radius: [150, 90], grip: null },
     },
-    // A hit knocks the Comet loose and spins the rider out (no stun): at once only `brake` of the speed is left, he
-    // whirls round without control for `spin` seconds (× roles.*.spinShare), then top speed and boost × slow for
-    // slowTime seconds; pushed sideways (m/s, at least `lift` of it upwards, never forwards). A ram is over.
-    hit: { slow: 0.5, slowTime: 2.2, brake: 0.35, push: 6, lift: 0.25, spin: 1 },
+    // A hit knocks the Comet loose and throws the rider half off the scooter (no stun): at once only `brake` of the
+    // speed is left, top speed and boost × slow for slowTime seconds; pushed sideways (m/s, at least `lift` of it
+    // upwards, never forwards). A ram is over.
+    hit: { slow: 0.5, slowTime: 2.2, brake: 0.35, push: 6, lift: 0.25 },
+    // Half thrown off (`stagger`): he hangs off the side of the scooter (tilted `roll` degrees) and climbs back into the
+    // saddle on his own in `time` s (× roles.*.spinShare); the player gets there sooner by typing a word of `word`
+    // letters (each letter climbs a share of the way, the whole word the rest), bots in ai.levels.*.climbTime. While he
+    // hangs there he cannot steer, catch, fire or take a beacon, and a second missile throws him off. A LAN server takes
+    // the climb from the player's page no faster than `minTime` s.
+    stagger: { time: 4, minTime: 0.8, word: [4, 7], roll: 32 },
+    // Thrown off (`knock`): a second hit while he hangs there, or a hit on the Comet carrier (one hand on the Comet)
+    // by a missile loaded at `strongPower` or more (typing speed). Rider and scooter fall together (`gravity` m/s²,
+    // the scooter tumbling `spin` rad/s) and the scooter lands `slide` m from him: he walks to it and climbs on.
+    knock: { strongPower: 0.75, gravity: 26, spin: 7, slide: [0.8, 1.6] },
     cameraFollow: 1.2,          // seconds the camera follows a missile you fired
     trail: 0.35,                // seconds the smoke behind a missile lingers
     alarm: { range: 30, stray: 0.4 }, // the warning grows within this many metres of a missile chasing you (stray: × for one chasing someone else)

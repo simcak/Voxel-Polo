@@ -257,7 +257,7 @@ export function fireMissile(ctx, rider, target, kind) {
   const speed = lerp(MS.speed[0], MS.speed[1], power);
   const dir = leadDirection(hand, target.pos, target.vel, speed, false);
   ctx.missileId = (ctx.missileId ?? 0) + 1;
-  const missile = new Missile({ id: ctx.missileId, from: hand, dir, speed, shooter: rider, target, homing: missileHoming(kind, quality) });
+  const missile = new Missile({ id: ctx.missileId, from: hand, dir, speed, shooter: rider, target, homing: missileHoming(kind, quality), power });
   ctx.missiles.push(missile);
   rider.cooldowns.fire = MS.cooldown;
   rider.stats.fired++;
@@ -267,12 +267,16 @@ export function fireMissile(ctx, rider, target, kind) {
 
 /**
  * A missile hit `rider`: the Comet flies out of his hands (a word he types is lost), a ram is over, he loses speed at
- * once, spins out and stays slowed down. The blast throws him sideways and up, never forwards (a hit from behind must
- * not help).
+ * once and stays slowed down. The blast throws him sideways and up, never forwards (a hit from behind must not help),
+ * and half off the scooter; if he already hung off it, or carried the Comet (one hand free) into a strong missile, it
+ * throws him off: he falls to the ground with it. `outcome` tells which: 'stagger' or 'down'; `wasLoading`: the hit
+ * stopped him typing a beacon's word.
  */
 export function missileHit(ctx, rider, missile) {
   const H = MS.hit;
   const hadComet = rider.hasComet;
+  const wasLoading = !!rider.claiming;
+  const down = !!rider.stagger || (hadComet && missile.power >= MS.knock.strongPower);
   tmp.subVectors(rider.pos, missile.pos);
   tmp.addScaledVector(rider.forward, -tmp.dot(rider.forward));
   if (tmp.lengthSq() < 1e-6) tmp.set(0, 1, 0);
@@ -285,9 +289,11 @@ export function missileHit(ctx, rider, missile) {
   rider.brakeBy(H.brake);
   rider.push(tmp, H.push);
   rider.slowBy(H.slow, H.slowTime);
-  rider.spinOut(H.spin);
+  if (down) rider.knockOff();
+  else rider.staggerBy(tmp);
   rider.stats.hit++;
   missile.shooter.stats.hits++;
-  ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone(), hadComet });
-  ctx.events.emit('rider:spin', { rider, by: missile.shooter, cause: 'missile', hadComet });
+  const outcome = down ? 'down' : 'stagger';
+  ctx.events.emit('missile:hit', { rider, by: missile.shooter, pos: missile.pos.clone(), hadComet, outcome, wasLoading });
+  ctx.events.emit('rider:spin', { rider, by: missile.shooter, cause: 'missile', hadComet, outcome, wasLoading });
 }

@@ -283,7 +283,8 @@ export class Game {
 
   /** In this page only: optional slow motion while typing (a match of the server never slows down for one player). */
   typingScale() {
-    return this.ctx.typing.active && CONFIG.typing.slowMo < 1 && this.sim === this.localSim ? CONFIG.typing.slowMo : 1;
+    const typed = this.ctx.typing.active && this.ctx.typing.kind !== 'climb'; // climbing back on is no time to slow down
+    return typed && CONFIG.typing.slowMo < 1 && this.sim === this.localSim ? CONFIG.typing.slowMo : 1;
   }
 
   tick(realDt) {
@@ -416,7 +417,7 @@ export class Game {
       } else if (r.mode === 'bench' && r.pos.distanceToSquared(ctx.pitch.benchSpot(r.team, benchPos)) > 1) {
         effects.trail(r.pos, teamKit(r.team).light, T.bench, true); // sent off: on the way to the bench
       }
-      if ((r.mode === 'down' || r.anim.spin > 0) && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars
+      if ((r.mode === 'down' || r.tumbling || r.anim.spin > 0) && Math.random() < dt * T.dazeRate) effects.daze(r.pos, P.highlight); // dizzy stars
       if (r.mode === 'walk' && r.vel.lengthSq() > 1 && ctx.pitch.inWater(r.pos) && Math.random() < dt * CONFIG.ground.splash) {
         effects.burst(trailPos.set(r.pos.x, ctx.pitch.surfaceAt(r.pos), r.pos.z), [P.shallowsLight, P.paper], CONFIG.feedback.bursts.splash);
       }

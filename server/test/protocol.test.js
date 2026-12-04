@@ -68,16 +68,37 @@ test('a hello without parts flies stock', () => {
   assert.deepEqual(host.ctx.riders.find((r) => r.owner === 1).loadout, STOCK);
 });
 
-test('a spin-out travels in the snapshot, and a person\'s rider is turned the way their page flies it', () => {
+test('a spin-out, hanging off and falling travel in the snapshot, and a person\'s rider is turned the way their page flies it', () => {
   const match = arenaMatch('meadow');
   const slot = { team: match.teams[0], role: 'striker', index: 0 };
   const host = new MatchHost({ ...match, humans: [{ ...slot, owner: 1, name: 'First' }] });
   const theirs = host.riderOf(1);
-  theirs.anim.spin = CONFIG.missiles.hit.spin;
-  assert.equal(unpackRider(packRider(theirs)).anim.spin, CONFIG.missiles.hit.spin);
+  theirs.anim.spin = CONFIG.physics.ram.spin;
+  theirs.stagger = -0.5;
+  theirs.tumbling = true;
+  const sent = unpackRider(packRider(theirs));
+  assert.equal(sent.anim.spin, CONFIG.physics.ram.spin);
+  assert.equal(sent.stagger, -0.5);
+  assert.equal(sent.tumbling, true);
+  theirs.tumbling = false;
   const yaw = theirs.yaw + TURN;
   const state = packRider(theirs);
   state[YAW] = yaw;
   host.applyState(1, state);
   assert.ok(theirs.forward.distanceTo(dirFromYawPitch(yaw, theirs.pitch, new THREE.Vector3())) < 1e-6, 'forward follows the yaw');
+});
+
+test('the server takes the player\'s climb back into the saddle, but no faster than stagger.minTime', () => {
+  const match = arenaMatch('meadow');
+  const host = new MatchHost({ ...match, humans: [{ team: match.teams[0], role: 'striker', index: 0, owner: 1, name: 'First' }] });
+  const theirs = host.riderOf(1);
+  theirs.stagger = 1;
+  theirs.staggerAge = CONFIG.missiles.stagger.minTime / 2;
+  const state = packRider(theirs);
+  state[state.length - 1] = 0; // the page says: back in the saddle already
+  host.applyState(1, state);
+  assert.ok(Math.abs(theirs.stagger - 0.5) < 1e-9, `${theirs.stagger}`);
+  theirs.staggerAge = CONFIG.missiles.stagger.minTime;
+  host.applyState(1, state);
+  assert.equal(theirs.stagger, 0);
 });
