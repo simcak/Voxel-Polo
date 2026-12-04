@@ -23,6 +23,19 @@ test('auto climbs to the top on a fast computer and down to the bottom on a slow
   assert.equal(run(q, Q.auto.down / 2, Q.auto.sample * Q.levels.length * 2).id, Q.levels[0].id);
 });
 
+test('auto starts low on a chip built into the processor', () => {
+  assert.equal(new Quality('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)').level, Q.auto.weakStart);
+  assert.equal(new Quality('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)').level, Q.auto.start);
+});
+
+test('auto never climbs back to a level it had to leave', () => {
+  const q = new Quality();
+  const top = run(q, Q.auto.up * 2, Q.auto.sample * Q.levels.length * 2);
+  const lower = run(q, Q.auto.down / 2, Q.auto.sample * 1.5);
+  assert.notEqual(lower, top);
+  assert.equal(run(q, Q.auto.up * 2, Q.auto.sample * Q.levels.length * 2), lower);
+});
+
 test('every level sets everything a level is made of; old saved details map to a level', () => {
   const keys = Object.keys(Q.levels[0]).sort();
   for (const level of Q.levels) assert.deepEqual(Object.keys(level).sort(), keys, level.id);

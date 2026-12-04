@@ -11,7 +11,7 @@ import { DEG, clamp, smoothstep } from './math.js';
 import { fmt } from './format.js';
 import { Simulation } from './Simulation.js';
 import { Renderer } from '../render/Renderer.js';
-import { Quality } from '../render/Quality.js';
+import { Quality, gpuName } from '../render/Quality.js';
 import { CameraRig } from '../render/CameraRig.js';
 import { Effects } from '../render/Effects.js';
 import { Trails } from '../render/Trails.js';
@@ -29,6 +29,7 @@ import { Sfx } from '../audio/Sfx.js';
 import { Mirror } from '../net/Mirror.js';
 import { Toasts } from '../ui/Toasts.js';
 import { NameTags } from '../ui/NameTags.js';
+import { PerfMeter } from '../ui/PerfMeter.js';
 import { teamKit } from '../rules/kits.js';
 
 const F = CONFIG.flight;
@@ -62,7 +63,7 @@ export class Game {
     this.cameraRig = new CameraRig(this.renderer.camera);
     this.sfx = new Sfx(this.settings.volume);
     this.dayClock = new DayClock(this.settings.daytime);
-    this.quality = new Quality();
+    this.quality = new Quality(gpuName(this.renderer.renderer.getContext()));
     this.views = new Map();
     this.world = null;
 
@@ -90,6 +91,7 @@ export class Game {
     this.menus = new Menus(root, this);
     this.toasts = new Toasts(root, this);
     this.nameTags = new NameTags(root);
+    this.perf = new PerfMeter(root, this.renderer.renderer);
     this.ui = 'menu';
     this.mode = 'solo';                   // the kind of the match being played or just over: 'solo' | 'lan' | 'online'
     this.lastCount = null;
@@ -269,9 +271,13 @@ export class Game {
 
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
-    const realDt = Math.min(G.maxFrameStep, Math.max(0, (now - this.last) / 1000));
+    const interval = now - this.last;
+    const realDt = Math.min(G.maxFrameStep, Math.max(0, interval / 1000));
     this.last = now;
+    const start = performance.now();
+    this.perf.begin();
     this.tick(realDt);
+    this.perf.end(interval, performance.now() - start, this.shownQuality?.id);
     this.input.endFrame();
   }
 
@@ -396,9 +402,9 @@ export class Game {
     const { ctx, effects } = this;
     const sparks = CONFIG.drift.sparkColors;
     const T = CONFIG.feedback.trails;
-    const far = this.farDistance();
+    const far = this.farDistance() * (this.shownQuality?.riderLod ?? 1);
     for (const r of ctx.riders) {
-      this.views.get(r)?.update(r, ctx, ctx.time, dt, far);
+      this.views.get(r)?.update(r, ctx, ctx.time, dt, r === ctx.player ? Infinity : far);
       const tail = () => this.exhaust(r, trailPos);
       if (r.drift.active) {
         if (r.drift.stage > 0) Math.random() < T.sparkChance && effects.spark(tail(), r.vel, sparks[r.drift.stage - 1]);

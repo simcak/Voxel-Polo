@@ -205,12 +205,8 @@ export class World {
   }
 
   /** The clouds of every arena (CONFIG.world.clouds), with the arena's own changes. */
-  get cloudCfg() {
-    return { ...W.clouds, ...this.arena.clouds };
-  }
-
   buildClouds() {
-    const C = this.cloudCfg;
+    const C = (this.cloudCfg = { ...W.clouds, ...this.arena.clouds });
     this.clouds = [];
     const parts = [];
     for (let i = 0; i < C.count; i++) {
@@ -268,16 +264,21 @@ export class World {
     this.crowd.penalty(shooterTeam);
   }
 
+  /** The clouds drift slowly and far away: they move every `clouds.every` seconds, not every frame. */
   updateClouds(dt) {
     const C = this.cloudCfg;
+    this.cloudWait = (this.cloudWait ?? 0) + dt;
+    if (this.cloudWait < C.every) return;
+    const step = this.cloudWait;
+    this.cloudWait = 0;
     for (const cloud of this.clouds) {
-      cloud.x += C.drift * dt;
+      cloud.x += C.drift * step;
       if (cloud.x > C.spread) cloud.x -= C.spread * 2;
     }
     this.cloudParts.forEach((part, i) => {
       dummy.position.set(part.cloud.x + part.ox, part.cloud.y + part.oy, part.cloud.z + part.oz);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(...part.s);
+      dummy.scale.fromArray(part.s);
       dummy.updateMatrix();
       this.cloudMesh.setMatrixAt(i, dummy.matrix);
     });
@@ -301,7 +302,7 @@ export class World {
     this.goals.update(dt, this.time, shooterTeam, camera.position, focus);
     this.crowd.update(dt);
     this.ads.update(dt);
-    this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam });
+    this.scenery.update?.(dt, this.time, this.night, { camera, detail, roam, reach: this.scene.fog.far });
     this.water.uniforms.time.value = this.time;
     const { hemi, sun } = this.lights;     // the water is not lit: it takes the light of the sky and of the sun
     this.water.uniforms.light.value.copy(hemi.color).multiplyScalar(hemi.intensity / NOON.hemi);

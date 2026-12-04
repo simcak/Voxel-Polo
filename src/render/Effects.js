@@ -89,20 +89,33 @@ class ParticlePool {
   spawn(p, vel, hex, life, { gravity = 0, drag = 1, size = [0.3, 0.1], glow = 1 } = {}) {
     const i = this.next % this.limit;
     this.next = (i + 1) % this.limit;
-    this.pos.set([p.x, p.y, p.z], i * 3);
-    this.vel.set([vel.x, vel.y, vel.z], i * 3);
+    const k = i * 3;
+    this.pos[k] = p.x;
+    this.pos[k + 1] = p.y;
+    this.pos[k + 2] = p.z;
+    this.vel[k] = vel.x;
+    this.vel[k + 1] = vel.y;
+    this.vel[k + 2] = vel.z;
     color.set(hex).multiplyScalar(glow);
-    this.col.set([color.r, color.g, color.b], i * 3);
+    this.col[k] = color.r;
+    this.col[k + 1] = color.g;
+    this.col[k + 2] = color.b;
     this.life[i] = this.maxLife[i] = life;
-    this.size.set(size, i * 2);
+    this.size[i * 2] = size[0];
+    this.size[i * 2 + 1] = size[1];
+    this.dirty = true;
     this.gravity[i] = gravity;
     this.drag[i] = drag;
   }
 
+  /** Moves the living particles; no upload once all of them are gone. */
   update(dt, scale) {
     this.material.uniforms.scale.value = scale;
+    if (!this.dirty) return;
+    let alive = false;
     for (let i = 0; i < this.count; i++) {
       if (this.life[i] <= 0) continue;
+      alive = true;
       this.life[i] -= dt;
       const k = i * 3;
       if (this.life[i] <= 0) {
@@ -121,6 +134,7 @@ class ParticlePool {
       this.look[i * 2] = this.size[i * 2] + (this.size[i * 2 + 1] - this.size[i * 2]) * t;
       this.look[i * 2 + 1] = Math.min(1, t * E.fadeIn) * (1 - t * t);
     }
+    this.dirty = alive; // the frame the last one died still uploads, so it disappears
     for (const attr of Object.values(this.attrs)) attr.needsUpdate = true;
   }
 }
@@ -168,13 +182,18 @@ class CubePool {
     c.flutter = flutter;
     this.mesh.setColorAt(i, color.set(hex));
     this.mesh.instanceColor.needsUpdate = true;
+    this.dirty = true;
   }
 
+  /** Moves the living cubes; no upload once all of them are gone. */
   update(dt, ground) {
+    if (!this.dirty) return;
     const C = E.cubes;
+    let alive = false;
     for (let i = 0; i < this.count; i++) {
       const c = this.items[i];
       if (c.life <= 0) continue;
+      alive = true;
       c.life -= dt;
       if (c.life <= 0) {
         this.hide(i);
@@ -203,6 +222,7 @@ class CubePool {
       dummy.updateMatrix();
       this.mesh.setMatrixAt(i, dummy.matrix);
     }
+    this.dirty = alive;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -394,7 +414,11 @@ export class Effects {
     this.lineData.forEach((l, i) => {
       l.z += speed * 1.6 * dt;
       if (l.z > -1.5) this.randomLine(l, -45);
-      this.linePos.set([l.x, l.y, l.z, l.x, l.y, l.z - len], i * 6);
+      const k = i * 6;
+      this.linePos[k] = this.linePos[k + 3] = l.x;
+      this.linePos[k + 1] = this.linePos[k + 4] = l.y;
+      this.linePos[k + 2] = l.z;
+      this.linePos[k + 5] = l.z - len;
     });
     this.lines.geometry.attributes.position.needsUpdate = true;
   }

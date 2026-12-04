@@ -77,20 +77,30 @@ export class Renderer {
       sun.shadow.map = null; // made again at the new size
     }
     this.fx.setQuality(q);
+    this.container.classList.toggle('is-direct', this.fx.direct);
   }
 
   /**
    * Compiles the shader of everything in the scene, hidden things too (the pools of effects, a goal's fireworks), for
    * the way it is drawn now, and in the background also with the sun's shadows switched (the 'auto' quality may switch
-   * them). A shader compiled the first time something shows up stops the game for a moment, much longer on some
-   * computers (Windows compiles slowly); call this after the scene or the quality changed, while nothing moves yet.
+   * them, and whether PostFX draws to its buffer or straight to the screen: shaders differ for the two). A shader
+   * compiled the first time something shows up stops the game for a moment, much longer on some computers (Windows
+   * compiles slowly); call this after the scene or the quality changed, while nothing moves yet.
    */
   warm() {
     const sun = this.lights.sun;
-    this.renderer.setRenderTarget(this.fx.sceneTarget); // the shaders write for the buffer of PostFX, not the screen
+    const now = this.fx.direct ? null : this.fx.sceneTarget;
+    const other = this.fx.direct ? this.fx.sceneTarget : null;
+    this.renderer.setRenderTarget(now);
     this.renderer.compile(this.scene, this.camera);
+    // The driver finishes these on its own threads.
+    this.renderer.setRenderTarget(other);
+    this.renderer.compileAsync(this.scene, this.camera);
     sun.castShadow = !sun.castShadow;
-    this.renderer.compileAsync(this.scene, this.camera); // the driver finishes these on its own threads
+    for (const target of [now, other]) {
+      this.renderer.setRenderTarget(target);
+      this.renderer.compileAsync(this.scene, this.camera);
+    }
     sun.castShadow = !sun.castShadow;
     this.renderer.setRenderTarget(null);
   }

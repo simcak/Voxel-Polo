@@ -73,6 +73,7 @@ export class RiderView {
     this.twins = [];
     for (const o of this.objects) o.traverse((m) => m.geometry?.userData.far && this.twins.push({ mesh: m, near: m.geometry, far: m.geometry.userData.far }));
     this.far = false;
+    this.flames = [...this.model.scooter.rear.children, ...this.model.scooter.lift.children];
     this.joints = copyPose({}, BASE_POSES.ride);
     this.target = {};
     this.roll = 0;
@@ -164,7 +165,7 @@ export class RiderView {
     // The flames spin round their axis and breathe a little wider and thinner: they crackle.
     const spin = time * J.spin + this.bobPhase;
     const breathe = 1 + Math.sin(time * J.flickerSpeed * 0.7 + this.bobPhase) * J.flicker;
-    for (const flame of [...rear.children, ...lift.children]) {
+    for (const flame of this.flames) {
       flame.rotation.z = spin;
       flame.scale.set(breathe, breathe, 1);
     }

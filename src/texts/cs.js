@@ -426,6 +426,7 @@ export default {
       Space: 'Mezerník', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
       ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', mouse: 'Myš', buttons: ['LTM', 'STM', 'PTM'],
     },
+    perf: { fps: 'sn./s', frame: 'snímek', cpu: 'cpu', calls: 'volání', triangles: 'trojúhelníky', quality: 'kvalita' },
     toasts: { close: 'Zavřít' },
     defaultName: 'Hráč',
   },

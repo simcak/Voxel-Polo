@@ -54,6 +54,19 @@ export const guideVars = () => ({
   target: CONFIG.match.targetScore,
 });
 
+/**
+ * The size of `node` in CSS pixels ({ w, h }), kept up to date by a ResizeObserver: reading clientWidth every frame
+ * after writing styles would make the browser lay the page out again each time.
+ */
+export function trackSize(node) {
+  const size = { w: node.clientWidth, h: node.clientHeight };
+  new ResizeObserver(([entry]) => {
+    size.w = entry.contentRect.width;
+    size.h = entry.contentRect.height;
+  }).observe(node);
+  return size;
+}
+
 /** Small DOM helper: el('div', { class: 'x' }, 'text', child). */
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);

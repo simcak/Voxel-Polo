@@ -4,7 +4,7 @@ import { Minimap } from './Minimap.js';
 import { CityMap } from './CityMap.js';
 import { pixelIcon } from './icons.js';
 import { isMatchRole, kitOf } from '../rules/kits.js';
-import { clock, el, fmt, hintKeys, keysFor, teamName } from './text.js';
+import { clock, el, fmt, hintKeys, keysFor, teamName, trackSize } from './text.js';
 
 const UI = CONFIG.ui;
 const TX = UI.texts;
@@ -62,6 +62,7 @@ export class Hud {
     this.minimap = new Minimap($('[data-minimap]'), ctx);
     this.cityMap = new CityMap($('[data-citymap]'), ctx);
     this.markers = new Map();
+    this.hudSize = trackSize(this.el.hud);
     this.hintTimer = 0;
     this.lastHints = '';
     this.joystickNoteLeft = 8;
@@ -412,8 +413,7 @@ export class Hud {
       if (plan?.kind === 'fire') items.push({ id: 'lock', pos: plan.target.pos, onlyOnScreen: true });
     }
 
-    const w = this.el.hud.clientWidth;
-    const h = this.el.hud.clientHeight;
+    const { w, h } = this.hudSize;
     cam.getWorldDirection(camDir);
     const seen = new Set();
     for (const item of items) {

@@ -63,10 +63,12 @@ export class MissileViews {
   constructor(scene) {
     this.scene = scene;
     this.pools = new Map(); // team → [{ mesh, shadow }]
+    this.used = new Map();  // team → views handed out this frame
   }
 
   update(missiles, pitch) {
-    const used = new Map();
+    const { used } = this;
+    used.clear();
     for (const m of missiles) {
       const pool = this.pools.get(m.team) ?? this.pools.set(m.team, []).get(m.team);
       const k = used.get(m.team) ?? 0;

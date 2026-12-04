@@ -61,13 +61,16 @@ class Ribbon {
 
   update(time, camera) {
     const n = this.samples.length;
-    let visible = false;
+    const { pos, col } = this;
+    const fadeOf = (s) => (1 - clamp((time - s.time) / T.life, 0, 1)) * s.strength;
+    const visible = this.samples.some((s) => fadeOf(s) > 0);
+    // A faded ribbon stays hidden and its buffers stay as they are: no upload while nobody flies fast.
+    this.mesh.visible = visible;
+    if (!visible) return;
     for (let k = 0; k < n; k++) {
       const s = this.samples[(this.head - k + n) % n];
       const next = this.samples[(this.head - k - 1 + n) % n];
-      const age = clamp((time - s.time) / T.life, 0, 1);
-      const fade = (1 - age) * s.strength;
-      if (fade > 0) visible = true;
+      const fade = fadeOf(s);
       // Across the ribbon: square to its direction and to the line of sight.
       along.subVectors(s.pos, next.pos);
       toCamera.subVectors(camera.position, s.pos);
@@ -75,11 +78,18 @@ class Ribbon {
       const len = side.length();
       if (len > 1e-6) side.multiplyScalar((this.width * fade) / 2 / len);
       else side.set(0, 0, 0);
-      this.pos.set([s.pos.x + side.x, s.pos.y + side.y, s.pos.z + side.z, s.pos.x - side.x, s.pos.y - side.y, s.pos.z - side.z], k * 6);
+      const i = k * 6;
+      pos[i] = s.pos.x + side.x;
+      pos[i + 1] = s.pos.y + side.y;
+      pos[i + 2] = s.pos.z + side.z;
+      pos[i + 3] = s.pos.x - side.x;
+      pos[i + 4] = s.pos.y - side.y;
+      pos[i + 5] = s.pos.z - side.z;
       tint.copy(this.color).multiplyScalar(fade * fade);
-      this.col.set([tint.r, tint.g, tint.b, tint.r, tint.g, tint.b], k * 6);
+      col[i] = col[i + 3] = tint.r;
+      col[i + 1] = col[i + 4] = tint.g;
+      col[i + 2] = col[i + 5] = tint.b;
     }
-    this.mesh.visible = visible;
     this.mesh.geometry.attributes.position.needsUpdate = true;
     this.mesh.geometry.attributes.color.needsUpdate = true;
   }

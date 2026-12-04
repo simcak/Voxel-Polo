@@ -36,6 +36,28 @@ const TREES = {
 const WATER = { texture: 16, repeat: 40, overlap: 1.02 };  // pixels of the water tile, metres per tile along a river
 const WINDOW_GLOW = { lift: 0.05, offset: [-1, -4] };      // lit windows float this far off the wall (+ polygon offset)
 
+/**
+ * `items` sorted so the ones nearest the middle of the arena come first, with how near each one's edge gets
+ * (`at(item)`: its position, `size(item)`: how far it reaches from there).
+ */
+function nearFirst(items, at, size) {
+  const list = items.map((item) => ({ item, near: Math.hypot(at(item).x, at(item).z) - size(item) }));
+  list.sort((a, b) => a.near - b.near);
+  return { items: list.map((e) => e.item), near: Float32Array.from(list, (e) => e.near) };
+}
+
+/** How many of the sorted `near` are closer than `reach`. */
+function countWithin(near, reach) {
+  let lo = 0;
+  let hi = near.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (near[mid] < reach) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** How high a tree of size 1 reaches and how far it spreads from its trunk: its trunk and the corners of its crown. */
 function treeSize(T) {
   const crown = T.crown().attributes.position;
@@ -57,10 +79,13 @@ function treeSize(T) {
 export class City {
   constructor(world, plan, cfg, ground) {
     const water = cfg.terrain.water;
+    this.thinned = [];            // [{ mesh, near }]: meshes whose instances are drawn only as far as the fog reaches
     const byKind = {};
     for (const part of plan.parts) (byKind[part.kind] ??= []).push(part);
     const material = toon('#ffffff');
-    for (const [kind, items] of Object.entries(byKind)) world.addOutside(instanced(SHAPES[kind](), material, items));
+    for (const [kind, items] of Object.entries(byKind)) {
+      world.addOutside(this.thin(SHAPES[kind](), material, items, (it) => it.p, (it) => Math.hypot(it.s[0], it.s[2]) / 2));
+    }
     this.buildTrees(world, plan.trees);
     this.water = this.buildWater(world, plan.waters, water.level);
     this.flow = water.flow;
@@ -69,6 +94,18 @@ export class City {
     this.outside = world.outside;
     this.ground = ground;
     this.sight = this.buildSight(arenaShell(cfg, world.pitch.bounds, world.pitch.scale), plan);
+  }
+
+  /**
+   * An instanced mesh of `items` nearest the arena first, so `update` can draw only those within the fog (the ones
+   * beyond it are the colour of the fog anyway): a slow computer draws much less of a big city.
+   */
+  thin(geometry, material, items, at, size) {
+    const sorted = nearFirst(items, at, size);
+    const mesh = instanced(geometry, material, sorted.items);
+    mesh.computeBoundingSphere(); // round all of them: three.js would measure it once, with however many are drawn then
+    this.thinned.push({ mesh, near: sorted.near });
+    return mesh;
   }
 
   /** What the arena's walls must hide: every part, every tree and the ground of both meshes. */
@@ -88,6 +125,7 @@ export class City {
   }
 
   buildTrees(world, trees) {
+    const size = Object.fromEntries(Object.entries(TREES).map(([shape, T]) => [shape, treeSize(T)]));
     const byShape = {};
     for (const t of trees) (byShape[t.shape ?? 'round'] ??= []).push(t);
     const material = toon('#ffffff');
@@ -95,7 +133,8 @@ export class City {
       const T = TREES[shape];
       const trunks = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y, t.z), s: [T.trunk[0] * t.s, T.trunk[1] * t.s, T.trunk[0] * t.s], c: P.trunk }));
       const crowns = list.map((t) => ({ p: new THREE.Vector3(t.x, t.y + T.lift * t.s, t.z), s: [t.s, t.s * T.squash, t.s], c: t.c }));
-      world.addOutside(instanced(SHAPES.cylinder(), material, trunks), instanced(T.crown(), material, crowns));
+      const reach = (it) => it.s[0] * size[shape].reach;
+      world.addOutside(this.thin(SHAPES.cylinder(), material, trunks, (it) => it.p, reach), this.thin(T.crown(), material, crowns, (it) => it.p, reach));
     }
   }
 
@@ -126,16 +165,17 @@ export class City {
       color: DL.windows.color, transparent: true, opacity: 0, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: WINDOW_GLOW.offset[0], polygonOffsetUnits: WINDOW_GLOW.offset[1],
     });
-    const mesh = instanced(new THREE.PlaneGeometry(1, 1), material, items);
+    const mesh = this.thin(new THREE.PlaneGeometry(1, 1), material, items, (it) => it.p, () => 0);
     mesh.visible = false;
     world.addOutside(mesh);
     return mesh;
   }
 
   /**
-   * `view`: { camera, detail, roam }. In free flight (`roam`) all the land is drawn, the whole ground, and the details
-   * are built within `detail` metres of the camera (0: none): chimneys and battlements rise over what Sight knows. A
-   * match and the menu draw the light ground and no details, and none of it while the walls hide it.
+   * `view`: { camera, detail, roam, reach }. In free flight (`roam`) all the land is drawn, the whole ground, and the
+   * details are built within `detail` metres of the camera (0: none): chimneys and battlements rise over what Sight
+   * knows. A match and the menu draw the light ground, no details and only what stands within `reach` metres (the
+   * fog) of the camera, and none of it while the walls hide it.
    */
   update(time, night, view) {
     this.water.map.offset.x = (time * this.flow) % 1;
@@ -144,6 +184,8 @@ export class City {
     if (!view) return;
     const { camera, roam } = view;
     this.outside.visible = roam || !this.sight.hides(camera.position);
+    const reach = roam ? Infinity : view.reach + Math.hypot(camera.position.x, camera.position.z);
+    for (const t of this.thinned) t.mesh.count = countWithin(t.near, reach);
     this.ground.full.visible = roam;
     this.ground.light.visible = !roam;
     if (roam && view.detail > 0) this.detail.update(camera, view.detail);

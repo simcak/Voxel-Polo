@@ -426,6 +426,7 @@ export default {
       Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab',
       ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', mouse: 'Mouse', buttons: ['LMB', 'MMB', 'RMB'],
     },
+    perf: { fps: 'fps', frame: 'frame', cpu: 'cpu', calls: 'draw calls', triangles: 'triangles', quality: 'quality' },
     toasts: { close: 'Close' },
     defaultName: 'Player',
   },

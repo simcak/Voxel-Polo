@@ -33,11 +33,18 @@ const GradeShader = {
 /**
  * What happens to the picture after the scene is drawn: it is drawn with smooth edges (multisampling) into a buffer
  * that keeps colours brighter than white, everything brighter than `bloom.threshold` glows (jets, lights, seams), the
- * colours are graded and the result goes to the screen. Every quality level draws this way (bloom and smooth edges
- * only switch off), so a change of level never needs other shaders.
+ * colours are graded and the result goes to the screen. A level without bloom and smooth edges (the lowest) has
+ * nothing for those passes to do: it draws `direct`ly to the screen, which saves the buffer and two passes over every
+ * pixel (a slow graphics chip feels that most); a dark rim of CSS (.stage.is-direct) stands in for the grade's.
  */
 export class PostFX {
   constructor(renderer, scene, camera) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+    this.direct = false;
+    this.size = [1, 1];
+    this.stale = false;           // the composer's buffers missed a resize while drawing directly
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     // The scene is always drawn into the first buffer (the grade and the output pass swap the buffers twice a frame);
     // the second one only takes the graded flat picture, which has no edges to smooth: multisampling it costs for nothing.
@@ -56,6 +63,8 @@ export class PostFX {
 
   /** A level of CONFIG.quality: `bloom` on or off, `msaa` samples of the smooth edges. */
   setQuality({ bloom, msaa }) {
+    this.direct = !bloom && !msaa;
+    if (!this.direct && this.stale) this.setSize(...this.size);
     this.bloom.enabled = bloom;
     const target = this.sceneTarget;
     if (target.samples === msaa) return;
@@ -64,10 +73,13 @@ export class PostFX {
   }
 
   setSize(width, height) {
-    this.composer.setSize(width, height);
+    this.size = [width, height];
+    this.stale = this.direct;
+    if (!this.direct) this.composer.setSize(width, height);
   }
 
   render() {
-    this.composer.render();
+    if (this.direct) this.renderer.render(this.scene, this.camera);
+    else this.composer.render();
   }
 }

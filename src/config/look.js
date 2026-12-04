@@ -266,5 +266,8 @@ export default {
     themes: { default: 'auto', list: ['auto', 'light', 'dark'] },
     // The sliders of the settings (menu and pause): mouse sensitivity (degrees per pixel) and volume.
     settingsRanges: { sensitivity: { min: 0.03, max: 0.35, step: 0.01 }, volume: { min: 0, max: 1, step: 0.05 } },
+    // The performance meter (ui/PerfMeter.js), shown when the page's address has ?`param`: its numbers refresh every
+    // `every` seconds and average the last `frames` frames.
+    perf: { param: 'perf', every: 0.5, frames: 120 },
   },
 };
