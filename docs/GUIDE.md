@@ -63,6 +63,7 @@ Celé menu jde ovládat jen klávesnicí (Tab, Enter, Esc zpět na výběr reži
 ```
 /
 ├── index.html, styles/game.css   stránka hry a její styly
+├── favicon.svg                   ikona v záložce (16×16 pixelů, mřížka v komentáři; build ji vloží do stránky)
 ├── viewer.html                   prohlížeč modelů (npm run dev → /viewer.html)
 ├── build.mjs, dev.mjs            build do dist/ a vývojový server (esbuild)
 ├── balance.mjs                   zápasy botů: díl garáže proti sériovému skútru (npm run balance)

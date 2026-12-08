@@ -16,10 +16,13 @@ const result = await build({
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const css = readFileSync('styles/game.css', 'utf8');
 const html = readFileSync('index.html', 'utf8');
+// The favicon goes in as a data URI so the single file needs nothing next to it; its comment (the pixel grid) stays out.
+const icon = readFileSync('favicon.svg', 'utf8').replace(/<!--[\s\S]*?-->\n?/g, '');
 
 // Function replacements: the bundle may contain "$&"-style sequences.
 const standalone = html
   .replace(/<!-- build:css -->[\s\S]*?<!-- \/build:css -->/, () => `<style>\n${css}</style>`)
+  .replace(/<!-- build:icon -->[\s\S]*?<!-- \/build:icon -->/, () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(icon)}" type="image/svg+xml">`)
   .replace(/<!-- build:js -->[\s\S]*?<!-- \/build:js -->/, () => `<script>\n${js}</script>`);
 
 const head = standalone.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<meta[^>]*>\s*/g, '');
